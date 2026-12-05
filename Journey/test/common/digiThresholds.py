@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # digiThresholds.py: the thresholds, noise and zero-suppression settings of every digitiser of a DIGI configuration
-# (chapter 11), read from the configuration itself so that the book quotes the numbers CMSSW actually used.
-#   python3 digiThresholds.py <step3_DIGI_..._cfg.py>
+# (chapter 11), or of the trigger-primitive and readout modules of the L1 configuration (chapter 12: the selective
+# readout, the preshower and HCAL zero suppression, the two primitive producers), read from the configuration itself
+# so that the book quotes the numbers CMSSW actually used.
+#   python3 digiThresholds.py <step3_DIGI_..._cfg.py | step4_L1_..._cfg.py>
 # Section 1 lists, per digitiser (process.mix.digitizers.<name>) and per digi producer after the mixing (simEcalDigis,
 # simEcalPreshowerDigis, simHcalDigis, simHcalUnsuppressedDigis, simMuon*Digis, simSiStripDigis ...), every parameter whose name
 # suggests a threshold, a noise, a zero suppression, a readout window or a cut; section 2 dumps the full parameter set
@@ -52,7 +54,8 @@ def fmt(val):
 print('== digiThresholds: %s' % os.path.basename(cfg))
 print('process %s, era modifiers: %s' % (process.name_(), ', '.join(getattr(process, 'era', None) and [process.era] or [])))
 mods = []
-if hasattr(process, 'mix') and hasattr(process.mix, 'digitizers'):
+# the MixingModule of a DIGI job (an L1 job carries a dummy 'mix' without pileup input and digitisers that never run)
+if hasattr(process, 'mix') and hasattr(process.mix, 'digitizers') and hasattr(process.mix, 'input'):
     for n in sorted(process.mix.digitizers.parameterNames_()):
         mods.append(('mix.digitizers.' + n, getattr(process.mix.digitizers, n)))
     mods.append(('mix.input (the pileup)', process.mix.input))

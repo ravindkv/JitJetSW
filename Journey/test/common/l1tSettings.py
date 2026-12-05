@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # l1tSettings.py: the parameters of every module of the Level-1 emulation (chapter 12), read from the configurations
 # themselves so that the book quotes what CMSSW actually ran.
-#   python3 l1tSettings.py <step4_L1_..._cfg.py> [<step3_DIGI_..._cfg.py>]
+#   python3 l1tSettings.py <step4_L1_..._cfg.py>
 # Section 1: the modules of the L1 path in the order of the hardware chain, with their C++ type. Section 2: every
-# parameter of every module. Section 3 (with the DIGI configuration of chapter 11): the two trigger-primitive
-# emulators that run inside the DIGI step, simEcalTriggerPrimitiveDigis and simHcalTriggerPrimitiveDigis, and the
-# event-setup producers of the HCAL trigger-primitive scale. What is not here is in the database: the menu
+# parameter of every module. Section 3: the two trigger-primitive emulators that the L1 job of chapter 12 runs in
+# front of the Level-1 emulator (python/digiReadout_cff.py: trigPrimTask), simEcalTriggerPrimitiveDigis and
+# simHcalTriggerPrimitiveDigis, and the event-setup producers of the HCAL trigger-primitive scale. Section 4: the
+# readout behind the decision (readout_step): the filter on the Level-1 accept, the ECAL selective readout, the
+# preshower and the HCAL zero suppression (their thresholds also in thresholds_12_L1T.txt, common/digiThresholds.py).
+# What is not here is in the database: the menu
 # (L1TUtmTriggerMenuRcd), the calorimeter-trigger parameters (L1TCaloParamsRcd), the muon track-finder parameters;
 # the analyzers print those (out/l1t_<case>_12_L1T.log).
 import os, sys
@@ -69,12 +72,15 @@ for m in labels:
 print('\n== 2. The parameters')
 for m in labels:
     dump(m, getattr(process, m))
-if len(sys.argv) > 2:
-    digi = load(sys.argv[2])
-    print('\n== 3. The trigger-primitive emulators of the DIGI step (%s)' % os.path.basename(sys.argv[2]))
-    for m in ('simEcalTriggerPrimitiveDigis', 'simHcalTriggerPrimitiveDigis'):
-        if hasattr(digi, m):
-            dump(m, getattr(digi, m))
-    for m in ('HcalTPGCoderULUT', 'CaloTPGTranscoder', 'HcalTrigTowerGeometryESProducer', 'tpScales', 'EcalTrigPrimESProducer'):
-        if hasattr(digi, m):
-            dump(m + ' (event setup)', getattr(digi, m))
+print('\n== 3. The trigger-primitive emulators in front of the Level-1 emulator (trigPrimTask)')
+for m in ('simEcalTriggerPrimitiveDigis', 'simHcalTriggerPrimitiveDigis'):
+    if hasattr(process, m):
+        dump(m, getattr(process, m))
+for m in ('HcalTPGCoderULUT', 'CaloTPGTranscoder', 'HcalTrigTowerGeometryESProducer', 'tpScales', 'EcalTrigPrimESProducer'):
+    if hasattr(process, m):
+        dump(m + ' (event setup)', getattr(process, m))
+if hasattr(process, 'readout_step'):
+    print('\n== 4. The readout behind the decision (readout_step): %s' % process.readout_step.dumpPython().strip())
+    for m in ('l1tAccept', 'simEcalDigis', 'simEcalPreshowerDigis', 'simHcalDigis'):
+        if hasattr(process, m):
+            dump(m, getattr(process, m))

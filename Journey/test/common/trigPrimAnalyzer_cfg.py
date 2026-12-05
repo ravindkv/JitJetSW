@@ -1,12 +1,12 @@
-# The calorimeter trigger primitives of one event (TrigPrimAnalyzer, chapter 11 DIGI): what the DIGI step makes for
-# the Level-1 trigger of chapter 12. Pages: the ECAL and the HCAL primitives on the 82 x 72 trigger-tower grid and,
+# The calorimeter trigger primitives of one event (TrigPrimAnalyzer, chapter 12 L1T, step 1): what the calorimeters
+# send to the Level-1 trigger at every bunch crossing, made in the L1 job from the unsuppressed frames of chapter 11. Pages: the ECAL and the HCAL primitives on the 82 x 72 trigger-tower grid and,
 # for every generator jet, the 17 x 17 towers around its axis with the transverse energy written in each tower.
 # The log compares the ECAL primitives with the energy the particles of the sample deposited in the crystals
 # (PCaloHits per trigger tower), lists the trigger-tower flags against the selective-readout flags they drive, and
 # the time samples of the HCAL primitives.
 #
-#   cmsRun trigPrimAnalyzer_cfg.py inputFiles=file:step3_DIGI_signal_11_DIGI.root eventsToProcess=1:1:1 \
-#          pdfFile=trigPrim_signal_11_DIGI.pdf pngPrefix=trigPrim_signal_11_DIGI sampleLabel="(11a) the signal alone"
+#   cmsRun trigPrimAnalyzer_cfg.py inputFiles=file:step4_L1_12_L1T.root eventsToProcess=1:1:1 mixed=1 \
+#          pdfFile=trigPrim_12_L1T.pdf pngPrefix=trigPrim_12_L1T sampleLabel="chapter 12: the event with its pileup"
 #
 # writes the PDF and, with savePNG=1, <pngPrefix>_{ecaltp,hcaltp,jet<N>_ecaltp,jet<N>_hcaltp}_run<R>_event<E>.png.
 # mixed=1 for the sample with pileup mixed in: the file then holds only the SimHits of the signal, and a primitive
@@ -16,12 +16,12 @@ import FWCore.ParameterSet.Config as cms
 from FWCore.ParameterSet.VarParsing import VarParsing
 
 options = VarParsing('analysis')
-options.inputFiles = 'file:step3_DIGI_signal_11_DIGI.root'
+options.inputFiles = 'file:step4_L1_12_L1T.root'
 options.maxEvents = 1
 options.register('globalTag', 'auto:phase1_2025_realistic', VarParsing.multiplicity.singleton, VarParsing.varType.string,
-                 'global tag of the DIGI step (the scale of the HCAL trigger primitives)')
+                 'global tag of the job that made the primitives (the scale of the HCAL trigger primitives)')
 options.register('era', 'Run3_2025', VarParsing.multiplicity.singleton, VarParsing.varType.string,
-                 'era of the DIGI step (Configuration.Eras.Era_<era>_cff)')
+                 'era of the job that made the primitives (Configuration.Eras.Era_<era>_cff)')
 options.register('geometry', 'DB:Extended', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  'geometry: DB:Extended (GeometryRecoDB) or a Configuration.Geometry.Geometry<name>Reco_cff name')
 options.register('eventsToProcess', '', VarParsing.multiplicity.singleton, VarParsing.varType.string,
@@ -52,7 +52,7 @@ else:
 process.load('Configuration.StandardSequences.FrontierConditions_GlobalTag_cff')
 from Configuration.AlCa.GlobalTag import GlobalTag
 process.GlobalTag = GlobalTag(process.GlobalTag, options.globalTag, '')
-# the decoder of the HCAL trigger-primitive scale (CaloTPGTranscoder), an event-setup producer of the DIGI step
+# the decoder of the HCAL trigger-primitive scale (CaloTPGTranscoder), an event-setup producer of the HCAL TP emulator
 process.load('SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff')
 
 process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(options.maxEvents))

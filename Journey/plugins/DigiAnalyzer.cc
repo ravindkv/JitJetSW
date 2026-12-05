@@ -1,7 +1,9 @@
-// DigiAnalyzer: the digis of one event on the detector (chapter 11, DIGI, of the JitJet book).
+// DigiAnalyzer: the digis of one event on the detector (chapters 11, DIGI, and 12, L1T, of the JitJet book).
 //
-// Reads the digi collections written by the DIGI step (pdigi_valid) of a GEN-SIM-DIGI file and draws
-// them in two views, eta-phi (seen from the signal vertex) and r-z, with a right-hand panel of numbers:
+// Reads the digi collections of a GEN-SIM-DIGI file and draws them in two views, eta-phi (seen from the signal
+// vertex) and r-z, with a right-hand panel of numbers. Chapter 11 gives it the calorimeter frames as the front-ends
+// hold them (simEcalUnsuppressedDigis, simHcalUnsuppressedDigis: every channel), chapter 12 the frames that the
+// readout keeps after the Level-1 accept (simEcalDigis, simEcalPreshowerDigis, simHcalDigis):
 //   tracker   pixel digis (DetSetVector<PixelDigi>, position of the pixel from the module topology) and
 //             strip digis (DetSetVector<SiStripDigi>, ZeroSuppressed, position of the strip); through the
 //             PixelDigiSimLink / StripDigiSimLink of every channel the digi is attributed to the signal
@@ -15,7 +17,8 @@
 //             own sim links where they exist (DTDigiSimLink, StripDigiSimLink of the CSC strips,
 //             RPCDigiSimLink, GEMDigiSimLink)
 // Every subdetector is counted (digis, and for the linked ones the signal / in-time / out-of-time /
-// unlinked split; for the calorimeters the summed amplitude) and the counts go to std::cout, so that
+// unlinked split; for the calorimeters every frame read, and the frames with an amplitude of at least
+// ecalMinAmp / hcalMinAmp ADC counts, which alone are drawn and summed) and the counts go to std::cout, so that
 // the signal-only, pileup-only and signal+pileup DIGI jobs of the chapter can be put side by side.
 // The generator jets of the signal (ak4GenJets above jetPtMin) are drawn as circles of radius 0.4 so
 // that the digis can be compared with the jets of the GenJet chapter.
@@ -131,6 +134,7 @@ namespace {
   };
 
   struct SubdetCount {
+    long read = 0;  // calorimeters: every frame of the collection, before the amplitude cut of the drawing
     long n = 0;
     long byOrigin[kNOrigin] = {0, 0, 0, 0, 0, 0};
     double amp = 0, ampByOrigin[kNOrigin] = {0, 0, 0, 0, 0, 0};
@@ -148,6 +152,7 @@ namespace {
     return r > 0 ? std::asinh(dz / r) : (dz > 0 ? 10. : -10.);
   }
   double phiOf(const GlobalPoint& p, const math::XYZPointF& v) { return std::atan2(p.y() - v.y(), p.x() - v.x()); }
+  bool isCalo(const std::string& s) { return s == "EB" || s == "EE" || s == "ES" || s == "HB" || s == "HE" || s == "HO" || s == "HF"; }
 
 }  // namespace
 
@@ -355,6 +360,7 @@ void DigiAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) {
     auto cell = cg.getGeometry(id);
     if (!cell)
       return;
+    ++counts[sub].read;
     float ped = 0;
     int nped = std::min(npedSamples, nSamples);
     for (int i = 0; i < nped; ++i)
@@ -406,6 +412,10 @@ void DigiAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) {
     auto cell = cg.getGeometry(id);
     if (!cell)
       return;
+    static const char* names[] = {"", "HB", "HE", "HO", "HF"};
+    int s = id.subdet();
+    const std::string sub = (s >= 1 && s <= 4) ? names[s] : "HCALother";
+    ++counts[sub].read;
     if (hcalSignalTS_ >= 0)
       soi = hcalSignalTS_;  // the configuration overrides the sample of interest of the frame
     float ped = 0;
@@ -420,9 +430,7 @@ void DigiAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) {
       amp += adcOf(i) - ped;
     if (amp < hcalMinAmp_)
       return;
-    static const char* names[] = {"", "HB", "HE", "HO", "HF"};
-    int s = id.subdet();
-    store(digis, counts, (s >= 1 && s <= 4) ? names[s] : "HCALother", cell->getPosition(), vtx, amp, kNoLinkInfo);
+    store(digis, counts, sub, cell->getPosition(), vtx, amp, kNoLinkInfo);
   };
   {
     edm::Handle<QIE11DigiCollection> h;
@@ -625,16 +633,21 @@ void DigiAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) {
     std::cout << " | " << l;
   std::cout << "\n";
   const char* order[] = {"PXB", "PXF", "TIB", "TID", "TOB", "TEC", "EB", "EE", "ES", "HB", "HE", "HO", "HF", "DT", "CSCstrip", "CSCwire", "RPC", "GEM"};
+  auto group = [](const std::string& s) { return (s == "EB" || s == "EE" || s == "ES") ? 1 : 2; };  // ECAL / HCAL, for the cut
   long total = 0;
   for (auto const& name : order) {
     auto it = counts.find(name);
     if (it == counts.end())
       continue;
     const SubdetCount& c = it->second;
+    if (isCalo(name)) {  // every frame is a digi; the amplitude is summed over the frames above the cut
+      total += c.read;
+      std::cout << "  " << name << ": nDigis=" << c.read << " above=" << c.n << " minAmp=" << (group(name) == 1 ? ecalMinAmp_ : hcalMinAmp_)
+                << " sumAmplitude[ADC]=" << c.amp << "\n";
+      continue;
+    }
     total += c.n;
     std::cout << "  " << name << ": nDigis=" << c.n;
-    if (c.amp > 0 && c.byOrigin[kNoLinkInfo] == c.n)
-      std::cout << " sumAmplitude[ADC]=" << c.amp;
     if (c.byOrigin[kNoLinkInfo] != c.n)
       std::cout << " signal=" << c.byOrigin[kSignal] << " inTime=" << c.byOrigin[kInTime] << " early=" << c.byOrigin[kEarly] << " late=" << c.byOrigin[kLate]
                 << " noLink=" << c.byOrigin[kNoLink];
@@ -752,7 +765,7 @@ void DigiAnalyzer::draw(const edm::Event& ev, const std::map<std::string, std::v
       text(l);
     y -= 0.01;
     for (int g = 0; g < 4; ++g) {
-      long n = 0;
+      long n = 0, read = 0;
       double amp = 0;
       long byO[kNOrigin] = {0, 0, 0, 0, 0, 0};
       for (auto const& name : order) {
@@ -762,13 +775,17 @@ void DigiAnalyzer::draw(const edm::Event& ev, const std::map<std::string, std::v
         if (it == counts.end())
           continue;
         n += it->second.n;
+        read += it->second.read;
         amp += it->second.amp;
         for (int o = 0; o < kNOrigin; ++o)
           byO[o] += it->second.byOrigin[o];
       }
-      text(Form("%s: %ld digis", groupName[g], n), 0.024, groupColor[g]);
-      if (g == 1 || g == 2)
-        text(Form("   sum amplitude %.0f ADC", amp), 0.02);
+      double minAmp = g == 1 ? ecalMinAmp_ : hcalMinAmp_;
+      text(Form("%s: %ld digis", groupName[g], (g == 1 || g == 2) ? read : n), 0.024, groupColor[g]);
+      if ((g == 1 || g == 2) && minAmp > 0)
+        text(Form("   drawn: %ld with amplitude #geq %.0f ADC, sum %.0f ADC", n, minAmp, amp), 0.02);
+      else if (g == 1 || g == 2)
+        text(Form("   drawn: %ld with amplitude #geq 0, sum %.0f ADC", n, amp), 0.02);
       else if (byO[kNoLinkInfo] != n)
         for (int o = 0; o < kNoLinkInfo; ++o)
           if (byO[o])
@@ -779,7 +796,7 @@ void DigiAnalyzer::draw(const edm::Event& ev, const std::map<std::string, std::v
           continue;
         auto it = counts.find(name);
         if (it != counts.end())
-          subs += Form("%s%s %ld", subs.empty() ? "   " : ", ", name, it->second.n);
+          subs += Form("%s%s %ld", subs.empty() ? "   " : ", ", name, (g == 1 || g == 2) ? it->second.read : it->second.n);
       }
       if (!subs.empty())
         text(subs, 0.018, kGray + 2);

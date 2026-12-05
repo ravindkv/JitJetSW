@@ -1,5 +1,22 @@
 
 --------------------------------------------
+2026-12-04| P45_RefactorCh11DIGICh12L1T
+--------------------------------------------
+For a more natural flow, let us refactor the doc/chapter/chapter_11_DIGI.tex and 
+test/11_DIGI/ where in the refactored  version, we will cover mostly the digitisation 
+part. The trigger primitive part and FED storage can be moved to the next chapter 
+test/12_L1T/ and doc/chapter/chapter_12_L1T.tex. Then the next chapter
+runs primitives → decision → accept → readout, suppression and FED → hand-over to the HLT.
+
+The caveat: not all zero suppression waits for Level-1
+Subdetector	Where the suppression happens	Chapter
+Pixels	Threshold in the readout chip, before the accept	stays in 11
+Strips	Pedestal, common-mode and zero suppression in the FED, after the accept	moves to 12
+ECAL	Selective readout in the DCC, after the accept, steered by the primitives	moves to 12
+HCAL	Zero suppression in the back-end, after the accept	moves to 12
+
+
+--------------------------------------------
 2026-12-02: P79_AddedSkeletonOfNextChapters
 --------------------------------------------
 

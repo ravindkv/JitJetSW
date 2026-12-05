@@ -1,6 +1,8 @@
-% chapter_11_DIGI.tex -- chapter 11 of the JitJet book: the digitisation, with and without pileup.
+% chapter_11_DIGI.tex -- chapter 11 of the JitJet book: the digitisation, with and without pileup: what the
+% front-end electronics holds while the Level-1 trigger decides. The trigger primitives and the readout after the
+% accept (ECAL selective readout, preshower and HCAL zero suppression, the strip FED algorithm) are chapter 12.
 % Every number comes from test/11_DIGI/out/ (ledger_11_DIGI.txt, digiAnalyzer_{signal,pileup,mixed}_11_DIGI.log,
-% thresholds_11_DIGI.txt, trigprim_11_DIGI.txt, examples_11_DIGI.txt, the PNG pages), from test/10_SIM/out/
+% thresholds_11_DIGI.txt, examples_11_DIGI.txt, counts_11_DIGI.txt, the PNG pages), from test/10_SIM/out/
 % (simHits_signal_10_SIM.log, step3_MIX_10_SIM.log), from the FWLite extras and the conddb dumps listed in
 % doc/chapter/chapter_11_DIGI.md, section 4.
 % B3 is split into one subsection per digitiser (the teaching layout of chapters 09-11): what it does, the
@@ -15,10 +17,39 @@ Geant4 left the event as energy deposits: \code{PSimHit}s in the silicon sensors
 in the calorimeter cells, each with a time and, through the \code{SimTrack}, a particle. No detector delivers that. A
 detector delivers what its \emph{front-end electronics} makes of the deposits: a silicon sensor collects the charge
 that a particle freed, an amplifier turns it into a voltage pulse a few tens of nanoseconds long, an analogue-to-digital
-converter (ADC) samples the pulse every 25\,ns, noise is added on the way, and only the channels above a threshold are
-kept. The \code{DIGI} step (\code{cmsDriver.py -s DIGI:pdigi\_valid}) simulates exactly this, one \emph{digitiser} per
-subdetector. What comes out is a \emph{digi}: a channel number and a few integers, what the detector would have sent
-to the data acquisition. Every later stage of the journey, the trigger as much as the reconstruction, sees only digis.
+converter (ADC) samples the pulse every 25\,ns, noise is added on the way, and the samples wait in a pipeline of the
+front-end while the Level-1 trigger decides whether the bunch crossing is read out. The \code{DIGI} step
+(\code{cmsDriver.py -s DIGI:pdigi\_valid}) simulates exactly this, one \emph{digitiser} per subdetector. What comes
+out is a \emph{digi}: a channel number and a few integers, what the front-end holds for that channel. Every later
+stage of the journey, the trigger as much as the reconstruction, sees only digis.
+
+The production \code{DIGI} step does a little more than the front-ends: it also makes the calorimeter trigger
+primitives, and the suppression that the back-end boards apply once the Level-1 trigger has accepted the event. The
+book stops this job where the front-ends stop and moves the rest to chapter~\ref{ch:12_L1T}, where it happens in
+time (the same six modules with the same parameters, taken out by \path{python/digiReadout_cff.py}). Not all zero
+suppression waits for the trigger, though (table~\ref{tab:11_where}). The pixels compare every pixel with a threshold
+in the readout chip, before anything is sent, so their digis are suppressed here as in the detector. The strips are
+suppressed here too, but by a shortcut of the simulation. The calorimeters come out unsuppressed: every crystal and
+every HCAL channel has a data frame.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Not all zero suppression waits for the Level-1 trigger: where each subdetector drops its empty channels, and
+the chapter of the book that does it.}
+\label{tab:11_where}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{9.0cm}l@{}}
+\toprule
+subdetector & where the suppression happens & chapter \\
+\midrule
+pixels & threshold in the readout chip, before the accept & 11 \\
+strips & pedestal, common-mode and zero suppression in the front-end driver (FED), after the accept; the simulation
+  applies the zero suppression in the digitiser (section~\ref{sec:11_strip}) & 11 (shortcut), explained in 12 \\
+ECAL & selective readout in the data concentrator card (DCC), after the accept, steered by the trigger primitives & 12 \\
+preshower & zero suppression, after the accept & 12 \\
+HCAL & zero suppression in the back-end, after the accept & 12 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 It is also the step where the pileup enters. Before the digitisers run, the \code{MixingModule} of
 chapter~\ref{ch:10_SIM} overlays on the hits of the signal those of the other collisions of the bunch crossing and of
@@ -43,56 +74,55 @@ who deposited what. Figure~\ref{fig:11_chain} is the chain every digitiser follo
 \foreach \n in {s,m1,z,p1} \draw[->] (\n.east) -- (mix.west|-\n.east);
 \node[text width=6.4cm, align=left, font=\scriptsize] at (11.85,1.95) {The pixel, strip, ECAL and HCAL digitisers run \emph{inside}
 \code{mix} (\code{process.mix.digitizers}: \code{pixel}, \code{strip}, \code{ecal}, \code{hcal}), first on the signal hits, then on the
-pileup hits of each bunch crossing, before the \code{CrossingFrame}s are thrown away. The muon digitisers and the
-calorimeter zero suppression are modules of their own, after \code{mix}.};
+pileup hits of each bunch crossing, before the \code{CrossingFrame}s are thrown away. The muon digitisers are modules
+of their own, after \code{mix}.};
 \node[st] (c1) at (0.0,-0.75) {SimHit\\{\scriptsize energy, time, position}};
 \node[st] (c2) at (2.65,-0.75) {charge or light\\{\scriptsize $e$--$h$ pairs, photo\-electrons}};
 \node[st] (c3) at (5.3,-0.75) {pulse shaping\\{\scriptsize APV25, MGPA, QIE}};
 \node[st] (c4) at (7.95,-0.75) {sampling\\{\scriptsize one value per 25\,ns}};
 \node[st] (c5) at (10.6,-0.75) {$+$ noise, pedestal, gain, ADC};
-\node[outb] (c6) at (13.25,-0.75) {thresholds, zero suppression, selective readout $\rightarrow$ \textbf{digi}};
+\node[outb] (c6) at (13.25,-0.75) {in the pipeline $\rightarrow$ \textbf{digi}\\{\scriptsize pixel threshold, strip zero suppression}};
 \node[font=\scriptsize, text=black!60] at (6.2,3.45) {\ref*{sec:11_mix}};
 \node[font=\scriptsize, text=black!60, anchor=west] at (-1.1,-1.6) {\ref*{sec:11_pixel}--\ref*{sec:11_muon}: pixels, strips, ECAL, HCAL, muons};
 \foreach \a/\b in {c1/c2,c2/c3,c3/c4,c4/c5,c5/c6} \draw[->] (\a) -- (\b);
 \draw[->] (mix.south) -- ++(0,-0.35) -| (c1.north);
-\node[tp] (tp) at (10.6,-2.35) {calorimeter trigger primitives (section~\ref{sec:11_tp})};
-\draw[->] (c5.south) -- (tp.north);
-\draw[->] (tp.east) -| (c6.south);
-\node[font=\scriptsize, align=center] at (13.6,-2.85) {drive the ECAL\\selective readout};
-\draw[->] (tp.west) -- ++(-1.3,0) node[above, pos=0.5, font=\scriptsize] {to ch.~\ref{ch:12_L1T}};
+\node[tp, text width=4.6cm] (tp) at (11.75,-2.95) {chapter~\ref{ch:12_L1T}: the calorimeter trigger primitives,
+then, after the accept, the selective readout and the zero suppression};
+\draw[->] (c6.south) -- (c6.south|-tp.north);
 \node[text width=6.6cm, align=left, font=\tiny] at (3.15,-2.55) {\ttfamily simSiPixelDigis, simSiStripDigis:ZeroSuppressed,\\
-simEcalUnsuppressedDigis $\rightarrow$ simEcalDigis, simEcalPreshowerDigis,\\
-simHcalUnsuppressedDigis $\rightarrow$ simHcalDigis,\\ simMuonDTDigis, simMuonCSCDigis, simMuonRPCDigis, simMuonGEMDigis};
+simEcalUnsuppressedDigis (EB, EE, ES: every crystal),\\
+simHcalUnsuppressedDigis (HB, HE, HO, HF: every channel),\\ simMuonDTDigis, simMuonCSCDigis, simMuonRPCDigis, simMuonGEMDigis};
 \end{tikzpicture}
 \caption{The chain of the \code{DIGI} step. Top: the hits of the signal and of the 995 pileup collisions of chapter~\ref{ch:10_SIM}
 are put side by side, each collision shifted in time by $25\ns$ per bunch crossing (bx), from $-300\ns$ (bx $-12$) to
 $+75\ns$ (bx $+3$). Bottom: what every digitiser
-does to the hits of one channel, and the modules that write the digis (bottom left). The calorimeters make, from
-their unsuppressed frames, a coarse copy for the Level-1 trigger, which in the ECAL also decides which frames are
-written.}
+does to the hits of one channel, and the modules that write the digis (bottom left). The job stops where the
+front-ends stop: the calorimeter frames are kept for every channel, and what the trigger and the readout make of
+them is chapter~\ref{ch:12_L1T}.}
 \label{fig:11_chain}
 \end{figure}
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{3.5pt}
 \caption{The digitisers at a glance: what the electronics does, and what goes in and comes out for the signal alone
-and for the signal with its bunch crossing (\code{ledger\_11\_DIGI.txt}; the HCAL frames from the FWLite extras of the
-companion). Each row is one subsection of section~\ref{sec:11_numbers}. The row ``all'' is the total of the ledger,
-in which the analyzer counts only the HCAL frames of non-negative amplitude (6241 and 7159 instead of the 7915 and
-$10\,542$ of the HCAL row).}
+and for the signal with its bunch crossing (\code{ledger\_11\_DIGI.txt}). Each row is one subsection of
+section~\ref{sec:11_numbers}. The calorimeters write a frame for every channel (the preshower: for every strip with a
+hit, and for the strips whose noise passes three times its width); in brackets the frames with a pulse of at least 15
+(ECAL) or 20 (HCAL) ADC counts above their pedestal, the cut of the displays of this chapter. The row ``all'' is the
+total of the ledger, every calorimeter frame included.}
 \label{tab:11_glance}
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{3.0cm}rr@{}}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
 \toprule
  & what the electronics does & signal: in & signal: out & with pileup: out \\
 \midrule
 mixing & overlays 995 collisions of bx $-12$ to $+3$, times shifted by $25\ns$ per bx & 10\,272 tracker hits & -- & 2\,106\,681 tracker hits \\
 pixels & charge above 1600--2000\,$e$ in a $100\times150\,\mu$m$^2$ pixel, an 8-bit ADC, a $\pm12.5\ns$ window & 1902 \code{PSimHit}s & 4800 digis & 66\,773 \\
-strips & APV25 pulse in deconvolution mode, zero suppression at 5 (2) times the noise & 8370 \code{PSimHit}s & 31\,602 digis & 373\,891 \\
-ECAL, ES & photoelectrons, 10 samples of 25\,ns, selective readout; ES 3 samples & 5521 + 6214 + 1069 cells & 156 + 384 + 981 & 766 + 623 + 18\,287 \\
-HCAL & SiPM or PMT, QIE charge code, 10 (HF: 3) slices, zero suppression & 821 HB/HE, 1 HO, 531 HF cells & 4459 + 0 + 3456 & 7075 + 11 + 3456 \\
+strips & APV25 pulse in deconvolution mode, noise, the zero suppression of the FED & 8370 \code{PSimHit}s & 31\,602 digis & 373\,891 \\
+ECAL, ES & photoelectrons, 10 samples of 25\,ns on a pedestal, gain 12, 6 or 1; ES 3 samples & 5521 + 6214 + 1069 cells & $61\,200+14\,648$ frames (17 + 17) + 1247 & the same (247 + 61) + 83\,554 \\
+HCAL & SiPM or PMT, QIE charge code, 10 (HF: 3) slices & 821 HB/HE, 1 HO, 531 HF cells & $15\,840+2160+3456$ frames (262 + 0 + 50) & the same (1204 + 1 + 810) \\
 muon & drift times, strip samples, bunch crossings & no hit & 8 (RPC noise) & 7611 \\
 \midrule
-all & & & 44\,172 & 475\,110 \\
+all & & & 134\,961 & 629\,133 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -112,9 +142,9 @@ lets the analyzer tell the origin of every digi.
 table~\ref{tab:11_glance}: the mixing and the time windows, then the pixels, the strips, the ECAL, the HCAL and the
 muon chambers. Each says, like a step of chapter~\ref{ch:12_L1T}, what the electronics does, which parameters decide
 it and where they are set, and what it made of our event, with one data frame or one channel followed by hand. A
-subsection then puts the three samples side by side and one says what the 2025 conditions changed. The section
-``Made here for the next stage'' explains the calorimeter trigger primitives that this job makes for the Level-1
-trigger of chapter~\ref{ch:12_L1T}.
+subsection then puts the three samples side by side and one says what the 2025 conditions changed. What the trigger
+makes of the calorimeter frames, and what the readout keeps of every subdetector once the trigger has said yes, is the
+subject of chapter~\ref{ch:12_L1T}.
 
 \section{From the previous chapter}
 
@@ -132,7 +162,7 @@ library events it drew into which bunch crossing. That mixing put $2\,106\,681$ 
 digitisers: $10\,272$ of the signal, $125\,625$ of the 64 in-time collisions, $1\,588\,361$ of the 746 early ones and $382\,423$ of the 185
 late ones.\footnote{Signal hits from \path{test/10_SIM/out/simHits_signal_10_SIM.log}, the
 bunch crossing from \path{step3_MIX_10_SIM.log}, library event 747 from \path{simHits_pileup_10_SIM.log}; its
-energies, the zero suppression and the truth counts from FWLite (companion, section~4); every digi count from
+energies, the calorimeter frames and the truth counts from FWLite (companion, section~4); every digi count from
 \path{test/11_DIGI/out/ledger_11_DIGI.txt}; the data frames
 followed by hand and the charges from \path{examples_11_DIGI.txt} (\path{test/11_DIGI/digiExamples_11_DIGI.py}).}
 
@@ -141,19 +171,20 @@ year changes the result here, because the digitisers read conditions of the glob
 python thresholds are those of 2024). Section~\ref{sec:11_year} says what changed.
 
 \begin{plainwords}[What a digi is]
-A pixel digi is a pixel address and an 8-bit ADC count; a strip digi the same for a strip, kept only if it passed the
-zero suppression of the front-end driver; an ECAL digi is a \emph{data frame}, the ten 40-MHz samples of the pulse of
-one crystal with the gain of each sample; an HCAL digi is the QIE frame, 10 (HB, HE) or 3 (HF) time slices of the
-charge; a DT digi is a wire and a drift time, a CSC digi a strip with 8 samples or a wire group with a time, an RPC
-or GEM digi a strip and a bunch crossing. The digitisers are configured in the python of the \code{DIGI} process
+A pixel digi is a pixel address and an 8-bit ADC count, kept only if the charge passed the threshold of the readout
+chip; a strip digi the same for a strip, kept only if it passed the zero suppression of the front-end driver; an ECAL
+digi is a \emph{data frame}, the ten 40-MHz samples of the pulse of one crystal with the gain of each sample, and this
+chapter has one for each of the $75\,848$ crystals; an HCAL digi is the QIE frame, 10 (HB, HE) or 3 (HF) time slices
+of the charge, one for each of the $21\,456$ channels; a DT digi is a wire and a drift time, a CSC digi a strip with 8
+samples or a wire group with a time, an RPC or GEM digi a strip and a bunch crossing. The digitisers are configured in the python of the \code{DIGI} process
 (\code{process.mix.digitizers} for the tracker and the calorimeters, the modules \code{simMuon*Digis} for the
 chambers); \path{test/11_DIGI/out/thresholds_11_DIGI.txt} lists every threshold, noise and window the job used.
 \end{plainwords}
 
 Nothing of the SIM content changes: the \code{DIGI} process copies the generator record, the \code{SimTrack}s and
 the signal hits unchanged and adds its products under the process name \code{DIGI}: one digi collection per
-subdetector (\code{simSiPixelDigis}, \code{simSiStripDigis}, \code{simEcalDigis}, \code{simHcalDigis},
-\code{simMuon*Digis}, \ldots), the \code{DigiSimLink}s, the trigger primitives, the \code{TrackingParticle}s of
+subdetector (\code{simSiPixelDigis}, \code{simSiStripDigis}, \code{simEcalUnsuppressedDigis},
+\code{simHcalUnsuppressedDigis}, \code{simMuon*Digis}, \ldots), the \code{DigiSimLink}s, the \code{TrackingParticle}s of
 \code{mix:MergedTrackTruth} (999 for the signal, $211\,377$ in the mixed event, of which $12\,385$ in-time and
 $197\,993$ out-of-time pileup) and the \code{PileupSummaryInfo} with the number of collisions per bunch crossing. The
 pileup \code{SimTrack}s and hits themselves are not written; the \code{CrossingFrame}s live only inside the job.
@@ -162,18 +193,18 @@ pileup \code{SimTrack}s and hits themselves are not written; the \code{CrossingF
 \label{sec:11_numbers}
 
 Table~\ref{tab:11_cuts} is the part of \path{thresholds_11_DIGI.txt} that decides what becomes a digi; the
-subsections below take it row by row. Two things are worth seeing at once. First, several thresholds are not numbers
-in the configuration but database payloads of the global tag \code{150X\_mcRun3\_2025\_realistic\_v1}: the strip
-zero-suppression thresholds, the ECAL selective-readout settings (\code{configFromCondDB = True}), the preshower
-threshold and the HCAL zero-suppression levels (\code{useConfigZSvalues = 0}: the \code{HBlevel = 8}, \code{HElevel =
-9}, \code{HOlevel = 24} of the python are not used). Second, the time windows differ by an order of magnitude between
-subdetectors, and this is what decides how much of the out-of-time pileup survives.
+subsections below take it row by row. Two things are worth seeing at once. First, several settings are not numbers
+in the configuration but database payloads of the global tag \code{150X\_mcRun3\_2025\_realistic\_v1}: the noise of
+every strip and the zero-suppression thresholds, the pulse shape and the laser correction of every ECAL crystal, the
+gains and SiPM parameters of the HCAL. Second, the time windows differ by an order of magnitude between subdetectors,
+and this is what decides how much of the out-of-time pileup survives.
 
 \begin{table}[htb]
 \centering\footnotesize\setlength{\tabcolsep}{4pt}
 \caption{The cuts of the digitisers of the mixed configuration (\code{test/11\_DIGI/out/thresholds\_11\_DIGI.txt}, the
-parameter sets of \code{process.mix.digitizers} and of the modules after the mixing; the payloads from \code{conddb
-dump}, companion section~4). ``DB'' means the value is a payload of the global tag, not a number in the python.}
+parameter sets of \code{process.mix.digitizers} and of the muon modules after the mixing; the payloads from \code{conddb
+dump}, companion section~4). ``DB'' means the value is a payload of the global tag, not a number in the python. The
+cuts of the readout after the Level-1 accept are in chapter~\ref{ch:12_L1T}.}
 \label{tab:11_cuts}
 \begin{tabular}{p{1.4cm}p{14.2cm}}
 \toprule
@@ -184,19 +215,18 @@ pixel & charge above \code{ThresholdInElectrons} $=1600$\,e (BPix layer 1: 2000\
 (\code{BPix\_SignalResponse\_p0..p3}), 8 bits; time window \code{TofLowerCut/TofUpperCut} $=-12.5/+12.5\ns$; Lorentz
 angle, dead modules and bad FED channels from DB; inefficiency on \\
 strip & APV in deconvolution mode, hits within \code{TOFCutForDeconvolution} $=50\ns$, weighted by the APV pulse
-(\path{APVShapeDeco_320.txt}); per-strip pedestals and noise from DB, common-mode noise RMS 5.92 / 3.08 / 1.08 / 2.44
-ADC (TIB / TID / TOB / TEC); 247\,e per ADC count; FED zero suppression \code{FedAlgorithm = 4}: a strip above 5 times
-its noise, or above 2 times with a neighbour above 2 times (DB, \code{SiStripThreshold\_Ideal\_31X\_v2}) \\
+(\path{APVShapeDeco_320.txt}); per-strip noise from DB (no pedestal and no common mode in the zero-suppressed mode);
+247\,e per ADC count; the zero suppression of the FED applied by the digitiser, \code{FedAlgorithm = 4}: a strip above
+5 times its noise, or above 2 times with a neighbour above 2 times (DB, \code{SiStripThreshold\_Ideal\_31X\_v2};
+chapter~\ref{ch:12_L1T}) \\
 ECAL & 2250 (EB) / 1800 (EE) photoelectrons per GeV, laser correction from DB, pulse shape from DB, 10 samples, peak
-in sample 6, correlated noise (the \code{CorrNoiseMatrix} vectors), constant term 0.3\,\%; selective readout
-(\code{simEcalDigis}) from DB, driven by the trigger primitives: full readout of the trigger towers / supercrystals
-flagged high interest, zero suppression elsewhere ($0.3325\GeV$ EB, $0.36\GeV$ EE); ES: 3 samples, threshold of 6 ADC
-counts on sample 2 (DB, \code{ESThresholds\_LG\_V03\_mc}) \\
+in sample 6, correlated noise (the \code{CorrNoiseMatrix} vectors), constant term 0.3\,\%; a frame for every crystal
+(\code{simEcalUnsuppressedDigis}); ES: 3 samples, a frame for every strip with a hit and for every strip whose noise
+alone passes 3 times its width \\
 HCAL & HB / HE: photoelectrons per GeV from the sampling factors 125 (HB) and 186--211 (HE) and the gain and SiPM
 parameters of DB, SiPM and time smearing, 10 time slices with the sample of interest at 6, TDC threshold 18.7; HF:
-6 photoelectrons per shower-library unit, sampling factor 0.37, 3 time slices; zero suppression (\code{simHcalDigis})
-on the sample of interest (\code{use1ts}) with levels from DB, none for HF; a frame for every channel
-(\code{doEmpty = True}) \\
+6 photoelectrons per shower-library unit, sampling factor 0.37, 3 time slices; a frame for every channel
+(\code{doEmpty = True}, \code{simHcalUnsuppressedDigis}) \\
 muon & DT: drift time smeared by 2.4\,ns, dead time 150\,ns, links within 10\,ns; CSC: strip pedestals, gains and noise
 from DB (\code{stripConditions = Database}), 8 SCA samples of 50\,ns, strips integrated from $-250$ to $+500\ns$,
 read in boards of 16 strips; RPC: efficiency 0.95, gate 25\,ns, noise and background on; GEM: efficiency 0.98,
@@ -392,23 +422,26 @@ most of the pulse length, so that what is read for a crossing is a pulse only $2
 peak (figure~\ref{fig:11_si}, right). The digitiser takes the charge of a hit, shares it among the strips it crosses,
 leaks a fraction to the neighbours (cross-talk: in the inner barrel 84\,\% stays in the strip, 7\,\% goes to each
 neighbour, \code{CouplingConstantRunIIDecIB1}), multiplies it by the pulse at the arrival time, and converts it at
-247 electrons per ADC count. It then adds the pedestal and noise of every strip and a common-mode noise shared by the
-128 strips of a chip, and applies the zero suppression of the front-end driver (FED).
+247 electrons per ADC count. It then adds the noise of every strip and, in the same step, applies the zero
+suppression that in the detector the front-end driver (FED) applies after the Level-1 accept (box below).
 
-\textbf{The parameters.} The FED algorithm 4 keeps a strip whose charge is above 5 times its noise, or above 2 times if
-a neighbour is too (and a few rarer patterns of neighbours); the factors 5 and 2 are the payload
-\code{SiStripThreshold\_Ideal\_31X\_v2}, the noise of each strip is \code{SiStripNoises}. The common-mode RMS is 5.92,
-3.08, 1.08 and 2.44 ADC counts in the TIB, TID, TOB and TEC.
+\textbf{The parameters.} The noise of each strip is the payload \code{SiStripNoises} (\code{SingleStripNoise = True}).
+The zero suppression is the algorithm of the FED, \code{FedAlgorithm = 4}, with the thresholds of the payload
+\code{SiStripThreshold\_Ideal\_31X\_v2}: a strip is kept if its charge is above 5 times its noise, or above 2 times
+with a neighbour above 2 times. Chapter~\ref{ch:12_L1T} explains the algorithm and why it lets noise through.
 
-\begin{plainwords}[A worked example: why the strips have noise digis and the pixels none]
-A particle crossing a TIB sensor at right angles frees $93.5\times290\approx27\,000$ electrons, 110 ADC counts at 247
-electrons per count, shared by three strips on average: the signal digis have a median of 64 counts. The thresholds
-sit at only 5 and 2 times the noise of a strip, because the strips are long and their noise large. A Gaussian
-fluctuation passes 2 times the noise in 2.3\,\% of the strips; that two neighbours do so together happens about once
-per thousand strips, and the strip tracker has some ten million. Hence the $12\,184$ strips without a link in the
-signal sample, with a median of 18 counts and none above 85: noise that passed the zero suppression, the same in every
-event whatever the collision ($12\,158$ for library event 747). The pixels, with a threshold at nine times their
-noise, have almost none (none for the signal, 2 for library event 747).
+\begin{plainwords}[A shortcut: the strips are suppressed before the trigger has decided]
+In the detector the APV25 keeps the samples of all its 128 strips in an analogue pipeline while the Level-1 trigger
+decides; when the trigger accepts the crossing, the chip sends all 128 values, each on its own pedestal and with a
+common shift of the whole chip, the \emph{common mode}, to the FED, which subtracts the pedestals, subtracts the common
+mode and only then applies the zero suppression. The digitiser takes a shortcut, as every CMS simulation does: in its
+zero-suppressed mode (\code{ZeroSuppression = True}, \path{SiStripDigitizerAlgorithm.cc}, lines 455--492) it adds
+only the noise of each strip and calls the FED algorithm at once, since the pedestals and the common mode it would
+add are the ones the FED would subtract. The pedestals and the common mode (\code{CommonModeNoise = True}, RMS 5.92,
+3.08, 1.08 and 2.44 ADC counts in the TIB, TID, TOB and TEC) are simulated only in the \emph{virgin raw} mode, which
+writes all strips (lines 521--616). So the strips leave this chapter already suppressed, $31\,602$ digis for the
+signal out of some ten million strips, and chapter~\ref{ch:12_L1T}, where the FED belongs, has nothing left to do to
+them.
 \end{plainwords}
 
 \textbf{The numbers of the event.} The 8370 strip hits of the signal become $19\,418$ linked digis, 2.3 per hit, in
@@ -444,58 +477,49 @@ The digitiser puts the full scale of gain 1 at $1668\GeV$ in the barrel and $286
 gain 12 one count is about $34\MeV$ in the barrel and $58\MeV$ in the endcaps, before the intercalibration of the
 crystal, and a barrel crystal stays at gain 12 up to some $130\GeV$.
 
-Then comes the decision that makes the ECAL different from every other subdetector: which of the $75\,848$ frames to
-write. The \emph{selective readout} (\code{simEcalDigis}) reads in full the trigger towers (barrel) and supercrystals
-(endcaps) that the trigger primitives flag as interesting, and applies elsewhere a zero suppression of $0.3325\GeV$ in
-the barrel and $0.36\GeV$ in the endcaps to a weighted sum of the samples. Its input is the trigger primitive of every
-tower, made in the same job from the unsuppressed frames; section~\ref{sec:11_tp} explains them. The preshower (ES), two
-planes of silicon strips in front of the endcaps, keeps 3 samples and writes a strip whose second sample is 6 counts
-above the pedestal (\code{ESThresholds\_LG\_V03\_mc}).
+The front-end holds these ten samples for each of the $75\,848$ crystals while the Level-1 trigger decides, and this
+chapter keeps them all (\code{simEcalUnsuppressedDigis}). Which of them are written is decided only after the trigger
+has accepted the event, by the \emph{selective readout}, which is steered by the trigger primitives computed from the
+same samples: chapter~\ref{ch:12_L1T}, steps 1 and 7. The preshower (ES), two planes of silicon strips in front of the
+endcaps, keeps 3 samples. Its digitiser does not write all its $137\,216$ strips: it makes a frame for every strip with
+a hit and adds, at random, frames for the strips whose noise alone would pass three times its width, $0.13$\,\% of
+them or about 185 per event (\code{ESDigitizer::createNoisyList}, \path{SimCalorimetry/EcalSimAlgos/src/ESDigitizer.cc};
+four times the width at high gain). That is a shortcut of the simulation, not a cut of the detector: the zero
+suppression of the preshower comes after the accept (chapter~\ref{ch:12_L1T}).
 
 \begin{plainwords}[A worked example: one crystal of the $b$ jet]
 The barrel crystal $(i\eta,i\phi)=(-82,239)$, at the edge of the barrel next to the $b$ jet, received $3.72\GeV$ in time.
 Its frame, the largest of the signal: \code{204 201 200 200 250 265 253 241 231 219}, all at gain 12. The first three
 samples are the pedestal, 201.7 on average; the pulse starts in sample 5 and peaks in sample 6, 63 counts above the
 pedestal, and the samples that follow fall as the stored shape does (figure~\ref{fig:11_frames}). At $0.035\times0.97$
-GeV per count a perfect crystal would give $3.72/0.034=110$ counts; this one gives 63, 17 counts per GeV. Over the 13
-barrel crystals with more than $0.5\GeV$ and a frame the median is 18.4 counts per GeV instead of 29.5: the digitiser
+GeV per count a perfect crystal would give $3.72/0.034=110$ counts; this one gives 63, 17 counts per GeV. Over the 17
+barrel crystals with more than $0.5\GeV$ the median is 17.7 counts per GeV instead of 29.5: the digitiser
 divides the light of each crystal by its laser correction (the transparency it has lost to radiation, in the 2025
 conditions) and by its intercalibration constant, and these crystals give about 0.6 of the counts of a perfect one.
-The same loss weakens the trigger primitives of section~\ref{sec:11_tp}.
+The same loss weakens the trigger primitives of chapter~\ref{ch:12_L1T}.
 \end{plainwords}
 
-\textbf{The numbers of the event.} The signal touched 5521 barrel crystals (5218 of them in time, with $67.1\GeV$),
-and 156 frames are written: 100 because 4 trigger towers of 25 crystals are read in full, 56 because they passed the
-zero suppression. The threshold is felt: of the crystals with more than $1\GeV$ all 6 are written, of those above
-$0.3325\GeV$ 19 of 30, of those above $0.1\GeV$ 24 of 113, and 70 frames have no deposit behind them (the full-readout
-towers and noise). In the endcaps, 6214 crystals with $293.7\GeV$ give 384 frames, 355 of them in the 16 supercrystals
-read in full. Of the 34 endcap crystals above $1\GeV$, 19 are written, and the line between the two groups is a line in
-$\eta$: the 19 are the $b$ jet, at $\abseta=1.55$--1.66; the 15 others, with up to $5.8\GeV$ each, sit at
-$\abseta=2.2$--2.9, where the radiation has darkened the crystals most (the laser-monitoring ratio of the 2025
-payload is 0.22 at $2<\abseta<2.5$ and 0.013 at $2.5<\abseta<3$, companion section~4.9), and a deposit of several GeV
-stays under the zero suppression. Most of the $68\GeV$ the signal left in the barrel is spread over
-thousands of crystals with a few MeV each, and is never read out either. In the bunch crossing the barrel writes
-766 frames, the endcaps 623 and the preshower $18\,287$ of its $137\,216$ strips (981 for the signal alone). The 995
-collisions add 610 barrel and 239 endcap frames to the 540 of the signal, far less than the preshower, which has no
-such filter, suggests: the box explains why.
+\textbf{The numbers of the event.} The signal touched 5521 barrel crystals (5218 of them in time, with $67.1\GeV$).
+The front-ends hold a frame for every one of the $61\,200$, and 17 of these frames have a pulse of at least 15 counts
+above their pedestal, the cut of the displays of this chapter, about half a GeV in the crystal of the worked example.
+Only 8 of the 17 have a deposit of the signal behind them; the other 9 are noise, whose width in the first samples is
+3.34 counts in 2025 (\code{counts\_11\_DIGI.txt}): library event 747, which left $0.23\GeV$ in the whole barrel, has
+5 such frames. Of the 6 barrel crystals with more than $1\GeV$, 5 pass the cut; most of the $68\GeV$ the signal left
+in the barrel is spread over thousands of crystals with a few MeV each, under the noise. In the endcaps, 6214 crystals
+with $293.7\GeV$ give 17 frames above 15 counts, every one with a deposit behind it (the endcap noise is 1.98 counts),
+and the line between what is seen and what is not is a line in $\eta$. The 19 crystals with more than $1\GeV$ at
+$\abseta<2$, the $b$ jet at $\abseta=1.55$--1.66, give 13.5 counts per GeV, where a perfect endcap crystal gives 17.2
+at gain 12. The 15 at $\abseta>2$, with up to $5.8\GeV$ each, give 1.5 counts per GeV, a tenth of the light, and not
+one reaches 15 counts: the radiation has darkened the crystals there most (the laser-monitoring ratio of the 2025
+payload is 0.22 at $2<\abseta<2.5$ and 0.013 at $2.5<\abseta<3$, companion section~4.7): a deposit of several GeV
+there makes a pulse no larger than the noise of a barrel crystal.
 
-\begin{plainwords}[Why sixteen crossings of pileup add little to the ECAL]
-The ECAL turns its samples into an amplitude with fixed weights that sum to zero, so that the pedestal drops out: the
-trigger primitive with $(-0.56, -0.55, 0.25, 0.48, 0.38)$ on samples 3 to 7 (\code{EcalTPGWeightIdMap\_2018\_mc}),
-the zero suppression of the selective readout with $(-0.37, -0.37, -0.36,
-0.27, 0.47, 0.37)$ on samples 2 to 7 (\code{dccNormalizedWeights} of \code{EcalSRSettings}). The pulse of an earlier
-crossing arrives in these samples as a falling tail, larger in the first samples, which carry the negative weights,
-than in the last: it gives a \emph{negative} amplitude. With the pulse shape of \code{EcalSimPulseShapePhaseI}, a pulse
-of bunch crossing $b$ gives the primitive, relative to an in-time pulse of the same energy, $+0.50$ for $b=-1$,
-$-0.26$ for $-2$, $-0.53$, $-0.51$, $-0.40$ for $-3$, $-4$, $-5$, and still $-0.03$ for $-12$; $+0.75$, $+0.30$,
-$+0.01$ for $+1$, $+2$, $+3$. Summed over the twelve early crossings $-2.00$, over the three late ones $+1.06$: a
-pileup that is the same in every crossing, as it is on average, adds $1-2.00+1.06=0.06$ of one crossing's energy to
-the in-time amplitude (0.08 for the zero suppression; companion, section~4.5). The filters take the steady flow of
-pileup for a raised pedestal and subtract it; its fluctuations survive, and a primitive cannot go below zero. With only the crossings $-1$ to $+1$, as in the first version of this
-book, the same sum is $0.50+1+0.75=2.25$: the endcaps wrote 2520 frames instead of 623, and the primitives summed to
-$1047.5\GeV$ instead of $428.5$ (section~\ref{sec:11_tp}). For the ECAL the window of the mixing matters as much as
-the number of collisions.
-\end{plainwords}
+In the bunch crossing the same $75\,848$ frames carry more. 247 barrel and 61 endcap frames pass 15 counts, with 12.7
+and 2.4 times the summed amplitude of the signal alone, and the spread of the first samples grows from 3.34 to 3.76
+counts in the barrel and from 1.98 to 2.98 in the endcaps: the tails of the pulses of the earlier crossings. The
+preshower holds 1247 frames for the signal and $83\,554$ for the bunch crossing, three fifths of its strips. How much of
+this pileup reaches the trigger and the readout depends on the filters they apply to the samples, which subtract much
+of the earlier crossings (chapter~\ref{ch:12_L1T}, step 1).
 
 \begin{figure}[!htb]
 \centering
@@ -555,26 +579,27 @@ threshold, in steps of half a nanosecond (\path{SimCalorimetry/HcalSimAlgos/inte
 
 \textbf{The parameters.} HB and HE write 10 time slices, with the \emph{sample of interest}, the slice of our
 crossing, at 6; the HF writes 3, sample of interest 2; HO 10. The digitiser makes a frame for every channel, hit or not
-(\code{doEmpty = True}), so that the noise is everywhere. The zero suppression (\code{HcalRealisticZS}) then keeps a
-frame if the code of its sample of interest reaches the level of the channel in the payload
-\code{HcalZSThresholds\_2025\_MOY\_mc}: 25.4 on average in HB, 9.0 in HE, 24 in HO; the HF has none.
+(\code{doEmpty = True}), so that the noise is everywhere. Which frames are written is decided after the Level-1 accept,
+by the zero suppression of the back-end (chapter~\ref{ch:12_L1T}, step 7).
 
 \textbf{The numbers of the event.} The frames of figure~\ref{fig:11_frames} show what the QIE sees. The HE channel at
 the heart of the $b$ jet reads codes 5 to 11 in the first five slices (pedestal and noise; the TDC answers 63, no
 crossing, except for a blip at $11.5\ns$ in slice 2), jumps to 118 in slice 6 with the TDC at 6 ($3\ns$ into the slice),
 and decays over the next four slices (TDC 62: still above threshold when each began). The HF channel of the
-$\bar b$ jet is one slice, 122, between 2 and 20: Cherenkov light is fast. A typical kept frame is much smaller: the
-median of the signal sample by its range, HE $(i\eta,i\phi)=(-16,31)$, depth 4, reads \code{4 4 5 7 6 15 12 12 15 12},
-a noise fluctuation that passed the level of its channel in slice 6.
+$\bar b$ jet is one slice, 122, between 2 and 20: Cherenkov light is fast. A typical frame is much smaller: the median
+frame of the signal sample by its range, HB $(i\eta,i\phi)=(16,38)$, depth 1, reads \code{15 16 22 17 20 22 17 25 18
+18}, noise around a pedestal of some 18 codes and no pulse at all.
 
-Of the $15\,840$ HB and HE frames the zero suppression keeps 4459 for the signal. The signal has hits in only 821 HB and
-HE cells, so at least 3600 of the kept frames are noise; library event 747, which left $0.04\GeV$ in the HB and HE,
-keeps 4186. The HF writes all its 3456 frames in every sample (the analyzer counts the 2270 of the signal with a
-non-negative amplitude), and the HO none (one cell with $4\times10^{-6}\GeV$). In the bunch crossing the zero
-suppression keeps 7075 HB/HE frames and 11 HO frames. The amplitude the analyzer sums is the QIE code of the sample of
-interest and of the next one, each minus the mean of the five slices before them, the ``pedestal'' of the frame; the
-out-of-time pileup fills those slices too, so that the summed amplitudes grow from the signal alone only by a factor 1.5 in the
-HB, 2.4 in the HE and 4.6 in the HF, and 2106 of the 7075 kept HB/HE frames come out negative and are not counted.
+The digitiser writes all $15\,840$ HB and HE frames, 2160 HO frames and 3456 HF frames, for the signal as for any
+event. The amplitude the analyzer computes is the QIE code of the sample of interest and of the next one, each minus
+the mean of the slices before them (five in HB and HE, one in the HF), the ``pedestal'' of the frame. The signal has hits in only 821 HB and HE
+cells, and 262 HB/HE frames have an amplitude of at least 20 codes; library event 747, which left $0.04\GeV$ in the HB
+and HE, has 71 such frames, 66 of them in the HB: noise, which the SiPMs of 2025 make larger
+(section~\ref{sec:11_year}). The HF has 50 frames above the cut for the signal, the HO none (one cell with
+$4\times10^{-6}\GeV$). In the bunch crossing 303 HB, 901 HE and 810 HF frames pass the cut, with 5.0, 4.7 and 14.1 times
+the summed amplitude of the signal alone. The out-of-time pileup fills the five slices before the sample of interest
+too, and is partly taken away with the pedestal; the HF, whose light is fast, sees mostly the 64 collisions of our
+crossing, and nothing subtracts them.
 
 \FloatBarrier
 \subsection{The muon chambers}
@@ -619,8 +644,9 @@ to $+3$, 80 of them early, 21 late, none in time.
 \centering
 \includegraphics[width=0.86\textwidth]{11_DIGI/out/digiAnalyzer_mixed_11_DIGI_rz_run1_event1.png}
 \caption{The bunch crossing digitised, in $r$--$z$. The tracker
-($r<1.2$\,m) is solid with in-time (blue) and early (orange) pileup digis; the green bars are the ECAL frames, the red
-triangles the HCAL frames (dark red at $|z|\approx11$\,m: the HF), most of them noise that passed the zero suppression.
+($r<1.2$\,m) is solid with in-time (blue) and early (orange) pileup digis; the green bars are the ECAL frames and the
+red triangles the HCAL frames (dark red at $|z|\approx11$\,m: the HF) with a pulse of at least 15 and 20 counts, the
+cut of the drawing.
 Outside, the muon digis: the CSC chambers of the endcaps (left and right, $|z|=5.8$ to $10.1$\,m), the DT wires of the
 barrel ($r=4$ to 7\,m), orange when an early particle made them, grey where no particle is linked to them; almost none
 is in time. The right panel has the exact counts
@@ -631,43 +657,47 @@ is in time. The right panel has the exact counts
 \subsection{The three samples side by side}
 \label{sec:11_samples}
 
-\textbf{(11a) The signal alone.} $44\,172$ digis. In the tracker $36\,402$, of which $24\,218$ linked to a signal
-particle and $12\,184$ strip noise; the pixels have no noise digi. In the calorimeters 156 EB, 384 EE and 981 ES frames
-and 4459 HB/HE frames, most of them noise. In the muon chambers 8 RPC noise strips. In figure~\ref{fig:11_alone} (left)
-the $b$ jet at $(\eta,\phi)=(-1.6,-2.1)$ is a dense patch of black tracker digis under large green ECAL frames and the
-$\bar b$ jet at $\eta=-3.75$ sits in the HF ring beyond the tracker.
+\textbf{(11a) The signal alone.} $134\,961$ digis. In the tracker $36\,402$, of which $24\,218$ linked to a signal
+particle and $12\,184$ strip noise; the pixels have no noise digi. In the calorimeters a frame for each of the
+$75\,848$ crystals and the $21\,456$ HCAL channels, and 1247 preshower frames; 17 EB, 17 EE, 262 HB/HE and 50 HF frames
+have a pulse above the cut of the display. In the muon chambers 8 RPC noise strips. In figure~\ref{fig:11_alone} (left)
+the $b$ jet at $(\eta,\phi)=(-1.6,-2.1)$ is a dense patch of black tracker digis under large green ECAL frames and red
+HCAL triangles, and the $\bar b$ jet at $\eta=-3.75$ sits in the HF ring beyond the tracker.
 
 \textbf{(11b) One collision alone.} Library event 747 is single-diffractive: one proton leaves intact, the other
 breaks up into 21 particles with $351\GeV$, mostly towards $\eta>0$. It gives 136 tracker hits, 319 linked digis, and
-$12\,158$ noise strips, as many as the signal sample, so that its $12\,477$ tracker digis are 97\,\% noise. The ECAL
-keeps 38 EB and 170 EE frames, the latter in 8 supercrystals read in full although the collision left only $0.86\GeV$
-in the whole endcap (noise primitives, section~\ref{sec:11_tp}), the ES 198; the HCAL zero suppression keeps 4186 HB/HE
-frames. The right panel of figure~\ref{fig:11_alone} is mostly what the detector writes when almost nothing happens:
-the noise floor on which every collision of the crossing is laid.
+$12\,158$ noise strips, as many as the signal sample, so that its $12\,477$ tracker digis are 97\,\% noise. Its
+$0.23\GeV$ in the barrel and $0.86\GeV$ in the endcaps leave no mark on the ECAL frames: 5 EB frames pass 15 counts,
+all noise, and no EE frame; the preshower holds 202 frames, 10 strips with a hit and the noisy ones. 66 HB, 5 HE and 2
+HF frames pass 20 codes. The right panel of figure~\ref{fig:11_alone} is mostly what the detector holds when almost
+nothing happens: the noise floor on which every collision of the crossing is laid.
 
-\textbf{(11a+11b) The signal with its bunch crossing.} $475\,110$ digis. The \code{DigiSimLink}s sort the $440\,664$ tracker
+\textbf{(11a+11b) The signal with its bunch crossing.} $629\,133$ digis. The \code{DigiSimLink}s sort the $440\,664$ tracker
 digis: $23\,650$ signal (5.4\,\%), $299\,939$ in-time pileup (68\,\%), $101\,001$ early (23\,\%), 6757 late (1.5\,\%),
 9317 without a link. A channel that two particles share is attributed to the one with the larger charge fraction, and
 the signal lost 568 of its $24\,218$ digis this way. The 64 in-time collisions give 4687 digis each, so that the signal
-weighs as much as 5.0 of them. In the calorimeters there is no sorting: one frame per channel, and the summed
-amplitudes grow from the signal alone to the bunch crossing by a factor 5.6 in the EB (1260 to 7094 counts), 2.3 in the
-EE (1876 to 4245), 11.0 in the ES, 1.5 in the HB, 2.4 in the HE ($20\,375$ to $49\,440$) and 4.6 in the HF: the ES, with
-no filter that subtracts the earlier crossings, grows most. The selective readout reads 18 barrel towers and 18 of the
-624 endcap supercrystals in full (4 and 16 for the signal alone), and the EE frames go from 384 to 623.
+weighs as much as 5.0 of them. In the calorimeters there is no sorting: one frame per channel, as for the signal
+alone, and what the crossing adds is in the samples. 247 EB, 61 EE, 1204 HB/HE and 810 HF frames pass the cuts of the
+display, against 17, 17, 262 and 50, and their summed amplitudes grow by a factor 12.7 in the EB (388 to 4932 counts),
+2.4 in the EE, 21.1 in the ES ($12\,134$ to $256\,334$), 5.0 in the HB, 4.7 in the HE and 14.1 in the HF. The
+preshower and the HF, with fast pulses, grow most; the endcap ECAL, whose crystals near the beam pipe, where the pileup
+is densest, have lost nine tenths of their light, grows least.
 
 \begin{figure}[htb]
 \centering
 \begin{subfigure}[t]{0.49\textwidth}
 \includegraphics[width=\textwidth]{11_DIGI/out/digiAnalyzer_signal_11_DIGI_etaphi_run1_event1.png}
-\caption{(11a) the signal alone: $44\,172$ digis, $24\,218$ tracker digis linked to the signal, $12\,184$ tracker noise.}
+\caption{(11a) the signal alone: $134\,961$ digis (every calorimeter channel among them), $24\,218$ tracker digis
+linked to the signal, $12\,184$ tracker noise.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.49\textwidth}
 \includegraphics[width=\textwidth]{11_DIGI/out/digiAnalyzer_pileup_11_DIGI_etaphi_run1_event747.png}
-\caption{(11b) library event 747 alone: $18\,683$ digis, 319 linked to the collision, $12\,166$ noise.}
+\caption{(11b) library event 747 alone: $109\,991$ digis, 319 linked to the collision, $12\,166$ noise.}
 \end{subfigure}
 \caption{The digis of the signal alone and of one pileup collision alone, $\eta$--$\phi$ from the signal vertex.
 Black: tracker and muon digis linked to the sample's own particles, grey: no link (noise); green squares: ECAL frames
-sized by their amplitude above pedestal (light green: ES); red triangles: HCAL (dark red: HF); magenta circles: the
+with a pulse of at least 15 counts, sized by their amplitude above pedestal (light green: ES); red triangles: HCAL frames
+of at least 20 codes (dark red: HF); magenta circles: the
 signal \code{ak4GenJets} above $30\GeV$ (\code{digiAnalyzer\_signal\_11\_DIGI\_etaphi\_run1\_event1.png},
 \code{digiAnalyzer\_pileup\_11\_DIGI\_etaphi\_run1\_event747.png}).}
 \label{fig:11_alone}
@@ -676,183 +706,20 @@ signal \code{ak4GenJets} above $30\GeV$ (\code{digiAnalyzer\_signal\_11\_DIGI\_e
 \subsection{What the year changed}
 \label{sec:11_year}
 
-The same job on the 2024 global tag (companion, section~4.9) had the same hits and collisions, and other digis. The
-python of the digitisers is identical with both eras; what changed are payloads of the global tag. The signal made 4982
-linked pixel digis there and 4800 here: the Lorentz angle of the 2025 simulation is smaller (0.036 instead of 0.071 per
-tesla in the first barrel layer), the charge spreads over fewer pixels. The barrel ECAL wrote 399 frames for the signal
-and 1489 for the bunch crossing, now 156 and 766: the zero suppression of a low-interest barrel tower went from
-$0.2275$ to $0.3325\GeV$ (6.5 to 9.5 counts of the $35\MeV$ unit of the selective readout,
-\code{EcalSRSettings\_2024\_EBZS9.5\_EEZS6.0\_DCC2\_mc}), the crystals give less light (the laser correction of the
-worked example) and their noise is larger (a pedestal width of 3.31 instead of 2.85 counts). The HCAL keeps 4459 HB/HE
-frames for the signal instead of 3285: the SiPMs of 2025 have twice the dark current (HB: 14.9 instead of
-$7.7\,\mu$A), and noise is what most kept frames are. The rest differs little, and by chance (the digitisers share one
-random engine); the trigger primitives changed most.
-
-\section{Made here for the next stage: the trigger primitives}
-\label{sec:11_tp}
-
-\textbf{What they are.} Two of the products listed above are not digis in the sense of this chapter:
-\code{simEcalTriggerPrimitiveDigis} and \code{simHcalTriggerPrimitiveDigis}. Nobody will reconstruct the event
-from them. A \emph{trigger primitive} is the message that a calorimeter sends, every 25\,ns, to the Level-1 trigger
-of chapter~\ref{ch:12_L1T}: one transverse energy for a whole \emph{trigger tower}, on 8 bits, with a few flag bits.
-The data frames of this chapter cannot play that role. They are read out only \emph{after} the trigger has said
-yes, there are $75\,848$ ECAL crystals with ten samples each, and the trigger has about four microseconds. So each
-calorimeter has a second output in parallel with its data frames: coarse (one number for 25 crystals, or for all the
-depths of an HCAL tower), fast (computed for every bunch crossing, whether anything happened or not) and lossy.
-It is all the Level-1 trigger will ever know of the calorimeters.
-
-\begin{plainwords}[The grid of the calorimeter trigger]
-The trigger sees the calorimeters as towers numbered by two integers, $i\eta=\pm1\ldots\pm41$ (no 0) and
-$i\phi=1\ldots72$. In the barrel a tower is $5\times5$ ECAL crystals and the HCAL tower behind them,
-$0.087\times0.087$ in $\eta\times\phi$ ($5^\circ$ in $\phi$). The barrel ECAL ends at $|i\eta|=17$, the barrel HCAL
-at 16, the endcaps at 28; towards the endcap edge the towers grow in $\eta$ (tower 28 covers
-$2.65<\abseta<3.0$, four times the area of a barrel tower); $|i\eta|=29$ is not used; 30 to 41 are the HF,
-$3.0<\abseta<5.2$, where a primitive is $10^\circ$ wide in $\phi$ ($20^\circ$ for $|i\eta|\geq40$). In all
-$2\times28\times72=4032$ ECAL primitives, 4032 for HB and HE, and 792 for the HF: 8856 numbers per bunch crossing,
-each an integer count of $0.5\GeV$ of transverse energy, at most 255 counts ($127.5\GeV$).
-\end{plainwords}
-
-\textbf{How they are made.} In the ECAL (\code{EcalTrigPrimProducer}; the classes of
-\path{SimCalorimetry/EcalTrigPrimAlgos} are named after the FENIX chips of the front-end they emulate) the samples
-of each crystal are linearised and the five crystals of a strip are summed; an amplitude filter with fixed weights
-turns the samples into a pulse height and a peak finder keeps it only in the crossing where it is maximal
-(\code{binOfMaximum = 6}, where the digitiser puts the maximum of an in-time pulse, figure~\ref{fig:11_frames}); the
-five strips of a tower are added, and a lookup table converts the sum to the 8-bit $E_{\mathrm T}$ and to a
-\emph{trigger-tower flag}: low, mid or high interest. A fine-grain bit says whether the energy sits in two adjacent
-strips, as for an electron or a photon. The weights, pedestals, linearisation constants and thresholds are nineteen
-payloads of the global tag (\code{EcalTPG*Rcd}). In the HCAL (\code{HcalTrigPrimDigiProducer}) the charge of every
-depth of a tower is linearised with a per-channel lookup table (with $1/16\GeV$ per count), the depths are summed, the
-time samples are combined with database weights that subtract part of the tail of the previous crossing (the
-primitive of a crossing is its sample minus $120/256$ of the one before for $|i\eta|\leq20$, $110/256$ beyond,
-\code{HcalTPChannelParameters\_2024\_v2.0\_mc}), a peak finder
-picks the crossing (\code{PeakFinderAlgorithm = 2}) and the result is compressed to 8 bits, since 2018 linearly,
-$0.5\GeV$ per count; six feature bits (depth profile and timing) go with it. In the HF the long and the short fibres
-of a tower are summed over two samples. The parameters of the two producers are in \path{thresholds_11_DIGI.txt}.
-
-\textbf{Why they are made in the DIGI job, when the Level-1 trigger is the next chapter.} For three reasons, the
-first of which leaves no choice.
-\emph{(1) Their input does not survive this job.} The primitives are computed from the \emph{unsuppressed} frames:
-every crystal, every sample, noise included (\code{Label = simEcalUnsuppressedDigis}). Those frames exist only
-between the digitiser and the selective readout; the event content keeps the HCAL ones but not the ECAL barrel and
-endcap ones (\path{SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py}), and the 766 barrel
-frames that this chapter wrote out of $61\,200$ are not enough to recompute a tower sum. After the DIGI job the
-ECAL primitive cannot be made any more.
-\emph{(2) The DIGI job itself needs them.} The selective readout of the ECAL, which decides what
-this chapter wrote, is driven by the trigger-tower flags: \code{simEcalDigis} has
-\code{trigPrimProducer = simEcalTriggerPrimitiveDigis}, and the task is written in that order with the comment
-``ECAL Trigger Primitives (needed by SRP)'' (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}). The
-trigger primitive is an \emph{input} of the ECAL digis, not a by-product.
-\emph{(3) It is where they are made in the detector.} The primitive is computed by the electronics of each
-calorimeter, the electronics this chapter simulates, not by the trigger, and it is part of the data: the
-\code{DIGI2RAW} step packs it with the frames (\path{EventFilter/EcalDigiToRaw/python/ecalDigiToRaw_cfi.py},
-\code{labelTT}). In the production DIGI, L1 and DIGI2RAW are one job and the seam does not show; this book cuts
-the journey into stages, and the cut between this chapter and the next passes \emph{behind} the trigger primitives. The muon chambers are the opposite case:
-their trigger primitives are made from the stored muon digis by the L1 step itself, and belong to
-chapter~\ref{ch:12_L1T}.
-
-\textbf{The numbers of the event.} The three samples of this chapter exist for the last time: from
-chapter~\ref{ch:12_L1T} on, only the signal with its pileup is followed. Table~\ref{tab:11_tp} counts their
-primitives (the analyzer \code{TrigPrimAnalyzer}, \path{test/11_DIGI/out/trigprim_11_DIGI.txt}).
-
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The trigger primitives with $E_{\mathrm T}>0$, their summed $E_{\mathrm T}$ and the largest one
-(\code{trigprim\_11\_DIGI.txt}, section 1), out of 2448 (EB), 1584 (EE), 2304 (HB), 1728 (HE) and 792 (HF).}
-\label{tab:11_tp}
-\begin{tabular}{l rrr c rrr c rrr}
-\toprule
- & \multicolumn{3}{c}{(11a) signal alone} & & \multicolumn{3}{c}{(11b) event 747 alone} & & \multicolumn{3}{c}{(11a+11b) signal + pileup} \\
-\cmidrule(lr){2-4}\cmidrule(lr){6-8}\cmidrule(lr){10-12}
- & $>0$ & $\sum E_{\mathrm T}$ & max & & $>0$ & $\sum E_{\mathrm T}$ & max & & $>0$ & $\sum E_{\mathrm T}$ & max \\
- & & [GeV] & [GeV] & & & [GeV] & [GeV] & & & [GeV] & [GeV] \\
-\midrule
-ECAL barrel (EB) & 368 & 215.0 & 3.0 & & 327 & 186.0 & 1.5 & & 428 & 292.0 & 4.5 \\
-ECAL endcap (EE) & 131 & 113.5 & 6.0 & & 116 & 82.5 & 3.0 & & 167 & 136.5 & 7.0 \\
-HCAL barrel (HB) & 69 & 35.5 & 1.5 & & 58 & 30.0 & 1.0 & & 190 & 155.0 & 15.5 \\
-HCAL endcap (HE) & 12 & 24.0 & 10.0 & & 0 & 0.0 & -- & & 225 & 156.0 & 10.5 \\
-HF & 40 & 148.5 & 89.0 & & 2 & 1.0 & 0.5 & & 705 & 1064.5 & 89.0 \\
-\midrule
-all & 620 & 536.5 & 89.0 & & 503 & 299.5 & 3.0 & & 1715 & 1804.0 & 89.0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\emph{What a primitive measures.} For the ECAL the file still holds the energy that the particles left in the
-crystals (the \code{PCaloHit}s of chapter~\ref{ch:10_SIM}), and the analyzer sums it per trigger tower as transverse
-energy. The signal alone left $120.7\GeV$ of $E_{\mathrm T}$ in 2799 of the 4032 ECAL towers. In the 32 towers where
-it left at least a quarter of a GeV and a primitive was sent, the deposits add up to $49.8\GeV$ and the primitives
-to $48.0\GeV$: the primitive is the transverse energy of the tower, to a few per cent. But $52.6\GeV$ are spread over
-some 2700 towers with less than $0.25\GeV$ each, and 41 towers with $18.3\GeV$ fall just short of one count: for
-these the primitive is zero. More than half of what the signal deposited in the ECAL is invisible to the trigger.
-
-\emph{Most ECAL primitives are noise.} The signal alone sends 499 ECAL primitives; 467 of them, $280.5\GeV$, come
-from towers where it deposited less than $0.25\GeV$. Library event 747 deposited $0.4\GeV$ of $E_{\mathrm T}$ in
-the whole ECAL, in no tower as much as a quarter of a GeV, and still sends 443 primitives, $268.5\GeV$, the
-largest $3\GeV$: the sum of 25 noisy crystals fluctuates up to a count in one tower in nine. No particle is behind
-these numbers, and every step of the Level-1 trigger will need a threshold because of them. (With the 2024 settings
-the same collision sends 274, one tower in fifteen; the barrel crystals of 2025 are noisier, a pedestal width of 3.31
-instead of 2.85 ADC counts.)
-
-\emph{One primitive per bunch crossing.} A primitive digi stores a few consecutive crossings, and their sums show
-that the calorimeters talk to the trigger continuously (\code{trigprim\_11\_DIGI.txt}, section 2). For the signal
-alone the ECAL sends 426.5, 268.5, [328.5], 274.0 and $280.0\GeV$ in crossings $-2$ to $+2$: some $270\GeV$ of
-noise in every crossing, and $55\GeV$ more in ours. With the pileup it sends 616.0, 356.0, [428.5], 420.5 and
-$339.0\GeV$, and the HB and HE 263.5, 268.5, [311.0] and $328.5\GeV$: every crossing, with its sixty collisions, is an
-event of its own for the trigger, which will judge each of them separately. In ours the pileup adds only $100\GeV$ to
-the $328.5\GeV$ the ECAL sends for the signal alone (with the three crossings of the first version of the book it added $719\GeV$): the
-weights of the primitive subtract the tails of the crossings before (box of section~\ref{sec:11_ecal}).
-
-\emph{The primitives decide what the ECAL reads out.} A tower with a primitive of at least $2\GeV$ is flagged mid
-interest, of at least $4\GeV$ high interest (the payload is
-\path{EcalTPGPhysicsConst_2025_mc_EB_4.0_2.0_EE_4.0_2.0}). The signal alone has four barrel towers flagged mid
-($2$ to $3\GeV$) and none high: these are exactly the four barrel towers that the selective readout read in
-full (section~\ref{sec:11_ecal}), and only one of them, $(-17,46)$, is on the $b$ jet; the other three are noise. With
-the pileup there are 10 mid towers and one high ($4.5\GeV$ at $(i\eta,i\phi)=(5,40)$): a mid tower is read in full
-alone, a high one with its eight neighbours, $10+9-1=18$ towers (the mid tower $(6,41)$ is one of the eight), the
-number found above. In the endcap 6 mid and 3 high towers give the 18 supercrystals (2024: 30): the endcap crystals of
-2025 have lost more transparency (at $2.5<\abseta<3$ the digitiser scales their light by 0.013 instead of 0.041), and
-the primitives do not make up for it. Every full-readout decision of this chapter was taken by a trigger primitive.
-
-\emph{The two jets.} Figures~\ref{fig:11_tp} and~\ref{fig:11_tphf} show the primitives of the signal alone and of the
-signal with its pileup, and the two jets tower by tower. The $\bar b$ jet, in the HF, is narrow: one primitive
-of $89.0\GeV$ at $i\eta=-34$, and $123.75\GeV$ in the $9\times9$ towers around the jet axis. The $b$ jet, on the
-barrel--endcap boundary, is spread out: a column of ECAL towers at $i\eta=-19$ with $6.0$ and $5.5\GeV$
-and three HCAL towers with $10.0$, $4.0$ and $3.5\GeV$; around its axis the ECAL
-primitives hold $29.0\GeV$ of the $41.6\GeV$ deposited there and the HCAL ones $22.5\GeV$. With the pileup the
-same windows hold $60.0\GeV$ for the $b$ jet ($33.5$ ECAL, $26.5$ HCAL) and $178.75\GeV$ for the $\bar b$ jet: the
-pileup adds $8.5\GeV$ to one and $55\GeV$ to the other, and it lights up the HF. In the HF (figure~\ref{fig:11_tphf})
-the largest primitive does not move, $89.0\GeV$, but the towers around it, empty or nearly so for the signal alone,
-now hold half a GeV to a few GeV each. This is the event chapter~\ref{ch:12_L1T} receives: 1715 primitives, $1804.0\GeV$. The
-signal alone sent $536.5\GeV$, 30\,\% of it, but more than half of that was its own noise.
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_signal_11_DIGI_ecaltp_run1_event1.png}\hfill
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_signal_11_DIGI_hcaltp_run1_event1.png}\hfill
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_signal_11_DIGI_jet1_ecaltp_run1_event1.png}\\[2pt]
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_mixed_11_DIGI_ecaltp_run1_event1.png}\hfill
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_mixed_11_DIGI_hcaltp_run1_event1.png}\hfill
-\includegraphics[width=0.325\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_signal_11_DIGI_jet1_hcaltp_run1_event1.png}
-\caption{The trigger primitives (\code{trigPrim\_<case>\_11\_DIGI\_*.png}). Left and middle columns: the ECAL and
-the HCAL primitives (with the HF beyond $\abseta=3$) on the trigger-tower grid, one coloured cell per tower, colour
-= $E_{\mathrm T}$ on a logarithmic scale from $0.25$ to $256\GeV$; top (11a) the signal alone, bottom (11a+11b) the
-signal with its pileup; magenta circles: the two \code{ak4GenJets}. Right column: the $b$ jet of the signal alone
-tower by tower, ECAL (top) and HCAL (bottom) primitives of the $17\times17$ towers around the jet axis with their
-$E_{\mathrm T}$ in GeV; black: the tower of the axis, $(i\eta,i\phi)=(-19,49)$; red: the $9\times9$ towers around
-it, the size of a Level-1 jet.}
-\label{fig:11_tp}
-\end{figure}
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_signal_11_DIGI_jet2_hcaltp_run1_event1.png}\hfill
-\includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{11_DIGI/out/trigPrim_mixed_11_DIGI_jet2_hcaltp_run1_event1.png}
-\caption{The $\bar b$ jet in the HF, the HCAL primitives of the $17\times17$ towers around its axis $(i\eta,i\phi)=(-34,12)$
-(\code{trigPrim\_signal/mixed\_11\_DIGI\_jet2\_hcaltp\_run1\_event1.png}). Left: the signal alone, $123.75\GeV$ in the
-$9\times9$ window (red); right: with its pileup, $178.75\GeV$. An HF primitive is two towers wide in $\phi$ (grey
-frames); the column at $i\eta=-28$ is the last ring of the endcap.}
-\label{fig:11_tphf}
-\end{figure}
+The same job on the 2024 global tag (\path{test/11_DIGI/run_11_DIGI_2024.sh}, \path{out2024/}, companion section~4.7)
+had the same hits and collisions, and other digis. The python of the digitisers is identical with both eras; what
+changed are payloads of the global tag. The signal made 4982 linked pixel digis there and 4800 here: the Lorentz
+angle of the 2025 simulation is smaller (0.036 instead of 0.071 per tesla in the first barrel layer), the charge
+spreads over fewer pixels. The ECAL crystals give less light in 2025 and are noisier. The crystal of the worked
+example gives 63 counts instead of 71 (17.0 instead of 19.2 per GeV), the 17 barrel crystals above $0.5\GeV$ give a
+median of 17.7 instead of 19.4 counts per GeV, the endcap crystals of the $b$ jet 13.5 instead of 15.2, and the width
+of the first samples of a barrel frame is 3.34 instead of 2.87 counts (the endcaps: 1.98 and 1.97). With more noise and
+less light, 17 barrel frames of the signal pass 15 counts instead of 13, but 247 of the bunch crossing instead of 316,
+and 61 endcap frames instead of 132: the pileup, spread thin over many crystals, loses more to the darkening than it
+gains from the noise. The SiPMs of the HCAL have twice the dark current in 2025 (HB: 14.9 instead of $7.7\,\mu$A):
+library event 747 has 66 HB frames above 20 codes instead of 12, the signal 76 instead of 25. The rest differs little,
+and by chance (the digitisers share one random engine). What changed most is what the trigger primitives and the
+readout make of these frames: chapter~\ref{ch:12_L1T}.
 
 \FloatBarrier
 \section{Ledger and display}
@@ -861,9 +728,11 @@ Table~\ref{tab:11_ledger} is the ledger of the stage: what went into each digiti
 samples. The stage does not add or remove energy in the sense of the generator chapters; it changes the currency. The
 tracker hits come out as pixels and strips, 3.5 per hit for the signal, 0.21 per hit for the bunch crossing (most of
 the out-of-time hits fall outside the windows); the calorimeter cells go in with an energy in GeV (or shower-library
-units in the HF) and come out as data frames with an amplitude in ADC counts, and only a fraction of the cells with a
-hit becomes a digi (EB: 5521 cells, 156 digis for the signal). The noise is the one entry the stage adds: $12\,184$
-tracker strips and at least 3600 HB/HE frames appear where nothing crossed the channel.
+units in the HF) and come out as data frames with an amplitude in ADC counts: every channel gets a frame, hit or not,
+and only a fraction of the cells with a hit makes a pulse that stands out of the noise (EB: 5521 cells, 17 frames above
+15 counts for the signal). The noise is the one entry the stage adds: $12\,184$ tracker strips appear where nothing
+crossed the channel, and every calorimeter frame carries it (71 HB/HE frames of library event 747 pass 20 codes on
+noise alone).
 
 \begin{table}[tb]
 \centering\scriptsize\setlength{\tabcolsep}{2.0pt}
@@ -873,7 +742,8 @@ event 747 from \code{simHits\_pileup\_10\_SIM.log}, its energies from the FWLite
 and muon chambers, hits in and digis
 out, the digis split by their \code{DigiSimLink}; for the bunch crossing the hits per subdetector are the sum of the
 \code{CrossingFrame} (signal and all pileup). Bottom: calorimeters, cells with a hit and their energy in, data frames
-and their summed amplitude above pedestal (ADC counts) out.}
+out: all of them, those with a pulse of at least 15 (ECAL) or 20 (HCAL) ADC counts above their pedestal, and the summed
+amplitude of these.}
 \label{tab:11_ledger}
 \begin{tabular}{lrrrrcrrrrcrrrrrrr}
 \toprule
@@ -899,21 +769,21 @@ GEM & 0 & 0 & 0 & 0 & & 0 & 0 & 0 & 0 & & -- & 101 & 0 & 0 & 80 & 21 & 0 \\
 \end{tabular}
 
 \medskip
-\begin{tabular}{lrrrrcrrrrcrrr}
+\begin{tabular}{lrrrrrcrrrrrcrrrr}
 \toprule
- & \multicolumn{4}{c}{(11a) signal alone} & & \multicolumn{4}{c}{(11b) library event 747 alone} & & \multicolumn{3}{c}{(11a+11b)} \\
-\cmidrule(lr){2-5}\cmidrule(lr){7-10}\cmidrule(lr){12-14}
- & cells & $E$ in & digis & ADC out & & cells & $E$ in & digis & ADC out & & digis & ADC out & ratio to (11a) \\
+ & \multicolumn{5}{c}{(11a) signal alone} & & \multicolumn{5}{c}{(11b) library event 747 alone} & & \multicolumn{4}{c}{(11a+11b)} \\
+\cmidrule(lr){2-6}\cmidrule(lr){8-12}\cmidrule(lr){14-17}
+ & cells & $E$ in & frames & $\geq$cut & ADC & & cells & $E$ in & frames & $\geq$cut & ADC & & frames & $\geq$cut & ADC & $\div$(11a) \\
 \midrule
-EB & 5521 & 68.0\,GeV & 156 & 1260 & & 60 & 0.23\,GeV & 38 & 421 & & 766 & 7094 & 5.6 \\
-EE & 6214 & 293.7\,GeV & 384 & 1876 & & 61 & 0.86\,GeV & 170 & 595 & & 623 & 4245 & 2.3 \\
-ES & 1069 & 0.25\,GeV & 981 & 17\,885 & & 10 & 0.0014\,GeV & 198 & 2072 & & 18\,287 & 197\,329 & 11.0 \\
-HB & 173 & 0.22\,GeV & 1722 & 16\,684 & & 1 & 0.0006\,GeV & 1672 & 15\,743 & & 2145 & 25\,272 & 1.5 \\
-HE & 648 & 1.66\,GeV & 2249 & 20\,375 & & 17 & 0.04\,GeV & 1975 & 11\,497 & & 2824 & 49\,440 & 2.4 \\
-HO & 1 & $4\times10^{-6}$\,GeV & 0 & 0 & & 0 & 0 & 0 & 0 & & 5 & 65 & -- \\
-HF & 531 & 1849 units & 2270 & 8234 & & 54 & 98 units & 2145 & 3578 & & 2185 & 37\,928 & 4.6 \\
+EB & 5521 & 68.0\,GeV & 61\,200 & 17 & 388 & & 60 & 0.23\,GeV & 61\,200 & 5 & 80 & & 61\,200 & 247 & 4932 & 12.7 \\
+EE & 6214 & 293.7\,GeV & 14\,648 & 17 & 675 & & 61 & 0.86\,GeV & 14\,648 & 0 & 0 & & 14\,648 & 61 & 1644 & 2.4 \\
+ES & 1069 & 0.25\,GeV & 1247 & 377 & 12\,134 & & 10 & 0.0014\,GeV & 202 & 21 & 343 & & 83\,554 & 7420 & 256\,334 & 21.1 \\
+HB & 173 & 0.22\,GeV & 9072 & 76 & 1883 & & 1 & 0.0006\,GeV & 9072 & 66 & 1522 & & 9072 & 303 & 9493 & 5.0 \\
+HE & 648 & 1.66\,GeV & 6768 & 186 & 7658 & & 17 & 0.04\,GeV & 6768 & 5 & 173 & & 6768 & 901 & 35\,790 & 4.7 \\
+HO & 1 & $4\times10^{-6}$\,GeV & 2160 & 0 & 0 & & 0 & 0 & 2160 & 0 & 0 & & 2160 & 1 & 22 & -- \\
+HF & 531 & 1849 units & 3456 & 50 & 1877 & & 54 & 98 units & 3456 & 2 & 59 & & 3456 & 810 & 26\,433 & 14.1 \\
 \midrule
-all digis & & & 44\,172 & & & & & 18\,683 & & & 475\,110 & & \\
+all digis & & & 134\,961 & & & & & & 109\,991 & & & & 629\,133 & & & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -921,13 +791,11 @@ all digis & & & 44\,172 & & & & & 18\,683 & & & 475\,110 & & \\
 Figure~\ref{fig:11_mixed} is the $\eta$--$\phi$ display of the event at the end of the journey. The tracker region,
 $\abseta<2.5$, is solid with the $299\,939$ blue in-time and $101\,001$ orange early pileup digis; the $23\,650$ black
 signal digis are drawn on top and are visible as a darker patch only inside the $b$-jet circle at $(-1.6,-2.1)$. The
-green ECAL frames show the same thing in energy: the $b$ jet, at the end of the barrel, is still a dense cluster, and
-the largest green block of the barrel is the $3\times3$ towers read in full around the high-interest tower $(5,40)$ of
-section~\ref{sec:11_tp}, at $(\eta,\phi)\approx(0.4,-2.8)$. The endcaps, $1.5<\abseta<3$, hold 623 EE frames against
-384 for the signal: the sixteen crossings cancel there in the filters; the light green ES, $18\,287$ strips with no
-such filter, fills the band. The HF ring,
-where the $\bar b$ jet of $114\GeV$ fell in chapter~\ref{ch:10_SIM}, has the same number of frames as before (every
-channel is read) with 4.6 times the amplitude. Compared with page 6 of
+green ECAL frames above 15 counts show the same thing in energy: the $b$ jet, at the end of the barrel, is still a dense
+cluster, but the barrel around it is sprinkled with 247 such frames, most of them pileup. The endcaps, $1.5<\abseta<3$,
+hold 61 against 17 for the signal; the light green ES, 7420 strips above 15 counts, fills the band. The HF ring, where
+the $\bar b$ jet of $114\GeV$ fell in chapter~\ref{ch:10_SIM}, has 810 frames above the cut against 50 for the signal,
+with 14 times the amplitude. Compared with page 6 of
 chapter~\ref{ch:09_G4}, where the event was 571 coloured dots with the two $b$ systems in red and blue, the two
 jet circles are the only thing that is still recognisable.
 
@@ -935,8 +803,9 @@ jet circles are the only thing that is still recognisable.
 \centering
 \includegraphics[width=0.8\textwidth]{11_DIGI/out/digiAnalyzer_mixed_11_DIGI_etaphi_run1_event1.png}
 \caption{The signal with its bunch crossing digitised:
-$475\,110$ digis, the tracker and muon digis coloured by their link (black: signal, blue: in-time pileup, orange:
-early bunch crossings, red: late ones, grey: no link), the ECAL (green) and HCAL (red) frames sized by amplitude, the two
+$629\,133$ digis, the tracker and muon digis coloured by their link (black: signal, blue: in-time pileup, orange:
+early bunch crossings, red: late ones, grey: no link), the ECAL (green) and HCAL (red) frames with a pulse of at least
+15 and 20 counts, sized by amplitude, the two
 signal jets as magenta circles. The tracker and muon digis are thinned for the drawing (at most 8000 per
 subdetector); the counts in the right panel are exact (\code{digiAnalyzer\_mixed\_11\_DIGI\_etaphi\_run1\_event1.png}). The
 $r$--$z$ page of the same PDF is figure~\ref{fig:11_rz}.}
@@ -986,8 +855,8 @@ simulations in CMSSW\_6.X''. Only the bias rails of the PS macro-pixels are inef
 \code{doES = False} (\code{phase2\_common}) and leaves the barrel to the same \code{EcalDigiProducer}: 10 samples at
 40\,MHz, peak in sample 6, the noise correlation matrices of
 \path{SimCalorimetry/EcalSimProducers/python/ecalDigiParameters_cff.py} and the 2250 photoelectrons per GeV of
-\path{ecalSimParameterMap_cff.py}, none with a Phase-2 modifier, and the Run-3 trigger primitives and selective readout
-still run (\path{ecalDigiSequence_cff.py}). The new front-end (16 samples at 160\,MHz, two gains,
+\path{ecalSimParameterMap_cff.py}, none with a Phase-2 modifier (the Run-3 trigger primitives and selective readout
+that still run on these frames are chapter~\ref{ch:12_L1T}). The new front-end (16 samples at 160\,MHz, two gains,
 \path{EcalConstants.h}) is \code{EcalDigiProducer\_Ph2} in \path{ecalDigitizer_Ph2_cfi.py}, switched on only by
 \code{phase2\_ecal\_devel}, not in the era; its noise matrices are ``Phase2 noise correlation matrices with fake numbers
 to simply test the code flow'' (\path{ecalDigiParameters_Ph2_cff.py}). The ageing, \code{ageEcal} of
@@ -1045,10 +914,9 @@ customisations, not called by \code{aging.py}.
 (\path{Configuration/PyReleaseValidation/python/relval_steps.py}): \code{mix\_POISSON\_average\_cfi} with \code{N = 200}
 and \code{B = (-3, 3)} (\path{Configuration/StandardSequences/python/Mixing.py}), seven bunch crossings where the Run-3
 production profiles of 2024 and 2025 and this chapter use sixteen, $-12$ to $+3$: 1400 collisions, 40\,\% more than our
-995. Premixing (\code{premix\_stage1}) changes the digitisers: no noisy pixels, no calorimeter noise, every ECAL channel kept (\code{UseFullReadout = True}), HCAL digis
-marked instead of suppressed (\code{markAndPass}). The window is not neutral: the barrel ECAL of Phase-2 keeps by
-default the Run-3 trigger primitives and selective readout (above), whose sum-to-zero weights cancel a uniform pileup
-only with the early crossings (box of section~\ref{sec:11_ecal}): of one crossing's pileup the primitive keeps $0.06$
-with $-12$ to $+3$, $1.76$ with $-3$ to $+3$. Here the crossings before $-3$ also made 1196 of the 1321 early links of
-the CSC strips, and 23 of the 24 DT digis are early. \path{Mixing.py} defines \code{AVE\_200\_BX\_25ns\_m12p3} ($-12$
+995. Premixing (\code{premix\_stage1}) changes the digitisers: no noisy pixels, no calorimeter noise. The window is
+not neutral: the crossings before $-3$ made 1196 of the 1321 early links of the CSC strips, and 23 of the 24 DT digis
+are early; for the ECAL trigger primitives of chapter~\ref{ch:12_L1T}, whose weights cancel a uniform pileup only with
+the early crossings, it decides whether $0.06$ of one crossing's pileup survives ($-12$ to $+3$) or $1.76$ ($-3$ to
+$+3$). \path{Mixing.py} defines \code{AVE\_200\_BX\_25ns\_m12p3} ($-12$
 to $+3$) and \code{\_m6p6} ($-6$ to $+6$), used by no workflow; no file says why $-3$ to $+3$ was chosen.

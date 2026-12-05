@@ -19,8 +19,8 @@ quotes. `doc/chapter/README.md` says how a chapter is written.
 | `08_PU` | pileup at generator level: 1000 minimum-bias collisions (GEN), one drawn; the draw of the 16 bunch crossings -12..3; the signal + its 64 in-time collisions re-clustered | `step1_GEN_MinBias_08_PU.root`, `genstats_08_PU.txt`, `draw_08_PU.txt`, `genJetAnalyzer_08_PU.pdf`, ledger |
 | `09_G4` | detector chapter (Rule J, 9 pages): the hand-over to Geant4 alone (the detector edges, the hand-over cuts, the decays Pythia made), for the signal and all 1000 library collisions (ledger: the 64 in-time ones of bx -12..3); the transport-only SIM file is the input of 10_SIM | `step2_G4_signal_09_G4.root`, `step2_G4_pileup_09_G4.root`, SimAnalyzer pages, `ledger_09_G4.txt` (g4Ledger.py), `extras_09_G4.txt` (g4Extras_09_G4.py, FWLite) |
 | `10_SIM` | detector chapter (Rule J, 18 pages): full Geant4 physics switched on stage by stage (B, decays, EM, hadronic); the signal, the library and the mixing at SimHit level, station by station | `step2_SIM_{B,B_Decay,B_Decay_EM,signal,pileup}_10_SIM.root`, SimAnalyzer and SimHitAnalyzer pages (`signal/`, `pileup/`, `mixed/`), `step3_MIX_10_SIM.root` (the playback record of the mixing), ledger, `extras_10_SIM.txt` (simExtras_10_SIM.py, FWLite) |
-| `11_DIGI` | detector chapter (Rule J, 19 pages): digitisation: the signal alone, one collision alone, the signal with PU = 60 in bx -12..3 (the last chapter with signal and pileup apart); the calorimeter trigger primitives made here for the Level-1 trigger | `step3_DIGI_{signal,pileup,mixed}_11_DIGI.root`, DigiAnalyzer pages, `thresholds_11_DIGI.txt`, ledger, TrigPrimAnalyzer pages, `trigprim_11_DIGI.txt`, `examples_11_DIGI.txt` (digiExamples_11_DIGI.py, FWLite) |
-| `12_L1T` | checkpoint (Rule G): the Level-1 trigger of 2025 in six steps (calorimeter trigger primitives, Layer-1, Layer-2, muon track finders, uGMT, uGT), for the mixed event only (the signal with its pileup) | `step4_L1_12_L1T.root`, L1TCaloAnalyzer / L1TMuonAnalyzer / L1TGlobalAnalyzer pages, `settings_12_L1T.txt`, `truth_12_L1T.txt`, ledger |
+| `11_DIGI` | detector chapter (Rule J, 17 pages): digitisation up to the front-ends (`frontEnd` of `python/digiReadout_cff.py`): the signal alone, one collision alone, the signal with PU = 60 in bx -12..3 (the last chapter with signal and pileup apart); every calorimeter channel unsuppressed, the pixels and strips suppressed before the accept | `step3_DIGI_{signal,pileup,mixed}_11_DIGI.root`, DigiAnalyzer pages, `thresholds_11_DIGI.txt`, ledger, `counts_11_DIGI.txt`, `examples_11_DIGI.txt` (digiExamples_11_DIGI.py, FWLite) |
+| `12_L1T` | checkpoint (Rule G, 26 pages): the Level-1 trigger of 2025 in seven steps (calorimeter trigger primitives, Layer-1, Layer-2, muon track finders, uGMT, uGT, then the accept and the readout: ECAL selective readout, preshower and HCAL zero suppression; `triggerAndReadout` of `python/digiReadout_cff.py`), for the mixed event only (the signal with its pileup) | `step4_L1_12_L1T.root`, L1TCaloAnalyzer / L1TMuonAnalyzer / L1TGlobalAnalyzer / TrigPrimAnalyzer / DigiAnalyzer pages, `trigprim_12_L1T.txt`, `readout_12_L1T.txt`, `thresholds_12_L1T.txt`, `settings_12_L1T.txt`, `truth_12_L1T.txt`, ledger |
 | `13_HLT` | checkpoint (Rule G): DIGI2RAW and the High Level Trigger (the 2025 menu of the release, `HLT:@relval2025` = `2025v10`, its seeds checked against the L1 menu of chapter 12 by `python/hltL1Menu_cff.py`) in five steps (raw event and L1 seed, calorimeter jets, tracking and vertices, particle flow and PF jets, the decision of the paths), for the mixed event only | `step5_HLT_13_HLT.root`, HLTPathAnalyzer / HLTCaloAnalyzer / HLTTrackAnalyzer / HLTPFAnalyzer pages, `menu_13_HLT.txt`, ledger |
 
     cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test
@@ -83,16 +83,17 @@ paints every marker again (Constitution, Rule K); all keep the logs.
 - **DigiAnalyzer** (`test/common/digiAnalyzer_cfg.py`): the digis of one event of a GEN-SIM-DIGI file on an eta-phi
   and an r-z page: pixel and strip digis at the position of the pixel / strip, attributed through the DigiSimLinks to
   the signal, in-time pileup, early or late pileup or to nothing (noise); EB / EE / ES, HB / HE (QIE11), HF (QIE10) and
-  HO data frames sized by their amplitude above pedestal (ADC counts); DT, CSC, RPC and GEM digis with their own
-  links; the signal ak4GenJets as circles. The log has the counts per subdetector and origin and the summed
-  amplitudes. Options: `eventsToProcess`, `pdfFile`, `pngPrefix`, `sampleLabel`, `jetPtMin`, `ecalMinAmp`, `hcalMinAmp`,
+  HO data frames sized by their amplitude above pedestal (ADC counts), those of every channel (`calo=unsuppressed`,
+  chapter 11) or those the readout keeps (`calo=readout`, chapter 12); DT, CSC, RPC and GEM digis with their own
+  links; the signal ak4GenJets as circles. The log has the counts per subdetector and origin, the calorimeter frames at
+  or above the cut and their summed amplitudes. Options: `calo`, `eventsToProcess`, `pdfFile`, `pngPrefix`, `sampleLabel`, `jetPtMin`, `ecalMinAmp`, `hcalMinAmp`,
   `hcalSignalTS` (-1: the sample of interest of the frame), `hcalNSumTS`, `maxDrawn` (thinning for the drawing only).
 - **TrigPrimAnalyzer** (`test/common/trigPrimAnalyzer_cfg.py`): the calorimeter trigger primitives of one event of a
-  GEN-SIM-DIGI file (`simEcalTriggerPrimitiveDigis`, `simHcalTriggerPrimitiveDigis`, made by the DIGI step for the
-  Level-1 trigger) on the trigger-tower grid, the towers around the generator jets one by one, the transverse energy
-  deposited per ECAL tower (PCaloHits) against the primitive, the sum per bunch crossing of the primitive digi, and the
-  ECAL trigger-tower flags that drive the selective readout. `test/common/trigPrimLedger.py` puts the three samples of
-  chapter 11 side by side (`trigprim_11_DIGI.txt`).
+  file with them (`simEcalTriggerPrimitiveDigis`, `simHcalTriggerPrimitiveDigis`, step 1 of chapter 12, made in the
+  L1 job) on the trigger-tower grid, the towers around the generator jets one by one, the transverse energy deposited
+  per ECAL tower (PCaloHits of the signal) against the primitive, the sum per bunch crossing of the primitive digi, and
+  the ECAL trigger-tower flags against the selective-readout flags they drive. `test/common/trigPrimLedger.py` makes
+  the table (`trigprim_12_L1T.txt`).
 - **HLTPathAnalyzer, HLTCaloAnalyzer, HLTTrackAnalyzer, HLTPFAnalyzer** (`test/common/hltAnalyzer_cfg.py`, shared page in
   `plugins/HLTDisplay.h` on top of `L1TDisplay.h`): the High Level Trigger of one event of a RAW + HLT file (chapter 13).
   HLTPathAnalyzer reads the menu from the file (`HLTConfigProvider`) and prints, for every path, whether it accepted the

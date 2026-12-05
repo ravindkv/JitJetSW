@@ -1,18 +1,20 @@
-// TrigPrimAnalyzer: the calorimeter trigger primitives of one event (chapter 11, DIGI, of the JitJet book).
+// TrigPrimAnalyzer: the calorimeter trigger primitives of one event (chapter 12, L1T, step 1, of the JitJet book).
 //
-// The DIGI step makes, next to the digis, a second and much coarser copy of the calorimeter data for the Level-1
-// trigger of chapter 12: the trigger primitives, one transverse energy per trigger tower and bunch crossing.
+// Next to the data frames that the readout sends after an accept, every calorimeter sends at each bunch crossing a
+// second and much coarser copy of its data to the Level-1 trigger: the trigger primitives, one transverse energy per
+// trigger tower and bunch crossing, made from the unsuppressed frames of chapter 11 (in the book by the L1 job of
+// chapter 12, python/digiReadout_cff.py; in the production DIGI step by the DIGI job).
 //   ECAL  simEcalTriggerPrimitiveDigis: 8 bits, 0.5 GeV per count, with the fine-grain bit and the trigger-tower
-//         flag (low / mid / high interest) that drives the selective readout of the same DIGI step
+//         flag (low / mid / high interest) that drives the selective readout after the accept
 //   HCAL  simHcalTriggerPrimitiveDigis: 8 bits (decoded with the CaloTPGTranscoder: 0.5 GeV per count), a few time
 //         samples around the sample of interest, feature bits; the HF primitives are 2 or 4 towers wide in phi
 // The analyzer draws them on the 82 x 72 trigger-tower grid (the grid and the pages of plugins/L1TDisplay.h) and
-// compares them with what the DIGI step knows and the trigger will not:
+// compares them with what the simulation knows and the trigger will not:
 //   - the energy the particles of this sample deposited in the ECAL crystals of each tower (the PCaloHits of
 //     g4SimHits, summed per trigger tower as transverse energy): what the primitive measures, and which primitives
 //     have no deposit behind them (noise). In the mixed sample (mixed = true) the file holds only the hits of the
 //     signal, so a primitive without a deposit is pileup or noise
-//   - the selective-readout flags that the ECAL digitisation derived from the trigger-tower flags
+//   - the selective-readout flags that the ECAL readout derived from the trigger-tower flags
 //   - the time samples of the HCAL primitives (which bunch crossing the energy is assigned to)
 // Pages (one PDF per event, one PNG per page with savePNG): the ECAL primitives, the HCAL primitives and, for every
 // generator jet above jetPtMin, the 17 x 17 towers around the jet axis with the transverse energy written in each

@@ -1,10 +1,17 @@
-# The digis of one event drawn on the detector (DigiAnalyzer, chapter 11 DIGI): an eta-phi page and an r-z page
-# with every pixel, strip, ECAL, HCAL and muon digi of the event, the tracker and muon digis attributed through
+# The digis of one event drawn on the detector (DigiAnalyzer, chapters 11 DIGI and 12 L1T): an eta-phi page and an
+# r-z page with every pixel, strip, ECAL, HCAL and muon digi of the event, the tracker and muon digis attributed through
 # their DigiSimLinks to the signal, to in-time pileup, to out-of-time pileup or to noise, the calorimeter digis
 # sized by their amplitude above pedestal; the counts per subdetector go to stdout.
 #
-#   cmsRun digiAnalyzer_cfg.py inputFiles=file:step3_DIGI_mixed_11_DIGI.root eventsToProcess=1:1:1 \
-#          pdfFile=digiAnalyzer_mixed_11_DIGI.pdf pngPrefix=digiAnalyzer_mixed_11_DIGI sampleLabel="(a+b) signal + pileup|PU 60"
+#   cmsRun digiAnalyzer_cfg.py inputFiles=file:step3_DIGI_mixed_11_DIGI.root eventsToProcess=1:1:1 calo=unsuppressed \
+#          ecalMinAmp=15 hcalMinAmp=20 pdfFile=digiAnalyzer_mixed_11_DIGI.pdf pngPrefix=digiAnalyzer_mixed_11_DIGI \
+#          sampleLabel="(a+b) signal + pileup|PU 60"
+#
+# calo=unsuppressed (chapter 11): the calorimeter frames as the front-ends hold them, every channel
+#     (simEcalUnsuppressedDigis, simHcalUnsuppressedDigis); with ecalMinAmp / hcalMinAmp only the frames with a pulse
+#     of at least that many ADC counts above their pedestal are drawn and summed, all of them are counted
+# calo=readout (chapter 12): the frames that the readout keeps after the Level-1 accept (simEcalDigis: the ECAL
+#     selective readout, simEcalPreshowerDigis, simHcalDigis: the HCAL zero suppression)
 #
 # globalTag, era and geometry are those of the DIGI step (the positions of the digis come from the reco geometry).
 import importlib
@@ -41,6 +48,8 @@ options.register('hcalSignalTS', -1, VarParsing.multiplicity.singleton, VarParsi
                  'first time slice of the HCAL signal (-1: the sample of interest flagged in the frame; the pedestal is estimated from the earlier slices)')
 options.register('maxDrawn', 8000, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  'tracker / muon digis drawn per subdetector (every k-th beyond that; the counts stay exact; 0: all)')
+options.register('calo', 'readout', VarParsing.multiplicity.singleton, VarParsing.varType.string,
+                 'calorimeter frames: unsuppressed (every channel, chapter 11) or readout (after the selective readout / zero suppression, chapter 12)')
 options.register('hcalNSumTS', 2, VarParsing.multiplicity.singleton, VarParsing.varType.int, 'HCAL time slices summed for the amplitude')
 options._tags, options._tagOrder = {}, []
 options.parseArguments()
@@ -65,17 +74,21 @@ if options.eventsToProcess:
 
 process.TFileService = cms.Service('TFileService', fileName=cms.string(options.outputFile))
 
+if options.calo not in ('unsuppressed', 'readout'):
+    raise ValueError('calo must be unsuppressed or readout, not %r' % options.calo)
+readout = options.calo == 'readout'
+hcal = 'simHcalDigis' if readout else 'simHcalUnsuppressedDigis'
 process.digiAnalyzer = cms.EDAnalyzer('DigiAnalyzer',
     pixelDigis=cms.InputTag('simSiPixelDigis'),
     pixelLinks=cms.InputTag('simSiPixelDigis'),
     stripDigis=cms.InputTag('simSiStripDigis', 'ZeroSuppressed'),
     stripLinks=cms.InputTag('simSiStripDigis'),
-    ebDigis=cms.InputTag('simEcalDigis', 'ebDigis'),
-    eeDigis=cms.InputTag('simEcalDigis', 'eeDigis'),
-    esDigis=cms.InputTag('simEcalPreshowerDigis'),
-    hbheDigis=cms.InputTag('simHcalDigis', 'HBHEQIE11DigiCollection'),
-    hfDigis=cms.InputTag('simHcalDigis', 'HFQIE10DigiCollection'),
-    hoDigis=cms.InputTag('simHcalDigis'),
+    ebDigis=cms.InputTag('simEcalDigis', 'ebDigis') if readout else cms.InputTag('simEcalUnsuppressedDigis'),
+    eeDigis=cms.InputTag('simEcalDigis', 'eeDigis') if readout else cms.InputTag('simEcalUnsuppressedDigis'),
+    esDigis=cms.InputTag('simEcalPreshowerDigis') if readout else cms.InputTag('simEcalUnsuppressedDigis'),
+    hbheDigis=cms.InputTag(hcal, 'HBHEQIE11DigiCollection'),
+    hfDigis=cms.InputTag(hcal, 'HFQIE10DigiCollection'),
+    hoDigis=cms.InputTag(hcal),
     dtDigis=cms.InputTag('simMuonDTDigis'),
     dtLinks=cms.InputTag('simMuonDTDigis'),
     cscStripDigis=cms.InputTag('simMuonCSCDigis', 'MuonCSCStripDigi'),

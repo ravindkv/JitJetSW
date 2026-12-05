@@ -92,7 +92,8 @@ $-1$ to $+1$ to the 16 of the Run-3 production; the numbers of the earlier versi
 \section{From the previous chapter}
 
 One file of chapter~\ref{ch:12_L1T} enters (Rule E), \path{test/12_L1T/out/step4_L1_12_L1T.root}: the digis of
-chapter~\ref{ch:11_DIGI} and the products of the Level-1 emulator, $31.0\,$MB. The decision it carries: 54 of the 465
+chapter~\ref{ch:11_DIGI}, what the readout of chapter~\ref{ch:12_L1T} kept of them (its step~7) and the products of the
+Level-1 emulator, $31.0\,$MB. The decision it carries: 54 of the 465
 Level-1 algorithms fired, among them \code{L1\_SingleJet90}, by $32.5\GeV$ on the $\bar b$ jet in the HF ($122.5\GeV$)
 and by $3.5\GeV$ on the $b$ jet ($93.5\GeV$). That algorithm is the seed of \code{HLT\_PFJet110}: the door
 through which the event enters this chapter.
@@ -105,7 +106,7 @@ its board, with headers, trailers and the zero suppression of the hardware, and 
 readout links have to carry. In production the Level-1 emulation and \code{DIGI2RAW} run in the same job, and three products
 of the Level-1 job that the packers read were not kept by chapter~\ref{ch:12_L1T}; they are remade, with the same
 configuration, at the head of the job (the companion, section~1). Nothing is added to the event: the digis are those
-of chapter~\ref{ch:11_DIGI}, the Level-1 decision is that of chapter~\ref{ch:12_L1T}.
+the readout of chapter~\ref{ch:12_L1T} kept, the Level-1 decision is that of the same chapter.
 
 \begin{table}[!htb]
 \centering\small
@@ -143,7 +144,7 @@ in all.
 
 \textbf{What the step does.} The event arrives as 678 blocks of bytes, one per readout board that has data
 (table~\ref{tab:13_raw}). More than half of it is the strip tracker, which has almost ten million channels; the calorimeters
-and the preshower are a quarter, of which the ECAL crystals, after the selective readout of chapter~\ref{ch:11_DIGI},
+and the preshower are a quarter, of which the ECAL crystals, after the selective readout of chapter~\ref{ch:12_L1T} (step~7),
 only 3\,\%. Every path then starts with the same five modules (\code{HLTBeginSequence}): \code{hltTriggerType}
 (is this a physics event?), \code{hltGtStage2Digis}, which unpacks the record of the Level-1 global trigger from its
 board (FED 1404), \code{hltGtStage2ObjectMap}, which runs the global-trigger algorithm of chapter~\ref{ch:12_L1T}
@@ -332,8 +333,8 @@ HO & weight $10^{-99}$: not used \\
 half of it in the HF ($1329.6\GeV$; table~\ref{tab:13_rechits}). The HF has the fewest cells and the most energy: its
 1728 rec-hits hold $40.6\TeV$ of energy, the forward pileup at small angle, which is little transverse energy each.
 The ECAL has only 762 barrel and 623 endcap rec-hits, against 2367 and 4233 for the HCAL: one per ECAL frame that the
-selective readout of chapter~\ref{ch:11_DIGI} wrote, and with the earlier crossings in the event it wrote few
-(chapter~\ref{ch:11_DIGI} says why). The rec-hits make 1958 towers with $2195.6\GeV$ (barrel 303.4, endcap 554.8, HF
+selective readout of chapter~\ref{ch:12_L1T} wrote, and with the earlier crossings in the event it wrote few
+(chapter~\ref{ch:12_L1T} says why, in step~1). The rec-hits make 1958 towers with $2195.6\GeV$ (barrel 303.4, endcap 554.8, HF
 $1337.4\GeV$), against $1804\GeV$ of trigger primitives in chapter~\ref{ch:12_L1T}; the difference is in the HCAL
 barrel and endcap, whose rec-hits hold $991\GeV$ where their primitives held $311\GeV$ (why the two estimates of the
 same deposits differ that much in the 16-crossing event is not established here). The energy density is $\rho=26.5\GeV$ per unit
@@ -848,7 +849,7 @@ whole and 33 of 754 accept: the two more are \code{HLT\_L1ETMHadSeeds} and \code
 whose Level-1 seeds fire in 2025 only (ETMHF $78.5$ against $69.0\GeV$, one GeV short of \code{L1\_ETMHF70} in 2024;
 the CICADA score $55.1$ against the threshold 50 of \code{L1\_CICADA\_VLoose}, where 2024 had 82.3 against 113), and with
 \code{L1\_ETMHF70} come the 25 missing-energy paths that start and stop on the calorimeter MET. The ECAL rec-hits are half as many in 2025 (the higher
-zero suppression of chapter~\ref{ch:11_DIGI}). In 2024 the busiest pileup collision, library event 760, was the first
+zero suppression of chapter~\ref{ch:12_L1T}, step~7). In 2024 the busiest pileup collision, library event 760, was the first
 pixel vertex and the signal the second (both kept); in 2025 the signal is first. The path of the book is untouched:
 the $\bar b$ jet is $121.0$ and $120.9\GeV$, and \code{HLT\_PFJet110} accepts by $11.0$ and $10.9\GeV$.
 Table~\ref{tab:13_years} puts the two side by side.
@@ -864,9 +865,9 @@ Table~\ref{tab:13_years} puts the two side by side.
 \midrule
 HLT menu, paths run & 861 & 898 & 2024: 37 removed, their seeds not in the Level-1 menu \\
 Level-1 algorithms fired / L1 jets & 30 / 4 & 54 / 4 & chapter~\ref{ch:12_L1T}; 2025: \code{L1\_ETMHF70}, \code{L1\_CICADA\_VLoose} \\
-raw event, kB (ECAL) & 1768 (84) & 1734 (53) & ECAL barrel zero suppression (chapter~\ref{ch:11_DIGI}) \\
+raw event, kB (ECAL) & 1768 (84) & 1734 (53) & ECAL barrel zero suppression (chapter~\ref{ch:12_L1T}) \\
 ECAL barrel rec-hits & 1481 & 762 & the same \\
-towers, $\sum E_{\mathrm T}$ & 2370.2 & 2195.6 & the ECAL changes of chapter~\ref{ch:11_DIGI} \\
+towers, $\sum E_{\mathrm T}$ & 2370.2 & 2195.6 & the ECAL changes of chapters~\ref{ch:11_DIGI} and~\ref{ch:12_L1T} \\
 $\rho$ calorimeter / particle flow & 29.9 / 32.2 & 26.5 / 31.7 & \\
 calo MET & 86.2 & 66.4 & \\
 calo jets $b$ / $\bar b$, corrected & 88.9 / 116.4 & 90.4 / 119.5 & \\
@@ -903,7 +904,7 @@ step and carries the decision.}
 
 Figure~\ref{fig:13_objects} is the event as the HLT records it: the objects of the filters of the paths that
 accepted it. Compare it with figure~\ref{fig:12_objects}, the 25 objects that the Level-1 trigger handed over, and
-with figure~\ref{fig:11_mixed}, the $475\,110$ digis of the same event: what is left are the two jets the journey has
+with figure~\ref{fig:12_readout}, the $478\,493$ digis that the readout kept of the same event: what is left are the two jets the journey has
 followed since chapter~\ref{ch:01_ME}, and one jet that a pileup collision made, which the lowest jet paths record
 with them.
 

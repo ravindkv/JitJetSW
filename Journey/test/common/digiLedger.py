@@ -3,7 +3,9 @@
 #   python3 digiLedger.py <test/11_DIGI/out> 11_DIGI
 # One row per subdetector: digis of the signal alone (11a), of one pileup collision alone (11b), of the mixed event (11a+11b)
 # with, where the DigiSimLinks allow it (tracker and muon system), the split of the mixed digis into signal / in-time /
-# early / late pileup / unlinked (noise), and for the calorimeters the summed amplitude above pedestal in ADC counts.
+# early / late pileup / unlinked (noise), and for the calorimeters (every channel has a frame: the unsuppressed frames
+# of the front-ends) the frames with a pulse of at least the cut of the drawing (minAmp, ADC counts above pedestal)
+# and their summed amplitude.
 import os, re, sys
 
 out, chapter = sys.argv[1], sys.argv[2]
@@ -20,7 +22,7 @@ for case in ('signal', 'pileup', 'mixed'):
     for m in re.finditer(r'^  (\w+): nDigis=(\d+)(.*)$', t, re.M):
         name, n, rest = m.group(1), int(m.group(2)), m.group(3)
         row = {'n': n}
-        for key in ('sumAmplitude[ADC]', 'signal', 'inTime', 'early', 'late', 'noLink'):
+        for key in ('sumAmplitude[ADC]', 'above', 'minAmp', 'signal', 'inTime', 'early', 'late', 'noLink'):
             mm = re.search(re.escape(key) + r'=([0-9.e+-]+)', rest)
             if mm:
                 row[key] = float(mm.group(1))
@@ -32,7 +34,8 @@ for case in ('signal', 'pileup', 'mixed'):
 print('== digiLedger %s' % chapter)
 for case, h in heads.items():
     print('%s: %s' % (case, h))
-print('%-9s %10s %10s %10s | %s' % ('subdet', '(11a)', '(11b)', '(11a+11b)', 'mixed by origin: signal / in-time / early / late / no link ; calorimeters: sum amplitude [ADC] (11a) (11b) (11a+11b)'))
+print('%-9s %10s %10s %10s | %s' % ('subdet', '(11a)', '(11b)', '(11a+11b)', 'mixed by origin: signal / in-time / early / late / no link ; calorimeters: '
+                                     'frames >= cut (11a) (11b) (11a+11b), their sum amplitude [ADC] (11a) (11b) (11a+11b)'))
 for name in order + ['total']:
     cols = []
     for case in ('signal', 'pileup', 'mixed'):
@@ -44,5 +47,6 @@ for name in order + ['total']:
         extra = '%d / %d / %d / %d / %d' % (m['signal'], m['inTime'], m['early'], m['late'], m['noLink'])
     elif m and 'sumAmplitude[ADC]' in m:
         amps = [data.get(c, {}).get(name, {}).get('sumAmplitude[ADC]', 0.) for c in ('signal', 'pileup', 'mixed')]
-        extra = 'amplitude %.0f %.0f %.0f' % tuple(amps)
+        above = [data.get(c, {}).get(name, {}).get('above', 0.) for c in ('signal', 'pileup', 'mixed')]
+        extra = '>= %.0f ADC: %d %d %d, amplitude %.0f %.0f %.0f' % ((m.get('minAmp', 0.),) + tuple(above) + tuple(amps))
     print('%-9s %s | %s' % (name, ' '.join(cols), extra))

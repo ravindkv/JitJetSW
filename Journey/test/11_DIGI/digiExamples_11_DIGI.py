@@ -6,9 +6,10 @@
 #   1. the silicon: sensor thickness and charge of a crossing (PSimHits of the signal), what the pixel and strip
 #      digitisers make of it (ADC of the digis, linked and unlinked), the Phase-1 pixel ADC response
 #   2. the APV25 deconvolution pulse of the release, read at the times of bunch crossings -1, 0, +1
-#   3. the ECAL: the largest barrel and endcap data frames of the signal, sample by sample, with the energy the
-#      particles left in that crystal (PCaloHits), and the pedestal / noise of all the frames written
-#   4. the HCAL: the largest HB/HE (QIE11) and HF (QIE10) frames of the signal, time slice by time slice
+#   3. the ECAL: the largest barrel and endcap data frames of the signal (unsuppressed: every crystal has one), sample
+#      by sample, with the energy the particles left in that crystal (PCaloHits), the pedestal / noise of all frames,
+#      the light per GeV, by |eta| in the endcap
+#   4. the HCAL: the largest HB/HE (QIE11) and HF (QIE10) frames of the signal (unsuppressed), time slice by time slice
 #   5. the muon chambers of the mixed event: DT drift times, CSC strip samples, RPC and GEM bunch crossings
 import math, os, sys
 import ROOT
@@ -150,10 +151,12 @@ print('  rises above 0.01 at %.1f ns before the peak; crosses zero %.1f ns after
     (i0 - first) * res, (zero - i0) * res, min(vals), (vals.index(min(vals)) - i0) * res))
 
 # ---------------------------------------------------------------- 3. ECAL
-print('\n-- 3. The ECAL data frames of the signal (simEcalDigis), and the energy the particles left in the crystal')
+ECAL_CUT = 15.   # the amplitude cut of the drawing (run_11_DIGI.sh ECAL_MIN_AMP), ADC counts above pedestal
+print('\n-- 3. The ECAL data frames of the signal as the front-ends hold them (simEcalUnsuppressedDigis: every crystal), and')
+print('      the energy the particles left in the crystal (what the readout of chapter 12 keeps of them is in readout_12_L1T.txt)')
 for part, ctype, dtype, hitlabel in (('EB', 'EBDigiCollection', 'EBDataFrame', 'EcalHitsEB'),
                                      ('EE', 'EEDigiCollection', 'EEDataFrame', 'EcalHitsEE')):
-    coll = get(ev, ctype, ('simEcalDigis', part.lower() + 'Digis'))
+    coll = get(ev, ctype, ('simEcalUnsuppressedDigis', ''))
     hits = get(ev, 'std::vector<PCaloHit>', ('g4SimHits', hitlabel))
     edep = {}
     for h in hits:
@@ -182,51 +185,40 @@ for part, ctype, dtype, hitlabel in (('EB', 'EBDigiCollection', 'EBDataFrame', '
         e = edep.get(raw, 0.)
         print('    %s amplitude=%.1f ADC (max - mean of first 3) deposit (0-100 ns)=%.3f GeV -> %.1f ADC/GeV | samples %s gains %s' % (
             where, amp, e, amp / e if e > 0 else float('nan'), s, g))
-    # frames with a deposit: ADC per GeV over all crystals with > 0.5 GeV
-    ratios = [(f[0] / edep[f[1]], edep[f[1]]) for f in frames if edep.get(f[1], 0) > 0.5]
+    amp_of = {f[1]: f[0] for f in frames}
+    # ADC per GeV over all crystals with > 0.5 GeV (every crystal has a frame)
+    ratios = [(amp_of[k] / v, v) for k, v in edep.items() if v > 0.5 and k in amp_of]
     if ratios:
-        print('    crystals with a deposit > 0.5 GeV and a frame: %d, ADC per GeV median %.1f (deposits %.2f-%.2f GeV)' % (
+        print('    crystals with a deposit > 0.5 GeV: %d, ADC per GeV median %.1f (deposits %.2f-%.2f GeV)' % (
             len(ratios), median([r for r, _ in ratios]), min(e for _, e in ratios), max(e for _, e in ratios)))
-    # the selective-readout flag of the tower / supercrystal of every frame: full readout (3) or zero suppression (1)
-    srf = get(ev, 'edm::SortedCollection<%sSrFlag,edm::StrictWeakOrdering<%sSrFlag> >' % (part, part),
-              ('simEcalDigis', part.lower() + 'SrFlags'))
-    full = set(f.id().rawId() for f in srf if (f.value() & 3) == 3)
-    if part == 'EB':
-        infull = sum(1 for f in frames if ROOT.EBDetId(f[1]).tower().rawId() in full)
-    else:
-        infull = sum(1 for f in frames if ROOT.EEDetId(f[1]).sc().rawId() in full)
-    print('    frames in a tower/supercrystal read in full: %d; frames that passed the zero suppression elsewhere: %d' % (
-        infull, len(frames) - infull))
-    ncells = len([k for k, v in edep.items()])
-    nwith = len([1 for f in frames if f[1] in edep])
-    print('    crystals with an in-time deposit: %d (%.2f GeV); of them with a frame: %d; frames with no deposit: %d' % (
-        ncells, sum(edep.values()), nwith, len(frames) - nwith))
-    written = set(f[1] for f in frames)
+    print('    crystals with an in-time deposit: %d (%.2f GeV); frames with an amplitude >= %.0f ADC: %d, of them with a deposit: %d' % (
+        len(edep), sum(edep.values()), ECAL_CUT, sum(1 for f in frames if f[0] >= ECAL_CUT),
+        sum(1 for f in frames if f[0] >= ECAL_CUT and f[1] in edep)))
+    for thr in (0.1, 0.5, 1.0):
+        sel = [k for k, v in edep.items() if v > thr]
+        print('    deposit > %.1f GeV: %d crystals, %d of them with an amplitude >= %.0f ADC' % (
+            thr, len(sel), sum(1 for k in sel if amp_of.get(k, 0) >= ECAL_CUT), ECAL_CUT))
     if part == 'EE':
-        # where the endcap crystals with more than 1 GeV are, written or not (eta approximate: ix, iy at z = 317 cm,
-        # 2.862 cm per crystal, as in section 4.9 of the companion)
+        # the endcap crystals with more than 1 GeV by |eta| (approximate: ix, iy at z = 317 cm, 2.862 cm per crystal):
+        # the light the digitiser makes of the same deposit falls with the transparency of the crystal (laser correction)
         rows = []
         for k, v in edep.items():
             if v > 1.0:
                 e = ROOT.EEDetId(k)
                 r = math.hypot(e.ix() - 50.5, e.iy() - 50.5) * 2.862
                 eta = -math.log(math.tan(math.atan2(r, 317.) / 2)) * e.zside()
-                rows.append((eta, v, k in written))
-        for flag in (True, False):
-            sel = [x for x in rows if x[2] == flag]
+                rows.append((abs(eta), v, amp_of.get(k, 0.)))
+        for lo, hi in ((1.4, 2.0), (2.0, 2.5), (2.5, 3.1)):
+            sel = [x for x in rows if lo <= x[0] < hi]
             if sel:
-                print('    EE crystals > 1 GeV %s: %d, |eta| %.2f-%.2f (approx.), deposits %.2f-%.2f GeV' % (
-                    'written' if flag else 'NOT written', len(sel), min(abs(x[0]) for x in sel), max(abs(x[0]) for x in sel),
-                    min(x[1] for x in sel), max(x[1] for x in sel)))
-    for thr in (0.1, 0.3325, 0.5, 1.0):
-        n = sum(1 for k, v in edep.items() if v > thr)
-        w = sum(1 for k, v in edep.items() if v > thr and k in written)
-        print('    deposit > %.4f GeV: %d crystals, %d of them written' % (thr, n, w))
+                print('    EE crystals > 1 GeV at %.1f <= |eta| < %.1f: %d, deposits %.2f-%.2f GeV, amplitude %.0f-%.0f ADC, ADC per GeV median %.1f' % (
+                    lo, hi, len(sel), min(x[1] for x in sel), max(x[1] for x in sel), min(x[2] for x in sel), max(x[2] for x in sel),
+                    median([x[2] / x[1] for x in sel])))
 
 # ---------------------------------------------------------------- 4. HCAL
-print('\n-- 4. The HCAL frames of the signal (simHcalDigis)')
-for label, ftype, name in ((('simHcalDigis', 'HBHEQIE11DigiCollection'), 'QIE11DataFrame', 'HB/HE QIE11'),
-                           (('simHcalDigis', 'HFQIE10DigiCollection'), 'QIE10DataFrame', 'HF QIE10')):
+print('\n-- 4. The HCAL frames of the signal as the front-ends hold them (simHcalUnsuppressedDigis: every channel)')
+for label, ftype, name in ((('simHcalUnsuppressedDigis', 'HBHEQIE11DigiCollection'), 'QIE11DataFrame', 'HB/HE QIE11'),
+                           (('simHcalUnsuppressedDigis', 'HFQIE10DigiCollection'), 'QIE10DataFrame', 'HF QIE10')):
     coll = get(ev, 'HcalDataFrameContainer<%s>' % ftype, label)
     fr = []
     for i in range(coll.size()):
@@ -242,7 +234,7 @@ for label, ftype, name in ((('simHcalDigis', 'HBHEQIE11DigiCollection'), 'QIE11D
         name, len(fr), len(fr[0][1]), fr[0][3], median(allmin)))
     for f in fr[:4]:
         print('    subdet=%d ieta=%d iphi=%d depth=%d  ADC %s  TDC %s' % (f[4], f[5], f[6], f[7], f[1], f[2]))
-    # a typical frame kept with no signal: the median frame by its range
+    # a typical frame: the median frame by its range (max - min), noise and dark current
     mid = fr[len(fr) // 2]
     print('    median frame (by max - min): subdet=%d ieta=%d iphi=%d depth=%d  ADC %s  TDC %s' % (mid[4], mid[5], mid[6], mid[7], mid[1], mid[2]))
 

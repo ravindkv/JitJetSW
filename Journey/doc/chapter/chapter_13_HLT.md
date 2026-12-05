@@ -35,7 +35,7 @@ and its use share a line).
 | argument | meaning |
 |---|---|
 | `step5` | the name of the configuration (free; `step4` was the L1 of chapter 12) |
-| `--filein file:...` | the input (Rule E): the L1 file of chapter 12, the digis of chapter 11 with the Level-1 products |
+| `--filein file:...` | the input (Rule E): the L1 file of chapter 12: the digis of chapter 11, what the readout of chapter 12 (step 7) kept of them, and the Level-1 products |
 | `--conditions auto:phase1_2025_realistic` | the global tag of the CMS chapters (Rule I), `150X_mcRun3_2025_realistic_v1`. For the HLT it provides the calibrations of every subdetector, the online beam spot (`BeamSpotOnlineHLTObjectsRcd`: `BeamSpotOnlineObjects_Realistic25ns_13p6TeVCollisions_Winter25_mc_v1`; 2024: `..._Early2024_v1_mc`), the Level-1 menu that the HLT re-emulates (`L1TUtmTriggerMenuRcd`: `L1Menu_Collisions2025_v1_0_0_xml`), the hadronic particle-flow thresholds (`HcalPFCutsRcd`: `HcalPFCuts_2025_mc`, 2024: `HcalPFCuts_2023_V1.0_mc`; read by the 26 modules of the menu with `usePFThresholdsFromDB = True`), the jet energy corrections of the HLT (`JetCorrectionsRecord` labels `AK4CaloHLT`: `JetCorrectorParametersCollection_Run3Winter24Digi_AK4CaloHLT`, `AK4PFHLT`: `..._Run3Winter24Digi_AK4PFHLT`, the same payloads as in the 2024 global tag) and the particle-flow hadron calibration (`PFCalibrationRcd` label `HLT`: `PFCalibration_Run3_2024_online_v1`, also unchanged); `conddb list 150X_mcRun3_2025_realistic_v1 \| grep -i "HLT"`. The other records of the 2025 tag that the HLT reads and that differ from 2024 are those of chapter 11: ECAL pedestals, laser corrections and channel status, HCAL pedestals, gains (`HcalRespCorrs`) and SiPM parameters, the pixel templates, generic errors and Lorentz angle (`..._phase1_EoR3_HV800_Tr2000...`), the strip bad components, the tracker alignment (`TrackerAlignment_Run3MC_2025_EOY_v1`) |
 | `--era Run3_2025` | the era of the DIGI2RAW packers; the HLT menu itself carries no era modifier (the five modifiers that `Run3_2025` adds to `Run3_2024` act on the offline local reconstruction, the Level-1 emulation and the DQM: `gemRecHits`, `cscTriggerPrimitiveDigis`, `simCaloStage2Layer1Summary`, `L1TStage2uGTTiming`, the offline pixel clusterizer, the offline ECAL rec-hits; neither on the packers nor on the `_cff` of the menu) |
 | `--geometry DB:Extended` | the reconstruction geometry from the database |
@@ -845,8 +845,7 @@ L1 jets of chapter 12 (unpacked by the HLT): 122.5 93.5 39
 | L1 jet windows (9 x 9 Layer-1 towers) | 56.0 (b), 170.0 GeV (bbar) | `test/12_L1T/out/l1t_12_L1T.log`, `L1Jet` lines, `window: layer1=` |
 | collisions in bx -12 ... +3 | 746 early, 64 in time (library events 747-810), 185 late | `test/11_DIGI/out/ledger_11_DIGI.txt`, `test/08_PU/out/draw_08_PU.txt` |
 | the largest collision of the library, library event 760: 754 primaries | | chapter 10 (`test/10_SIM/out/step2_SIM_pileup_10_SIM.root`, FWLite) |
-| digis of the event; ECAL frames EB / EE | 475 110; 766 / 623 | `test/11_DIGI/out/ledger_11_DIGI.txt` |
-| EB data frames of the signal alone (zero suppression of 2025) | 156 (2024: 399) | `test/11_DIGI/out/ledger_11_DIGI.txt` |
+| digis of the event: written by the readout (before it); ECAL frames EB / EE | 478 493 (629 133); 766 / 623 | `test/12_L1T/out/digiAnalyzer_12_L1T.log`, `test/12_L1T/out/readout_12_L1T.txt` (`test/11_DIGI/out/ledger_11_DIGI.txt`) |
 | generator jets (visible) | 117.8 (79.8) and 115.9 GeV | `test/07_GenJet/out/` (chapter 7) |
 | the neutrino, the electron of the B- decay | 37.5 GeV pT; 5.0 GeV pT (10.9 GeV energy) | chapter 6 (`test/06_Decay/out/ledger_06_Decay.txt`) |
 
@@ -919,7 +918,7 @@ The numbers, step by step (`out2024/` and `out/`, both with bx -12..3; GeV unles
 | | 2024 | 2025 | why (verified, or "not established") |
 |---|---|---|---|
 | raw event, kB (678 FEDs) | 1767.5 | 1734.1 | |
-| ECAL, kB | 84.1 | 53.3 | fewer ECAL frames: the barrel zero suppression of 2025 (chapter 11) |
+| ECAL, kB | 84.1 | 53.3 | fewer ECAL frames: the barrel zero suppression of 2025 (chapter 12, step 7) |
 | HCAL / strip / pixel / preshower, kB | 240.2 / 907.3 / 273.9 / 154.8 | 252.5 / 902.8 / 263.0 / 155.6 | |
 | Level-1: algorithms fired / jets unpacked | 30 / 4 | 54 / 4 | chapter 12 |
 | `HLT_` + `DST_` paths / stopped by the seed / started | 717 / 648 / 69 | 754 / 656 / 98 | 37 paths back, none of them started; 29 more paths start |
@@ -927,8 +926,8 @@ The numbers, step by step (`out2024/` and `out/`, both with bx -12..3; GeV unles
 | started: scouting / no object | 3 / 12 | 4 / 13 | 2025: `DST_PFScouting_CICADAVLoose`, `HLT_L1ETMHadSeeds` |
 | stopped by a filter / accepted | 38 / 31 | 65 / 33 | |
 | other paths accepted (`AlCa_`, `MC_`, `Dataset_`, `Status_`) | 69 | 71 | `AlCa_EcalPi0EBonly` (seeded by `L1_ZeroBias` among others) accepts in 2025 only, and with it `Dataset_AlCaP0`; why the pi0 filter passes: not established |
-| rec-hits EB / EE, n | 1481 / 1001 | 762 / 623 | the ECAL frames of chapter 11 |
-| rec-hits HB / HE / HF, n | 2146 / 3822 / 1728 | 2367 / 4233 / 1728 | the HCAL frames of chapter 11 (SiPM dark current of 2025) |
+| rec-hits EB / EE, n | 1481 / 1001 | 762 / 623 | the ECAL frames the readout of chapter 12 wrote |
+| rec-hits HB / HE / HF, n | 2146 / 3822 / 1728 | 2367 / 4233 / 1728 | the HCAL frames (SiPM dark current of 2025, chapter 11; zero suppression, chapter 12) |
 | rec-hits, sum E_T | 2584.6 | 2556.5 | EB 221.0 -> 126.7, EE 177.9 -> 109.5, HB 332.2 -> 478.6, HE 532.0 -> 512.1, HF 1321.5 -> 1329.6 |
 | towers barrel / endcap / HF, n | 703 / 792 / 788 | 420 / 750 / 788 | fewer barrel ECAL rec-hits above the tower thresholds |
 | towers, sum E_T | 2370.2 | 2195.6 | barrel 373.5 -> 303.4, endcap 666.8 -> 554.8, HF 1329.9 -> 1337.4 |

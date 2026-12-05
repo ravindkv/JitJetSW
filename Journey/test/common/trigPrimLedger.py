@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-# trigPrimLedger.py: the calorimeter trigger primitives of chapter 11 (DIGI) for the three samples side by side, from
-# the TrigPrimAnalyzer logs (trigPrim_<case>_11_DIGI.log).
-#   python3 trigPrimLedger.py <test/11_DIGI/out> 11_DIGI
-# The trigger primitives are made in the DIGI step for the Level-1 trigger of chapter 12; this is the last stage at
-# which the signal alone (11a), one pileup collision alone (11b) and the signal with its pileup (11a+11b) can be
-# compared, so the comparison is made here.
+# trigPrimLedger.py: the calorimeter trigger primitives of chapter 12 (L1T, step 1) from the TrigPrimAnalyzer log of the
+# event with its pileup (trigPrim_12_L1T.log); the logs of several samples side by side if they are there
+# (trigPrim_<case>_<chapter>.log, case = signal, pileup, mixed: the layout of the book before 5 December 2026, when
+# the primitives were made in the DIGI job of chapter 11 and compared there for the three samples).
+#   python3 trigPrimLedger.py <test/12_L1T/out> 12_L1T
 import os, re, sys
 
 out, chapter = sys.argv[1], sys.argv[2]
@@ -14,6 +13,10 @@ for c in names:
     p = os.path.join(out, 'trigPrim_%s_%s.log' % (c, chapter))
     if os.path.exists(p):
         logs[c] = open(p).read().splitlines()
+one = os.path.join(out, 'trigPrim_%s.log' % chapter)
+if not logs and os.path.exists(one):        # chapter 12: the mixed event only (Rule H)
+    names = {'mixed': '(mixed)'}
+    logs['mixed'] = open(one).read().splitlines()
 cases = [c for c in names if c in logs]
 
 def kv(line):
@@ -69,8 +72,8 @@ for c in cases:
         print('   HB + HE  bx -2..+1: %8s %8s [%8s] %8s' % g[:4])
         print('   HF       bx -1.. 0:          %8s [%8s]' % (g[5], g[6]))
 
-print('\n-- 3. What the ECAL primitives do inside the DIGI step: the trigger-tower flag of every primitive (low / mid / high')
-print('      interest) and the selective-readout decision of the ECAL digitisation that follows from it')
+print('\n-- 3. What the ECAL primitives decide in the readout: the trigger-tower flag of every primitive (low / mid / high')
+print('      interest) and the selective-readout decision that follows from it after the Level-1 accept')
 print('%-44s' % '' + ''.join('%16s' % names[c] for c in cases))
 for label, pre, key in (('EB towers flagged mid interest', '  ECAL TT flags EB:', 'mid(1)'), ('EB towers flagged high interest', '  ECAL TT flags EB:', 'high(3)'),
                         ('EB towers read in full (of 2448)', '  ECAL SR flags EB', 'full(3)'),

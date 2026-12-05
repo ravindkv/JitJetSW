@@ -1,10 +1,17 @@
 # Chapter 12, L1T: technical companion
 
-The Level-1 trigger of the ONE event, in six steps. One sample: the event as CMS sees it, the signal with its pileup
+The Level-1 trigger of the ONE event, in seven steps: six that decide whether the event is kept, and the seventh, the
+readout that follows the accept. Since 5 December 2026 the job also makes what the production DIGI step makes for the
+trigger and for the readout (`python/digiReadout_cff.py`, function `triggerAndReadout`): the calorimeter trigger
+primitives (step 1) in front of the emulator, and behind its decision the ECAL selective readout and the preshower and
+HCAL zero suppression (step 7). Chapter 11 stops at the front-ends (function `frontEnd`); the modules, parameters and
+inputs are those of the production DIGI step, and none of them draws a random number, so their products are the ones
+the DIGI job made before the split (the outputs of that version: `test/tmp/out_before_split/12_L1T/`). One sample: the event as CMS sees it, the signal with its pileup
 (PU = 60 per bunch crossing, the 16 bunch crossings -12..3 of the Run-3 production, 995 collisions; until 21 November
 2026 bx -1..1, see "The move to the 16 bunch crossings" at the end of section 4). Chapter 11 (DIGI) is the last stage at which the signal and the pileup exist
 apart (Rule H of the Constitution): there is no `signal`, `pileup` or `mixed` in the file names of this chapter, and
-what the chapter says about the signal alone is quoted from chapter 11. Script: `test/12_L1T/run_12_L1T.sh`;
+what the chapter says about the signal alone comes from the truth the file still carries (the `PCaloHit`s of the
+signal, the `DigiSimLink`s) or is quoted from chapter 11. Script: `test/12_L1T/run_12_L1T.sh`;
 everything it produces is in `test/12_L1T/out/`. The chapter text is `doc/chapter/chapter_12_L1T.tex`, a checkpoint
 chapter (Rule G of the Constitution: B1, B2, one section per step, B4, B5). All commands below are run from `test/` of
 an initialized CMSSW_15_0_5 (`cmsenv`), with `J=$CMSSW_BASE/src/JitJetSW/Journey`.
@@ -20,15 +27,15 @@ cd $J/test
 cmsDriver.py step4 --filein file:$J/test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root \
   --conditions auto:phase1_2025_realistic --era Run3_2025 --geometry DB:Extended \
   -n -1 -s L1 --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout file:step4_L1_12_L1T.root \
-  --customise_commands "process.load('SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff')\nprocess.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*')\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')" \
+  --customise_commands "from JitJetSW.Journey.digiReadout_cff import triggerAndReadout; process = triggerAndReadout(process)\nprocess.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*')\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')" \
   --python_filename $J/test/12_L1T/step4_L1_12_L1T_cfg.py --no_exec
 ```
 
 | argument | meaning |
 |---|---|
 | `step4` | the name of the configuration (free; `step1` was GEN, `step2` SIM, `step3` DIGI) |
-| `--filein file:...` | the input (Rule E): the DIGI file of chapter 11 of the mixed event (the signal with its pileup; Rule H of the Constitution). It holds the digis and, made in the same DIGI job, the calorimeter trigger primitives `simEcalTriggerPrimitiveDigis` and `simHcalTriggerPrimitiveDigis` (step 1 of the chapter) |
-| `--conditions auto:phase1_2025_realistic` | the global tag of the CMS chapters of the book (Rule I of the Constitution), `150X_mcRun3_2025_realistic_v1` (`Configuration/AlCa/python/autoCond.py`). For the L1 it provides the menu (`L1TUtmTriggerMenuRcd`: `L1Menu_Collisions2025_v1_0_0_xml`, 465 algorithms; the 2024 tag had `L1Menu_Collisions2024_v1_3_0_xml`, 408), the calorimeter-trigger parameters (`L1TCaloParamsRcd`: `L1TCaloParams_static_2024_v0_1_mc`, the same payload as in 2024), the muon track-finder parameters (`L1TMuonBarrelParamsRcd`, `L1TMuonOverlapParamsRcd`, `L1TMuonEndCapParamsRcd`, `L1TMuonEndCapForestRcd`, `L1TMuonGlobalParamsRcd`, all as in 2024) and pass-through prescales (`L1TGlobalPrescalesVetos_passThrough_mc`); list them with `conddb list 150X_mcRun3_2025_realistic_v1 \| grep -E "L1T\|EcalTPG\|HcalTP"`. Of these 34 records 11 differ from the 2024 tag: the menu, 9 of the 19 `EcalTPG*` payloads and `HcalTPChannelParameters`; the last 10 were read by the DIGI job of chapter 11, which made the primitives (section 4, "The 2024 and the 2025 settings") |
+| `--filein file:...` | the input (Rule E): the DIGI file of chapter 11 of the mixed event (the signal with its pileup; Rule H of the Constitution). It holds the digis as the front-ends hold them: the tracker suppressed (the pixels by their readout chip, the strips by the digitiser), the calorimeter frames of every channel (`simEcalUnsuppressedDigis`, `simHcalUnsuppressedDigis`), the muon digis |
+| `--conditions auto:phase1_2025_realistic` | the global tag of the CMS chapters of the book (Rule I of the Constitution), `150X_mcRun3_2025_realistic_v1` (`Configuration/AlCa/python/autoCond.py`). For the L1 it provides the menu (`L1TUtmTriggerMenuRcd`: `L1Menu_Collisions2025_v1_0_0_xml`, 465 algorithms; the 2024 tag had `L1Menu_Collisions2024_v1_3_0_xml`, 408), the calorimeter-trigger parameters (`L1TCaloParamsRcd`: `L1TCaloParams_static_2024_v0_1_mc`, the same payload as in 2024), the muon track-finder parameters (`L1TMuonBarrelParamsRcd`, `L1TMuonOverlapParamsRcd`, `L1TMuonEndCapParamsRcd`, `L1TMuonEndCapForestRcd`, `L1TMuonGlobalParamsRcd`, all as in 2024) and pass-through prescales (`L1TGlobalPrescalesVetos_passThrough_mc`); list them with `conddb list 150X_mcRun3_2025_realistic_v1 \| grep -E "L1T\|EcalTPG\|HcalTP"`. Of these 34 records 11 differ from the 2024 tag: the menu, 9 of the 19 `EcalTPG*` payloads and `HcalTPChannelParameters` (the last 10 read by the primitives of step 1). Step 7 reads `EcalSRSettingsRcd` (`EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc`; 2024: `..._2023_EBZS6.5_...`), `ESThresholdsRcd` (`ESThresholds_LG_V03_mc`, both years) and `HcalZSThresholdsRcd` (`HcalZSThresholds_2025_MOY_mc`; 2024: `..._2024_50fb_v1.0_mc`); section 4, "The 2024 and the 2025 settings" |
 | `--era Run3_2025` | `Run3_2024` plus five modifiers (`Configuration/Eras/python/Era_Run3_2025_cff.py`). From 2024: the stage-2 emulator (`stage2L1Trigger`) with its yearly modifiers up to `stage2L1Trigger_2024` (OMTF patterns, Kalman BMTF quality), `run3_GEM` (GEM pads and the Run-3 CSC primitives), `run3_common` (muon showers, HCAL saturation fix). New in 2025 and read by this step: `stage2L1Trigger_2025` sets the CICADA model to `CICADAModel_v2p2p0` (2024: `CICADAModel_v2p1p2`; `L1Trigger/L1TCaloLayer1/python/simCaloStage2Layer1Summary_cfi.py`, lines 54 and 61-64), and `run3_CSC_2025` gives the two CSC trigger-primitive producers the 2025 shower thresholds (`showerPSet_2025`, `L1Trigger/CSCTriggerPrimitives/python/params/showerParams.py`, line 98) under the name `showerParams` (`cscTriggerPrimitiveDigis_cfi.py`, lines 77-80), while the producer reads `showerParam` (`L1Trigger/CSCTriggerPrimitives/src/CSCBaseboard.cc`, line 6): the 2025 thresholds are in the configuration and are not used. `run3_GEM_2025`, `run3_SiPixel_2025` and `ecal_cctiming` act only in the reconstruction |
 | `--geometry DB:Extended` | the reconstruction geometry from the database: the muon trigger-primitive emulators and the track finders need the chamber geometry |
 | `-n -1` with `eventsToProcess` | all events of the input, restricted to the one event |
@@ -40,13 +47,21 @@ cmsDriver.py step4 --filein file:$J/test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.ro
 
 The three customise lines.
 
-1. `process.load('SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff')`. Without it the job stops at the first run
-   with `Cannot find EventSetup module to produce data of type "HcalTrigTowerGeometry" in record "CaloGeometryRecord"`
-   (module `simCaloStage2Layer1Digis`). `-s L1` alone is not a production configuration: in production the L1 runs in
-   the same job as the DIGI step (`-s DIGI,L1,DIGI2RAW`), and `Digi_cff` brings, with the HCAL trigger-primitive
-   emulator, three event-setup producers that Layer-1 needs: `HcalTrigTowerGeometryESProducer` (which HCAL cells make
-   a trigger tower), `CaloTPGTranscoder` (the scale of the 8-bit HCAL primitive, used by Layer-1 to build its lookup
-   tables) and `HcalTPGCoderULUT`. The line loads them without running the emulator again.
+1. `triggerAndReadout(process)` (`python/digiReadout_cff.py`). `-s L1` alone is not a production configuration: in
+   production the L1 runs in the same job as the DIGI step (`-s DIGI,L1,DIGI2RAW`), which has made the primitives and
+   the readout already. The function (a) loads `ecalTriggerPrimitiveDigis_cff` and `hcaltpdigi_cff`, the two
+   primitive producers of the DIGI step with their event-setup producers, among them the three that Layer-1 needs
+   (`HcalTrigTowerGeometryESProducer`, which HCAL cells make a trigger tower; `CaloTPGTranscoder`, the scale of the 8-bit
+   HCAL primitive, from which Layer-1 builds its lookup tables; `HcalTPGCoderULUT`; without them the job stops with
+   `Cannot find EventSetup module to produce data of type "HcalTrigTowerGeometry"`); (b) puts the two producers in a
+   task, `trigPrimTask`, associated to `L1simulation_step`: they run when `simCaloStage2Layer1Digis` asks for their
+   products (step 1); (c) loads the selective readout (`ecalDigis_cfi`), the preshower zero suppression
+   (`ecalPreshowerDigis_cfi`) and the HCAL zero suppression (`hcalDigisRealistic_cfi`) and puts them in a path behind a
+   filter on the decision of the global trigger, `readout_step = cms.Path(l1tAccept + simEcalDigis +
+   simEcalPreshowerDigis + simHcalDigis)`, inserted in the schedule after `L1simulation_step` (step 7). `l1tAccept` is
+   a `TriggerResultsFilter` with `triggerConditions = ['L1_*']` and `l1tResults = simGtStage2Digis`: it passes if any
+   algorithm of the menu has a final decision (after prescales and masks), i.e. if the FinalOR is 1. With
+   `readout=False` (the CICADA jobs of the 2024 comparison) only (a) and (b) are done.
 2. `process.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*')`. The anomaly score of
    CICADA (`simCaloStage2Layer1Summary:CICADAScore`, a `BXVector<float>`) is read by the global trigger inside the job
    but is not in the event content; the line keeps it so that `L1TGlobalAnalyzer` can print it.
@@ -64,13 +79,14 @@ It runs four `cmsDriver.py` configurations, written next to the script, with the
 
 | configuration | what it is |
 |---|---|
-| `step3_DIGI_mixed_2024_12_L1T_cfg.py` | the mixed DIGI of `run_11_DIGI.sh` (`-s DIGI:pdigi_valid`, the same `--pileup`, `--pileup_input` and playback lines) with `--conditions auto:phase1_2024_realistic --era Run3_2024` -> `step3_DIGI_mixed_11_DIGI.root` |
-| `step4_L1_2024_12_L1T_cfg.py` | the L1 step of this chapter (the same three lines) with the 2024 settings on that file -> `step4_L1_12_L1T.root` |
-| `step4_CICADA_input2024_v2p2p0_12_L1T_cfg.py` | the L1 step on the 2024 input with `process.simCaloStage2Layer1Summary.CICADAModelVersion = 'CICADAModel_v2p2p0'` (the model of 2025), keeping only `simCaloStage2Layer1Summary` -> `cicada_input2024_v2p2p0.root` |
-| `step4_CICADA_input2025_v2p1p2_12_L1T_cfg.py` | the L1 step on the 2025 input of chapter 11 with the 2025 settings and the model of 2024, `CICADAModel_v2p1p2` -> `cicada_input2025_v2p1p2.root` |
+| `step3_DIGI_mixed_2024_12_L1T_cfg.py` | the mixed DIGI of `run_11_DIGI.sh` (`-s DIGI:pdigi_valid` with `frontEnd`, the same `--pileup`, `--pileup_input` and playback lines) with `--conditions auto:phase1_2024_realistic --era Run3_2024` -> `step3_DIGI_mixed_11_DIGI.root` |
+| `step4_L1_2024_12_L1T_cfg.py` | the L1 step of this chapter (the same three lines: primitives, emulator, readout) with the 2024 settings on that file -> `step4_L1_12_L1T.root` |
+| `step4_CICADA_input2024_v2p2p0_12_L1T_cfg.py` | the L1 step on the 2024 input (`triggerAndReadout(process, readout=False)`: the primitives, which CICADA needs, not the readout) with `process.simCaloStage2Layer1Summary.CICADAModelVersion = 'CICADAModel_v2p2p0'` (the model of 2025), keeping only `simCaloStage2Layer1Summary` -> `cicada_input2024_v2p2p0.root` |
+| `step4_CICADA_input2025_v2p1p2_12_L1T_cfg.py` | the same on the 2025 input of chapter 11 with the 2025 settings and the model of 2024, `CICADAModel_v2p1p2` -> `cicada_input2025_v2p1p2.root` |
 
-then the analyzers, `l1tSettings.py`, `l1tTruth.py` and `l1tLedger.py` as `run_12_L1T.sh` does (the same file names, in
-`out2024/`), and `test/12_L1T/yearCompare_12_L1T.py` (FWLite, `conddb list` and `conddb dump` of the ECAL payloads;
+then the analyzers and scripts of `run_12_L1T.sh` (section 3: `l1tAnalyzer_cfg.py`, `trigPrimAnalyzer_cfg.py`,
+`digiAnalyzer_cfg.py` with `calo=readout`, `trigPrimLedger.py`, `readout_12_L1T.py`, `digiThresholds.py`,
+`l1tSettings.py`, `l1tTruth.py`, `l1tLedger.py`; the same file names, in `out2024/`), and `test/12_L1T/yearCompare_12_L1T.py` (FWLite, `conddb list` and `conddb dump` of the ECAL payloads;
 the dumps go to a temporary directory) -> `out2024/compare_12_L1T.txt`. The numbers are in section 4, "The 2024 and the
 2025 settings".
 
@@ -96,11 +112,15 @@ file of chapter 11 only; the `signal` and `pileup` DIGI files of chapter 11 are 
 - `process.source`: `PoolSource` on the DIGI file of chapter 11.
 - `process.FEVTDEBUGoutput`: the `PoolOutputModule` with the `FEVTDEBUGEventContent` commands.
 - `process.L1simulation_step = cms.Path(process.SimL1Emulator)`, then `endjob_step` and the output `EndPath`.
-- The three customise lines of section 1.
+- The three customise lines of section 1. The first adds `trigPrimTask` (`simEcalTriggerPrimitiveDigis`,
+  `simHcalTriggerPrimitiveDigis`) to `L1simulation_step` and the path `readout_step` (`l1tAccept`, `simEcalDigis`,
+  `simEcalPreshowerDigis`, `simHcalDigis`) to the schedule, which then runs `L1simulation_step`, `readout_step`,
+  `endjob_step`, `FEVTDEBUGoutput_step`. The output module writes the event whatever `readout_step` decides (it has no
+  `SelectEvents`); in this event the FinalOR is 1 and the readout runs (`readout_12_L1T.txt`, section 1).
 
 What `SimL1Emulator` runs (`out/settings_12_L1T.txt`, section 1; the full parameter sets are in its section 2, the
-two trigger-primitive emulators of the DIGI job, read from `test/11_DIGI/step3_DIGI_mixed_11_DIGI_cfg.py`, in its
-section 3):
+two trigger-primitive producers of step 1, `trigPrimTask`, in its section 3, the modules of `readout_step`, step 7, in
+its section 4):
 
 ```
 == 1. The modules of SimL1Emulator (21), in the order of the hardware chain
@@ -144,13 +164,16 @@ configured from the database, and the analyzers print what they can reach of it 
 
 ### The content of the output ROOT file
 
-`edmDumpEventContent file:$J/test/12_L1T/out/step4_L1_12_L1T.root | grep '"L1"'` (31.0 MB: the 30.9 MB of the input,
-most of it the `TrackingParticle`s of the 16 crossings, plus about 0.1 MB). The content of the chapter-11 file is copied. New under the process `L1`, in the order of the
-steps:
+`edmDumpEventContent file:$J/test/12_L1T/out/step4_L1_12_L1T.root | grep '"L1"'` (31.0 MB; the input is 31.8 MB,
+most of it the `TrackingParticle`s of the 16 crossings). The content of the chapter-11 file is copied except the
+unsuppressed ECAL frames, which `FEVTDEBUG` does not keep (chapter 11 keeps them with an extra line; they are read here
+by step 1 and step 7, and `readout_12_L1T.py` reads them from the chapter-11 file); the unsuppressed HCAL frames are
+copied. New under the process `L1`, in the order of the steps:
 
 | step | product | what it is |
 |---|---|---|
-| 1 | (process `DIGI`) `EcalTriggerPrimitiveDigi simEcalTriggerPrimitiveDigis`, `HcalTriggerPrimitiveDigi simHcalTriggerPrimitiveDigis` | the calorimeter trigger primitives: 4032 ECAL and 4824 HCAL (4032 HB/HE + 792 HF) per event |
+| 1 | `EcalTriggerPrimitiveDigi simEcalTriggerPrimitiveDigis` | the ECAL trigger primitives: 4032 per event (one per trigger tower, EB 2448 + EE 1584), each with 5 time samples (the sample of interest is index 2) of 8-bit compressed ET (0.5 GeV per count), a fine-grain bit and the trigger-tower flag; they also steer the selective readout of step 7 |
+| 1 | `HcalTriggerPrimitiveDigi simHcalTriggerPrimitiveDigis` | the HCAL trigger primitives: 4824 per event (HB 2304, HE 1728, HF 792), 4 time samples for HB / HE (2 presamples) and 2 for the HF, 8-bit compressed ET and feature bits; decoded to GeV with the `CaloTPGTranscoder` of the event setup |
 | 2 | `BXVector<l1t::CaloTower> simCaloStage2Layer1Digis` | the 5760 Layer-1 towers of bx 0: `hwPt` (9 bits, 0.5 GeV), `hwEtRatio`, `hwQual`, and for convenience `hwEtEm`, `hwEtHad` (the calibrated inputs); `vector<L1CaloRegion> simCaloStage2Layer1Digis`: the 4 x 4 tower regions, the input of CICADA |
 | 2 | `BXVector<float> simCaloStage2Layer1Summary:CICADAScore` | the anomaly score (kept by the customise line) |
 | 3 | `BXVector<l1t::Jet / EGamma / Tau / EtSum> simCaloStage2Digis` | what Layer-2 sends to the global trigger: at most 12 jets, 12 e/gamma, 12 taus, the sums. A jet carries `rawEt` (the 9 x 9 window), `seedEt`, `puEt` (the pileup estimate), `towerIEta`, `towerIPhi`. The same types with the instance `MP` are the objects inside the main processor before the final sort, with `BXVector<l1t::CaloTower>` and `BXVector<l1t::CaloCluster>` |
@@ -163,6 +186,11 @@ steps:
 | 5 | `BXVector<l1t::MuonShower> simGmtShowerDigis`, `BXVector<l1t::RegionalMuonShower> simEmtfShowers:EMTF` | the hadronic-shower triggers of the CSCs (Run 3) |
 | 6 | `BXVector<GlobalAlgBlk> simGtStage2Digis` | the decision: 512 bits before prescale (`getAlgoDecisionInitial`), after prescale, final; `getFinalOR` |
 | 6 | `GlobalObjectMapRecord simGtStage2Digis` | per algorithm, the conditions and the object combinations that satisfied them (the emulator only) |
+| 7 | `EBDigiCollection simEcalDigis:ebDigis`, `EEDigiCollection simEcalDigis:eeDigis` | the ECAL data frames the selective readout writes (10 samples with gain id): 766 + 623 |
+| 7 | `EBSrFlag` / `EESrFlag` `simEcalDigis:ebSrFlags/eeSrFlags` | the selective-readout flag per trigger tower / supercrystal (1 = zero suppression, 3 = full readout) |
+| 7 | `ESDigiCollection simEcalPreshowerDigis` | the preshower frames after the zero suppression: 18 287 |
+| 7 | `HcalDataFrameContainer<QIE11DataFrame> simHcalDigis:HBHEQIE11DigiCollection`, `<QIE10DataFrame> simHcalDigis:HFQIE10DigiCollection`, `HODataFrame simHcalDigis` | the HCAL frames after the zero suppression: 7075, 3456, 11 (and the legacy collections, empty) |
+| 6, 7 | `edm::TriggerResults TriggerResults` (process `L1`) | the decision of each path of the job: `L1simulation_step` and `readout_step` (the filter `l1tAccept`) |
 
 ## 3. The analyzer configs
 
@@ -210,18 +238,94 @@ the b jet):
 | `l1t_12_L1T_global_objects` | the display of B4: the event as the global trigger receives it |
 | `l1t_12_L1T_calo_jet1_ecaltp` | not used (the HF has no ECAL) |
 
-Three scripts then read the logs and the files:
+### Step 1 in detail (`TrigPrimAnalyzer`)
+
+The second analyzer of the chapter (`$J/plugins/TrigPrimAnalyzer.cc`, configuration
+`test/common/trigPrimAnalyzer_cfg.py`; until 4 December 2026 it ran in chapter 11 on the three samples) looks at the
+primitives against what the file knows otherwise:
 
 ```bash
-python3 $J/test/common/l1tSettings.py $J/test/12_L1T/step4_L1_12_L1T_cfg.py $J/test/11_DIGI/step3_DIGI_mixed_11_DIGI_cfg.py > settings_12_L1T.txt
+cd $J/test/12_L1T/out
+cmsRun $J/test/common/trigPrimAnalyzer_cfg.py inputFiles=file:step4_L1_12_L1T.root maxEvents=1 eventsToProcess=1:1:1 \
+  globalTag=auto:phase1_2025_realistic era=Run3_2025 geometry=DB:Extended \
+  pdfFile=trigPrim_12_L1T.pdf pngPrefix=trigPrim_12_L1T savePNG=1 mixed=1 \
+  sampleLabel="chapter 12, step 1: the trigger primitives|bbbar, pTHat > 100 GeV, 13.6 TeV|with PU = 60 per bx, bx -12..3" \
+  > trigPrim_12_L1T.log 2>&1                                   # 4-6 s
+python3 $J/test/common/trigPrimLedger.py . 12_L1T > trigprim_12_L1T.txt
+```
+
+What the analyzer does. It reads `simEcalTriggerPrimitiveDigis` and `simHcalTriggerPrimitiveDigis` and decodes the
+sample of interest of every primitive to GeV: for the ECAL `compressedEt() x 0.5 GeV`, for the HCAL with the
+`CaloTPGTranscoder` of the event setup (the configuration loads `SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff`
+for it, as the L1 job does). It draws them on the 82 x 72 trigger-tower grid (ieta -41..41, iphi 1..72; an HF
+primitive is drawn over the 2 or 4 towers in phi it covers) and, for every generator jet above `jetPtMin = 30` GeV,
+the 17 x 17 towers around the tower of the jet axis with the ET written in each and the 9 x 9 window of a Level-1 jet.
+It then compares the primitives with:
+
+- the transverse energy the particles of the signal left in the crystals: the `PCaloHit`s `g4SimHits:EcalHitsEB/EE`
+  summed per trigger tower (`EcalTrigTowerConstituentsMap`, record `IdealGeometryRecord`; the reason for the
+  `Geometry/CaloTopology` dependency in `plugins/BuildFile.xml`) as E / cosh(eta) of the crystal. With `mixed=1` the
+  file holds only the hits of the signal (the pileup hits lived in the `CrossingFrame` of chapter 11, which is not
+  stored), so a primitive without a deposit behind it is pileup or noise: this is how the chapter separates them without
+  a second sample (Rule H);
+- the time samples stored with every primitive (5 for the ECAL, 4 for HB / HE, 2 for the HF), summed per sample;
+- the ECAL trigger-tower flag of every primitive (`ttFlag()`: 0 low, 1 mid, 3 high interest) against the
+  selective-readout flags `simEcalDigis:ebSrFlags / eeSrFlags` (3 = full readout) that step 7 derives from them.
+
+Options: `mixed`, `jetPtMin`, `zMax = 256` (the top of the logarithmic colour scale, GeV), `pdfFile`, `pngPrefix`,
+`savePNG`, `sampleLabel`, `eventsToProcess`, `globalTag`, `era`, `geometry`. Products:
+
+| file | content |
+|---|---|
+| `trigPrim_12_L1T.pdf` | the pages: ECAL primitives, HCAL primitives, and two pages per generator jet |
+| `trigPrim_12_L1T_ecaltp_run1_event1.png`, `..._hcaltp_...`, `..._jet<N>_ecaltp_...`, `..._jet<N>_hcaltp_...` | the same pages as PNG (jet 1 = the b jet, pt 117.8 GeV; jet 2 = the bbar jet, in the HF); the chapter draws step 1 from the pages of `L1TCaloAnalyzer` instead |
+| `trigPrim_12_L1T.log` | every number: `format:`, `TP <region>:`, `ECAL TP time samples`, `HCAL TP time samples`, `ECAL TT flags`, `EB tower read in full:`, `ECAL SR flags`, `ECAL deposits <region>:`, `GenJet N:`, `top tower N:` |
+| `trigprim_12_L1T.txt` | the log as a table (`common/trigPrimLedger.py`): section 4, "Step 1 in detail" |
+
+Note the numbering: these pages are numbered by *generator* jet (jet 1 = the b jet), the pages of `L1TCaloAnalyzer` by
+*Level-1* jet (jet 1 = the bbar jet, the larger at Level-1).
+
+### Step 7: the event as it is read out (`DigiAnalyzer`, `readout_12_L1T.py`)
+
+The DigiAnalyzer of chapter 11 (`$J/plugins/DigiAnalyzer.cc`, its companion section 3) with `calo=readout`: the
+calorimeter frames are read from `simEcalDigis`, `simEcalPreshowerDigis` and `simHcalDigis`, the frames the readout
+wrote, all drawn (`ecalMinAmp = hcalMinAmp = 0`; an HCAL frame whose amplitude comes out negative is counted in
+`nDigis`, not in `above`); the tracker and muon digis are those of chapter 11.
+
+```bash
+cmsRun $J/test/common/digiAnalyzer_cfg.py inputFiles=file:step4_L1_12_L1T.root outputFile=digiAnalyzer_12_L1T.root \
+  maxEvents=1 eventsToProcess=1:1:1 globalTag=auto:phase1_2025_realistic era=Run3_2025 geometry=DB:Extended \
+  pdfFile=digiAnalyzer_12_L1T.pdf pngPrefix=digiAnalyzer_12_L1T savePNG=1 calo=readout \
+  sampleLabel="chapter 12, step 7: the event as it is read out|bbbar, pTHat > 100 GeV, 13.6 TeV|with PU = 60 per bx, bx -12..3|after the accept: selective readout, zero suppression" \
+  > digiAnalyzer_12_L1T.log 2>&1
+python3 $J/test/12_L1T/readout_12_L1T.py . $J/test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root > readout_12_L1T.txt
+python3 $J/test/common/digiThresholds.py $J/test/12_L1T/step4_L1_12_L1T_cfg.py > thresholds_12_L1T.txt
+```
+
+`readout_12_L1T.py` (FWLite) reads the L1 file and the DIGI file of chapter 11 (the frames the front-ends held, which
+the L1 file does not keep) and prints (section 4, "Step 7"): the accept (the FinalOR of `simGtStage2Digis` and the
+`TriggerResults` of the two paths); for the ECAL the selective-readout flags, the frames held and written, split into
+those of the units read in full and those that passed the zero suppression, the frames with a pulse of at least 15 and
+30 counts and how many of them are written, the crystals with a deposit of the signal (its `PCaloHit`s, 0 to 100 ns)
+and how many of them are written, and in the endcaps the eta of the crystals above 1 GeV written and not written; the
+preshower and HCAL frames held and written; what the readout sends. `digiThresholds.py` on the L1 configuration lists
+the parameters of the five modules of steps 1 and 7 (section 1 of its output: the threshold-like ones; section 2: the
+full parameter sets). Products: `digiAnalyzer_12_L1T.pdf`, `_etaphi_run1_event1.png` (figure 12.12 of the chapter),
+`_rz_run1_event1.png`, `.log`, `.root`; `readout_12_L1T.txt`; `thresholds_12_L1T.txt`.
+
+Three more scripts read the logs and the files:
+
+```bash
+python3 $J/test/common/l1tSettings.py $J/test/12_L1T/step4_L1_12_L1T_cfg.py > settings_12_L1T.txt
 python3 $J/test/common/l1tTruth.py . 12_L1T > truth_12_L1T.txt      # FWLite: the TrackingParticles behind every L1 muon
 python3 $J/test/common/l1tLedger.py . 12_L1T > ledger_12_L1T.txt    # the ledger, step by step
 ```
 
 ## 4. The tables
 
-Every number of the chapter, by step. Source files in `test/12_L1T/out/`. The numbers about the signal alone are
-those of chapter 11 and are listed at the end of this section with their source.
+Every number of the chapter, by step. Source files in `test/12_L1T/out/`. The numbers about the signal alone come
+from the truth of the file (`trigprim_12_L1T.txt`, `readout_12_L1T.txt`) or from chapter 11; the latter are listed at
+the end of this section with their source.
 
 ### The event, the menu, the calorimeter-trigger parameters (`ledger_12_L1T.txt`, head)
 
@@ -287,8 +391,8 @@ windows tower by tower (FWLite on `step4_L1_12_L1T.root`, `simEcalTriggerPrimiti
 primitives, 32.5 GeV, the largest (-19,48) 7.0, (-19,49) 5.0, (-19,50) 5.0, (-18,50) 3.5; HCAL 10 primitives, 23.0 GeV,
 the largest (-18,50) 10.5, (-19,48) 4.0, (-18,48) 3.5; bbar jet, seed (-34,12), HF primitives (-34,11) 89.0, (-33,11)
 13.0, (-33,13) 11.0, (-34,13) 9.0 (the analyzer, which shares an HF primitive among the towers it covers, gives 178.75
-GeV in the window). Around the generator axes chapter 11 (`trigprim_11_DIGI.txt`, section 5) has, for the signal alone
-and with the pileup: b jet ECAL 29.0 and 33.5, HCAL 22.5 and 26.5 GeV; bbar jet 123.75 and 178.75 GeV. In a
+GeV in the window). Around the generator axes `trigprim_12_L1T.txt` (section 5) has: b jet ECAL 33.5 (41.6 GeV of ECAL deposit of the
+signal in the same towers), HCAL 26.5 GeV; bbar jet 178.75 GeV. In a
 `Layer1 top tower` line `et`, `ecalTP`, `hcalTP`, `calibratedEm`, `calibratedHad` are in GeV; the tower word is in
 counts: `et=29` is 14.5 GeV; `flags` is the upper four bits of the word (bit 12 of the word = 1, 13 = 2, 14 = 4,
 15 = 8), so `flags=3` is bits 12 and 13 and `flags=5` bits 12 and 14. The tower (-19,50), `ecalTP=5 hcalTP=0 calibratedEm=5.5`,
@@ -421,6 +525,186 @@ is 0. The barrel rings (|ieta| <= 17) receive 447.5 GeV and keep 383.0 GeV; the 
    41        0.0       31.0       16.0
 ```
 
+### Step 1 in detail (`trigprim_12_L1T.txt`, the output of `common/trigPrimLedger.py`, in full)
+
+```
+== trigPrimLedger 12_L1T
+(mixed)    mixed: run:lumi:event 1:1:1
+format: ECAL samples per primitive=5 sampleOfInterest=2 | HCAL (HB, HE) samples per primitive=4 presamples=2
+
+-- 1. The trigger primitives: primitives with ET > 0 / sum ET [GeV] / largest ET [GeV]
+                                           (mixed) mixed
+ECAL, EB (of 2448)                     428 / 292.0 / 4.5
+ECAL, EE (of 1584)                     167 / 136.5 / 7.0
+ECAL, all (of 4032)                    595 / 428.5 / 7.0
+HCAL, HB (of 2304)                    190 / 155.0 / 15.5
+HCAL, HE (of 1728)                    225 / 156.0 / 10.5
+HCAL, HF (of 792)                    705 / 1064.5 / 89.0
+HCAL, all (of 4824)                 1120 / 1375.5 / 89.0
+all primitives (of 8856)                   1715 / 1804.0
+
+-- 2. One primitive per bunch crossing: sum ET [GeV] of the time samples stored with every primitive
+      (25 ns per sample; [ ] is the sample of interest, the bunch crossing of the event)
+(mixed)    mixed
+   ECAL     bx -2..+2:      616      356 [   428.5]    420.5      339
+   HB + HE  bx -2..+1:    263.5    268.5 [     311]    328.5
+   HF       bx -1.. 0:             804.5 [  1064.5]
+
+-- 3. What the ECAL primitives decide in the readout: the trigger-tower flag of every primitive (low / mid / high
+      interest) and the selective-readout decision that follows from it after the Level-1 accept
+                                                     (mixed)
+EB towers flagged mid interest                            10
+EB towers flagged high interest                            1
+EB towers read in full (of 2448)                          18
+   with a high flag themselves                             1
+   others (mid flag, or next to a high one)               17
+EE towers flagged mid interest                             6
+EE towers flagged high interest                            3
+EE supercrystals read in full (of 624)                    18
+(mixed)    EB tower read in full: ieta=-4 iphi=15 ecalTP=2.5 ttFlag=1
+(mixed)    EB tower read in full: ieta=-5 iphi=24 ecalTP=2 ttFlag=1
+(mixed)    EB tower read in full: ieta=-9 iphi=42 ecalTP=2 ttFlag=1
+(mixed)    EB tower read in full: ieta=-16 iphi=63 ecalTP=2 ttFlag=1
+(mixed)    EB tower read in full: ieta=-17 iphi=46 ecalTP=2.5 ttFlag=1
+(mixed)    EB tower read in full: ieta=4 iphi=39 ecalTP=0 ttFlag=0
+(mixed)    EB tower read in full: ieta=4 iphi=40 ecalTP=0 ttFlag=0
+(mixed)    EB tower read in full: ieta=4 iphi=41 ecalTP=1 ttFlag=0
+(mixed)    EB tower read in full: ieta=5 iphi=39 ecalTP=0 ttFlag=0
+(mixed)    EB tower read in full: ieta=5 iphi=40 ecalTP=4.5 ttFlag=3
+(mixed)    EB tower read in full: ieta=5 iphi=41 ecalTP=0.5 ttFlag=0
+(mixed)    EB tower read in full: ieta=5 iphi=42 ecalTP=3 ttFlag=1
+(mixed)    EB tower read in full: ieta=6 iphi=39 ecalTP=0 ttFlag=0
+(mixed)    EB tower read in full: ieta=6 iphi=40 ecalTP=0 ttFlag=0
+(mixed)    EB tower read in full: ieta=6 iphi=41 ecalTP=2 ttFlag=1
+(mixed)    EB tower read in full: ieta=8 iphi=64 ecalTP=2 ttFlag=1
+(mixed)    EB tower read in full: ieta=11 iphi=27 ecalTP=2.5 ttFlag=1
+(mixed)    EB tower read in full: ieta=11 iphi=36 ecalTP=2.5 ttFlag=1
+
+-- 4. What an ECAL primitive measures: the primitives against the transverse energy that the particles of the sample
+      left in the crystals of each tower (PCaloHits; in the mixed sample only the hits of the signal are in the file)
+(mixed)    mixed
+   ECAL deposits: 2799 towers, 120.7 GeV | towers with a deposit >= 0.25 GeV and a primitive: 34 (deposit 51.8 GeV, primitives 49.0 GeV)
+        primitives without a deposit >= 0.25 GeV: 561 (379.5 GeV) | deposits >= 0.25 GeV without a primitive: 39 (16.3 GeV) | deposits below 0.25 GeV per tower: 52.6 GeV
+   EB   deposits: 1573 towers, 43.7 GeV | towers with a deposit >= 0.25 GeV and a primitive: 15 (deposit 16.0 GeV, primitives 15.5 GeV)
+        primitives without a deposit >= 0.25 GeV: 413 (276.5 GeV) | deposits >= 0.25 GeV without a primitive: 20 (7.9 GeV) | deposits below 0.25 GeV per tower: 19.9 GeV
+   EE   deposits: 1226 towers, 77.0 GeV | towers with a deposit >= 0.25 GeV and a primitive: 19 (deposit 35.8 GeV, primitives 33.5 GeV)
+        primitives without a deposit >= 0.25 GeV: 148 (103.0 GeV) | deposits >= 0.25 GeV without a primitive: 19 (8.5 GeV) | deposits below 0.25 GeV per tower: 32.7 GeV
+
+-- 5. The two generator jets in the primitives: the 9 x 9 towers around the jet axis, sum ET [GeV]
+(mixed)    GenJet 1: pt=117.788 eta=-1.58908 phi=-2.08403 towerIeta=-19 towerIphi=49 | 9x9 towers around it: ecalTP=33.5 (18 towers) hcalTP=26.5 (13 primitives) ecalDepositEt=41.6009 | hcal samples of the window (HB/HE: index 2 = sample of interest; HF: index 1): 1 2 26.5 0
+(mixed)    GenJet 2: pt=115.944 eta=-3.74635 phi=1.00816 towerIeta=-34 towerIphi=12 | 9x9 towers around it: ecalTP=0 (0 towers) hcalTP=178.75 (41 primitives) ecalDepositEt=0 | hcal samples of the window (HB/HE: index 2 = sample of interest; HF: index 1): 45.25 178.75 0 0
+
+-- 6. The largest primitives (ECAL + HCAL of the tower)
+(mixed)    top tower 0: ieta=-34 iphi=11 ecalTP=0 ttFlag=0 fineGrain=0 ecalDepositEt=0 hcalTP=89 hcalSamples=1,89,0,0
+(mixed)    top tower 1: ieta=8 iphi=68 ecalTP=0 ttFlag=0 fineGrain=0 ecalDepositEt=0 hcalTP=15.5 hcalSamples=0,0,15.5,1
+(mixed)    top tower 2: ieta=-18 iphi=50 ecalTP=3.5 ttFlag=1 fineGrain=0 ecalDepositEt=3.44173 hcalTP=10.5 hcalSamples=0,0,10.5,0
+(mixed)    top tower 3: ieta=-33 iphi=11 ecalTP=0 ttFlag=0 fineGrain=0 ecalDepositEt=0 hcalTP=13 hcalSamples=0,13,0,0
+(mixed)    top tower 4: ieta=-33 iphi=13 ecalTP=0 ttFlag=0 fineGrain=0 ecalDepositEt=0 hcalTP=11 hcalSamples=0.5,11,0,0
+(mixed)    top tower 5: ieta=-19 iphi=48 ecalTP=7 ttFlag=3 fineGrain=0 ecalDepositEt=6.57903 hcalTP=4 hcalSamples=0,0,4,0
+```
+
+How the chapter reads it.
+
+- Section 1 is the first table of step 1 (the same numbers as section 1 of the ledger).
+- Section 2, "one primitive per bunch crossing": the ECAL sample sums 616.0, 356.0, [428.5], 420.5, 339.0 GeV; the HB +
+  HE 263.5, 268.5, [311.0], 328.5; the HF 804.5, [1064.5]. Our crossing is not the largest: the first stored sample
+  holds the tails of the earlier crossings with the weights of a later sample (below, "the response of the ECAL
+  filters"). In chapter 11 of 4 December 2026, the signal alone gave 426.5, 268.5, [328.5], 274.0, 280.0 GeV
+  (`test/tmp/out_before_split/11_DIGI/out/trigprim_11_DIGI.txt`): about 270 GeV of noise per crossing.
+- Section 3: the thresholds of the flags are 2 GeV (mid) and 4 GeV (high), from the payload of `EcalTPGPhysicsConstRcd`,
+  `EcalTPGPhysicsConst_2025_mc_EB_4.0_2.0_EE_4.0_2.0` (`conddb list 150X_mcRun3_2025_realistic_v1 | grep EcalTPG`
+  lists the 19 `EcalTPG*Rcd` payloads; `conddb dump` of this one gives `ttf-threshold-Low 2`, `ttf-threshold-High 4`,
+  the same content as the `2018_mc` payload of the 2024 global tag). Barrel: 10 mid + 1 high towers; a mid tower is
+  read in full alone, a high one with its 8 neighbours, of which one, (6, 41), is itself a mid tower: 10 + 9 - 1 = 18
+  towers, the 18 `EB tower read in full` lines (the seven with `ttFlag=0` are neighbours of (5, 40)). Endcap: 6 mid +
+  3 high towers, 18 supercrystals.
+- Section 4: the signal deposited 120.7 GeV of ET in 2799 ECAL towers. 34 towers have at least 0.25 GeV and a
+  primitive (deposit 51.8 GeV, primitives 49.0 GeV); 39 towers have at least 0.25 GeV (16.3 GeV) and no primitive; 52.6
+  GeV are in towers below 0.25 GeV: 51.8 + 16.3 + 52.6 = 120.7. Of the 595 primitives 561 (379.5 GeV of 428.5) have no
+  such deposit behind them: pileup and noise. (Chapter 11 of 4 December 2026, the signal alone: 32 towers, deposit 49.8,
+  primitives 48.0 GeV; the 0.25 GeV towers with a primitive are a few more with the pileup on top.)
+- Section 5, the 9 x 9 towers around the jet axes: the b jet 33.5 (ECAL, 18 towers) + 26.5 (HCAL) GeV, against 41.6 GeV
+  of ECAL deposit of the signal in the same towers; the bbar jet 178.75 GeV (the quarter GeV: an HF primitive is two
+  towers wide in phi, and one that lies half inside the window is counted half, `TrigPrimAnalyzer.cc`). Steps 2 and 3
+  centre the window on the seed tower of the Level-1 jet, (-18, 50) instead of the jet-axis tower (-19, 49), and find
+  32.5 + 23.0 = 55.5 GeV for the b jet: the two windows differ by one tower in each direction.
+- Section 6: the largest tower after the HF one is the HB tower (8, 68) with 15.5 GeV, pileup (no deposit of the signal,
+  far from both signal jets): step 3 makes a Level-1 jet of 39 GeV of it.
+
+The parameters of the two producers (`thresholds_12_L1T.txt`, section 2; the HCAL one abbreviated to the lines the
+chapter uses):
+
+```
+[simEcalTriggerPrimitiveDigis] EcalTrigPrimProducer
+   BarrelOnly                                                   False
+   Debug                                                        False
+   Famos                                                        False
+   InstanceEB
+   InstanceEE
+   Label                                                        simEcalUnsuppressedDigis
+   TcpOutput                                                    False
+   binOfMaximum                                                 6
+[simHcalTriggerPrimitiveDigis] HcalTrigPrimDigiProducer
+   FG_HF_thresholds                                             [17, 255]
+   FG_threshold                                                 12
+   PeakFinderAlgorithm                                          2
+   RunZS                                                        False
+   ZS_threshold                                                 1
+   applySaturationFix                                           True
+   inputUpgradeLabel                                            [cms.InputTag("simHcalUnsuppressedDigis","HBHEQIE11DigiCollection"), cms.InputTag("simHcalUnsuppressedDigis","HFQIE10DigiCollection")]
+   latency                                                      1
+   numberOfPresamples                                           2
+   numberOfPresamplesHF                                         1
+   numberOfSamples                                              4
+   numberOfSamplesHF                                            2
+   tpScales.HBHE.LSBQIE11                                       0.0625
+   upgradeHB                                                    True
+   upgradeHE                                                    True
+   upgradeHF                                                    True
+   useTDCInMinBiasBits                                          False
+```
+
+`Label = simEcalUnsuppressedDigis`: the ECAL primitives are made from the unsuppressed frames of chapter 11.
+`binOfMaximum = 6` is the sample where the digitiser puts the maximum of an in-time pulse. `tpScales.HBHE.LSBQIE11 =
+0.0625`: 1/16 GeV per count of the linearised HCAL sum, before the compression to 0.5 GeV per count.
+
+The response of the ECAL filters to the pulse of an earlier or later bunch crossing (`ootResponse.py`, on the
+payloads `EcalSimPulseShapePhaseI` (1 ns steps, `conddb dump`), `EcalTPGWeightIdMap_2018_mc` (two weight groups, 7-bit
+two's-complement integers over 64: group 0 = 92 93 16 31 24, group 1 = 86 95 16 33 26) and `EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc`
+(`dccNormalizedWeights`, `ecalDccZs1stSample = 2`); the filter is placed on the samples where it gives the largest
+in-time response, a unit pulse of bunch crossing b is the shape read at `peak + (s - 6) x 25 - 25 b` ns in sample s):
+
+```
+== barrel-shape (peak at 135 ns): samples of an in-time pulse: 0.000 0.000 -0.000 0.015 0.774 1.000 0.882 0.668 0.470 0.316
+  TP group 0 weights -0.562 -0.547 0.250 0.484 0.375 on samples 3-7: in-time 1.001; relative response by bx: -12:-0.027 -11:-0.040 -10:-0.058 -9:-0.085 -8:-0.124 -7:-0.183 -6:-0.275 -5:-0.395 -4:-0.511 -3:-0.532 -2:-0.262 -1:0.496 +0:1.000 +1:0.753 +2:0.297 +3:0.006; sum over bx -12..-1: -1.997
+  TP group 1 weights -0.656 -0.516 0.250 0.516 0.406 on samples 3-7: in-time 1.060; relative response by bx: -12:-0.028 -11:-0.041 -10:-0.060 -9:-0.088 -8:-0.128 -7:-0.190 -6:-0.285 -5:-0.408 -4:-0.525 -3:-0.541 -2:-0.253 -1:0.535 +0:1.000 +1:0.763 +2:0.304 +3:0.006; sum over bx -12..-1: -2.012
+  DCC ZS     weights -0.374 -0.374 -0.363 0.272 0.468 0.371 on samples 2-7: in-time 1.000; relative response by bx: -12:-0.038 -11:-0.055 -10:-0.081 -9:-0.118 -8:-0.174 -7:-0.259 -6:-0.376 -5:-0.510 -4:-0.591 -3:-0.465 -2:0.069 -1:0.646 +0:1.000 +1:0.737 +2:0.294 +3:0.006; sum over bx -12..-1: -1.953
+== endcap-shape (peak at 148 ns): samples of an in-time pulse: 0.000 0.000 -0.000 0.116 0.747 0.987 0.885 0.677 0.484 0.339
+  TP group 0 weights -0.562 -0.547 0.250 0.484 0.375 on samples 3-7: in-time 0.933; relative response by bx: -12:-0.036 -11:-0.051 -10:-0.073 -9:-0.103 -8:-0.145 -7:-0.202 -6:-0.288 -5:-0.406 -4:-0.527 -3:-0.544 -2:-0.246 -1:0.488 +0:1.000 +1:0.815 +2:0.360 +3:0.046; sum over bx -12..-1: -2.133
+  TP group 1 weights -0.656 -0.516 0.250 0.516 0.406 on samples 3-7: in-time 0.995; relative response by bx: -12:-0.037 -11:-0.053 -10:-0.075 -9:-0.105 -8:-0.149 -7:-0.208 -6:-0.295 -5:-0.417 -4:-0.538 -3:-0.550 -2:-0.233 -1:0.519 +0:1.000 +1:0.819 +2:0.365 +3:0.047; sum over bx -12..-1: -2.140
+  DCC ZS     weights -0.374 -0.374 -0.363 0.272 0.468 0.371 on samples 2-7: in-time 0.951; relative response by bx: -12:-0.049 -11:-0.069 -10:-0.097 -9:-0.138 -8:-0.193 -7:-0.273 -6:-0.385 -5:-0.516 -4:-0.594 -3:-0.455 -2:0.059 -1:0.651 +0:1.000 +1:0.785 +2:0.348 +3:0.045; sum over bx -12..-1: -2.060
+```
+
+For a pileup equal in every crossing (the average), the in-time amplitude of the primitive gains `1 - 1.997 + 1.056 =
+0.059` of one crossing's worth (group 0; 0.084 for the zero suppression); with only bx -1..1 it gained
+`0.496 + 1 + 0.753 = 2.25`; with the Phase-2 window bx -3..3 `-0.298 + 1 + 1.056 = 1.76` (bx -12..-4 sum to -1.698).
+The weights sum to zero (`-36 - 35 + 16 + 31 + 24 = 0`; `-0.374 - 0.374 - 0.3629 + 0.2721 + 0.4681 + 0.3707 = 0`).
+The HCAL primitives (HB, HE) subtract a fraction of the previous sample instead (`HcalTriggerPrimitiveAlgo.cc`, line
+536: `(sampleTS << 8) - sampleTSminus1 * weight) / 256`), with the weights of `HcalTPChannelParameters_2024_v2.0_mc`
+(`auxi1`): 120 for |ieta| 1-20, 110 for 21-28, the coded veto threshold `auxi2` = 88 everywhere.
+
+The files of the release behind step 1 (all under `/cvmfs/cms.cern.ch/el9_amd64_gcc12/cms/cmssw/CMSSW_15_0_5/src`):
+
+| statement | file, line |
+|---|---|
+| the ECAL primitive is made before, and for, the selective readout | `SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py`: 5 (`# ECAL Trigger Primitives (needed by SRP)`), 12 (`ecalDigiTask = cms.Task(simEcalTriggerPrimitiveDigis, simEcalDigis, simEcalPreshowerDigis)`) |
+| the selective readout reads the primitives | `SimCalorimetry/EcalSelectiveReadoutProducers/python/ecalDigis_cfi.py`: 35 (`trigPrimProducer = cms.string('simEcalTriggerPrimitiveDigis')`) |
+| the ECAL primitive producer and its input | `SimCalorimetry/EcalTrigPrimProducers/python/ecalTriggerPrimitiveDigis_cfi.py`: 10 (`binOfMaximum = 6`), 14 (`Label = 'simEcalUnsuppressedDigis'`) |
+| the algorithm, named after the FENIX chips | `SimCalorimetry/EcalTrigPrimAlgos/interface/EcalFenixLinearizer.h`, `EcalFenixEtStrip.h`, `EcalFenixAmplitudeFilter.h`, `EcalFenixPeakFinder.h`, `EcalFenixStrip.h` (the strip), `EcalFenixEtTot.h`, `EcalFenixTcp.h`, `EcalFenixTcpFormatEB.h` / `EE.h`, `EcalFenixFgvbEB.h` (the tower), `EcalTrigPrimFunctionalAlgo.h` |
+| what the production DIGI step stores: the primitives and the unsuppressed HCAL frames, not the unsuppressed ECAL frames | `SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py`: 8, 14 (`keep *_sim{Ecal,Hcal}TriggerPrimitiveDigis_*_*`), 45 (`run2_common`: `keep *_simHcalUnsuppressedDigis_*_*`), 36 (the `ESDigiCollection` of `simEcalUnsuppressedDigis` in the premixing content only), 51 (`EBDigiCollection_simEcalUnsuppressedDigis` only under `run3_ecal_devel`) |
+| the primitives are packed into the raw data (chapter 13) | `EventFilter/EcalDigiToRaw/python/ecalDigiToRaw_cfi.py`: 12 (`labelTT = cms.InputTag("simEcalTriggerPrimitiveDigis")`) |
+| the HCAL primitive producer | `SimCalorimetry/HcalTrigPrimProducers/python/hcaltpdigi_cfi.py`: 124 (`PeakFinderAlgorithm = 2`), 133-137 (`numberOfSamplesHF = 2`, `numberOfPresamplesHF = 1` under `run2_HF_2017`); the algorithm is `SimCalorimetry/HcalTrigPrimAlgos/src/HcalTriggerPrimitiveAlgo.cc` (480 PFA2 when the weight is 255, 536 PFA1'), the weights and vetoes from `HcalTPChannelParameters`: `SimCalorimetry/HcalTrigPrimProducers/plugins/HcalTrigPrimDigiProducer.cc`, 198-203 |
+
 ### Step 3 (`ledger_12_L1T.txt`, sections 3 and 4)
 
 ```
@@ -483,8 +767,9 @@ estimate of 13.0 GeV; window / visible jet 56.0 / 79.8 = 0.70; 93.5 / 117.8 = 0.
 generator jet sqrt((1.5225 - 1.5891)^2 + (1.9767 - 2.0840)^2) = 0.13. The bbar jet: 122.5 / 115.9 = 1.06. The two other
 jets, 39.0 GeV at (0.65, -0.41) and 28.0 GeV at (0.39, -2.85), are in the barrel; none is in the endcap or seeded in
 tower ring 28. The seed of the first, (8,68), is an HB primitive of 15.5 GeV with nothing in the samples before it
-(`trigprim_11_DIGI.txt`, section 6: `hcalSamples=0,0,15.5,1`, the third the sample of interest); the seed of the
-second, (5,40), is the barrel tower that chapter 11 found flagged high interest (ECAL primitive 4.5 GeV). HTT = 93.5 +
+(`trigprim_12_L1T.txt`, section 6: `hcalSamples=0,0,15.5,1`, the third the sample of interest); the seed of the
+second, (5,40), is the barrel tower flagged high interest (ECAL primitive 4.5 GeV; `trigprim_12_L1T.txt`, section 3),
+read in full with its eight neighbours in step 7. HTT = 93.5 +
 39.0 = 132.5 GeV (jets above 30 GeV within |ieta| <= 26). HTMHF: the vector sum of (122.5, phi 1.0005), (93.5, -1.9767)
 and (39.0, -0.4107) is 65.0 GeV (the trigger: 66.0), of the two signal jets alone 33.9 GeV. Invariant masses, M^2/2 =
 ET1 ET2 (cosh(deta) - cos(dphi)): bbar jet and 39.0 GeV jet 192 600 GeV^2, M = 620.6 GeV; the two signal jets 64 570
@@ -796,21 +1081,108 @@ The HLT paths seeded by the single-jet algorithms (`HLTrigger/Configuration/pyth
 `550` and `HLT_PFJetFwd260` to `500`. Margins of the seed of the book, `L1_SingleJet90`: 122.5 - 90 = 32.5 GeV on the
 bbar jet, 93.5 - 90 = 3.5 GeV on the b jet; of `L1_SingleJet120`: 122.5 - 120 = 2.5 GeV.
 
+### Step 7 (`readout_12_L1T.txt`, the output of `test/12_L1T/readout_12_L1T.py`, in full)
+
+```
+== readout_12_L1T: step4_L1_12_L1T.root and step3_DIGI_mixed_11_DIGI.root
+
+-- 1. The accept
+  global trigger, bunch crossing 0: FinalOR=1 (algorithms with a final decision: 54)
+  path L1simulation_step        accepted
+  path readout_step             accepted
+
+-- 2. The ECAL selective readout (simEcalDigis), driven by the trigger-tower flags of the primitives
+  EB: SR flags of the 2448 trigger towers (value: n) [(1, 2430), (3, 18)]; read in full: 18
+    frames held by the front-ends 61200, written 766: 450 in the 18 trigger towers read in full, 316 passed the zero suppression elsewhere
+    frames with an amplitude >= 15 ADC (max - pedestal): 247, of them written 149
+    frames with an amplitude >= 30 ADC (max - pedestal): 13, of them written 11
+    crystals with an in-time deposit of the signal: 5218 (67.08 GeV), of them written: 123; written frames with no deposit of the signal: 643
+    signal deposit > 0.1 GeV: 113 crystals, 22 of them written (11 in a full-readout unit)
+    signal deposit > 0.5 GeV: 17 crystals, 12 of them written (5 in a full-readout unit)
+    signal deposit > 1.0 GeV: 6 crystals, 6 of them written (3 in a full-readout unit)
+  EE: SR flags of the 624 supercrystals (value: n) [(1, 606), (3, 18)]; read in full: 18
+    frames held by the front-ends 14648, written 623: 400 in the 18 supercrystals read in full, 223 passed the zero suppression elsewhere
+    frames with an amplitude >= 15 ADC (max - pedestal): 61, of them written 45
+    frames with an amplitude >= 30 ADC (max - pedestal): 11, of them written 9
+    crystals with an in-time deposit of the signal: 6117 (288.62 GeV), of them written: 445; written frames with no deposit of the signal: 178
+    signal deposit > 0.1 GeV: 553 crystals, 126 of them written (103 in a full-readout unit)
+    signal deposit > 0.5 GeV: 78 crystals, 40 of them written (28 in a full-readout unit)
+    signal deposit > 1.0 GeV: 34 crystals, 21 of them written (17 in a full-readout unit)
+    EE crystals with a signal deposit > 1 GeV written: 21, |eta| 1.55-2.53 (approx.), deposits 1.03-12.78 GeV, amplitude 7-104 ADC
+    EE crystals with a signal deposit > 1 GeV NOT written: 13, |eta| 2.47-2.88 (approx.), deposits 1.02-5.81 GeV, amplitude 1-6 ADC
+
+-- 3. The preshower zero suppression (simEcalPreshowerDigis)
+  ES strips: 137216; frames held (strips with a hit, and noise-only frames where the noise passes 3 sigma): 83554; written: 18287
+
+-- 4. The HCAL zero suppression (simHcalDigis)
+  HCAL held -> written: HBHE(QIE11) 15840 -> 7075, HF(QIE10) 3456 -> 3456, HO 2160 -> 11
+
+-- 5. What the readout sends (the tracker as the digitiser of chapter 11 made it: the pixels suppressed in the readout
+      chip, the strips by the digitiser with the algorithm of the front-end driver)
+  pixels: 66773 digis (suppressed before the accept)
+  strips: 373891 digis (zero suppression of the FED, applied by the digitiser)
+  ECAL: EB 766 of 61200, EE 623 of 14648 frames; ES 18287 of 83554 held
+  HCAL: HBHE 7075 of 15840, HF 3456 of 3456, HO 11 of 2160 frames
+```
+
+How the chapter reads it.
+
+- Section 1: the FinalOR of step 6 is 1, `l1tAccept` passes, `readout_step` runs.
+- Section 2, the barrel: 18 trigger towers read in full (the flags of `trigprim_12_L1T.txt`, section 3) give 18 x 25 =
+  450 frames; elsewhere 316 frames pass the zero suppression: 766 of 61 200 (1.3 %). Of the 247 frames with a pulse of
+  15 counts or more (the cut of the displays of chapter 11) 149 are written, of the 13 above 30 counts 11. Of the 6
+  crystals with more than 1 GeV of the signal all are written (3 in a unit read in full), of the 17 above 0.5 GeV 12; 643
+  of the 766 written frames have no deposit of the signal behind them. The endcaps: 18 supercrystals read in full, 400
+  frames, plus 223 elsewhere, 623 of 14 648; of the 34 crystals above 1 GeV of the signal, the 21 written lie at |eta|
+  1.55-2.53 (approximately, from ix, iy at z = 317 cm), 17 of them in a supercrystal read in full; the 13 not written,
+  |eta| 2.47-2.88, deposits up to 5.81 GeV, have pulses of 1 to 6 counts: the darkened crystals of chapter 11.
+- Section 3: of the 83 554 preshower frames held, 18 287 are written.
+- Section 4: the HCAL keeps 7075 of the 15 840 HB and HE frames and 11 of the 2160 HO frames; the HF, which has no
+  threshold, all 3456.
+- Section 5: what the HLT receives, with 7611 muon digis: 478 493 digis (`digiAnalyzer_12_L1T.log`, `total digis`; the
+  sum of the counts of this section and the muon digis).
+
+The parameters (`thresholds_12_L1T.txt`, section 2, the three modules of step 7):
+
+```
+[simEcalDigis]          EcalSelectiveReadoutProducer: configFromCondDB True  UseFullReadout False  trigPrimBypass False  defaultTtf 4
+                        digiProducer simEcalUnsuppressedDigis  trigPrimProducer simEcalTriggerPrimitiveDigis  writeSrFlags True
+[simEcalPreshowerDigis] ESZeroSuppressionProducer: digiProducer simEcalUnsuppressedDigis (threshold from the DB, ESThresholds)
+[simHcalDigis]          HcalRealisticZS: HBlevel 8  HElevel 9  HOlevel 24  HFlevel -9999  HBregion [5, 6]  HEregion [5, 6]  HOregion [1, 8]
+                        HFregion [1, 2]  use1ts True  useConfigZSvalues 0  markAndPass False  digiLabel simHcalUnsuppressedDigis
+```
+
+`configFromCondDB = True`: the selective-readout settings are the payload of `EcalSRSettingsRcd`,
+`EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc` (`conddb dump`: `srpLowInterestChannelZS` 0.3325 GeV in the barrel, 0.36
+GeV in the endcaps; `dccNormalizedWeights` -0.374, -0.374, -0.363, 0.272, 0.468, 0.371 on samples 2 to 7,
+`ecalDccZs1stSample = 2`; a mid-interest tower is read in full alone, a high-interest one with its neighbours). `HBlevel 8`, `HElevel 9`, `HOlevel 24` of `simHcalDigis` are not the thresholds: with `useConfigZSvalues = 0` the
+  thresholds are set to -1 and taken per channel from `HcalZSThresholdsRcd` (`HcalZSAlgoRealistic.cc`, lines 27-44 and
+  82-84). With `use1ts = True` and `HBregion = HEregion = [5, 6]` the loop of `keepMe` (lines 87-93) tests one time slice,
+  index 5 (the sample of interest): a frame is kept if its QIE11 code there reaches the level of the channel.
+The zero-suppression levels of the 2025 payload, `HcalZSThresholds_2025_MOY_mc`: HB 25.4, HE 9.0 on average over the
+channels in use, HO 24 (section "The 2024 and the 2025 settings": 2024 19.0 and 6.9).
+
+The payloads and files of the release behind step 7 (relative to `$CMSSW_RELEASE_BASE/src`):
+
+| statement of the chapter | file, line |
+|---|---|
+| ECAL selective-readout unit | `SimCalorimetry/EcalSelectiveReadoutAlgos/src/EcalSelectiveReadoutSuppressor.cc`, lines 83-86 (`ebDccAdcToGeV`, `eeDccAdcToGeV` of the `EcalSRSettings` payload): 0.3325 GeV = 9.5 counts, i.e. 35 MeV per count (the name of the payload) |
+| HCAL zero suppression | `SimCalorimetry/HcalZeroSuppressionProducers/src/HcalZSAlgoRealistic.cc` (the levels: above) |
+| the preshower threshold: `ESThresholdsRcd`, `ESThresholds_LG_V03_mc` | `ts2 = 6`, `zs = 0`: the preshower threshold of 6 ADC counts on the second sample |
+| the readout path and the accept | `python/digiReadout_cff.py` of this repository (`triggerAndReadout`); `HLTrigger/HLTfilters/plugins/TriggerResultsFilter.cc` with `l1tResults` (the algorithm names of the menu, the final decisions of `GlobalAlgBlk`) |
+| the strips: FED algorithm 4 in the digitiser (the box of step 7) | `SimTracker/SiStripDigitizer/plugins/SiStripDigitizerAlgorithm.cc`, lines 455-492 (zero-suppressed mode: noise per strip, then the suppression), 521-616 (virgin-raw mode: pedestals and common-mode noise); the thresholds `SiStripThreshold_Ideal_31X_v2` (companion of chapter 11, section 4.9) |
+| Phase-2 keeps the Run-3 primitives and readout (open problems) | `SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py`: 12, 21-27 (`phase2_common` adds `simEcalEBTriggerPrimitiveDigis` to a copy of the task); `SimCalorimetry/EcalSelectiveReadoutProducers/python/ecalDigis_cfi.py`: 78 (`UseFullReadout = True` for `premix_stage1`); `SimCalorimetry/HcalZeroSuppressionProducers/python/hcalDigisRealistic_cfi.py`: 54 (`markAndPass` for `premix_stage1`) |
+
 ### What is quoted from chapter 11 (the signal alone, the digis)
 
 This chapter has one sample; these numbers of the text come from the output of chapter 11 (`test/11_DIGI/out/`):
 
 | number in the chapter | value | source |
 |---|---|---|
-| digis of the mixed event, of which tracker, muon | 475 110, 440 664 (PXB 44 725 + PXF 22 048 + TIB 79 535 + TID 30 739 + TOB 93 705 + TEC 169 912), 7611 (DT 24 + CSC strips 7216 + CSC wires 263 + RPC 7 + GEM 101) | `ledger_11_DIGI.txt` |
+| digis of the mixed event, of which tracker, muon | 629 133 (the calorimeter frames of every channel), 440 664 (PXB 44 725 + PXF 22 048 + TIB 79 535 + TID 30 739 + TOB 93 705 + TEC 169 912), 7611 (DT 24 + CSC strips 7216 + CSC wires 263 + RPC 7 + GEM 101) | `ledger_11_DIGI.txt` |
+| the strip digis of the signal alone without a link (the box of step 7) | 12 184, median 18 counts, maximum 85 | `examples_11_DIGI.txt`, section 1; companion of chapter 11, sections 4.2 and 4.8 |
 | collisions in the 16 bunch crossings -12..3 | 746 early, 64 in bx 0, 185 late (71 68 54 59 52 61 76 59 65 59 68 54, 64, 63 62 60) | `ledger_11_DIGI.txt` (the playback of the chapter 10 mixing) |
-| the ECAL primitives of the signal alone (noise included) | 499, 328.5 GeV (595, 428.5 GeV with the pileup) | `trigprim_11_DIGI.txt`, section 1 |
-| primitives the signal alone would have sent | 620, 536.5 GeV (of 1715, 1804.0 GeV with the pileup) | `trigprim_11_DIGI.txt`, section 1 |
-| primitives in the 9 x 9 towers of the bbar jet without pileup | 123.75 GeV (178.75 GeV with it) | `trigprim_11_DIGI.txt`, section 5 |
-| the 9 x 9 towers around the b-jet axis, ECAL / HCAL, without and with pileup | 29.0 / 22.5 GeV, 33.5 / 26.5 GeV | `trigprim_11_DIGI.txt`, section 5 |
-| the seed of the 39.0 GeV pileup jet, HB (8,68): samples -2..+1 | 0, 0, [15.5], 1 GeV | `trigprim_11_DIGI.txt`, section 6 |
-| the barrel tower flagged high interest | (5,40), 4.5 GeV | `trigprim_11_DIGI.txt`, section 3 |
-| noise: one tower in nine sends a count | 443 ECAL primitives of 4032 in library event 747, which deposits 0.4 GeV in the ECAL | `trigprim_11_DIGI.txt`, sections 1 and 4 |
+| the barrel crystals: noise 3.34 ADC, 17.0 ADC per GeV for the crystal (-82, 239) | | `counts_11_DIGI.txt`, `examples_11_DIGI.txt` |
 
 ### The conditions behind the emulation (section B5 of the chapter)
 
@@ -875,8 +1247,10 @@ number below and in the chapter is in these files. What changed for this chapter
 | what | 2024 | 2025 | where it acts |
 |---|---|---|---|
 | L1 menu (`L1TUtmTriggerMenuRcd`) | `L1Menu_Collisions2024_v1_3_0_xml`: 408 algorithms, 448 conditions | `L1Menu_Collisions2025_v1_0_0_xml`: 465, 481 (73 new, 16 gone) | step 6 |
-| ECAL trigger-primitive payloads | 9 `2018_mc`, 5 `2024_mc`, 2 `2022_mc`, 3 without a year | 9 of the 19 replaced: `CrystalStatus`, `FineGrainStripEE`, `LinearizationConst` (`TL470fb_moy_2025_mc`), `LutIdMap`, `Pedestals` (`TL470fb_moy_2025_mc`), `PhysicsConst`, `Spike`, `StripStatus`, `TowerStatus` (`2025_mc`) | step 1, made in the DIGI job of chapter 11 |
-| `HcalTPChannelParametersRcd` | `HcalTPChannelParameters_2022_v1.1_mc` | `HcalTPChannelParameters_2024_v2.0_mc` | step 1, DIGI job |
+| ECAL trigger-primitive payloads | 9 `2018_mc`, 5 `2024_mc`, 2 `2022_mc`, 3 without a year | 9 of the 19 replaced: `CrystalStatus`, `FineGrainStripEE`, `LinearizationConst` (`TL470fb_moy_2025_mc`), `LutIdMap`, `Pedestals` (`TL470fb_moy_2025_mc`), `PhysicsConst`, `Spike`, `StripStatus`, `TowerStatus` (`2025_mc`) | step 1 |
+| `HcalTPChannelParametersRcd` | `HcalTPChannelParameters_2022_v1.1_mc` | `HcalTPChannelParameters_2024_v2.0_mc` | step 1 |
+| `EcalSRSettingsRcd` | `EcalSRSettings_2023_EBZS6.5_EEZS6.0_DCC2_mc`: barrel zero suppression 0.2275 GeV | `EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc`: 0.3325 GeV; nothing else differs | step 7 |
+| `HcalZSThresholdsRcd` | `HcalZSThresholds_2024_50fb_v1.0_mc`: HB 19.0, HE 6.9 ADC | `HcalZSThresholds_2025_MOY_mc`: HB 25.4, HE 9.0 ADC; HO 24 in both, HF none | step 7 |
 | CICADA model (`stage2L1Trigger_2025`) | `CICADAModel_v2p1p2` | `CICADAModel_v2p2p0` | step 2, `simCaloStage2Layer1Summary` |
 | CSC shower thresholds (`run3_CSC_2025`) | `showerParam` = `showerPSet` | `showerParam` unchanged; `showerParams` = `showerPSet_2025` added, read by no module | none (and the event has no shower) |
 
@@ -917,8 +1291,8 @@ The last rings of the endcap. In neither year does an ECAL primitive of rings 27
 suppression (6 and 9 GeV, the same `L1TCaloParams` in both years): with the 16 crossings the ECAL primitives of rings
 26 to 28 sum to 78.0 GeV in 2024 and 59.0 GeV in 2025, the largest 4.0 and 3.5 GeV (with the three crossings of the
 earlier version: 991.0 and 321.5 GeV, up to 11.5 GeV, and six of the twelve 2024 L1 jets were seeded in ring 28). What
-the year changes there is in two payloads that changed together, read by the DIGI job of chapter 11 where the
-primitives are made. The ECAL digitiser divides the light of
+the year changes there is in two payloads that changed together, the first read by the digitiser of chapter 11, the
+second by the primitive producer of step 1. The ECAL digitiser divides the light of
 every crystal by its laser correction (`SimCalorimetry/EcalSimAlgos/src/EcalHitResponse.cc`, line 186, with
 `UseLCcorrection = True` in `ecalDigiParameters_cff.py`): the crystal delivers the fraction (p/ref)^alpha of its light,
 p from `EcalLaserAPDPNRatios` (2024: `..._2024_outliers_cleaned_3sigma_mc`, 2025:
@@ -963,11 +1337,24 @@ with `v2p1p2` 86.188, with `v2p2p0` 55.078. The model lowers the score by a thir
 
 The barrel ECAL and the HCAL. The EB primitives of the event go from 304 (202.5 GeV) to 428 (292.0 GeV) and the HB ones
 from 120 (107.0 GeV) to 190 (155.0 GeV), with the same deposits: the barrel crystals of 2025 are noisier (pedestal width
-3.31 instead of 2.85 ADC counts at gain 12, chapter 11, section 4.9) and their linearisation factor is 1.09 to 1.13
-times larger (the table above), and the HCAL payloads that changed are `HcalTPChannelParameters` and, in the DIGI job,
-the HCAL pedestals, widths, response corrections, SiPM parameters and zero-suppression levels of the 2025 tag. Which of
+3.31 instead of 2.85 ADC counts at gain 12, companion of chapter 11, section 4.7) and their linearisation factor is 1.09 to 1.13
+times larger (the table above), and the HCAL payloads that changed are, for the primitives of step 1, `HcalTPChannelParameters` and the
+response corrections, and, in the DIGI job of chapter 11, the SiPM parameters (twice the dark current in the HB). Which of
 them makes the extra HB primitives is not established. The e/gamma candidates (3 in 2024, 9 in 2025, up to 3.0 and 6.0
 GeV) follow the barrel ECAL primitives.
+
+The readout of step 7 (`out2024/readout_12_L1T.txt` against `out/readout_12_L1T.txt`):
+
+| step 7 | 2024 | 2025 | why |
+|---|---|---|---|
+| EB: towers read in full; frames written (in them + zero-suppressed elsewhere) | 13; 1489 (325 + 1164) | 18; 766 (450 + 316) | the barrel zero suppression 0.2275 -> 0.3325 GeV; the flags follow the primitives |
+| EB frames >= 15 / >= 30 ADC written | 224 of 316 / 23 of 26 | 149 of 247 / 11 of 13 | |
+| EB crystals with > 0.5 / > 1 GeV of the signal written | 15 of 17 / 6 of 6 | 12 of 17 / 6 of 6 | |
+| EE: supercrystals read in full; frames written | 30; 1005 (650 + 355) | 18; 623 (400 + 223) | fewer flags: the darker crystals of 2025 (chapter 11) give smaller primitives in the endcaps |
+| EE crystals with > 1 GeV of the signal written | 28 of 34 (not written: 6, abs(eta) 2.47-2.88) | 21 of 34 (13, 2.47-2.88) | |
+| ES frames written, of those held | 18 188 of 83 547 | 18 287 of 83 554 | ES payloads unchanged; noise draw |
+| HCAL HB + HE / HO / HF frames written | 6501 / 12 / 3456 | 7075 / 11 / 3456 | dark current x1.9 (HB), x2.9 (HE), against zero-suppression levels x1.3 (HB 19.0 -> 25.4, HE 6.9 -> 9.0 ADC) |
+| all digis written (with the tracker and muon digis) | 484 825 | 478 493 | |
 
 What did not change: the muon trigger (steps 4 and 5, line for line, and `truth_12_L1T.txt`), the four jets to 4 GeV,
 and the door into chapter 13: `L1_SingleJet90` fires in both, and the HLT seeds of the jet paths are the same in

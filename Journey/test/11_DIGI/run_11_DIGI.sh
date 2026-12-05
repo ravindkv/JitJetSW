@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Chapter 11, DIGI: the digitisation. The SimHits of chapter 10 go through the detector electronics of the DIGI step
-# (cmsDriver -s DIGI:pdigi_valid): the pixel and strip digitisers turn the energy loss in the sensors into ADC counts
-# above threshold, the ECAL and HCAL digitisers into pulse shapes sampled in time slices with noise, zero suppression
-# and selective readout, the muon digitisers into wire / strip hits with their timing. Three samples:
+# Chapter 11, DIGI: the digitisation. The SimHits of chapter 10 go through the front-end electronics of the DIGI step
+# (cmsDriver -s DIGI:pdigi_valid): the pixel and strip digitisers turn the energy loss in the sensors into ADC counts,
+# the ECAL and HCAL digitisers into pulse shapes sampled in time slices with noise, the muon digitisers into wire /
+# strip hits with their timing. The job stops where the front-ends stop: what every subdetector holds in its pipeline
+# while the Level-1 trigger decides. The six modules of the production DIGI step that belong to the trigger and to the
+# readout after the accept (the calorimeter trigger primitives, the ECAL selective readout, the preshower and HCAL zero
+# suppression, the HCAL technical-trigger bits) are taken out (python/digiReadout_cff.py, frontEnd) and run in chapter
+# 12; the unsuppressed ECAL frames, their input, are kept in the output. Two subdetectors suppress here all the same:
+# the pixels (the threshold of the readout chip, as in the detector) and the strips (the digitiser applies the zero
+# suppression of the front-end driver itself, the shortcut of every CMS simulation; chapter 12 explains it).
+# Three samples:
 #   (11a) signal    the signal event alone through the DIGI step (no pileup mixing)
 #   (11b) pileup    one library collision (library event SKIP+1) alone through the DIGI step
 #   (11a+11b) mixed the production case: the signal with PU = Poisson(PU) collisions per bunch crossing in BUNCHES mixed in
@@ -16,15 +23,17 @@
 #                 step3_MIX_10_SIM.root (the signal with the playback record of the chapter 10 mixing).
 # Output in test/11_DIGI/out/:
 #   step3_DIGI_<case>_11_DIGI.root, .log, .driver.log   case = signal, pileup, mixed (configs in test/11_DIGI/)
-#   digiAnalyzer_<case>_11_DIGI.pdf, .root, .log        eta-phi and r-z pages of the digis with the counts (DigiAnalyzer) + PNG
-#   trigPrim_<case>_11_DIGI.pdf, .log + PNG             the calorimeter trigger primitives the DIGI step makes for the Level-1
-#                                                       trigger of chapter 12 (TrigPrimAnalyzer): tower maps, the towers around the jets
-#   trigprim_11_DIGI.txt                                the trigger primitives of the three samples side by side (common/trigPrimLedger.py)
+#   digiAnalyzer_<case>_11_DIGI.pdf, .root, .log        eta-phi and r-z pages of the digis with the counts (DigiAnalyzer) + PNG;
+#                                                       the calorimeter frames unsuppressed (every channel), those with a pulse
+#                                                       of at least ECAL_MIN_AMP / HCAL_MIN_AMP ADC counts drawn and summed
 #   thresholds_11_DIGI.txt                              the thresholds and settings of every digitiser (common/digiThresholds.py)
 #   ledger_11_DIGI.txt                                  the ledger of the three samples (common/digiLedger.py)
 #   examples_11_DIGI.txt                                the worked examples of the chapter (11_DIGI/digiExamples_11_DIGI.py, FWLite)
-#   counts_11_DIGI.txt                                  pileup per bx, SR flags, HCAL ZS, ECAL frames, TrackingParticles (digiFileCounts_11_DIGI.py)
+#   counts_11_DIGI.txt                                  pileup per bx, the calorimeter frames and their noise, TrackingParticles
+#                                                       (11_DIGI/digiFileCounts_11_DIGI.py, FWLite)
 # Variables: PU=60 BUNCHES=-12,3 SKIP=746 (jitjet_common.sh) CASES="signal pileup mixed" REUSE=1 (keep existing DIGI files)
+#            ECAL_MIN_AMP=15 HCAL_MIN_AMP=20 (the frames drawn and summed by the DigiAnalyzer, ADC counts above pedestal;
+#            the noise of library event 747, which deposited almost nothing, passes them in 5 EB, 0 EE, 71 HB/HE, 2 HF frames)
 set -euo pipefail
 CHAPTER=11_DIGI
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common/jitjet_common.sh"
@@ -32,6 +41,8 @@ jitjet_init
 jitjet_build
 CASES=${CASES:-"signal pileup mixed"}
 REUSE=${REUSE:-1}
+ECAL_MIN_AMP=${ECAL_MIN_AMP:-15}
+HCAL_MIN_AMP=${HCAL_MIN_AMP:-20}
 bx_min=${BUNCHES%,*}; bx_max=${BUNCHES#*,}
 signal=$(jitjet_prev 10_SIM step2_SIM_signal_10_SIM.root)
 library=$(jitjet_prev 10_SIM step2_SIM_pileup_10_SIM.root)
@@ -43,9 +54,11 @@ run_digi() {  # run_digi <case> <input> <event> <pileup args...>
   shift 3
   local cfg=$CHDIR/step3_DIGI_${case}_${CHAPTER}_cfg.py out=step3_DIGI_${case}_${CHAPTER}.root log=$OUT/step3_DIGI_${case}_${CHAPTER}.log
   if (( REUSE )) && [[ -s $OUT/$out ]]; then echo "($case) reusing $out"; return 0; fi
-  local customise="process.source.eventsToProcess = cms.untracked.VEventRange('$ev')"
+  # the front-ends only: the trigger primitives and the readout of the DIGI step are left to chapter 12 (python/digiReadout_cff.py)
+  local customise="from JitJetSW.Journey.digiReadout_cff import frontEnd; process = frontEnd(process)"
+  customise+='\n'"process.source.eventsToProcess = cms.untracked.VEventRange('$ev')"
   (( $# )) && customise+='\n'"process.mix.input.sequential = cms.untracked.bool(True)"'\n'"process.mix.playback = cms.untracked.bool(True)"
-  echo "($case) DIGI:pdigi_valid on event $ev of $(basename "$in") $*"
+  echo "($case) DIGI:pdigi_valid (front-ends only) on event $ev of $(basename "$in") $*"
   run_driver "$cfg" "$log" step3 --filein "file:$in" "$@" --conditions "$CONDITIONS" --era "$ERA" --geometry "$GEOMETRY" \
     -n -1 -s DIGI:pdigi_valid --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout "file:$out" --customise_commands "$customise"
   (( RUN )) && { [[ -s $OUT/$out ]] || { echo "No output produced: $OUT/$out" >&2; exit 1; }; }
@@ -63,32 +76,22 @@ cat "$OUT"/run_signal.log "$OUT"/run_pileup.log 2> /dev/null || true
 (( RUN && ANALYZE )) || exit 0
 
 # ------------------------------------------------------------------------------------------ the digis drawn and counted
+# The calorimeter frames are those of the front-ends, every channel (calo=unsuppressed): all are counted, those with a
+# pulse of at least ECAL_MIN_AMP / HCAL_MIN_AMP ADC counts above their pedestal are drawn and summed (a cut of the drawing,
+# not of the detector: what the readout keeps is decided in chapter 12).
 draw() {  # draw <case> <event> <label>
   local case=$1 ev=$2 label=$3
   local a=digiAnalyzer_${case}_${CHAPTER}
+  find "${OUT:?}" -maxdepth 1 -name "${a:?}_*.png" -delete
   run_cmsrun "$COMMON/digiAnalyzer_cfg.py" "$OUT/$a.log" inputFiles="file:$OUT/step3_DIGI_${case}_${CHAPTER}.root" outputFile="$a.root" \
-    maxEvents=1 eventsToProcess="$ev" globalTag="$CONDITIONS" era="$ERA" geometry="$GEOMETRY" pdfFile="$a.pdf" pngPrefix="$a" savePNG="$PNG" sampleLabel="$label"
+    maxEvents=1 eventsToProcess="$ev" globalTag="$CONDITIONS" era="$ERA" geometry="$GEOMETRY" pdfFile="$a.pdf" pngPrefix="$a" savePNG="$PNG" \
+    calo=unsuppressed ecalMinAmp="$ECAL_MIN_AMP" hcalMinAmp="$HCAL_MIN_AMP" sampleLabel="$label"
   grep -E '^== DigiAnalyzer|^  [A-Za-z]+: nDigis|^  total' "$OUT/$a.log"
 }
-[[ " $CASES " == *" signal "* ]] && draw signal "$EVENT" "chapter $CHAPTER (11a): the signal digitised|bbbar, pTHat > $PTHATMIN GeV|$YEAR detector, 13.6 TeV|no pileup"
-[[ " $CASES " == *" pileup "* ]] && draw pileup "$pu_event" "chapter $CHAPTER (11b): one pileup collision digitised|library event $((SKIP + 1))|SoftQCD inelastic, 13.6 TeV|$YEAR detector, no signal"
-[[ " $CASES " == *" mixed "* ]] && draw mixed "$EVENT" "chapter $CHAPTER (11a+11b): signal + pileup digitised|PU = $PU per bx (Poisson), bx $bx_min..$bx_max|the collisions of the chapter 10 mixing (playback)|$YEAR detector, 13.6 TeV"
-# ------------------------------------------------------------------------------------------ the trigger primitives
-# The DIGI step also makes simEcalTriggerPrimitiveDigis and simHcalTriggerPrimitiveDigis, the coarse copy of the calorimeter
-# data that the Level-1 trigger of chapter 12 will use. This is the last chapter with the signal and the pileup apart
-# (from chapter 12 on only the mixed event is followed), so the three samples are compared here.
-trigprim() {  # trigprim <case> <event> <mixed 0/1> <label>
-  local case=$1 ev=$2 mixed=$3 label=$4
-  local a=trigPrim_${case}_${CHAPTER}
-  find "${OUT:?}" -maxdepth 1 -name "${a:?}_*.png" -delete
-  run_cmsrun "$COMMON/trigPrimAnalyzer_cfg.py" "$OUT/$a.log" inputFiles="file:$OUT/step3_DIGI_${case}_${CHAPTER}.root" maxEvents=1 eventsToProcess="$ev" \
-    globalTag="$CONDITIONS" era="$ERA" geometry="$GEOMETRY" pdfFile="$a.pdf" pngPrefix="$a" savePNG="$PNG" mixed="$mixed" sampleLabel="$label"
-  grep -E '^== TrigPrimAnalyzer|^  TP (ECAL|HCAL):' "$OUT/$a.log"
-}
-[[ " $CASES " == *" signal "* ]] && trigprim signal "$EVENT" 0 "chapter $CHAPTER (11a): the signal alone|trigger primitives made by the DIGI step|bbbar, pTHat > $PTHATMIN GeV, no pileup"
-[[ " $CASES " == *" pileup "* ]] && trigprim pileup "$pu_event" 0 "chapter $CHAPTER (11b): one pileup collision|trigger primitives made by the DIGI step|library event $((SKIP + 1)), no signal"
-[[ " $CASES " == *" mixed "* ]] && trigprim mixed "$EVENT" 1 "chapter $CHAPTER (11a+11b): signal + pileup|trigger primitives made by the DIGI step|PU = $PU per bx, bx $bx_min..$bx_max (playback)"
-python3 "$COMMON/trigPrimLedger.py" "$OUT" "$CHAPTER" > "$OUT/trigprim_${CHAPTER}.txt" 2> "$OUT/trigprim_${CHAPTER}.log" || { tail -20 "$OUT/trigprim_${CHAPTER}.log" >&2; exit 1; }
+cut="calorimeters: every channel, drawn if >= $ECAL_MIN_AMP (ECAL) / $HCAL_MIN_AMP (HCAL) ADC"
+[[ " $CASES " == *" signal "* ]] && draw signal "$EVENT" "chapter $CHAPTER (11a): the signal digitised|bbbar, pTHat > $PTHATMIN GeV|$YEAR detector, 13.6 TeV, no pileup|$cut"
+[[ " $CASES " == *" pileup "* ]] && draw pileup "$pu_event" "chapter $CHAPTER (11b): one pileup collision digitised|library event $((SKIP + 1))|SoftQCD inelastic, 13.6 TeV, $YEAR detector|$cut"
+[[ " $CASES " == *" mixed "* ]] && draw mixed "$EVENT" "chapter $CHAPTER (11a+11b): signal + pileup digitised|PU = $PU per bx (Poisson), bx $bx_min..$bx_max|the collisions of the chapter 10 mixing (playback)|$cut"
 python3 "$COMMON/digiThresholds.py" "$CHDIR/step3_DIGI_mixed_${CHAPTER}_cfg.py" > "$OUT/thresholds_${CHAPTER}.txt" 2> "$OUT/thresholds_${CHAPTER}.log" ||
   { tail -20 "$OUT/thresholds_${CHAPTER}.log" >&2; exit 1; }
 python3 "$COMMON/digiLedger.py" "$OUT" "$CHAPTER" > "$OUT/ledger_${CHAPTER}.txt" 2> "$OUT/ledger_${CHAPTER}.log" || { tail -20 "$OUT/ledger_${CHAPTER}.log" >&2; exit 1; }
@@ -98,8 +101,8 @@ if [[ " $CASES " == *" signal "* && " $CASES " == *" mixed "* ]]; then
   python3 "$CHDIR/digiExamples_${CHAPTER}.py" "$OUT" > "$OUT/examples_${CHAPTER}.txt" 2> "$OUT/examples_${CHAPTER}.log" ||
     { tail -20 "$OUT/examples_${CHAPTER}.log" >&2; exit 1; }
 fi
-# the counts of the DIGI files that the analyzers do not print (pileup per bunch crossing, selective-readout flags, HCAL
-# zero suppression, ECAL frames, TrackingParticles by origin): FWLite, companion section 4.5
+# the counts of the DIGI files that the analyzers do not print (pileup per bunch crossing, the calorimeter frames, their
+# pedestals and noise, TrackingParticles by origin): FWLite, companion section 4.5
 python3 "$CHDIR/digiFileCounts_${CHAPTER}.py" "$OUT" "$pu_event" > "$OUT/counts_${CHAPTER}.txt" 2> "$OUT/counts_${CHAPTER}.log" ||
   { tail -20 "$OUT/counts_${CHAPTER}.log" >&2; exit 1; }
-echo "  Thresholds: thresholds_${CHAPTER}.txt; ledger: ledger_${CHAPTER}.txt; trigger primitives: trigprim_${CHAPTER}.txt; examples: examples_${CHAPTER}.txt; counts: counts_${CHAPTER}.txt"
+echo "  Thresholds: thresholds_${CHAPTER}.txt; ledger: ledger_${CHAPTER}.txt; examples: examples_${CHAPTER}.txt; counts: counts_${CHAPTER}.txt"

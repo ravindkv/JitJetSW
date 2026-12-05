@@ -2,7 +2,7 @@
 # using: 
 # Revision: 1.19 
 # Source: /local/reps/CMSSW/CMSSW/Configuration/Applications/python/ConfigBuilder.py,v 
-# with command line options: step4 --filein file:/afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/out2024/step3_DIGI_mixed_11_DIGI.root --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended -n -1 -s L1 --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout file:cicada_input2024_v2p2p0.root --customise_commands process.load('SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff')\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')\nprocess.simCaloStage2Layer1Summary.CICADAModelVersion = cms.string('CICADAModel_v2p2p0')\nprocess.FEVTDEBUGoutput.outputCommands = cms.untracked.vstring('drop *', 'keep *_simCaloStage2Layer1Summary_*_*') --python_filename /afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/step4_CICADA_input2024_v2p2p0_12_L1T_cfg.py --no_exec
+# with command line options: step4 --filein file:/afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/out2024/step3_DIGI_mixed_11_DIGI.root --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended -n -1 -s L1 --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout file:cicada_input2024_v2p2p0.root --customise_commands from JitJetSW.Journey.digiReadout_cff import triggerAndReadout; process = triggerAndReadout(process, readout=False)\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')\nprocess.simCaloStage2Layer1Summary.CICADAModelVersion = cms.string('CICADAModel_v2p2p0')\nprocess.FEVTDEBUGoutput.outputCommands = cms.untracked.vstring('drop *', 'keep *_simCaloStage2Layer1Summary_*_*') --python_filename /afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/step4_CICADA_input2024_v2p2p0_12_L1T_cfg.py --no_exec
 import FWCore.ParameterSet.Config as cms
 
 from Configuration.Eras.Era_Run3_2024_cff import Run3_2024
@@ -103,7 +103,7 @@ associatePatAlgosToolsTask(process)
 
 # Customisation from command line
 
-process.load('SimCalorimetry.HcalTrigPrimProducers.hcaltpdigi_cff')
+from JitJetSW.Journey.digiReadout_cff import triggerAndReadout; process = triggerAndReadout(process, readout=False)
 process.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')
 process.simCaloStage2Layer1Summary.CICADAModelVersion = cms.string('CICADAModel_v2p2p0')
 process.FEVTDEBUGoutput.outputCommands = cms.untracked.vstring('drop *', 'keep *_simCaloStage2Layer1Summary_*_*')
