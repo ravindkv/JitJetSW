@@ -26,12 +26,20 @@ cd "$build"
 for i in 1 2; do pdflatex -interaction=nonstopmode -halt-on-error "chapter_$ch.tex" > "chapter_$ch.build.log" 2>&1 || { grep -A3 '^!' "chapter_$ch.log" | head -40; exit 1; }; done
 pages=$(pdfinfo "chapter_$ch.pdf" 2>/dev/null | awk '/^Pages:/ {print $2}')
 checkpoint=0; [[ $ch == 12_L1T || $ch == 13_HLT ]] && checkpoint=1
+# a reconstruction-step chapter (15_Track, 16_Vertex, 17_Lepton, 19_PFBlock, 22_RecoJet, 24_BTag; proposed Rule L, not
+# yet in the Constitution): a stage that neither changes the energy nor decides whether the event is kept, written in the
+# layout of a checkpoint chapter (B1, B2, one section per step, B4, B5); recognised by its "Step N:" sections
+steps=$(grep -cE '^\\section\{Step [0-9]' "$doc/chapter/chapter_$ch.tex" || true)
+recostep=0; (( !checkpoint && steps > 0 )) && recostep=1
 # over <max or range>: a note when the chapter is longer than its target (allowed when the physics needs the pages)
 over() { local max=${1##*-}; (( pages > max )) && echo "; $((pages - max)) over it: fine if the physics needs the pages"; return 0; }
 case $ch in 09_G4) detector="8-10";; 10_SIM) detector="14-17";; 11_DIGI) detector="16-19, the hand-over section included";; *) detector="";; esac
 if (( checkpoint )); then
   echo "== chapter $ch: $pages pages (a checkpoint chapter, Rule G: target 20-25$(over 25))"
   echo "-- sections (Rule G: B1, B2, one section per step, B4, B5):"
+elif (( recostep )); then
+  echo "== chapter $ch: $pages pages (a reconstruction-step chapter, proposed Rule L: target 2-3 pages per step plus B1, B2, B4, B5, here $((2 * steps + 4))-$((3 * steps + 6))$(over $((3 * steps + 6))))"
+  echo "-- sections (proposed Rule L: B1, B2, one section per step, B4, B5):"
 else
   handover=$(grep -cE '^\\section\{Made here for the next stage' "$doc/chapter/chapter_$ch.tex" || true)
   if [[ -n $detector ]]; then
@@ -51,8 +59,7 @@ if [[ -n $detector ]]; then
   (( nsub > 0 )) || echo "   WARNING: no subsection in B3 (Rule J2)"
 fi
 n=$(grep -cE '^\\section\{' "$doc/chapter/chapter_$ch.tex" || true)
-if (( checkpoint )); then
-  steps=$(grep -cE '^\\section\{Step [0-9]' "$doc/chapter/chapter_$ch.tex" || true)
+if (( checkpoint || recostep )); then
   (( n == steps + 4 )) || echo "   WARNING: $n sections, of which $steps step sections (expected B1, B2, the steps, B4, B5)"
 else
   (( n == 5 + handover && handover <= 1 )) || echo "   WARNING: $n sections"

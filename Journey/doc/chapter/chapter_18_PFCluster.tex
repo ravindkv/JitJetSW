@@ -1,0 +1,89 @@
+% chapter_18_PFCluster.tex -- chapter 18 of the JitJet book: the particle-flow rec-hits (thresholds), the topological clusters, the sharing of energy between showers and the ECAL cluster corrections.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: adds and removes energy (E+-). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_CaloHit/out/step6_RECO_14_CaloHit.root.
+% Every number will come from test/18_PFCluster/out/; the companion doc/chapter/chapter_18_PFCluster.md will list them.
+
+\chapter{18 -- PFCluster: the calorimeter energy in clusters, thresholds and corrections}
+\label{ch:18_PFCluster}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: adds and removes energy (E$\pm$): the PF rec-hit thresholds remove energy, the ECAL cluster corrections add it
+\item A TikZ diagram of the chain and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{particleFlowRecHitECAL} (\path{RecoParticleFlow/PFClusterProducer/python/particleFlowRecHitECAL_cfi.py}), \code{particleFlowRecHitHBHE}, \code{particleFlowRecHitHF}, \code{particleFlowRecHitPS}
+  \item \code{particleFlowClusterECALUncorrected}, \code{particleFlowClusterECAL} (\code{particleFlowClusterECAL\_cff.py})
+  \item \code{particleFlowClusterHBHE} (\code{particleFlowClusterHBHE\_cfi.py}), \code{particleFlowClusterHCAL}, \code{particleFlowClusterHF}, \code{particleFlowClusterPS}
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 14 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 14; this chapter explains the part of it that makes its collections and analyses them on that file); the rec-hits of 14
+\item The HLT PF clusters of 13 Step 4
+\end{itemize}
+
+\section{The numbers of the event}
+\label{sec:18_numbers}
+\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
+\emph{The numbers of the event} and a figure.
+
+\subsection{The particle-flow rec-hits and their thresholds}
+\label{sec:18_pfrechit}
+\textbf{Plan.}
+\begin{itemize}
+\item Thresholds of ECAL (per crystal, global tag), HCAL (per depth: global tag or python, to be checked for 2025), HF, preshower
+\item The energy dropped in our jets
+\end{itemize}
+
+\subsection{Topological clusters and seeds}
+\label{sec:18_topo}
+\textbf{Plan.}
+\begin{itemize}
+\item Seeds (local maxima above the seed threshold), the topological growth through the neighbours above the gathering threshold
+\item The clusters of our jets
+\end{itemize}
+
+\subsection{Sharing the energy between showers}
+\label{sec:18_share}
+\textbf{Plan.}
+\begin{itemize}
+\item The Gaussian-shower model: a cell shared by several seeds
+\item Worked example in the b jet
+\end{itemize}
+
+\subsection{The ECAL cluster corrections}
+\label{sec:18_emcorr}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{particleFlowClusterECAL}: the energy lost in gaps and below the thresholds, corrected (payload of the global tag); energy added
+\end{itemize}
+
+\subsection{HCAL, HF and preshower clusters}
+\label{sec:18_hcal}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{particleFlowClusterHBHE} (depths, timing), \code{particleFlowClusterHCAL}, \code{particleFlowClusterHF}, \code{particleFlowClusterPS}
+\item The $\bar b$ jet in HF
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:18_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Ledger per calorimeter and per jet: rec-hits (14) $\to$ PF rec-hits (thresholds: -) $\to$ clusters (sharing: 0) $\to$ corrected ECAL clusters (+)
+\item Display: the clusters in $\eta$-$\phi$
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:18_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item HGCAL clustering (TICL) replaces the PF clustering in the endcaps in the Phase-2 configuration of the release
+\item Which Run-3 thresholds (payloads, python) the Phase-2 configs keep; the thresholds at PU 200
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

@@ -1,0 +1,82 @@
+% chapter_16_Vertex.tex -- chapter 16 of the JitJet book: the beam spot, the primary vertices, the choice of the leading vertex and the association of tracks to vertices.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: a reconstruction step with a decision, the energy unchanged (R0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_CaloHit/out/step6_RECO_14_CaloHit.root.
+% Every number will come from test/16_Vertex/out/; the companion doc/chapter/chapter_16_Vertex.md will list them.
+
+\chapter{16 -- Vertex: the collisions of the crossing, and the one that is ours}
+\label{ch:16_Vertex}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: a reconstruction step with a decision, the energy unchanged (R0): which collision of the crossing is the one that fired the trigger
+\item A TikZ diagram of the steps and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{offlineBeamSpot} (global tag, BeamSpotObjectsRcd)
+  \item \code{offlinePrimaryVertices} (\path{RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py}: track selection, deterministic annealing in z, adaptive vertex fitter), \code{offlinePrimaryVerticesWithBS}
+  \item \code{primaryVertexAssociationJME} (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}), used by CHS and PUPPI in 21
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 14 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 14; this chapter explains the part of it that makes its collections and analyses them on that file); the tracks of 15
+\item The truth: the signal and the 64 in-time pileup collisions (08\_PU), the simulated beam spot (08\_PU)
+\item The HLT pixel vertices of 13 (27, one kept by the trimming)
+\end{itemize}
+
+\section{Step 1: the beam spot}
+\label{sec:16_step1}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item \code{offlineBeamSpot} from the global tag: position, width, the constraint it gives
+\item Against the simulated beam spot of the vertex smearing (08\_PU)
+\end{itemize}
+
+\section{Step 2: the tracks clustered in z}
+\label{sec:16_step2}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The track selection (impact-parameter significance, hits)
+\item The deterministic annealing (\code{TkClusParameters}): the candidates of our event
+\end{itemize}
+
+\section{Step 3: the vertex fit}
+\label{sec:16_step3}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The adaptive vertex fitter: track weights, positions and errors; with the beam-spot constraint
+\item The resolution against the true z of the collisions
+\end{itemize}
+
+\section{Step 4: the leading vertex and the tracks it owns}
+\label{sec:16_step4}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The ordering of the vertices (the figure of merit, read in the release): is vertex 0 our collision?
+\item The association of tracks and PF candidates to vertices: the flags CHS and PUPPI use in 21
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:16_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Two parts: energy: nothing added or removed; the decision: true collisions against reconstructed vertices (found, merged, split), the z distance of vertex 0 to the true signal vertex, its margin over vertex 1
+\item Display: the vertices in z against the true collisions, the tracks coloured by vertex
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:16_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item 4D vertexing with the timing of the MIP timing detector (MTD) in the Phase-2 configuration of the release
+\item The vertex density at PU 200: which Run-3 annealing parameters are kept
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

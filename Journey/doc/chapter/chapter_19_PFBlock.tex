@@ -1,0 +1,70 @@
+% chapter_19_PFBlock.tex -- chapter 19 of the JitJet book: the elements of particle flow and the links between them: the blocks.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: a reconstruction step, the energy unchanged (R0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_CaloHit/out/step6_RECO_14_CaloHit.root.
+% Every number will come from test/19_PFBlock/out/; the companion doc/chapter/chapter_19_PFBlock.md will list them.
+
+\chapter{19 -- PFBlock: tracks and clusters linked into blocks}
+\label{ch:19_PFBlock}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: a reconstruction step, the energy unchanged (R0)
+\item A TikZ diagram of the steps and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{particleFlowBlock} (\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}: \code{elementImporters}, \code{linkDefinitions})
+  \item \code{pfTrack}, \code{particleFlowDisplacedVertex}, the conversions and the superclusters of 17
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 14 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 14; this chapter explains the part of it that makes its collections and analyses them on that file); the tracks (15), vertices (16), leptons (17), clusters (18)
+\end{itemize}
+
+\section{Step 1: the elements}
+\label{sec:19_step1}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The importers: tracks, GSF tracks, ECAL, HCAL, HF and preshower clusters, superclusters, muons, conversions, nuclear interactions
+\item Counts in our event
+\end{itemize}
+
+\section{Step 2: the links}
+\label{sec:19_step2}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item Track to ECAL and HCAL: the extrapolation to the calorimeter surface, the cluster envelope; ECAL-HCAL, preshower-ECAL, GSF-bremsstrahlung
+\item The link distances (\code{linkDefinitions}), the KD-tree; examples in the b jet
+\end{itemize}
+
+\section{Step 3: the blocks}
+\label{sec:19_step3}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item Groups of linked elements; the blocks of our two jets: sizes, tracks and clusters
+\item The $\bar b$ jet in HF: clusters only
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:19_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Two parts: energy: nothing added or removed; the blocks: elements per block, the momenta of the tracks against the calorimeter energy of the block (the input of 20)
+\item Display: the blocks of the two jets
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:19_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item Links to the HGCAL tracksters (TICL) and the MTD timing in the Phase-2 configuration of the release
+\item Run-3 link parameters kept
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

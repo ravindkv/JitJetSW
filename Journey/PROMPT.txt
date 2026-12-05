@@ -1,5 +1,18 @@
 
 --------------------------------------------
+2026-12-02: P79_AddedSkeletonOfNextChapters
+--------------------------------------------
+
+If we look at the doc/JitJetSW.tex, we have reached upto the chapter 13 which is on HLT.
+The next stage of the joureney is the offline reconstructions. I am thinkig of splitting 
+that in many chapters based on the fact that either energy is added or removed or major 
+step that does the reconstruction without changing the energy. Can you make the list of next
+chapters 
+
+Followups:
++ Please create skelton in doc/chapter/ and test/ for the new chapters
+
+--------------------------------------------
 2026-11-25: P78_FixHeaderAndRemovedLines
 --------------------------------------------
 

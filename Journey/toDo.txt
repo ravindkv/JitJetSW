@@ -1,0 +1,9 @@
+
+Once all chapters are finished, we can rewrite the consittution where we can fully focus
+on documenting the "Flowchart" of the CMSSW code base used at different stages of the journey.
+
+For every chapter, we can have "trace back" flow where each section will correspond to 
+some plugin (EDProducer, EDFilter, etc) and we will describe in about one-paragraph what
+the plugin does and show the distributions of all variables that an EDProducer produces
+or EDFilter cuts. The idea is to cover all intermediate steps used end-to-end when we
+cmsRun a command until finishes.

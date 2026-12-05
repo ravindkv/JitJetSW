@@ -1,0 +1,70 @@
+% chapter_22_RecoJet.tex -- chapter 22 of the JitJet book: anti-kT jets of the PF candidates (PF, CHS, PUPPI), the jet areas and the energy density rho.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: a reconstruction step, the energy unchanged (R0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_CaloHit/out/step6_RECO_14_CaloHit.root.
+% Every number will come from test/22_RecoJet/out/; the companion doc/chapter/chapter_22_RecoJet.md will list them.
+
+\chapter{22 -- RecoJet: the particles clustered into jets}
+\label{ch:22_RecoJet}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: a reconstruction step, the energy unchanged (R0): the clustering regroups the particles, a jet is the sum of its constituents
+\item A TikZ diagram of the steps and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{ak4PFJets}, \code{ak4PFJetsCHS}, \code{ak4PFJetsPuppi} (\path{RecoJets/JetProducers/python/ak4PFJets_cfi.py}; \code{PFJetParameters\_cfi.py}: jetPtMin 5 GeV, doAreaFastjet, Rho\_EtaMax 4.4)
+  \item \code{fixedGridRhoFastjetAll} (\code{fixedGridRhoProducerFastjet\_cfi.py})
+  \item \code{ak8PFJetsPuppi}; \code{ak4CaloJets} (\path{RecoJets/Configuration/python/RecoJets_cff.py}) for the comparison with 13
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 14 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 14; this chapter explains the part of it that makes its collections and analyses them on that file); the PF, CHS and PUPPI candidates of 20-21
+\item The genJets of 07 (the truth), the HLT PF jets of 13 (HLT\_PFJet110 on the $\bar b$ jet in HF, 125.9 GeV)
+\end{itemize}
+
+\section{Step 1: anti-kT, R = 0.4}
+\label{sec:22_step1}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The algorithm of the genJets of 07 (FastJet) on PF, CHS and PUPPI-weighted candidates (\code{applyWeight}); jetPtMin
+\item The jets of our event
+\end{itemize}
+
+\section{Step 2: jet areas and rho}
+\label{sec:22_step2}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The ghosts and the area of a jet; $\rho$ of the event (\code{fixedGridRhoFastjetAll}), used by L1FastJet in 23
+\end{itemize}
+
+\section{Step 3: our two jets and their generator jets}
+\label{sec:22_step3}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The matching to the genJets of 07; the raw response (07: b jet 117.8 GeV with the neutrino, 79.8 GeV without)
+\item The composition (charged, neutral, electromagnetic fractions): the inputs of the jet ID (29)
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:22_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Two parts: energy: nothing added or removed (constituents = jet); found: the two jets against 07, the pileup jets (no genJet)
+\item Display: the jets with their constituents
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:22_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item PUPPI jets at PU 200 and HGCAL in the Phase-2 configuration of the release; jetPtMin, Rho\_EtaMax kept since Run 2
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}
