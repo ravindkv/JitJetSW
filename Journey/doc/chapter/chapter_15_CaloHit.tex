@@ -1,0 +1,104 @@
+% chapter_15_CaloHit.tex -- chapter 15 of the JitJet book: the offline local reconstruction of the calorimeters: the raw data unpacked, the ECAL and HCAL pulses fitted (out-of-time pileup subtracted), calibrated to GeV and zero-suppressed.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: removes energy (E-). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_HLT/out/step6_HLT_14_HLT.root.
+% Every number will come from test/15_CaloHit/out/; the companion doc/chapter/chapter_15_CaloHit.md will list them.
+
+\chapter{\Eminus{} 15 -- CaloHit: the calorimeters reconstructed offline, the out-of-time pileup subtracted}
+\label{ch:15_CaloHit}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: removes energy (E$-$): the out-of-time pileup in the pulses is subtracted, the hits below the zero-suppression thresholds are dropped; the calibration sets the scale
+\item The chain raw data $\to$ digis $\to$ uncalibrated rec-hits (amplitude, time) $\to$ calibrated rec-hits (GeV): a TikZ diagram and a table at a glance (as in Rule J)
+\item The offline reconstruction is ONE cmsRun job (RECO), run here; chapters 16-23 explain its other parts on the same file
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{ecalDigis}, \code{hcalDigis} (RAW2DIGI)
+  \item \code{ecalMultiFitUncalibRecHit} (\path{RecoLocalCalo/EcalRecProducers/python/ecalMultiFitUncalibRecHit_cfi.py})
+  \item \code{ecalRecHit} (\code{ecalRecHit\_cfi.py}), \code{ecalPreshowerRecHit}
+  \item \code{hbheprereco} (MAHI, \path{RecoLocalCalo/HcalRecProducers/python/HBHEMahiParameters_cfi.py})
+  \item \code{hfreco} (\code{HFPhase1Reconstructor\_cfi.py}), \code{horeco} (\path{RecoLocalCalo/Configuration/python/hcalLocalReco_cff.py})
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the raw event of 13\_FED (678 FEDs, 1734.1 kB), carried through 14\_HLT with its HLT decision (HLT\_PFJet110 accepted); the event now belongs to a primary dataset
+\item The HLT made calorimeter rec-hits already (14, Step 2): offline runs the same algorithms on the whole detector with the offline settings; say only what differs
+\item The truth still in the file: the energies of the simulated hits, signal and pileup apart, quoted from 11\_DIGI (Rule H)
+\end{itemize}
+
+\section{The numbers of the event}
+\label{sec:15_numbers}
+\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
+\emph{The numbers of the event} and a figure.
+
+\subsection{Unpacking the raw data}
+\label{sec:15_unpack}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{RAW2DIGI}: \code{ecalDigis}, \code{hcalDigis}, \code{siPixelDigis}, \code{siStripDigis}, the muon digis: the bytes of 13 back to digis
+\item Check: the unpacked digis against the simulated digis of 11\_DIGI (is the packing of 13 lossless?)
+\item The ECAL selective readout decided in 13\_FED, seen in the raw data
+\end{itemize}
+
+\subsection{ECAL: the amplitude of a pulse (multifit)}
+\label{sec:15_ecalfit}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{ecalMultiFitUncalibRecHit}: 10 samples of 25 ns, the in-time pulse and the out-of-time pulses fitted together with the pulse-shape templates
+\item The parameters: \code{ecalMultiFitUncalibRecHit\_cfi.py}, the pulse shapes and covariances of the global tag
+\item Worked example: the hottest crystal of the b jet, the out-of-time energy it loses
+\end{itemize}
+
+\subsection{ECAL: from ADC counts to GeV}
+\label{sec:15_ecalcalib}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{ecalRecHit}: ADC-to-GeV, intercalibration, laser transparency correction (2025 conditions, Rule I), channel status, flags
+\item The preshower: \code{ecalPreshowerRecHit}
+\end{itemize}
+
+\subsection{HCAL barrel and endcap: MAHI}
+\label{sec:15_mahi}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{hbheprereco}: the fit of the in-time and neighbouring bunch crossings with the SiPM pulse shape (\code{HBHEMahiParameters\_cfi.py}: the crossings fitted)
+\item The response corrections and thresholds; the pileup of the 16 crossings (bx -12..3) in HB and HE
+\end{itemize}
+
+\subsection{HF and HO}
+\label{sec:15_hf}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{hfreco} (\code{HFPhase1Reconstructor\_cfi.py}): the two anodes of the HF photomultipliers, the timing and charge-asymmetry flags against window hits
+\item \code{horeco}; the $\bar b$ jet at $\eta \approx -3.7$ lives in HF
+\end{itemize}
+
+\subsection{Offline and HLT side by side}
+\label{sec:15_vshlt}
+\textbf{Plan.}
+\begin{itemize}
+\item The rec-hits of 14 Step 2 (EB 762 hits, 173.1 GeV, ...) against the offline ones, per subdetector
+\item Why they differ: regions, thresholds, the modules of the HLT menu (to be read in \code{menu\_14\_HLT.txt})
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:15_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Ledger per subdetector (EB, EE, ES, HB, HE, HF, HO): the simulated energy of 11\_DIGI (in-time, out-of-time) $\to$ the rec-hit energy; the difference split into out-of-time pileup subtracted, below threshold, calibration
+\item Display: the rec-hits in $\eta$-$\phi$ (ET), the genJets of 07 marked
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:15_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item The Phase-2 ECAL barrel electronics (sampling at 40 MHz): which uncalibrated rec-hit producer the Phase-2 configs of the release use instead of the multifit
+\item HGCAL replaces EE and HE: what is left of the Run-3 parameters (MAHI crossings, HF flags, thresholds) in the Phase-2 configs of CMSSW\_15\_0\_5
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

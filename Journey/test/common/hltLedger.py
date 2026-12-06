@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# hltLedger.py: the ledger of chapter 13 (HLT) from the log of the four HLT analyzers (hlt_13_HLT.log).
-#   python3 hltLedger.py <test/13_HLT/out> 13_HLT
+# hltLedger.py: the ledger of chapter 14 (HLT) from the log of the four HLT analyzers (hlt_14_HLT.log).
+#   python3 hltLedger.py <test/14_HLT/out> 14_HLT
 # The High Level Trigger is a checkpoint: it does not change the recorded event, so its ledger has two parts. The
 # energy part follows what the HLT reconstructs from step to step (raw data -> rec-hits -> towers -> calo jets ->
 # tracks -> particle-flow candidates -> PF jets), with the two jets of the signal followed through every step. The

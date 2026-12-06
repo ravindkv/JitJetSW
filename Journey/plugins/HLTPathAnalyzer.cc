@@ -1,4 +1,4 @@
-// HLTPathAnalyzer: the beginning and the end of the High Level Trigger for one event (chapter 13, HLT, of the JitJet
+// HLTPathAnalyzer: the beginning and the end of the High Level Trigger for one event (chapter 14, HLT, of the JitJet
 // book): the menu, the raw event, the Level-1 seeds and the prescales (step 1), and the decision of every path, the
 // datasets and the streams (step 5).
 //

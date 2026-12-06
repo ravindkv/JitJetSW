@@ -153,7 +153,7 @@ print('  rises above 0.01 at %.1f ns before the peak; crosses zero %.1f ns after
 # ---------------------------------------------------------------- 3. ECAL
 ECAL_CUT = 15.   # the amplitude cut of the drawing (run_11_DIGI.sh ECAL_MIN_AMP), ADC counts above pedestal
 print('\n-- 3. The ECAL data frames of the signal as the front-ends hold them (simEcalUnsuppressedDigis: every crystal), and')
-print('      the energy the particles left in the crystal (what the readout of chapter 12 keeps of them is in readout_12_L1T.txt)')
+print('      the energy the particles left in the crystal (what the readout of chapter 13 keeps of them is in readout_13_FED.txt)')
 for part, ctype, dtype, hitlabel in (('EB', 'EBDigiCollection', 'EBDataFrame', 'EcalHitsEB'),
                                      ('EE', 'EEDigiCollection', 'EEDataFrame', 'EcalHitsEE')):
     coll = get(ev, ctype, ('simEcalUnsuppressedDigis', ''))

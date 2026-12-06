@@ -1,4 +1,4 @@
-# Chapter 08, PU: technical companion
+# [E++] Chapter 08, PU: technical companion
 
 The companion of `doc/chapter/chapter_08_PU.tex` (Rule C of `Constitution.txt`): the commands of
 `test/08_PU/run_08_PU.sh`, a walk-through of the configurations, and every number the chapter quotes, copied
@@ -12,7 +12,7 @@ RUN=0 ./08_PU/run_08_PU.sh           # only write step1_GEN_MinBias_08_PU_cfg.py
 ANALYZE=0 ./08_PU/run_08_PU.sh       # the library and gencheck_08_PU.log only (no catalogue, no plots, no overlay)
 PUSEED=777 ./08_PU/run_08_PU.sh      # another 1000 collisions (seeds 777 / 778; the draw then still gives 746 / 64 / 185)
 NPU=20 SKIP=0 ./08_PU/run_08_PU.sh   # overlay library events 1-20 instead of 747-810 (WARNING_intime_08_PU.txt: not the draw)
-BUNCHES=-1,1 SKIP=71 NPU=68 ./08_PU/run_08_PU.sh   # the three crossings of chapters 10-13: the draw gives 71 / 68 / 54
+BUNCHES=-1,1 SKIP=71 NPU=68 ./08_PU/run_08_PU.sh   # the three crossings of chapters 10-14: the draw gives 71 / 68 / 54
 PUTYPE=poisson ./08_PU/run_08_PU.sh  # draw the number of in-time collisions from Poisson(NPU) with seed 20243
 JETS=ak4GenJetsPU,ak4GenJetsNoNuPU,ak8GenJetsPU ./08_PU/run_08_PU.sh   # three overlay pages (9, 10, 11)
 ```
@@ -20,8 +20,8 @@ JETS=ak4GenJetsPU,ak4GenJetsNoNuPU,ak8GenJetsPU ./08_PU/run_08_PU.sh   # three o
 Variables (defaults): `PUEVENTS=1000 PUSEED=20241 MIXSEED=12345 PUTYPE=fixed JETS=ak4GenJetsPU JETPTMIN=3 LABELPTMIN=30`, plus
 the common ones of `common/jitjet_common.sh` (`YEAR=2025 CONDITIONS=auto:phase1_2025_realistic ERA=Run3_2025
 GEOMETRY=DB:Extended BEAMSPOT=DBrealistic COMENERGY=13600.0 EVENT=1:1:1 RUN=1 ANALYZE=1 PNG=0` (the .tex of chapters 01-08 include the PDFs), and the pileup
-convention of the book in `jitjet_init`, the same for 08-13: `PU=60 BUNCHES=-12,3 SKIP=746 NPU=64`; until
-21 November 2026 chapters 10-13 used `BUNCHES=-1,1 SKIP=71 NPU=68`). `SKIP` and `NPU` are the library events used up by the
+convention of the book in `jitjet_init`, the same for 08-14: `PU=60 BUNCHES=-12,3 SKIP=746 NPU=64`; until
+21 November 2026 chapters 10-14 used `BUNCHES=-1,1 SKIP=71 NPU=68`). `SKIP` and `NPU` are the library events used up by the
 early bunch crossings and the in-time collisions of bunch crossing 0 in the draw of the MixingModule for this
 signal event (seed `MIXSEED` = 12345, Poisson(60) per bunch crossing, the library read in sequence, early
 crossings first): with bx -12..3, events 1-746 in the twelve early crossings, 747-810 in bx 0, 811-995 in the
@@ -32,7 +32,7 @@ Run-3 scenario of the release (`SimGeneral/MixingModule/python/mix_probFunction_
 none of which overrides it; chapter 08 uses it since 16 November 2026, before that bx -1..1 with a 250-event
 library). The first 250 events of the 1000 are those of the 250-event library, collision by collision (same
 seeds; `genParticles` compared particle by particle with FWLite, and the 250 catalogue lines identical), so the
-outputs of chapters 10-13, made from the 250-event library, are unchanged; chapter 09 was moved the same day (all
+outputs of chapters 10-14, made from the 250-event library, are unchanged; chapter 09 was moved the same day (all
 1000 collisions through Geant4, the ledger of library events 747-810).
 
 ## 1. The cmsDriver.py commands
@@ -273,7 +273,7 @@ Filter efficiency (event-level)= (1000) / (1000) = 1.000e+00 +- 0.000e+00    [TO
 Derived: sigma_inel = 100.309 - 21.89 = 78.419 mb (the CP5 `SigmaTotal` settings, `PythiaCP5Settings_cfi.py`);
 shares ND 55.42 / 78.42 = 70.7 %, SD 12.864 / 78.42 = 16.4 %, DD 8.848 / 78.42 = 11.3 %, CD 1.285 / 78.42 = 1.6 %;
 expected in 1000 events: 706.7, 164.0, 112.8, 16.4; pulls (n - expected) / sqrt(expected): ND +0.57, SD -0.24, DD -0.74,
-CD -1.08. The first 250 events alone (the library of chapters 10-13: 183 / 45 / 19 / 3 against 176.7 / 41.0 / 28.2 / 4.1)
+CD -1.08. The first 250 events alone (the library of chapters 10-14: 183 / 45 / 19 / 3 against 176.7 / 41.0 / 28.2 / 4.1)
 had a DD deficit of (28.2 - 19) / sqrt(28.2) = 1.7 sigma.
 
 ```
@@ -698,8 +698,8 @@ the 117.8 GeV of the b jet of chapter 07 (82 %).
 
 ### 4.9 The 2024 and the 2025 settings (`conddb`, and the rerun)
 
-The generator chapters 01-07 run with `YEAR=2024`, chapters 08-13 with `YEAR=2025` (`common/jitjet_common.sh`,
-`jitjet_init`; 08-10 were moved first, 11-13 in a second step on the same day). `Configuration/AlCa/python/autoCond.py` (95, 107):
+The generator chapters 01-07 run with `YEAR=2024`, chapters 08-14 with `YEAR=2025` (`common/jitjet_common.sh`,
+`jitjet_init`; 08-10 were moved first, 11-14 in a second step on the same day). `Configuration/AlCa/python/autoCond.py` (95, 107):
 
 ```
 'phase1_2024_realistic' : '150X_mcRun3_2024_realistic_v2'

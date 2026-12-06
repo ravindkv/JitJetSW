@@ -1,13 +1,13 @@
 % chapter_12_L1T.tex -- chapter 12 of the JitJet book: the Level-1 trigger, the first checkpoint (Rule G of the
-% Constitution: B1, B2, one section per step, B4, B5), from the trigger primitives to the decision, then the accept
-% and the readout (the ECAL selective readout, the preshower and HCAL zero suppression, the strip FED algorithm) that
-% hands the event to the HLT. ONE sample: the event with its pileup (Rule H: the signal and the pileup are followed
+% Constitution: B1, B2, one section per step, B4, B5), from the trigger primitives to the decision, in six steps; the
+% accept and the readout that follow it (the ECAL selective readout, the preshower and HCAL zero suppression, the
+% strip FED algorithm, DIGI2RAW) are chapter 13, FED. ONE sample: the event with its pileup (Rule H: the signal and the pileup are followed
 % apart only up to chapter 11; what is signal is read from the truth the file carries).
 % Every number comes from test/12_L1T/out/ (ledger_12_L1T.txt, l1t_12_L1T.log, trigprim_12_L1T.txt,
-% readout_12_L1T.txt, settings_12_L1T.txt, thresholds_12_L1T.txt, truth_12_L1T.txt, the PNG pages); the companion
+% settings_12_L1T.txt, thresholds_12_L1T.txt, truth_12_L1T.txt, the PNG pages); the companion
 % doc/chapter/chapter_12_L1T.md lists them.
 
-\chapter{12 -- L1T: the Level-1 trigger decides to keep the event, and the detector reads it out}
+\chapter{\Ezero{} 12 -- L1T: the Level-1 trigger decides to keep the event}
 \label{ch:12_L1T}
 
 \section{What this chapter is about}
@@ -16,22 +16,20 @@ Up to chapter~\ref{ch:11_DIGI} every stage did something \emph{to} the event: it
 changed its form. This stage does nothing to it. The Level-1 trigger (L1T) is the first of the two \emph{checkpoints}
 of the journey: custom electronics that looks at every bunch crossing, 40 million times per second, and has about
 four microseconds to say whether the crossing is worth reading out. It can keep about one crossing in four hundred
-(some 100\,kHz); the High Level Trigger of chapter 13 then keeps a per cent or so of those. An event that the L1T
-drops is gone: no later stage can recover it. In the simulation nothing is dropped, the decision is only recorded,
-and the journey continues carrying the answer. Once the trigger has said yes, the detector reads the crossing out, and
-on the way the back-end electronics drop the channels that carry nothing: the selective readout of the ECAL, the zero
-suppression of the preshower and of the HCAL (and, in the detector, that of the strips, which the simulation applied
-in chapter~\ref{ch:11_DIGI}). This last step does change what is recorded, but only as a consequence of the decision,
-and what it leaves is what the High Level Trigger of chapter~\ref{ch:13_HLT} receives.
+(some 100\,kHz); the High Level Trigger of chapter~\ref{ch:14_HLT} then keeps a per cent or so of those. An event that
+the L1T drops is gone: no later stage can recover it. In the simulation nothing is dropped, the decision is only
+recorded, and the journey continues carrying the answer. No energy is lost or gained here: the trigger reads coarse
+copies of the event and writes a decision next to it. What happens once it has said yes, the readout of the accepted
+crossing, in which the back-end electronics drop the channels that carry nothing, is the next chapter,
+chapter~\ref{ch:13_FED}; that step does change what is recorded.
 
 To be that fast the L1T does not use the digis of chapter~\ref{ch:11_DIGI}. It uses coarse copies made from them
 by the detector electronics, the \emph{trigger primitives}, from the calorimeters and the muon chambers only (the
-tracker is too slow to read out at 40\,MHz in Run~3), and it processes them in six steps; a seventh, the readout,
-follows the decision (figure~\ref{fig:12_chain}). Each step is a set of boards and, in CMSSW, a module or two: steps
-2 to 6 are the sequence \code{SimL1Emulator} (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}), the
-bit-level emulation of the firmware that \code{cmsDriver.py -s L1} runs; steps 1 and 7 are modules that the production
-chain runs at the end of the \code{DIGI} step and that this book runs here, where they happen
-(\path{python/digiReadout_cff.py}):
+tracker is too slow to read out at 40\,MHz in Run~3), and it processes them in six steps
+(figure~\ref{fig:12_chain}). Each step is a set of boards and, in CMSSW, a module or two: steps 2 to 6 are the
+sequence \code{SimL1Emulator} (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}), the bit-level emulation
+of the firmware that \code{cmsDriver.py -s L1} runs; step 1 is made of modules that the production chain runs at the
+end of the \code{DIGI} step and that this book runs here, where they happen (\path{python/digiReadout_cff.py}):
 
 \begin{enumerate}
 \item \textbf{calorimeter trigger primitives}: one transverse energy per trigger tower from the ECAL and one from
@@ -45,10 +43,8 @@ in the barrel, OMTF in the overlap, EMTF in the endcaps) link them into muon can
 \item \textbf{the global muon trigger} ($\mu$GMT, ``micro-GMT'') sorts the candidates, removes the duplicates and
 keeps the best eight;
 \item \textbf{the global trigger} ($\mu$GT) receives the calorimeter objects and the muons and evaluates every
-algorithm of the \emph{menu} on them, all in parallel; if at least one fires, the event is kept;
-\item \textbf{the accept and the readout}: the front-ends send the samples of the accepted crossing, and the
-back-end boards suppress them, the ECAL with the help of the flags of step 1; what is left, with the Level-1 record, is
-handed to the HLT.
+algorithm of the \emph{menu} on them, all in parallel; if at least one fires, the event is kept, and the accept
+goes to the readout of chapter~\ref{ch:13_FED}.
 \end{enumerate}
 
 \begin{figure}[!htb]
@@ -64,11 +60,8 @@ handed to the HLT.
 \node[mu] (tf) at (4.25,-1.45) {BMTF, OMTF, EMTF\\{\tiny\ttfamily simKBmtf/simOmtf/simEmtfDigis}};
 \node[mu] (gmt) at (8.5,-1.45) {$\mu$GMT: 8 muons\\{\tiny\ttfamily simGmtStage2Digis}};
 \node[gt] (ugt) at (12.5,-0.15) {$\mu$GT: the menu\\{\tiny\ttfamily simGtStage2Digis}\\[3pt]$\rightarrow$ FinalOR};
-\node[box, fill=orange!15, text width=7.4cm] (ro) at (8.0,-3.75) {accept $\rightarrow$ readout: ECAL selective readout, preshower
-and HCAL zero suppression $\rightarrow$ the HLT (chapter~\ref{ch:13_HLT})\\{\tiny\ttfamily l1tAccept, simEcalDigis, simEcalPreshowerDigis, simHcalDigis}};
-\draw[->] (ugt.south) |- (ro.east);
-\draw[->, dashed] (etp.west) -- ++(-0.45,0) |- (ro.west) node[pos=0.75, above, font=\scriptsize] {trigger-tower flags};
-\node[font=\scriptsize, text=black!60, anchor=south west] at (ro.north west) {step 7};
+\node[box, fill=black!5, draw=black!40, text width=2.6cm, minimum height=7mm] (ro) at (12.5,-3.1) {accept $\rightarrow$\\the readout of chapter~\ref{ch:13_FED}};
+\draw[->] (ugt.south) -- (ro.north);
 \draw[->] (etp.east) -- (l1.west); \draw[->] (htp.east) -- (l1.west);
 \draw[->] (l1) -- (l2); \draw[->] (l2.east) -- (ugt.west|-l2.east);
 \draw[->] (mtp) -- (tf); \draw[->] (tf) -- (gmt); \draw[->] (gmt.east) -- (ugt.west|-gmt.east);
@@ -79,15 +72,14 @@ and HCAL zero suppression $\rightarrow$ the HLT (chapter~\ref{ch:13_HLT})\\{\tin
 \node[font=\scriptsize, text=black!60] at (8.5,-2.3) {step 5};
 \node[font=\scriptsize, text=black!60] at (12.5,1.25) {step 6};
 \end{tikzpicture}
-\caption{The Level-1 trigger of Run~3 (the ``stage-2'' trigger, in place since 2016), the modules that emulate it,
-and the readout that follows its decision. Calorimeter chain in green, muon chain in blue, readout in orange; the
-dashed line: the flags of the ECAL primitives steer the selective readout.}
+\caption{The Level-1 trigger of Run~3 (the ``stage-2'' trigger, in place since 2016) and the modules that emulate it.
+Calorimeter chain in green, muon chain in blue; the accept is handed to the readout of chapter~\ref{ch:13_FED}.}
 \label{fig:12_chain}
 \end{figure}
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{The seven steps at a glance: what each one sends to the next, and how much of it there is in our event.
+\caption{The six steps at a glance: what each one sends to the next, and how much of it there is in our event.
 Every arrow of figure~\ref{fig:12_chain} is a reduction.}
 \label{tab:12_glance}
 \begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{6.9cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
@@ -100,7 +92,6 @@ step & who & sends, every 25\,ns & in our event \\
 4 & muon chambers, track finders & stubs; then at most 3 candidates from each of 36 processors & 5 CSC stubs, none in our crossing; no candidate \\
 5 & $\mu$GMT & at most 8 muons & 0 \\
 6 & $\mu$GT & 512 algorithm bits and their OR & 54 bits set, FinalOR 1 \\
-7 & back-end boards, after the accept & the frames of the accepted crossing, suppressed & ECAL 766 + 623 of $75\,848$ frames, ES $18\,287$, HCAL $10\,542$ of $21\,456$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -120,31 +111,28 @@ One file of chapter~\ref{ch:11_DIGI} enters (Rule E), \path{test/11_DIGI/out/ste
 $629\,133$ digis of the signal with its pileup, a frame for every calorimeter channel among them. The L1T uses very
 little of them. Of the $440\,664$ tracker digis it uses none. Of the calorimeters it uses the unsuppressed frames,
 every crystal and every HCAL channel with all their samples, from which step~1 makes the trigger primitives; of the
-muon system the wire, strip and pad digis, 7611 of them. The production chain makes the primitives, and the readout of
-step~7, at the end of the \code{DIGI} job; the book makes them here (\path{python/digiReadout_cff.py},
-\code{triggerAndReadout}), with the same modules and the same parameters, and since none of them draws a random number
+muon system the wire, strip and pad digis, 7611 of them. The production chain makes the primitives at the end of the
+\code{DIGI} job; the book makes them here (\path{python/digiReadout_cff.py}, \code{triggerPrimitives}), with the
+same modules and the same parameters, and since none of them draws a random number
 their products are those the \code{DIGI} job would have made. This is the one line \code{-s L1} needs in addition to
 the event of the book and the CICADA score (the companion, section~1).\footnote{All numbers of this chapter are in
 \path{test/12_L1T/out/}: \path{ledger_12_L1T.txt} (step by step), \path{l1t_12_L1T.log} (the analyzers
 \code{L1TCaloAnalyzer}, \code{L1TMuonAnalyzer}, \code{L1TGlobalAnalyzer}), \path{trigprim_12_L1T.txt} (step 1 in
-detail, the analyzer \code{TrigPrimAnalyzer}), \path{readout_12_L1T.txt} (step 7), \path{settings_12_L1T.txt} and
-\path{thresholds_12_L1T.txt} (the module parameters) and \path{truth_12_L1T.txt}; the companion lists them. The strip
-digis of the signal alone are quoted from chapter~\ref{ch:11_DIGI}, where their zero suppression is made.}
+detail, the analyzer \code{TrigPrimAnalyzer}), \path{settings_12_L1T.txt} and \path{thresholds_12_L1T.txt} (the
+module parameters) and \path{truth_12_L1T.txt}; the companion lists them.}
 
 The job runs with the 2025 settings of the release: the menu of the global tag is
-\path{L1Menu_Collisions2025_v1_0_0}, the ECAL primitives of step~1 and the selective readout of step~7 use the
-payloads of 2025, and the era \code{Run3\_2025}
+\path{L1Menu_Collisions2025_v1_0_0}, the ECAL primitives of step~1 use the payloads of 2025, and the era \code{Run3\_2025}
 brings the CICADA model of 2025; the calorimeter-trigger parameters of Layer-1 and Layer-2 and the muon payloads are
 those of 2024. The first version of this chapter ran with the 2024 settings, and
 \path{test/12_L1T/run_12_L1T_2024.sh} remakes the event with them next to this one (\path{test/12_L1T/out2024/}, with
-the same 16 crossings); what the year changes in the decision is told in the ledger section, what it changes in the
-readout in step~7. Until 21 November 2026
+the same 16 crossings); what the year changes in the decision is told in the ledger section. Until 21 November 2026
 the chapter, like chapters~\ref{ch:10_SIM} and~\ref{ch:11_DIGI}, mixed only the three crossings $-1$ to $+1$; the
 outputs of that version are kept in \path{test/tmp/out_bx-1to1/12_L1T/} (companion).
 
 What is kept: everything. The \code{L1} process copies its input and adds its products under the process name
-\code{L1}, about fifty collections, the output of every board of figure~\ref{fig:12_chain}, and the suppressed frames
-of step~7 next to the unsuppressed ones they were made from. What changes is the granularity at which the event is
+\code{L1}, about fifty collections, the output of every board of figure~\ref{fig:12_chain}; the unsuppressed ECAL
+frames it read stay in the file for the readout of chapter~\ref{ch:13_FED}. What changes is the granularity at which the event is
 looked at: six hundred thousand digis become, for the trigger, 8856 small integers.
 
 \section{Step 1: the calorimeter trigger primitives}
@@ -153,7 +141,7 @@ looked at: six hundred thousand digis become, for the trigger, 8856 small intege
 \textbf{What the step does.} A \emph{trigger primitive} is the message that a calorimeter sends, every 25\,ns, to the
 Level-1 trigger: one transverse energy for a whole \emph{trigger tower}, on 8 bits, with a few flag bits. The data
 frames of chapter~\ref{ch:11_DIGI} cannot play that role. They are read out only \emph{after} the trigger has said yes
-(step~7), there are $75\,848$ ECAL crystals with ten samples each, and the trigger has about four microseconds. So each
+(chapter~\ref{ch:13_FED}), there are $75\,848$ ECAL crystals with ten samples each, and the trigger has about four microseconds. So each
 calorimeter has a second output in parallel with its data frames: coarse (one number for 25 crystals, or for all the
 depths of an HCAL tower), fast (computed for every bunch crossing, whether anything happened or not) and lossy. It is
 all the Level-1 trigger will ever know of the calorimeters. Nobody will reconstruct the event from it.
@@ -175,7 +163,8 @@ of each crystal are linearised and the five crystals of a strip are summed; an a
 turns the samples into a pulse height and a peak finder keeps it only in the crossing where it is maximal
 (\code{binOfMaximum = 6}, where the digitiser puts the maximum of an in-time pulse, figure~\ref{fig:11_frames} of
 chapter~\ref{ch:11_DIGI}); the five strips of a tower are added, and a lookup table converts the sum to the 8-bit
-$E_{\mathrm T}$ and to a \emph{trigger-tower flag}: low, mid or high interest, which step~7 will use. A fine-grain bit
+$E_{\mathrm T}$ and to a \emph{trigger-tower flag}: low, mid or high interest, which the selective readout of
+chapter~\ref{ch:13_FED} will use. A fine-grain bit
 says whether the energy sits in two adjacent strips, as for an electron or a photon. The weights, pedestals,
 linearisation constants and thresholds are nineteen payloads of the global tag (\code{EcalTPG*Rcd}). In the HCAL
 (\code{HcalTrigPrimDigiProducer}) the charge of every depth of a tower is linearised with a per-channel lookup table
@@ -187,13 +176,13 @@ count; six feature bits (depth profile and timing) go with it. In the HF the lon
 summed over two samples. The parameters of the two producers are in \path{thresholds_12_L1T.txt}.
 
 \textbf{Where they are made.} In the detector the primitive is computed by the electronics of each calorimeter, from
-the same samples as the data frames, and it is part of the data: the \code{DIGI2RAW} step of chapter~\ref{ch:13_HLT}
+the same samples as the data frames, and it is part of the data: the \code{DIGI2RAW} step of chapter~\ref{ch:13_FED}
 packs it with the frames (\path{EventFilter/EcalDigiToRaw/python/ecalDigiToRaw_cfi.py}, \code{labelTT}). Its input is
 the \emph{unsuppressed} frames, every crystal and every sample, noise included (\code{Label = simEcalUnsuppressedDigis}).
 The production simulation makes it at the end of the \code{DIGI} job, the only place where these frames exist: the
 event content keeps the HCAL ones but not the ECAL barrel and endcap ones
-(\path{SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py}), and the 766 barrel frames that step~7
-writes out of $61\,200$ are not enough to recompute a tower sum. The book keeps the unsuppressed ECAL frames in the
+(\path{SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py}), and the 766 barrel frames that the
+readout of chapter~\ref{ch:13_FED} writes out of $61\,200$ are not enough to recompute a tower sum. The book keeps the unsuppressed ECAL frames in the
 output of chapter~\ref{ch:11_DIGI} and runs the two producers here, in front of the emulator, as a task that Layer-1
 calls when it asks for the primitives (\path{python/digiReadout_cff.py}). The modules and their parameters are those
 of the \code{DIGI} step and draw no random number: the 8856 primitives are those the \code{DIGI} job made, bit for bit.
@@ -221,10 +210,11 @@ of bunch crossing $b$ gives the primitive, relative to an in-time pulse of the s
 $-0.26$ for $-2$, $-0.53$, $-0.51$, $-0.40$ for $-3$, $-4$, $-5$, and still $-0.03$ for $-12$; $+0.75$, $+0.30$,
 $+0.01$ for $+1$, $+2$, $+3$. Summed over the twelve early crossings $-2.00$, over the three late ones $+1.06$: a
 pileup that is the same in every crossing, as it is on average, adds $1-2.00+1.06=0.06$ of one crossing's energy to
-the in-time amplitude (0.08 for the zero suppression of step~7; the companion, section~4). The filters take the steady flow of
+the in-time amplitude (0.08 for the zero suppression of the selective readout, chapter~\ref{ch:13_FED}; the
+companion, section~4). The filters take the steady flow of
 pileup for a raised pedestal and subtract it; its fluctuations survive, and a primitive cannot go below zero. With only the crossings $-1$ to $+1$, as in the first version of this
 book, the same sum is $0.50+1+0.75=2.25$: the primitives summed to $1047.5\GeV$ instead of $428.5$, and the
-endcaps wrote 2520 frames instead of 623 (step~7). For the ECAL the window of the mixing matters as much as the number
+endcaps wrote 2520 frames instead of 623 (chapter~\ref{ch:13_FED}). For the ECAL the window of the mixing matters as much as the number
 of collisions.
 \end{plainwords}
 
@@ -367,9 +357,10 @@ is left. The barrel rings receive $447.5\GeV$ and keep $383\GeV$. After the step
 $1443\GeV$, and the bright bands of figure~\ref{fig:12_l1} are the HF. With the 2024 conditions (\path{out2024/}, the
 same 16 crossings) the last three rings held $78\GeV$ of ECAL primitives, up to $4.0\GeV$ each, and none of them
 survived the cut either. The crystals of ring~28 deliver less than a quarter of their 2024 light in 2025 (the
-digitiser scales it by 0.022 instead of 0.094, chapter~\ref{ch:11_DIGI}), and the larger linearisation constants of
-the 2025 primitives ($\times1.39$ there) give back only part of it: per GeV deposited, a ring-28 primitive is 0.34 of
-what it was in 2024 (0.94 to 0.99 up to ring 23; \path{out2024/compare_12_L1T.txt}, companion, last section).
+digitiser scales it by the laser correction $p^{\alpha}$, $p$ being the APD/PN ratio that chapter~\ref{ch:11_DIGI}
+quotes and $\alpha$ a constant of the crystal: 0.022 instead of 0.094 on average over the ring), and the larger
+linearisation constants of the 2025 primitives ($\times1.39$ there) give back only part of it: per GeV deposited, a
+ring-28 primitive is 0.34 of what it was in 2024 (0.94 to 0.99 up to ring 23; \path{out2024/compare_12_L1T.txt}, companion, last section).
 
 \begin{table}[!htb]
 \centering\small
@@ -724,7 +715,8 @@ candidates (figure~\ref{fig:12_l2}, table~\ref{tab:12_alljets}). Two of the four
 them, both in the barrel. The $39.0\GeV$ one, at $(0.65,-0.41)$, is seeded by a single HCAL primitive of $15.5\GeV$ in
 tower $(8,68)$, with nothing in the crossing before it (\path{trigprim_12_L1T.txt}, section 6): a hadron of an in-time
 pileup collision. The $28.0\GeV$ one, at $(0.39,-2.85)$, is seeded by a tower of $5.0\GeV$ at $(5,40)$, the one barrel
-tower whose ECAL primitive is flagged high interest (step~7). Their windows hold $33.0$ and $26.5\GeV$ and their
+tower whose ECAL primitive is flagged high interest (the flag of step~1, used by the readout of
+chapter~\ref{ch:13_FED}). Their windows hold $33.0$ and $26.5\GeV$ and their
 pileup estimates $17.0$ and $16.0\GeV$ (the same for all jets of the same $\eta$, as the method wants), so what is left
 is $16.0$ and $10.5\GeV$, and the calibration, made for real jets whose towers respond low, multiplies it by 2.44 and
 2.67 (figure~\ref{fig:12_calib}). No jet is seeded in the endcap, and none in tower ring 28. The largest $\tau$
@@ -1033,12 +1025,13 @@ been enough; with the $\eta$ cut the $b$ jet and the pileup jet of $39.0\GeV$ re
 condition on a sum, whose ``object'' is the one number $H_{\mathrm T}=132.5\GeV$.
 
 \textbf{What the decision opens.} A Level-1 algorithm is a \emph{seed}: every path of the High Level Trigger of
-chapter 13 starts by asking whether one or a few named algorithms fired, and reconstructs nothing if they did not.
+chapter~\ref{ch:14_HLT} starts by asking whether one or a few named algorithms fired, and reconstructs nothing if they did not.
 Table~\ref{tab:12_seeds} lists the single-jet paths of the 2025 HLT menu of the release
 (\path{HLTrigger/Configuration/python/HLT_2025v10_cff.py}) with their seeds and what our event did with them. For the
 analysis this book is heading to, jets, the algorithm that matters is \code{L1\_SingleJet90}, the seed of
 \code{HLT\_PFJet110} and \code{HLT\_PFJet140}: our event passes it with a margin of $32.5\GeV$ on the $\bar b$ jet and
-of $3.5\GeV$ on the $b$ jet alone. It is the door through which the event enters chapter 13.
+of $3.5\GeV$ on the $b$ jet alone. It is the door through which the event enters chapter~\ref{ch:14_HLT}, after the readout of
+chapter~\ref{ch:13_FED}.
 
 \begin{table}[!htb]
 \centering\small
@@ -1061,139 +1054,18 @@ Level-1 seed & our event & HLT paths it opens \\
 \end{table}
 
 \FloatBarrier
-\section{Step 7: the accept and the readout}
-\label{sec:12_readout}
-
-\textbf{What the step does.} The FinalOR of step~6 is the \emph{Level-1 accept}. It is sent to every front-end of the
-detector, which then sends the samples of the accepted crossing out of its pipeline, and the back-end boards that
-receive them drop what carries nothing. Not every subdetector waits for the accept to do so
-(table~\ref{tab:11_where} of chapter~\ref{ch:11_DIGI}). The pixels compared every pixel with a threshold in their
-readout chip before the trigger had decided, and their $66\,773$ digis are what they send. The strips are suppressed
-in their front-end driver (FED) after the accept, but the simulation applied the algorithm of the FED in the digitiser
-of chapter~\ref{ch:11_DIGI} (box below). What is left for this step are the calorimeters. The ECAL reads its crystals
-\emph{selectively}: the data concentrator cards (DCC) read in full the regions around the towers that the primitives
-of step~1 flagged as interesting, and elsewhere only the crystals that pass a zero suppression. The preshower and the
-HCAL apply a zero suppression of their own. In CMSSW the step is the path \code{readout\_step}
-(\path{python/digiReadout_cff.py}), scheduled after the path of the Level-1 trigger: the filter \code{l1tAccept} (a
-\code{TriggerResultsFilter} that reads the final decision of every algorithm \code{L1\_*} in \code{simGtStage2Digis}
-and lets the event through if one fired: the FinalOR), then \code{simEcalDigis} (\code{EcalSelectiveReadoutProducer}),
-\code{simEcalPreshowerDigis} (\code{ESZeroSuppressionProducer}) and \code{simHcalDigis} (\code{HcalRealisticZS}). In
-the production the three modules run in the \code{DIGI} job on every event, accepted or not; here they run only on an
-accepted one, which for our event changes nothing: FinalOR~=~1, \code{readout\_step} accepted
-(\path{readout_12_L1T.txt}, section~1).
-
-\textbf{The parameters.} A tower whose ECAL primitive has at least $2\GeV$ is flagged mid interest, one with at least
-$4\GeV$ high interest (\path{EcalTPGPhysicsConst_2025_mc_EB_4.0_2.0_EE_4.0_2.0}). The selective readout reads a
-mid-interest tower in full, a high-interest one in full together with its eight neighbours; in the endcaps, where
-the readout unit is the supercrystal (a block of up to $5\times5$ crystals), the supercrystals that overlap such
-regions. Everywhere else a crystal is written only if a weighted sum
-of its samples 2 to 7, with the weights $(-0.37, -0.37, -0.36, 0.27, 0.47, 0.37)$ that remove the pedestal
-(\code{dccNormalizedWeights}), passes $0.3325\GeV$ in the barrel (9.5 counts of $35\MeV$) and $0.36\GeV$ in the endcaps
-(\code{EcalSRSettings\_2024\_EBZS9.5\_EEZS6.0\_DCC2\_mc}, read because \code{configFromCondDB = True}). A preshower strip
-is written if its second sample is 6 counts above its pedestal (\code{ESThresholds\_LG\_V03\_mc}). An HCAL frame is
-kept if the code of its sample of interest (\code{use1ts}) reaches the level of its channel in
-\code{HcalZSThresholds\_2025\_MOY\_mc}: 25.4 on average in the HB, 9.0 in the HE, 24 in the HO; the HF has no
-threshold and is read in full. The levels of the python, \code{HBlevel = 8}, \code{HElevel = 9}, \code{HOlevel = 24},
-are not used (\code{useConfigZSvalues = 0}); \path{thresholds_12_L1T.txt} lists the parameters of the three modules.
-
-\begin{plainwords}[The front-end driver of the strips, and why it lets noise through]
-For every accepted crossing the FED of the strip tracker receives the 128 values of each APV25 chip. It subtracts the
-pedestal of each strip and the common shift of the whole chip (the common mode), then keeps a strip whose charge is
-above 5 times its noise, or above 2 times if a neighbour is too, and a few rarer patterns of neighbours: the algorithm
-\code{FedAlgorithm = 4}, with the factors 5 and 2 of the payload \code{SiStripThreshold\_Ideal\_31X\_v2} and the noise
-of each strip of \code{SiStripNoises}. The digitiser of chapter~\ref{ch:11_DIGI} applied the last part itself. A
-particle crossing a TIB sensor at right angles frees $93.5\times290\approx27\,000$ electrons, 110 ADC counts at 247
-electrons per count, shared by three strips on average: the signal digis have a median of 64 counts. The thresholds
-sit at only 5 and 2 times the noise of a strip, because the strips are long and their noise large. A Gaussian
-fluctuation passes 2 times the noise in 2.3\,\% of the strips; that two neighbours do so together happens about once
-per thousand strips, and the strip tracker has some ten million. Hence the $12\,184$ strips without a link in the
-signal sample of chapter~\ref{ch:11_DIGI}, with a median of 18 counts and none above 85: noise that passed the zero
-suppression, the same in every event whatever the collision ($12\,158$ for library event 747). The pixels, with a
-threshold at nine times their noise, have almost none. Our event sends $373\,891$ strip digis, 9298 of them without a
-link.
-\end{plainwords}
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.87\textwidth]{12_L1T/out/digiAnalyzer_12_L1T_etaphi_run1_event1.png}
-\caption{Step 7, the event as it is read out (\code{digiAnalyzer\_12\_L1T\_etaphi\_run1\_event1.png}): the tracker and
-muon digis as in chapter~\ref{ch:11_DIGI}, coloured by their link; the ECAL frames written by the selective readout
-(green; light green: preshower) and the HCAL frames kept by the zero suppression (red; dark red: the HF, all read),
-sized by their amplitude. The large green block at $(\eta,\phi)\approx(0.4,-2.8)$ is the $3\times3$ towers read in
-full around the high-interest tower $(5,40)$; the squares in the endcaps are supercrystals read in full. Compare
-figure~\ref{fig:11_mixed}, the same event before the readout.}
-\label{fig:12_readout}
-\end{figure}
-
-\textbf{The numbers of the event.} In the barrel 10 towers are flagged mid interest and one high, $(i\eta,i\phi)=(5,40)$
-with $4.5\GeV$ (\path{trigprim_12_L1T.txt}, section~3). A mid tower is read in full alone, the high one with its eight
-neighbours: $10+9-1=18$ towers (the mid tower $(6,41)$ is one of the eight), 450 crystals. Elsewhere 316 crystals pass
-the zero suppression: 766 frames are written of $61\,200$, one in eighty (table~\ref{tab:12_readout}). Only one of the
-18 towers, $(-17,46)$, lies on the $b$ jet; the $3\times3$ block around $(5,40)$ is the pileup tower that seeds the
-$28.0\GeV$ jet of step~3. In the endcaps 6 mid and 3 high towers open 18 supercrystals, 400 crystals, and 223 more pass
-the zero suppression: 623 frames of $14\,648$.
-
-What does the readout keep of the signal? The truth of the file says it crystal by crystal
-(\path{readout_12_L1T.txt}, section~2). In the barrel the signal left an in-time deposit in 5218 crystals,
-$67.1\GeV$, and 123 of them are written; all 6 crystals with more than $1\GeV$ are written (3 of them in a tower read
-in full), 12 of the 17 above $0.5\GeV$, 22 of the 113 above $0.1\GeV$. The other 643 written barrel frames have no
-deposit of the signal behind them: pileup and noise. Of the 247 barrel frames with a pulse of at least 15 counts above
-the pedestal, the cut of the displays of chapter~\ref{ch:11_DIGI}, 149 are written, and 11 of the 13 above 30 counts.
-In the endcaps 21 of the 34 crystals in which the signal left more than $1\GeV$ are written, at $\abseta=1.55$--2.53
-(17 of them in a supercrystal read in full). The other 13, at $\abseta=2.47$--2.88 and with up to $5.8\GeV$ each, are
-not: their pulses of 1 to 6 counts are the darkened crystals of chapter~\ref{ch:11_DIGI}, under the zero suppression,
-and their towers send primitives too small to be flagged.
-
-\begin{table}[!htb]
-\centering\small
-\caption{Step 7: what the readout keeps (\code{readout\_12\_L1T.txt}). The frames the front-ends hold are those of the
-mixed file of chapter~\ref{ch:11_DIGI}; the tracker comes suppressed from there.}
-\label{tab:12_readout}
-\begin{tabular}{@{}l r r >{\raggedright\arraybackslash}p{7.6cm}@{}}
-\toprule
- & held & written & how \\
-\midrule
-ECAL barrel (EB) & $61\,200$ & 766 & 18 towers read in full (450), zero suppression elsewhere (316) \\
-ECAL endcaps (EE) & $14\,648$ & 623 & 18 supercrystals read in full (400), zero suppression elsewhere (223) \\
-preshower (ES) & $83\,554$ & $18\,287$ & 6 counts on the second sample \\
-HCAL barrel and endcap (HB, HE) & $15\,840$ & 7075 & sample of interest above the level of the channel (HB 2518, HE 4557) \\
-HO & 2160 & 11 & the same \\
-HF & 3456 & 3456 & no threshold \\
-pixels & & $66\,773$ & threshold of the readout chip (chapter~\ref{ch:11_DIGI}) \\
-strips & & $373\,891$ & the FED algorithm, applied by the digitiser (chapter~\ref{ch:11_DIGI}) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The preshower writes $18\,287$ of its $83\,554$ frames. The HCAL keeps 7075 of the $15\,840$ HB and HE frames; the
-signal has hits in only 821 HB and HE cells, so at least 6254 of the kept frames have no particle of the signal
-behind them. The HO keeps 11 frames, the HF all 3456. In 2024 (\path{out2024/readout_12_L1T.txt}) the barrel wrote
-1489 frames, 325 in 13 towers read in full and 1164 that passed a zero suppression of $0.2275\GeV$ (6.5 counts,
-\code{EcalSRSettings\_2023\_EBZS6.5\_EEZS6.0\_DCC2\_mc}): the higher threshold of 2025 halves the barrel frames. The
-endcaps read 30 supercrystals in full (17 mid and 5 high towers) and wrote 1005 frames; the darker crystals of 2025
-flag fewer towers. The HCAL kept 6501 HB and HE frames with lower levels (19.0 and 6.9 on average); the SiPMs of 2025,
-with twice the dark current, keep more above higher ones: noise. The preshower wrote $18\,188$.
-
-\textbf{What the HLT receives.} After this step the event is, for the data acquisition, what the readout keeps:
-$66\,773$ pixel and $373\,891$ strip digis, 766 + 623 ECAL frames and $18\,287$ preshower frames with the primitives of
-step~1, 7075 + 11 + 3456 HCAL frames, 7611 muon digis ($478\,493$ digis of the $629\,133$ of chapter~\ref{ch:11_DIGI}),
-and the record of the Level-1 trigger (figure~\ref{fig:12_readout}). Chapter~\ref{ch:13_HLT} packs it into the blocks of bytes of the readout boards
-(\code{DIGI2RAW}), the form in which the HLT receives it. The unsuppressed frames stay in the file next to them, for
-the book.
-
-\FloatBarrier
 \section{Ledger and display}
 
 A checkpoint has a ledger with two parts that never mix. The first is the energy the trigger \emph{sees}, step by
 step (table~\ref{tab:12_ledger}, top); nothing of it is added to or taken from the recorded event. The second is the
-decision. This chapter adds a third, the readout that follows the decision (bottom): it is the one place where the
-recorded event changes, by what the back-end boards drop after the accept, not by what the trigger saw.
+decision (bottom). Nothing of the recorded event changes here: the readout that follows the decision, the one place
+after chapter~\ref{ch:11_DIGI} where frames are dropped, is chapter~\ref{ch:13_FED}.
 
 \begin{table}[!htb]
 \centering\small
 \caption{The ledger of the Level-1 trigger (\code{ledger\_12\_L1T.txt}). Top: the transverse energy seen at each
-step, in GeV, and what the step did to it. Then the objects handed from step to step and the decision. Bottom: the
-readout of step~7, frames held by the front-ends and written (\code{readout\_12\_L1T.txt}).}
+step, in GeV, and what the step did to it. Then the objects handed from step to step and, at the bottom, the
+decision.}
 \label{tab:12_ledger}
 \begin{tabular}{@{}p{8.2cm} r l@{}}
 \toprule
@@ -1226,16 +1098,6 @@ step 6: algorithms fired & 54 & of 465 \\
 \quad \code{L1\_SingleJet90}, the seed of \code{HLT\_PFJet110} & fired & by 32.5 GeV \\
 \quad CICADA anomaly score & 55.1 & \code{VLoose} (50) passed, \code{Loose} (60) not \\
 FinalOR & 1 & \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{readout (step 7): frames written}} \\
-\code{l1tAccept}, the FinalOR as a filter & passed & \\
-ECAL barrel / endcaps & 766 / 623 & of $61\,200$ / $14\,648$ \\
-\quad crystals with more than $1\GeV$ of the signal, written & 6 / 21 & of 6 / 34 \\
-preshower & $18\,287$ & of $83\,554$ \\
-HCAL HB+HE / HO & 7075 / 11 & of $15\,840$ / 2160 \\
-HF (not suppressed) & 3456 & of 3456 \\
-pixels & $66\,773$ & suppressed in chapter~\ref{ch:11_DIGI} \\
-strips & $373\,891$ & suppressed in chapter~\ref{ch:11_DIGI} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1282,9 +1144,8 @@ fired with no margin at all. \code{L1\_SingleJet90} fires in both years, by $30.
 \end{figure}
 
 Figure~\ref{fig:12_objects} is the display of the event at the end of the chapter: all that is left of it for the
-global trigger. Compare it with figure~\ref{fig:11_mixed}, the $629\,133$ digis of the same event, and with
-figure~\ref{fig:12_readout}, what the readout keeps of them: the two magenta circles are again the only thing the
-pictures share, and now each has a red square in it.
+global trigger. Compare it with figure~\ref{fig:11_mixed}, the $629\,133$ digis of the same event: the two magenta
+circles are again the only thing the pictures share, and now each has a red square in it.
 
 \begin{figure}[!htb]
 \centering
@@ -1326,17 +1187,14 @@ Phase-2, \code{simEcalEBTriggerPrimitivePhase2Digis}, is switched on only by \co
 test workflows \code{ECALTPPh2} add it); the era uses \code{simEcalEBTriggerPrimitiveDigis}, made from the Run-3
 digitisation that chapter~\ref{ch:11_DIGI} found in the same state, with Run-3 conditions (last paragraph).
 
-\textbf{The readout of step 7 in Phase-2: the Run-3 selective readout on a Run-3 barrel.} The \code{DIGI} step of the
-Phase-2 era keeps the Run-3 ECAL primitives and selective readout of steps 1 and 7 and adds the Phase-2 barrel
-primitive next to them (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}: \code{phase2\_common}
+\textbf{The ECAL primitives of step 1 in Phase-2: Run-3 primitives on a Run-3 barrel.} The \code{DIGI} step of the
+Phase-2 era keeps the Run-3 ECAL primitives of step~1 (and the selective readout of chapter~\ref{ch:13_FED} that they
+steer) and adds the Phase-2 barrel primitive next to them (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}: \code{phase2\_common}
 replaces the task by a copy with \code{simEcalEBTriggerPrimitiveDigis} added), on a barrel digitised with the Run-3
 electronics (chapter~\ref{ch:11_DIGI}). Their weights sum to zero, and cancel a uniform pileup only with the early
 crossings (box of step~1): of one crossing's pileup the primitive keeps $0.06$ with the crossings $-12$ to $+3$ of this
 book, $1.76$ with the $-3$ to $+3$ of the Phase-2 relval pileup (\code{AVE\_200\_BX\_25ns}), at 200 collisions per
-crossing. The premixed pileup libraries are made without the readout: \code{premix\_stage1} sets \code{UseFullReadout =
-True} for the ECAL (\path{SimCalorimetry/EcalSelectiveReadoutProducers/python/ecalDigis_cfi.py}, line 78) and
-\code{markAndPass} for the HCAL zero suppression (\path{hcalDigisRealistic_cfi.py}), and removes the preshower zero
-suppression from the task.
+crossing.
 
 \textbf{The pileup subtraction of the Phase-2 calorimeter towers was fitted in 2019.} The module that plays the role of
 our Layer-1 (\path{l1tTowerCalibrationProducer_cfi.py} in \path{L1Trigger/L1CaloTrigger/python/}) opens with ``Choosen

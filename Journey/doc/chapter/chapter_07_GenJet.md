@@ -1,4 +1,4 @@
-# Chapter 07, GenJet: technical companion
+# [E0] Chapter 07, GenJet: technical companion
 
 The anti-kT generator jets of the ONE bbbar event (run 1, lumi 1, event 1), clustered as a separate step (process
 `GENJET`) on the full generator event of chapter 06. Script: `test/07_GenJet/run_07_GenJet.sh`; sequence:

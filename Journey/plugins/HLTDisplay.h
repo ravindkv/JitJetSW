@@ -1,6 +1,6 @@
 #ifndef JitJetSW_Journey_HLTDisplay_h
 #define JitJetSW_Journey_HLTDisplay_h
-// HLTDisplay.h: what the four High Level Trigger analyzers of chapter 13 share (HLTPathAnalyzer, HLTCaloAnalyzer,
+// HLTDisplay.h: what the four High Level Trigger analyzers of chapter 14 share (HLTPathAnalyzer, HLTCaloAnalyzer,
 // HLTTrackAnalyzer, HLTPFAnalyzer), on top of the page and the tower grid of chapter 12 (L1TDisplay.h):
 //   - an empty eta-phi frame of the whole detector (|eta| < 5.2) and of a window around a jet
 //   - the generator jets of the signal (ak4GenJets) as magenta circles, the tag of the event, delta R

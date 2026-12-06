@@ -3,7 +3,7 @@
 // Next to the data frames that the readout sends after an accept, every calorimeter sends at each bunch crossing a
 // second and much coarser copy of its data to the Level-1 trigger: the trigger primitives, one transverse energy per
 // trigger tower and bunch crossing, made from the unsuppressed frames of chapter 11 (in the book by the L1 job of
-// chapter 12, python/digiReadout_cff.py; in the production DIGI step by the DIGI job).
+// chapter 12, python/digiReadout_cff.py, triggerPrimitives; in the production DIGI step by the DIGI job).
 //   ECAL  simEcalTriggerPrimitiveDigis: 8 bits, 0.5 GeV per count, with the fine-grain bit and the trigger-tower
 //         flag (low / mid / high interest) that drives the selective readout after the accept
 //   HCAL  simHcalTriggerPrimitiveDigis: 8 bits (decoded with the CaloTPGTranscoder: 0.5 GeV per count), a few time
@@ -14,7 +14,8 @@
 //     g4SimHits, summed per trigger tower as transverse energy): what the primitive measures, and which primitives
 //     have no deposit behind them (noise). In the mixed sample (mixed = true) the file holds only the hits of the
 //     signal, so a primitive without a deposit is pileup or noise
-//   - the selective-readout flags that the ECAL readout derived from the trigger-tower flags
+//   - the selective-readout flags that the ECAL readout derived from the trigger-tower flags, when the file has them
+//     (the readout runs after the accept, in chapter 13; the L1 file of chapter 12 has the trigger-tower flags only)
 //   - the time samples of the HCAL primitives (which bunch crossing the energy is assigned to)
 // Pages (one PDF per event, one PNG per page with savePNG): the ECAL primitives, the HCAL primitives and, for every
 // generator jet above jetPtMin, the 17 x 17 towers around the jet axis with the transverse energy written in each
@@ -214,24 +215,33 @@ void TrigPrimAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) 
   for (const char* r : {"EB", "EE"})
     std::cout << "  ECAL TT flags " << r << ": low(0)=" << ttFlags[r][0] << " mid(1)=" << ttFlags[r][1] << " high(3)=" << ttFlags[r][3] << " other="
               << ttFlags[r][2] + ttFlags[r][4] + ttFlags[r][5] + ttFlags[r][6] + ttFlags[r][7] << "\n";
+  // the selective-readout flags exist only in a file in which the readout has run (chapter 13, FED; the L1 file of
+  // chapter 12 has the trigger-tower flags only): they are counted when they are there
   std::array<int, 8> ebSr{}, eeSr{};
   int srFullWithHigh = 0, srFullWithoutFlag = 0;
-  for (auto const& f : ev.get(ebSrFlags_)) {
-    ++ebSr[f.value() & 0x7];
-    if ((f.value() & 0x3) == 3) {
-      const TPCell& c = g.at(column(f.id().ieta()), f.id().iphi());
-      if (c.ttFlag == 3)
-        ++srFullWithHigh;
-      else
-        ++srFullWithoutFlag;
-      std::cout << "  EB tower read in full: ieta=" << f.id().ieta() << " iphi=" << f.id().iphi() << " ecalTP=" << c.ecalTP << " ttFlag=" << c.ttFlag << "\n";
+  auto ebSrH = ev.getHandle(ebSrFlags_);
+  auto eeSrH = ev.getHandle(eeSrFlags_);
+  const bool haveSr = ebSrH.isValid() && eeSrH.isValid();
+  if (haveSr) {
+    for (auto const& f : *ebSrH) {
+      ++ebSr[f.value() & 0x7];
+      if ((f.value() & 0x3) == 3) {
+        const TPCell& c = g.at(column(f.id().ieta()), f.id().iphi());
+        if (c.ttFlag == 3)
+          ++srFullWithHigh;
+        else
+          ++srFullWithoutFlag;
+        std::cout << "  EB tower read in full: ieta=" << f.id().ieta() << " iphi=" << f.id().iphi() << " ecalTP=" << c.ecalTP << " ttFlag=" << c.ttFlag << "\n";
+      }
     }
+    for (auto const& f : *eeSrH)
+      ++eeSr[f.value() & 0x7];
+    std::cout << "  ECAL SR flags EB (2448 towers): suppress(0)=" << ebSr[0] << " zs(1)=" << ebSr[1] << " zs2(2)=" << ebSr[2] << " full(3)=" << ebSr[3]
+              << " | full readout with TT flag high=" << srFullWithHigh << " as neighbour of one=" << srFullWithoutFlag << "\n";
+    std::cout << "  ECAL SR flags EE (624 supercrystals): suppress(0)=" << eeSr[0] << " zs(1)=" << eeSr[1] << " zs2(2)=" << eeSr[2] << " full(3)=" << eeSr[3] << "\n";
+  } else {
+    std::cout << "  ECAL SR flags: not in the file (the selective readout runs after the accept, in chapter 13)\n";
   }
-  for (auto const& f : ev.get(eeSrFlags_))
-    ++eeSr[f.value() & 0x7];
-  std::cout << "  ECAL SR flags EB (2448 towers): suppress(0)=" << ebSr[0] << " zs(1)=" << ebSr[1] << " zs2(2)=" << ebSr[2] << " full(3)=" << ebSr[3]
-            << " | full readout with TT flag high=" << srFullWithHigh << " as neighbour of one=" << srFullWithoutFlag << "\n";
-  std::cout << "  ECAL SR flags EE (624 supercrystals): suppress(0)=" << eeSr[0] << " zs(1)=" << eeSr[1] << " zs2(2)=" << eeSr[2] << " full(3)=" << eeSr[3] << "\n";
 
   // ------------------------------------------------------------------ what the particles of this sample deposited in the ECAL
   auto addHits = [&](const edm::PCaloHitContainer& hits) {
@@ -373,7 +383,10 @@ void TrigPrimAnalyzer::analyze(const edm::Event& ev, const edm::EventSetup& es) 
   page_.skip();
   page_.text("trigger-tower flags (drive the ECAL readout):", 0.021, kBlue + 1);
   page_.text(Form("EB: %d mid, %d high;  EE: %d mid, %d high", ttFlags["EB"][1], ttFlags["EB"][3], ttFlags["EE"][1], ttFlags["EE"][3]), 0.0205);
-  page_.text(Form("read in full: %d EB towers, %d EE supercrystals", ebSr[3], eeSr[3]), 0.0205);
+  if (haveSr)
+    page_.text(Form("read in full: %d EB towers, %d EE supercrystals", ebSr[3], eeSr[3]), 0.0205);
+  else
+    page_.text("they steer the selective readout after the accept", 0.0205);
   if (!gj.empty())
     page_.text(Form("circles: ak4GenJets, p_{T} > %.0f GeV", jetPtMin_), 0.02, kMagenta + 1);
   page_.print(png("ecaltp"));

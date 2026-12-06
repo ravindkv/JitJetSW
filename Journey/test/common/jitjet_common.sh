@@ -26,7 +26,7 @@
 #   EVENTS=1       events generated / simulated (the book follows ONE event; more only for illustration)
 #   EVENT=1:1:1    the event of the book (run:lumi:event), the one drawn and mixed
 #   PNG=1          convert the PDF pages to PNG (pdftoppm). Default 0 for chapters 01-08, whose .tex include the PDFs
-#                  themselves, 1 for 09-13. The analyzers of 10-13 (savePNG=$PNG) render theirs from their own PDFs with
+#                  themselves, 1 for 09-14. The analyzers of 10-14 (savePNG=$PNG) render theirs from their own PDFs with
 #                  pdftoppm too (plugins/PdfPng.h): ROOT's PNG of the mixed event of chapter 10 took four and a half hours
 #   CONE_R=0.4     gen_stage: the GenPartAnalyzer pages draw the cone Delta R < CONE_R around the b and the bbar, with its
 #                  pT and a zoom on the fuller cone (default 0: no cones; the ledger always lists the cones of R = 0.4)
@@ -36,7 +36,7 @@
 #   REGEN=0        gen_stage: keep the existing out/step1_GEN_<chapter>.root (do not run the GEN job again) and redo only
 #                  the analyzer pages and the ledger, e.g. for a chapter whose GEN file a later chapter reads (06 -> 07);
 #                  run_07_GenJet.sh and run_08_PU.sh honour it too (step2_GENJET_07_GenJet.root, the minimum-bias library)
-#   YEAR           2025 for the CMS chapters 08-13, 2024 for the generator chapters 01-07 (the defaults of CONDITIONS, ERA)
+#   YEAR           2025 for the CMS chapters 08-14, 2024 for the generator chapters 01-07 (the defaults of CONDITIONS, ERA)
 #   CONDITIONS, ERA, GEOMETRY, BEAMSPOT, COMENERGY, PTHATMIN   the Run-3 settings (change all together for another scenario)
 
 jitjet_init() {
@@ -52,7 +52,7 @@ jitjet_init() {
   OUT=$CHDIR/out
   mkdir -p "$OUT"
   # the Run-3 RelVal settings of the chapter (upgradeWorkflowComponents.py, keys '2024' and '2025'). CMSSW_15_0_5 is a
-  # release of 2025, so the CMS chapters 08-13 (detector, conditions) use YEAR=2025: the global tag
+  # release of 2025, so the CMS chapters 08-14 (detector, conditions) use YEAR=2025: the global tag
   # auto:phase1_2025_realistic (150X_mcRun3_2025_realistic_v1) and the era Run3_2025 (Rule I of the Constitution).
   # The generator chapters 01-07 keep 2024: in a GEN job the conditions only give the beam spot of the vertex
   # smearing, the same SimBeamSpotObjects payload in both global tags.
@@ -69,8 +69,8 @@ jitjet_init() {
   # the pileup of the book (chapters 08 to 11): PU collisions per bunch crossing on average, in bunch crossings
   # BUNCHES, the library read in sequence. The MixingModule (seed 12345, Poisson(PU) per bunch crossing, early crossings
   # first) draws for this signal event SKIP collisions in the crossings before 0 (library events 1..SKIP) and NPU in
-  # bx 0 (library events SKIP+1..SKIP+NPU), the in-time collisions. Chapters 08-13 use bx -12..3, the window of every
-  # Run-3 scenario of CMSSW_15_0_5 (mix_probFunction_25ns_PoissonOOTPU_cfi.py; 08 and 09 since 16 November 2026, 10-13
+  # bx 0 (library events SKIP+1..SKIP+NPU), the in-time collisions. Chapters 08-14 use bx -12..3, the window of every
+  # Run-3 scenario of CMSSW_15_0_5 (mix_probFunction_25ns_PoissonOOTPU_cfi.py; 08 and 09 since 16 November 2026, 10-14
   # since 21 November 2026; before, bx -1..1 with 71 / 68 / 54): 746 early, 64 in time (library events 747-810), 185
   # late, 995 in all. Chapter 08 makes the draw itself at generator level (common/pileupDraw_cfg.py, draw_08_PU.txt) and
   # checks it, chapter 09 hands the 1000 library collisions to Geant4 and takes the 64 in-time ones for its ledger,

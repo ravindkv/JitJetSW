@@ -1,4 +1,4 @@
-# The High Level Trigger of one event, step by step (chapter 13 HLT): four analyzers in one job, one PDF each.
+# The High Level Trigger of one event, step by step (chapter 14 HLT): four analyzers in one job, one PDF each.
 #   HLTPathAnalyzer   steps 1 and 5: the menu, the raw event, the Level-1 seeds and prescales; the decision of every
 #                     path, the datasets and streams, the trigger objects (pages seed, ladders, objects)
 #   HLTCaloAnalyzer   step 2: ECAL/HCAL rec-hits, calorimeter towers, AK4 calo jets and their corrections
@@ -7,8 +7,8 @@
 #                     (pages etaphi, vertices)
 #   HLTPFAnalyzer     step 4: particle-flow candidates, AK4 PF jets and their corrections (pages candidates, jet1, jet2)
 #
-#   cmsRun hltAnalyzer_cfg.py inputFiles=file:step5_HLT_13_HLT.root eventsToProcess=1:1:1 \
-#          pdfPrefix=hlt_13_HLT sampleLabel="chapter 13: the High Level Trigger|with PU = 60 per bx"
+#   cmsRun hltAnalyzer_cfg.py inputFiles=file:step6_HLT_14_HLT.root eventsToProcess=1:1:1 \
+#          pdfPrefix=hlt_14_HLT sampleLabel="chapter 14: the High Level Trigger|with PU = 60 per bx"
 #
 # writes <pdfPrefix>_seed.pdf (HLTPathAnalyzer), _calo.pdf, _track.pdf, _pf.pdf and, with savePNG=1, one PNG per page:
 # <pdfPrefix>_seed_{seed,ladders,objects}_run<R>_event<E>.png, _calo_{towers,jet1,jet2}_..., _track_{etaphi,vertices}_...,
@@ -20,7 +20,7 @@ import FWCore.ParameterSet.Config as cms
 from FWCore.ParameterSet.VarParsing import VarParsing
 
 options = VarParsing('analysis')
-options.inputFiles = 'file:step5_HLT_13_HLT.root'
+options.inputFiles = 'file:step6_HLT_14_HLT.root'
 options.maxEvents = 1
 options.register('globalTag', 'auto:phase1_2025_realistic', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  'global tag of the HLT step (jet energy corrections of the HLT)')
@@ -74,7 +74,7 @@ common = dict(
 jecLevels = cms.vstring('L1FastJet', 'L2Relative', 'L3Absolute', 'L2L3Residual')
 process.hltPathAnalyzer = cms.EDAnalyzer('HLTPathAnalyzer',
     processName=cms.string(hlt),
-    rawData=cms.InputTag('rawDataCollector', '', hlt),
+    rawData=cms.InputTag('rawDataCollector'),          # made by DIGI2RAW in chapter 13 (process DIGI2RAW)
     l1Results=cms.InputTag('hltGtStage2Digis', '', hlt),
     l1Jets=cms.InputTag('hltGtStage2Digis', 'Jet', hlt),
     l1EGammas=cms.InputTag('hltGtStage2Digis', 'EGamma', hlt),

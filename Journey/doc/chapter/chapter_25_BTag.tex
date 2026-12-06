@@ -1,0 +1,79 @@
+% chapter_25_BTag.tex -- chapter 25 of the JitJet book: b tagging: the impact parameters, the secondary vertices and the neural networks (DeepJet, ParticleNet, UParT).
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: a reconstruction step with a decision, the energy unchanged (E0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/24_JEC/out/step8_MINIAOD_24_JEC.root, test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
+% Every number will come from test/25_BTag/out/; the companion doc/chapter/chapter_25_BTag.md will list them.
+
+\chapter{\Ezero{} 25 -- BTag: is it a b jet?}
+\label{ch:25_BTag}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: a reconstruction step with a decision, the energy unchanged (E0): a score, not an energy
+\item A TikZ diagram of the steps and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{inclusiveCandidateVertexFinder}, \code{inclusiveCandidateSecondaryVertices} (\path{RecoVertex/AdaptiveVertexFinder/python/inclusiveVertexing_cff.py})
+  \item \code{pfDeepFlavourJetTags} (\path{RecoBTag/ONNXRuntime/python/pfDeepFlavour_cff.py})
+  \item \code{pfParticleNetFromMiniAODAK4PuppiCentralJetTags} (\code{pfParticleNetFromMiniAODAK4\_cff.py})
+  \item \code{pfUnifiedParticleTransformerAK4JetTags} (\code{pfUnifiedParticleTransformerAK4\_cff.py})
+  \item \code{patJetFlavourAssociation} (\path{PhysicsTools/PatAlgos/python/mcMatchLayer0/jetFlavourId_cff.py}): the hadron flavour from ghost B hadrons
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the MiniAOD of 24 (the PAT job, which writes the MiniAOD, is run in chapter 24; this chapter explains the part of it that makes its collections and analyses them on that file) and the RECO file of 15 (tracks, secondary vertices)
+\item The $B^-$ of 06\_Decay: its decay length, the semileptonic decay
+\end{itemize}
+
+\section{Step 1: the tracks that miss the vertex}
+\label{sec:25_step1}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item Impact parameters and their significance; the tracks of the $B^-$ decay
+\end{itemize}
+
+\section{Step 2: the secondary vertices}
+\label{sec:25_step2}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The inclusive vertex finder (IVF); the vertex of the $B^-$ (and of the $D$) against the truth (06)
+\end{itemize}
+
+\section{Step 3: the networks}
+\label{sec:25_step3}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item DeepJet, ParticleNet, UParT: inputs (constituents, secondary vertices), outputs (probabilities b, c, light, g)
+\end{itemize}
+
+\section{Step 4: the decision}
+\label{sec:25_step4}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The scores of our two jets; the working points are not in the release: say where they come from
+\item The truth flavour (hadron flavour); the $\bar b$ jet in HF cannot be tagged ($|\eta| > 2.5$)
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:25_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Two parts: energy: nothing added or removed; the decision: the scores of the two jets and the truth flavour
+\item Display: the b jet with its tracks and secondary vertices
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:25_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item b tagging with the Phase-2 tracker and MTD in the configuration of the release; the Run-3 models kept
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

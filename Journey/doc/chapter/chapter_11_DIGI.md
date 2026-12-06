@@ -1,4 +1,4 @@
-# Chapter 11, DIGI: technical companion
+# [E+-] Chapter 11, DIGI: technical companion
 
 The digitisation of the SimHits of chapter 10, for the signal alone (11a), for one pileup collision alone (11b) and
 for the signal with its pileup mixed in (11a+11b). Script: `test/11_DIGI/run_11_DIGI.sh`; everything it produces is
@@ -9,7 +9,8 @@ function `frontEnd`, section 2): it keeps what every subdetector holds in its pi
 every ECAL crystal and every HCAL channel unsuppressed; the pixels are suppressed by the threshold of their readout chip,
 the strips by the digitiser itself (FED algorithm 4, the shortcut of every CMS simulation). The calorimeter trigger
 primitives, the ECAL selective readout and the preshower and HCAL zero suppression, which the production DIGI step also
-runs, are made by the L1 job of chapter 12 (its companion). Until 4 December 2026 they were made here, and the chapter
+runs, are made after this job: the primitives by the L1 job of chapter 12, the selective readout and the zero
+suppression by the FED job of chapter 13 (their companions). Until 4 December 2026 they were made here, and the chapter
 had a hand-over section on the primitives (Rule B6); the outputs of that version are kept in
 `test/tmp/out_before_split/11_DIGI/`. Section 3 (numbers of the event)
 of the chapter is split into one subsection per digitiser, each with a channel or a data frame followed by hand; those
@@ -59,7 +60,7 @@ cmsDriver.py step3 --filein file:$J/test/10_SIM/out/step3_MIX_10_SIM.root \
 | `--filein file:...` | the input (Rule E): the SIM file of the signal (11a), the 1000-event library (11b), or the chapter-10 mixing output `step3_MIX_10_SIM.root`, which is the signal plus the `CrossingFramePlaybackInfoNew` of its mixing (11a+11b) |
 | `--pileup "AVE_60_BX_25ns,{'N': 60, 'B': (-12, 3)}"` | the mixing scenario: `mix_POISSON_average_cfi` (`Configuration/StandardSequences/python/Mixing.py`), Poisson with mean `N = 60` collisions per bunch crossing, bunch crossings `B = (-12, 3)` (the window of every Run-3 scenario of the release, `SimGeneral/MixingModule/python/mix_probFunction_25ns_PoissonOOTPU_cfi.py`, lines 11-12; `B = (-12,3)` is also the default of `AVE_60_BX_25ns`, `Mixing.py` line 162), 25 ns spacing. Only for (11a+11b); without `--pileup` cmsDriver loads `mixNoPU_cfi`, the same module with no secondary source |
 | `--pileup_input file:...` | the library the secondary source reads: `step2_SIM_pileup_10_SIM.root` of chapter 10 |
-| `--conditions auto:phase1_2025_realistic` | the global tag of the CMS chapters of the book (Rule I of the Constitution: CMSSW_15_0_5 is a release of 2025), `150X_mcRun3_2025_realistic_v1` (`Configuration/AlCa/python/autoCond.py`): the pedestals, noise, gains, thresholds, laser transparencies and dead channels that the digitisers read from the database. Against the 2024 global tag of the first version of this chapter (`150X_mcRun3_2024_realistic_v2`) it changes, for this step: `EcalPedestals_2025_at80fb_corrected_mc` (noisier barrel crystals), `EcalLaserAPDPNRatios_TL470fb_moy_2025_outliers_cleaned_3sigma_mc` (darker crystals), `HcalSiPMParameters_2025_MOY_mc` (more SiPM dark current), `SiPixelLorentzAngleSim_phase1_EoR3_HV800_Tr2000` and the pixel templates of the charge reweighting (`SiPixel2DTemplateDBObject` `numerator` / `denominator`, `phase1_EoR3_HV800_Tr2000`), `SiStripBadComponents_realisticMC_for2025_v1_mc`; section 4.7. The payloads of the selective readout, of the zero suppression and of the trigger primitives that changed too (`EcalSRSettings`, `HcalZSThresholds`, nine `EcalTPG*`, `HcalRespCorrs`, `HcalTPChannelParameters`) are read by the L1 job of chapter 12 |
+| `--conditions auto:phase1_2025_realistic` | the global tag of the CMS chapters of the book (Rule I of the Constitution: CMSSW_15_0_5 is a release of 2025), `150X_mcRun3_2025_realistic_v1` (`Configuration/AlCa/python/autoCond.py`): the pedestals, noise, gains, thresholds, laser transparencies and dead channels that the digitisers read from the database. Against the 2024 global tag of the first version of this chapter (`150X_mcRun3_2024_realistic_v2`) it changes, for this step: `EcalPedestals_2025_at80fb_corrected_mc` (noisier barrel crystals), `EcalLaserAPDPNRatios_TL470fb_moy_2025_outliers_cleaned_3sigma_mc` (darker crystals), `HcalSiPMParameters_2025_MOY_mc` (more SiPM dark current), `SiPixelLorentzAngleSim_phase1_EoR3_HV800_Tr2000` and the pixel templates of the charge reweighting (`SiPixel2DTemplateDBObject` `numerator` / `denominator`, `phase1_EoR3_HV800_Tr2000`), `SiStripBadComponents_realisticMC_for2025_v1_mc`; section 4.7. The payloads of the selective readout, of the zero suppression and of the trigger primitives that changed too (`EcalSRSettings`, `HcalZSThresholds`, nine `EcalTPG*`, `HcalRespCorrs`, `HcalTPChannelParameters`) are read by the L1 job of chapter 12 (primitives) and the FED job of chapter 13 (readout) |
 | `--era Run3_2025` | the era modifiers of the 2025 detector: they set the Run-3 pixel thresholds (`run3_common`), the HB SiPM parameters (`run3_HB`), the 10-time-slice HB/HE readout and the one-slice zero suppression (`run3_common`), the GEM luminosity, the Run-2 CSC timing offsets (`run2_common`). `Run3_2025` is `Run3_2024` plus `run3_GEM_2025`, `run3_CSC_2025`, `run3_SiPixel_2025`, `stage2L1Trigger_2025` and `ecal_cctiming` (`Configuration/Eras/python/Era_Run3_2025_cff.py`); none of them touches the DIGI step (they change the GEM rec-hits, the CSC trigger primitives of the L1 step, the pixel clusteriser, the CICADA model of the L1 step and the ECAL rec-hit timing): the `dumpPython()` of the mixed configuration is the same with both eras except for the name of the global tag |
 | `--geometry DB:Extended` | the reconstruction geometry from the database (`GeometryRecoDB_cff`): the digitisers need the module and cell positions |
 | `-n -1` with `eventsToProcess` | all events of the input, restricted by the customise line to run:lumi:event 1:1:1 (the signal) or 1:1:747 (library event 747) |
@@ -137,13 +138,13 @@ the trigger and to the readout after the accept: `simEcalTriggerPrimitiveDigis`,
 `simEcalDigis`, `simEcalPreshowerDigis`, `simHcalDigis`, and `simHcalTTPDigis` (the HCAL technical-trigger bits, which
 `FEVTDEBUG` does not keep and which therefore never run; `delattr` also takes a module out of every task and path), and
 it adds `keep *_simEcalUnsuppressedDigis_*_*` to the output: the EB and EE frames of every crystal and the ES frames, the
-input of the ECAL primitives, of the selective readout and of the ES zero suppression of chapter 12. `FEVTDEBUG` keeps
+input of the ECAL primitives of chapter 12 and of the selective readout and the ES zero suppression of chapter 13. `FEVTDEBUG` keeps
 the unsuppressed HCAL frames but no unsuppressed ECAL frame
 (`SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py`: line 45, `run2_common`, for the HCAL; the
 ES ones are kept only by the premixing content, line 36, the EB ones only under `run3_ecal_devel`, line 51). None of the six modules
 draws a random number, so the digitisers draw the same numbers as in the production DIGI step: the tracker and muon
 digis of section 4.2 are those of the earlier version (`test/tmp/out_before_split/11_DIGI/out/`), and the frames the
-readout of chapter 12 writes are the frames this job used to write.
+readout of chapter 13 writes are the frames this job used to write.
 
 Where the numbers of the digitisers are: `python3 $J/test/common/digiThresholds.py $J/test/11_DIGI/step3_DIGI_mixed_11_DIGI_cfg.py`
 loads the configuration and prints every parameter of `process.mix.digitizers.*` and of the digi producers after the
@@ -167,9 +168,9 @@ collection, process `SIMFULL`), the generator record (`GEN`, `GENJET`) and the p
 | `edm::DetSetVector<PixelDigiSimLink> simSiPixelDigis` and `prunedDigiSimLinks:siPixel` | per channel, the (EncodedEventId, track id) pairs and their charge fraction |
 | `edm::DetSetVector<SiStripDigi> simSiStripDigis:ZeroSuppressed` | the strip digis after the FED zero suppression; `SiStripRawDigi` `VirginRaw`, `ProcessedRaw`, `ScopeMode`, `StripAmplitudes`, `StripAmplitudesPostAPV`, `StripAPVBaselines`: the raw modes (empty collections unless configured) |
 | `edm::DetSetVector<StripDigiSimLink> simSiStripDigis` and `prunedDigiSimLinks:siStrip` | the strip links |
-| `EBDigiCollection simEcalUnsuppressedDigis`, `EEDigiCollection simEcalUnsuppressedDigis` | the ECAL data frames of every crystal, 61 200 + 14 648 (10 samples with gain id), as the front-ends hold them; kept by `frontEnd`. Chapter 12 makes the primitives and the selective readout from them |
-| `ESDigiCollection simEcalUnsuppressedDigis` | the preshower frames (3 samples): the digitiser writes a strip with a hit and a strip whose noise passes 3 sigma (`ESDigitizer`), 1247 / 202 / 83 554 of the 137 216 strips (section 4.5). Chapter 12 zero-suppresses them |
-| `HcalDataFrameContainer<QIE11DataFrame> simHcalUnsuppressedDigis:HBHEQIE11DigiCollection`, `<QIE10DataFrame> simHcalUnsuppressedDigis:HFQIE10DigiCollection`, `HODataFrame simHcalUnsuppressedDigis` | the HCAL frames of every channel, HB + HE 15 840, HF 3456, HO 2160 (plus the legacy `HBHEDataFrame`, `HFDataFrame` collections, empty, and the `ZDCDataFrame`). Chapter 12 zero-suppresses them and makes the HCAL primitives from them |
+| `EBDigiCollection simEcalUnsuppressedDigis`, `EEDigiCollection simEcalUnsuppressedDigis` | the ECAL data frames of every crystal, 61 200 + 14 648 (10 samples with gain id), as the front-ends hold them; kept by `frontEnd`. Chapter 12 makes the primitives from them, chapter 13 the selective readout |
+| `ESDigiCollection simEcalUnsuppressedDigis` | the preshower frames (3 samples): the digitiser writes a strip with a hit and a strip whose noise passes 3 sigma (`ESDigitizer`), 1247 / 202 / 83 554 of the 137 216 strips (section 4.5). Chapter 13 zero-suppresses them |
+| `HcalDataFrameContainer<QIE11DataFrame> simHcalUnsuppressedDigis:HBHEQIE11DigiCollection`, `<QIE10DataFrame> simHcalUnsuppressedDigis:HFQIE10DigiCollection`, `HODataFrame simHcalUnsuppressedDigis` | the HCAL frames of every channel, HB + HE 15 840, HF 3456, HO 2160 (plus the legacy `HBHEDataFrame`, `HFDataFrame` collections, empty, and the `ZDCDataFrame`). Chapter 12 makes the HCAL primitives from them, chapter 13 zero-suppresses them |
 | `MuonDigiCollection<DTLayerId,DTDigi> simMuonDTDigis` and `<DTLayerId,DTDigiSimLink>` | DT wire digis (TDC time) and links |
 | `MuonDigiCollection<CSCDetId,CSCStripDigi/CSCWireDigi/CSCComparatorDigi> simMuonCSCDigis` and `edm::DetSetVector<StripDigiSimLink> simMuonCSCDigis:MuonCSCStripDigiSimLinks/MuonCSCWireDigiSimLinks` | CSC strip (8 SCA samples), wire-group and comparator digis and links |
 | `MuonDigiCollection<RPCDetId,RPCDigi> simMuonRPCDigis` and `edm::DetSetVector<RPCDigiSimLink> simMuonRPCDigis:RPCDigiSimLink` | RPC strip digis (strip, bx) and links |
@@ -181,8 +182,8 @@ collection, process `SIMFULL`), the generator record (`GEN`, `GENJET`) and the p
 | `edm::HepMCProduct generatorSmeared`, `RandomEngineStates randomEngineStateProducer`, `TriggerResults` | the pass-through and bookkeeping products |
 
 Not in the file: the `CrossingFrame`s (transient, built and consumed inside the `MixingModule`), the pileup
-`SimTrack`s and hits, and what chapter 12 makes: the trigger primitives, the selective-readout flags and the suppressed
-calorimeter frames (`simEcalDigis`, `simEcalPreshowerDigis`, `simHcalDigis`).
+`SimTrack`s and hits, what chapter 12 makes (the trigger primitives, with the selective-readout flags) and what
+chapter 13 makes (the suppressed calorimeter frames `simEcalDigis`, `simEcalPreshowerDigis`, `simHcalDigis`).
 
 ## 3. The analyzer configs
 
@@ -239,7 +240,7 @@ their links: for every channel the link with the largest charge fraction decides
 the signal, bx 0 event > 0 in-time pileup, bx < 0 early, bx > 0 late, no link at all is "noise". The calorimeter
 frames are read from `simEcalUnsuppressedDigis` and `simHcalUnsuppressedDigis` with `calo=unsuppressed` (this chapter:
 every channel, as the front-ends hold it) and from `simEcalDigis`, `simEcalPreshowerDigis`, `simHcalDigis` with
-`calo=readout` (chapter 12: what the readout keeps). All frames are counted (`nDigis`); their amplitude above pedestal
+`calo=readout` (chapter 13: what the readout keeps). All frames are counted (`nDigis`); their amplitude above pedestal
 in ADC counts decides which are drawn and summed (`above`, `sumAmplitude`): ECAL, the largest of the 10 samples (at
 gain 12 equivalent) minus the mean of the first 3; ES, the largest of the 3 minus the first; HCAL, the sum of the
 samples `hcalNSumTS = 2` from the sample of interest of the frame minus the mean of the earlier ones (5 in HB / HE, 1
@@ -255,7 +256,7 @@ the counts are exact. Products:
 | `digiAnalyzer_<case>_11_DIGI_etaphi_run1_event<E>.png`, `..._rz_run1_event<E>.png` | the same pages as PNG (E = 1 for the signal and the mixed event, 747 for the pileup collision) |
 | `digiAnalyzer_<case>_11_DIGI.log` | the counts: per subdetector `nDigis`, `signal / inTime / early / late / noLink` (tracker and muon) or `above`, `minAmp`, `sumAmplitude[ADC]` (calorimeters: the frames at or above the cut and their amplitude), the pileup summary, the total |
 | `digiAnalyzer_<case>_11_DIGI.root` | the `TFileService` file (empty histograms directory; the drawing goes to the PDF) |
-| `thresholds_11_DIGI.txt` | every threshold-like parameter of the digitisers of the mixed configuration, then the full parameter sets (those of the trigger-primitive and readout modules are in `thresholds_12_L1T.txt` of chapter 12) |
+| `thresholds_11_DIGI.txt` | every threshold-like parameter of the digitisers of the mixed configuration, then the full parameter sets (those of the trigger-primitive modules are in `thresholds_12_L1T.txt` of chapter 12, those of the readout modules in `thresholds_13_FED.txt` of chapter 13) |
 | `ledger_11_DIGI.txt` | the three logs side by side: digis per subdetector and origin, calorimeter amplitudes |
 | `counts_11_DIGI.txt` | `11_DIGI/digiFileCounts_11_DIGI.py` (FWLite on the three DIGI files): the pileup per bunch crossing, the calorimeter frames held by the front-ends with the pedestal and noise of the ECAL ones, the ES frames, the TrackingParticles by origin (section 4.5) |
 
@@ -409,8 +410,8 @@ ES 1247 / 202 / 83 554; all digis (11a) 134 961 = 36 402 tracker + 61 200 + 14 6
                               simulateNoiseCLS True  minBunch -5  maxBunch 3
 ```
 
-(The selective readout, the zero suppression and the trigger primitives are in `thresholds_12_L1T.txt`, companion of
-chapter 12.) The CSC strip integration window quoted in the chapter (`signalStartTime = -250`, `signalStopTime = 500` ns) and the
+(The trigger primitives are in `thresholds_12_L1T.txt`, companion of chapter 12; the selective readout and the zero
+suppression in `thresholds_13_FED.txt`, companion of chapter 13.) The CSC strip integration window quoted in the chapter (`signalStartTime = -250`, `signalStopTime = 500` ns) and the
 RPC `Gate = 25` ns are in `SimMuon/CSCDigitizer/python/muonCSCDigis_cfi.py` and `SimMuon/RPCDigitizer/python/muonRPCDigis_cfi.py`
 of the release (`digiThresholds.py` does not match their names).
 
@@ -612,8 +613,8 @@ digitises the signal and library event 747 with the same `cmsDriver.py` commands
 links the mixed file, and analyses the three into `test/11_DIGI/out2024/` with the commands of section 3
 (`globalTag=auto:phase1_2024_realistic era=Run3_2024`), `digiLedger.py`, `digiExamples_11_DIGI.py` and
 `digiFileCounts_11_DIGI.py` (section 4.5): `out2024/ledger_11_DIGI.txt`, `examples_11_DIGI.txt`, `counts_11_DIGI.txt`.
-Both DIGI jobs, and the 2024 mixed job, are cut by `frontEnd` as in section 1 (the 2024 primitives and readout are
-made by `run_12_L1T_2024.sh`, companion of chapter 12). The tracker digis of the signal alone are those of 11 November
+Both DIGI jobs, and the 2024 mixed job, are cut by `frontEnd` as in section 1 (the 2024 primitives are made by
+`run_12_L1T_2024.sh`, companion of chapter 12, the 2024 readout by `run_13_FED_2024.sh`, companion of chapter 13). The tracker digis of the signal alone are those of 11 November
 2026, digi for digi (4982 + 7 pixel, 19 513 + 12 256 strip digis).
 
 What did not change.
@@ -636,18 +637,18 @@ the channels; the eta of an EE crystal from its ix, iy at z = 317 cm, approximat
 |---|---|---|---|---|
 | `EcalPedestalsRcd` | `EcalPedestals_2024_corrected_mc` | `EcalPedestals_2025_at80fb_corrected_mc` | the ECAL noise (`EcalCoder.cc`, lines 99-102: the width of a sample is the pedestal RMS) | RMS at gain 12: EB 2.85 -> 3.31 ADC, EE 1.96 -> 1.98 ADC; mean 200 ADC in both |
 | `EcalLaserAPDPNRatiosRcd` | `..._2024_outliers_cleaned_3sigma_mc` | `..._TL470fb_moy_2025_outliers_cleaned_3sigma_mc` | the ECAL light yield: `UseLCcorrection = True`, the photoelectrons of a hit are divided by the laser correction of the crystal (`EcalHitResponse.cc`, lines 181-191) | APD/PN ratio `p2`: EB 0.827 -> 0.755; EE 1.5-2.0: 0.626 -> 0.544, 2.0-2.5: 0.290 -> 0.218, 2.5-3.0: 0.041 -> 0.013 (the references and alphas are the same tags in both) |
-| `EcalSRSettingsRcd` | `EcalSRSettings_2023_EBZS6.5_EEZS6.0_DCC2_mc` | `EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc` | the selective readout (`configFromCondDB = True`), chapter 12 | `srpLowInterestChannelZS` EB 0.2275 -> 0.3325 GeV, EE 0.36 GeV in both; nothing else differs |
+| `EcalSRSettingsRcd` | `EcalSRSettings_2023_EBZS6.5_EEZS6.0_DCC2_mc` | `EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc` | the selective readout (`configFromCondDB = True`), chapter 13 | `srpLowInterestChannelZS` EB 0.2275 -> 0.3325 GeV, EE 0.36 GeV in both; nothing else differs |
 | nine `EcalTPG*Rcd` | `..._2024_mc`, `..._2022_mc`, `..._2018_mc` | `..._2025_mc`, `..._TL470fb_moy_2025_mc` | the ECAL trigger primitives, chapter 12 | linearisation `mult-x12`: EB 187 -> 189.5, EE 181 -> 182 on average, 179-185 -> 181-183 per EE eta range: the primitives are not corrected for the darker crystals; `EcalTPGPhysicsConst`: the same content (flags at 2 and 4 GeV) under a new name |
 | `HcalSiPMParametersRcd` | `HcalSiPMParameters_2024_50fb_v1.0_mc` | `HcalSiPMParameters_2025_MOY_mc` | the SiPM dark current added as photoelectrons (`HcalSiPMHitResponse.cc`, line 155) | dark current HB 7.7 -> 14.9 uA, HE 0.94 -> 2.69 uA |
-| `HcalZSThresholdsRcd` | `HcalZSThresholds_2024_50fb_v1.0_mc` | `HcalZSThresholds_2025_MOY_mc` | the zero suppression of `simHcalDigis` (`useConfigZSvalues = 0`), chapter 12 | levels of the used channels HB 19.0 -> 25.4, HE 6.9 -> 9.0 ADC; HO 24 in both, HF none |
+| `HcalZSThresholdsRcd` | `HcalZSThresholds_2024_50fb_v1.0_mc` | `HcalZSThresholds_2025_MOY_mc` | the zero suppression of `simHcalDigis` (`useConfigZSvalues = 0`), chapter 13 | levels of the used channels HB 19.0 -> 25.4, HE 6.9 -> 9.0 ADC; HO 24 in both, HF none |
 | `HcalRespCorrsRcd`, `HcalTPChannelParametersRcd` | `2024_v1.0`, `2022_v1.1` | `2025_MOY_v3`, `2024_v2.0` | the HCAL trigger primitives (chapter 12): the response correction enters the linearisation table (`HcaluLUTTPGCoder.cc`, line 450, gain x response correction), the channel parameters the `HcalTriggerPrimitiveAlgo` | not quantified |
 | `HcalPedestalsRcd`, `HcalPedestalWidthsRcd` (label `effective`) | `2024_50fb` | `2025_MOY` | not the digitiser noise: `HcalAmplifier.cc` uses the plain pedestals and widths, `HcalPedestals(Widths)_2021_v1.0_mc` in both tags | effective widths HB 94 -> 143 fC, HE 33 -> 54 fC |
 | `SiPixelLorentzAngleSimRcd` | `SiPixelLorentzAngleSim_phase1_38T_2022_v7_fix_mc` | `SiPixelLorentzAngleSim_phase1_EoR3_HV800_Tr2000` | the drift of the pixel charge in the field (`LorentzAngle_DB = True`) | tan(Lorentz angle) per tesla: BPix L1 0.0707 -> 0.0358, L2 0.0709 -> 0.0542, L3 / L4 0.0839 -> 0.0709, FPix 0.0770 -> 0.0639 |
 | `SiPixel2DTemplateDBObjectRcd` (`numerator`, `denominator`) | `..._phase1_38T_2022_v7_fix(_denominator)_mc` | `..._phase1_EoR3_HV800_Tr2000_bugfix4_num / _bugfix_den` | the radiation-damage reweighting of the pixel charge (`UseReweighting = True`, `SiPixelChargeReweightingAlgorithm.h`, lines 155-156) | not quantified |
 | `SiStripBadChannelRcd` | `SiStripBadComponents_realisticMC_for2024_v4_mc` | `SiStripBadComponents_realisticMC_for2025_v1_mc` | the strips killed by the digitiser | 1570 -> 1605 modules with bad components |
 
-The four rows marked chapter 12 are read by the L1 job there since the split (the comparison of what they change is
-in its companion); they are listed here because the production DIGI step reads them. The other changed records (beam
+The four rows marked chapter 12 or 13 are read by the L1 job of chapter 12 or the FED job of chapter 13 since the split
+(the comparison of what they change is in their companions); they are listed here because the production DIGI step reads them. The other changed records (beam
 spots, alignment, pixel reconstruction templates and Lorentz angle, `HcalPFCuts`,
 `EcalChannelStatus`, the L1 menu, the jet corrections, `DeDxCalibration`) have no consumer in the DIGI step (for
 `EcalChannelStatusRcd`: no file of `SimCalorimetry/` reads it).
@@ -678,8 +679,8 @@ The numbers, 2024 -> 2025 ((11a) / (11b) / (11a+11b); bx -12..3 in both years):
 
 (With bx -1..1, the comparison of 11 November 2026, which counted the frames after the readout, the mixed event had EB
 frames 2050 / 964 and EE frames 4144 / 2520 for 2024 / 2025; the outputs of that version are in
-`test/tmp/out_bx-1to1/11_DIGI/out/`. What the readout and the primitives of the two years make of the frames is in the
-companion of chapter 12.)
+`test/tmp/out_bx-1to1/11_DIGI/out/`. What the primitives of the two years make of the frames is in the companion of chapter 12, what the readout makes of
+them in that of chapter 13.)
 
 "A different random draw": every digitiser inside the `MixingModule` draws from the one engine of `mix` (seed 12345;
 `RandomNumberGeneratorService` has no engine of its own for them). A payload that changes how many random numbers one
@@ -737,7 +738,7 @@ differences are fluctuations, not effects of the 2025 conditions.
   rises above 0.01 at 28.4 ns before the peak; crosses zero 30.5 ns after the peak; minimum -0.108 at 49.2 ns
 
 -- 3. The ECAL data frames of the signal as the front-ends hold them (simEcalUnsuppressedDigis: every crystal), and
-      the energy the particles left in the crystal (what the readout of chapter 12 keeps of them is in readout_12_L1T.txt)
+      the energy the particles left in the crystal (what the readout of chapter 13 keeps of them is in readout_13_FED.txt)
   EB: 61200 frames, 10 samples each; gain ids of all samples: {1: 612000}; first three samples of all frames: mean 200.0, rms 3.34 ADC
     ieta=-82 iphi=239 amplitude=63.3 ADC (max - mean of first 3) deposit (0-100 ns)=3.719 GeV -> 17.0 ADC/GeV | samples [204, 201, 200, 200, 250, 265, 253, 241, 231, 219] gains [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
     ieta=54 iphi=142 amplitude=56.3 ADC (max - mean of first 3) deposit (0-100 ns)=3.184 GeV -> 17.7 ADC/GeV | samples [205, 202, 204, 202, 245, 260, 251, 242, 230, 222] gains [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

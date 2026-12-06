@@ -1,4 +1,4 @@
-# Chapter 10, SIM: technical companion
+# [E--] Chapter 10, SIM: technical companion
 
 The full Geant4 physics switched on stage by stage (field, decays, electromagnetic, hadronic), the signal, the pileup
 library and the mixing at SimHit level. Script: `test/10_SIM/run_10_SIM.sh`; everything it produces is in

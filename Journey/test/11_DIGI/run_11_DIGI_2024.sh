@@ -9,7 +9,7 @@
 #                  chapter with the 2024 settings and the playback of the chapter-10 draw, bx -12..3), linked as
 #                  out2024/step3_DIGI_mixed_11_DIGI.root (run that script first)
 # The DIGI jobs are those of run_11_DIGI.sh: the front-ends only (frontEnd of python/digiReadout_cff.py; the trigger
-# primitives and the readout of the 2024 mixed event are made by run_12_L1T_2024.sh).
+# primitives of the 2024 mixed event are made by run_12_L1T_2024.sh, its readout by run_13_FED_2024.sh).
 # Then the analyzers and ledgers of run_11_DIGI.sh on the three files (no PNG pages unless PNG=1): digiAnalyzer_* (every
 # calorimeter channel, drawn and summed above ECAL_MIN_AMP / HCAL_MIN_AMP), ledger_11_DIGI.txt, examples_11_DIGI.txt,
 # counts_11_DIGI.txt.

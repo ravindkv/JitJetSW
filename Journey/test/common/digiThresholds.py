@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # digiThresholds.py: the thresholds, noise and zero-suppression settings of every digitiser of a DIGI configuration
-# (chapter 11), or of the trigger-primitive and readout modules of the L1 configuration (chapter 12: the selective
-# readout, the preshower and HCAL zero suppression, the two primitive producers), read from the configuration itself
-# so that the book quotes the numbers CMSSW actually used.
-#   python3 digiThresholds.py <step3_DIGI_..._cfg.py | step4_L1_..._cfg.py>
+# (chapter 11), of the trigger-primitive producers of the L1 configuration (chapter 12), or of the readout and the
+# packers of the DIGI2RAW configuration (chapter 13: the selective readout, the preshower and HCAL zero suppression,
+# the packers of every subdetector), read from the configuration itself so that the book quotes the numbers CMSSW
+# actually used.
+#   python3 digiThresholds.py <step3_DIGI_..._cfg.py | step4_L1_..._cfg.py | step5_RAW_..._cfg.py>
 # Section 1 lists, per digitiser (process.mix.digitizers.<name>) and per digi producer after the mixing (simEcalDigis,
 # simEcalPreshowerDigis, simHcalDigis, simHcalUnsuppressedDigis, simMuon*Digis, simSiStripDigis ...), every parameter whose name
 # suggests a threshold, a noise, a zero suppression, a readout window or a cut; section 2 dumps the full parameter set
@@ -61,7 +62,10 @@ if hasattr(process, 'mix') and hasattr(process.mix, 'digitizers') and hasattr(pr
     mods.append(('mix.input (the pileup)', process.mix.input))
     mods.append(('mix (bunch crossings)', process.mix))
 for n in ('simEcalDigis', 'simEcalPreshowerDigis', 'simHcalDigis', 'simHcalUnsuppressedDigis', 'simSiStripDigis', 'simSiPixelDigis',
-          'simMuonDTDigis', 'simMuonCSCDigis', 'simMuonRPCDigis', 'simMuonGEMDigis', 'simEcalTriggerPrimitiveDigis', 'simHcalTriggerPrimitiveDigis'):
+          'simMuonDTDigis', 'simMuonCSCDigis', 'simMuonRPCDigis', 'simMuonGEMDigis', 'simEcalTriggerPrimitiveDigis', 'simHcalTriggerPrimitiveDigis',
+          # the packers of DIGI2RAW (chapter 13; Configuration/StandardSequences/python/DigiToRaw_cff.py)
+          'siPixelRawData', 'SiStripDigiToRaw', 'ecalPacker', 'esDigiToRaw', 'hcalRawDatauHTR', 'cscpacker', 'dtpacker', 'rpcpacker',
+          'gemPacker', 'rawDataCollector'):
     if hasattr(process, n):
         mods.append((n, getattr(process, n)))
 
@@ -74,9 +78,10 @@ for label, m in mods:
     for k, v in rows:
         print('   %-60s %s' % (k, fmt(v)))
 
-print('\n-- 2. the full parameter sets of the tracker, calorimeter and zero-suppression modules')
+print('\n-- 2. the full parameter sets of the tracker, calorimeter and zero-suppression modules (and of the packers)')
 for label, m in mods:
-    if not any(x in label for x in ('pixel', 'strip', 'ecal', 'hcal', 'simEcalDigis', 'simHcalDigis', 'simEcalPreshowerDigis', 'mix (bunch', 'TriggerPrimitiveDigis')):
+    if not any(x in label for x in ('pixel', 'strip', 'ecal', 'hcal', 'simEcalDigis', 'simHcalDigis', 'simEcalPreshowerDigis', 'mix (bunch', 'TriggerPrimitiveDigis',
+                                    'RawData', 'DigiToRaw', 'Packer', 'packer', 'rawDataCollector')):
         continue
     print('[%s] %s' % (label, getattr(m, 'type_', lambda: '')() if hasattr(m, 'type_') else ''))
     for k, v in walk(m, ''):

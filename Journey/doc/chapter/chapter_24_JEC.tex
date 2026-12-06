@@ -1,0 +1,78 @@
+% chapter_24_JEC.tex -- chapter 24 of the JitJet book: the factorised jet energy corrections of the global tag applied to the jets by PAT: L1FastJet, L2Relative, L3Absolute.
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: adds and removes energy (E+-). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
+% Every number will come from test/24_JEC/out/; the companion doc/chapter/chapter_24_JEC.md will list them.
+
+\chapter{\Epm{} 24 -- JEC: the jet energy corrections}
+\label{ch:24_JEC}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: adds and removes energy (E$\pm$): L1FastJet removes the pileup offset (CHS), L2Relative and L3Absolute add what the detector response lost
+\item The PAT (MiniAOD) job is run here; 25-29 read its file
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{patJetCorrFactors}, \code{patJetCorrFactorsPuppi} (\path{PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py})
+  \item \code{slimmedJets}, \code{slimmedJetsPuppi}
+  \item the payloads \code{JetCorrectorParametersCollection} AK4PFchs and AK4PFPuppi of the global tag 150X\_mcRun3\_2025\_realistic\_v1
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 15, the raw jets and $\rho$ of 23
+\item The HLT corrections of 14 (AK4PFHLT, binned in $\eta$ and $\phi$)
+\end{itemize}
+
+\section{The numbers of the event}
+\label{sec:24_numbers}
+\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
+\emph{The numbers of the event} and a figure.
+
+\subsection{The PAT job and the payloads}
+\label{sec:24_pat}
+\textbf{Plan.}
+\begin{itemize}
+\item \code{-s PAT}; the JEC tags of the global tag for AK4PFchs and AK4PFPuppi, and the simulation campaign they come from
+\end{itemize}
+
+\subsection{L1FastJet: the pileup offset}
+\label{sec:24_l1}
+\textbf{Plan.}
+\begin{itemize}
+\item $\rho \times A$ times a function of $\eta$; CHS only; the numbers of our jets
+\end{itemize}
+
+\subsection{L2Relative and L3Absolute: the response}
+\label{sec:24_l2l3}
+\textbf{Plan.}
+\begin{itemize}
+\item The correction in $\eta$ and \pt{} from simulation; the residuals are for data only (not applied to simulation)
+\end{itemize}
+
+\subsection{PUPPI jets}
+\label{sec:24_puppi}
+\textbf{Plan.}
+\begin{itemize}
+\item No L1 for PUPPI; the corrections of our two PUPPI jets
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:24_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Ledger per jet (CHS, PUPPI): raw $\to$ L1 $\to$ L2 $\to$ L3, the response against the genJets of 07
+\item Display: the corrected jets
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:24_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item The JEC payloads of the Phase-2 global tag of the release (their campaign, identity levels as in the Phase-2 HLT of 14)
+\item The campaign of the 2025 payloads
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

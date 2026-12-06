@@ -2,7 +2,7 @@
 //
 // Reads the digi collections of a GEN-SIM-DIGI file and draws them in two views, eta-phi (seen from the signal
 // vertex) and r-z, with a right-hand panel of numbers. Chapter 11 gives it the calorimeter frames as the front-ends
-// hold them (simEcalUnsuppressedDigis, simHcalUnsuppressedDigis: every channel), chapter 12 the frames that the
+// hold them (simEcalUnsuppressedDigis, simHcalUnsuppressedDigis: every channel), chapter 13 the frames that the
 // readout keeps after the Level-1 accept (simEcalDigis, simEcalPreshowerDigis, simHcalDigis):
 //   tracker   pixel digis (DetSetVector<PixelDigi>, position of the pixel from the module topology) and
 //             strip digis (DetSetVector<SiStripDigi>, ZeroSuppressed, position of the strip); through the

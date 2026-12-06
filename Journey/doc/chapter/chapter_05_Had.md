@@ -1,4 +1,4 @@
-# Chapter 05, Had: technical companion
+# [E0] Chapter 05, Had: technical companion
 
 Hadronisation of the ONE bbbar event (run 1, lumi 1, event 1): the configuration of chapter 04 with the Lund string
 fragmentation switched on (`HadronLevel:Hadronize = on`) and the hadron decays still off (`HadronLevel:Decay = off`).

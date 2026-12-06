@@ -4,7 +4,7 @@
 # calorimeter frames the front-ends hold (every channel: simEcalUnsuppressedDigis, simHcalUnsuppressedDigis) with the
 # pedestal and noise of their first samples, the TrackingParticles of mix:MergedTrackTruth split by origin (signal,
 # in-time pileup, early, late). What the readout keeps of the frames after the Level-1 accept (the ECAL selective
-# readout, the HCAL zero suppression) is counted in chapter 12 (test/12_L1T/readout_12_L1T.py).
+# readout, the HCAL zero suppression) is counted in chapter 13 (test/13_FED/readout_13_FED.py).
 #   python3 11_DIGI/digiFileCounts_11_DIGI.py <out dir> [pileup event run:lumi:event, default 1:1:747 = SKIP + 1]
 import sys, os, ROOT
 from collections import Counter

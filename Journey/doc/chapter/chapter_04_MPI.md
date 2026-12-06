@@ -1,4 +1,4 @@
-# Chapter 04, MPI: technical companion
+# [E++] Chapter 04, MPI: technical companion
 
 Multiparton interactions and beam remnants: the same hard process and seeds as chapters 01 and 02, with
 `PartonLevel:MPI = on` and hadronisation / decays still off. Script `test/04_MPI/run_04_MPI.sh`, everything it

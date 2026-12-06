@@ -1,4 +1,4 @@
-// HLTTrackAnalyzer: step 3 of the High Level Trigger for one event (chapter 13, HLT, of the JitJet book): tracking
+// HLTTrackAnalyzer: step 3 of the High Level Trigger for one event (chapter 14, HLT, of the JitJet book): tracking
 // and vertices.
 //
 //   the pixel and strip raw data are unpacked into clusters (hltSiPixelClusters, hltSiStripRawToClustersFacility);

@@ -1,4 +1,4 @@
-# Chapter 02, PS: technical companion
+# [E0] Chapter 02, PS: technical companion
 
 The technical companion of `doc/chapter/chapter_02_PS.tex` (Rule C of `Journey/Constitution.txt`): the commands of
 `test/02_PS/run_02_PS.sh`, the walk-through of the generated configuration, the analyzer commands, and every number

@@ -72,14 +72,17 @@ for c in cases:
         print('   HB + HE  bx -2..+1: %8s %8s [%8s] %8s' % g[:4])
         print('   HF       bx -1.. 0:          %8s [%8s]' % (g[5], g[6]))
 
-print('\n-- 3. What the ECAL primitives decide in the readout: the trigger-tower flag of every primitive (low / mid / high')
-print('      interest) and the selective-readout decision that follows from it after the Level-1 accept')
+print('\n-- 3. What the ECAL primitives will decide in the readout: the trigger-tower flag of every primitive (low / mid / high')
+print('      interest). After the Level-1 accept it steers the selective readout (chapter 13, FED: readout_13_FED.txt); the')
+print('      selective-readout flags are listed only when the file holds them (a file in which the readout has run)')
 print('%-44s' % '' + ''.join('%16s' % names[c] for c in cases))
-for label, pre, key in (('EB towers flagged mid interest', '  ECAL TT flags EB:', 'mid(1)'), ('EB towers flagged high interest', '  ECAL TT flags EB:', 'high(3)'),
-                        ('EB towers read in full (of 2448)', '  ECAL SR flags EB', 'full(3)'),
-                        ('   with a high flag themselves', '  ECAL SR flags EB', 'high'), ('   others (mid flag, or next to a high one)', '  ECAL SR flags EB', 'one'),
-                        ('EE towers flagged mid interest', '  ECAL TT flags EE:', 'mid(1)'), ('EE towers flagged high interest', '  ECAL TT flags EE:', 'high(3)'),
-                        ('EE supercrystals read in full (of 624)', '  ECAL SR flags EE', 'full(3)')):
+rows = [('EB towers flagged mid interest', '  ECAL TT flags EB:', 'mid(1)'), ('EB towers flagged high interest', '  ECAL TT flags EB:', 'high(3)'),
+        ('EE towers flagged mid interest', '  ECAL TT flags EE:', 'mid(1)'), ('EE towers flagged high interest', '  ECAL TT flags EE:', 'high(3)')]
+if any(first(c, '  ECAL SR flags EB') for c in cases):
+    rows += [('EB towers read in full (of 2448)', '  ECAL SR flags EB', 'full(3)'),
+             ('   with a high flag themselves', '  ECAL SR flags EB', 'high'), ('   others (mid flag, or next to a high one)', '  ECAL SR flags EB', 'one'),
+             ('EE supercrystals read in full (of 624)', '  ECAL SR flags EE', 'full(3)')]
+for label, pre, key in rows:
     print('%-44s' % label + ''.join('%16s' % first(c, pre).get(key, '-') for c in cases))
 for c in cases:
     for l in lines(c, '  EB tower read in full'):

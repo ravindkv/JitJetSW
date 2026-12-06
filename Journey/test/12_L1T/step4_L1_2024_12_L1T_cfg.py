@@ -2,7 +2,7 @@
 # using: 
 # Revision: 1.19 
 # Source: /local/reps/CMSSW/CMSSW/Configuration/Applications/python/ConfigBuilder.py,v 
-# with command line options: step4 --filein file:/afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/out2024/step3_DIGI_mixed_11_DIGI.root --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended -n -1 -s L1 --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout file:step4_L1_12_L1T.root --customise_commands from JitJetSW.Journey.digiReadout_cff import triggerAndReadout; process = triggerAndReadout(process)\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')\nprocess.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*') --python_filename /afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/step4_L1_2024_12_L1T_cfg.py --no_exec
+# with command line options: step4 --filein file:/afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/out2024/step3_DIGI_mixed_11_DIGI.root --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended -n -1 -s L1 --datatier GEN-SIM-DIGI --eventcontent FEVTDEBUG --fileout file:step4_L1_12_L1T.root --customise_commands from JitJetSW.Journey.digiReadout_cff import triggerPrimitives; process = triggerPrimitives(process)\nprocess.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')\nprocess.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*') --python_filename /afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/12_L1T/step4_L1_2024_12_L1T_cfg.py --no_exec
 import FWCore.ParameterSet.Config as cms
 
 from Configuration.Eras.Era_Run3_2024_cff import Run3_2024
@@ -103,7 +103,7 @@ associatePatAlgosToolsTask(process)
 
 # Customisation from command line
 
-from JitJetSW.Journey.digiReadout_cff import triggerAndReadout; process = triggerAndReadout(process)
+from JitJetSW.Journey.digiReadout_cff import triggerPrimitives; process = triggerPrimitives(process)
 process.source.eventsToProcess = cms.untracked.VEventRange('1:1:1')
 process.FEVTDEBUGoutput.outputCommands.append('keep *_simCaloStage2Layer1Summary_*_*')
 # Add early deletion of temporary data products to reduce peak memory need

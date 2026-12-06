@@ -1,4 +1,4 @@
-# Chapter 01, ME: technical companion
+# [E+] Chapter 01, ME: technical companion
 
 The technical companion of `doc/chapter/chapter_01_ME.tex` (Rule C of `Constitution.txt`): the exact commands of
 `test/01_ME/run_01_ME.sh`, a walk-through of the configuration it writes, the analyzers, and every number the chapter

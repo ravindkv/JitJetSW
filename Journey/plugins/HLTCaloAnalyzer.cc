@@ -1,4 +1,4 @@
-// HLTCaloAnalyzer: step 2 of the High Level Trigger for one event (chapter 13, HLT, of the JitJet book): the
+// HLTCaloAnalyzer: step 2 of the High Level Trigger for one event (chapter 14, HLT, of the JitJet book): the
 // calorimeter jets.
 //
 //   the ECAL and HCAL raw data are unpacked and reconstructed into rec-hits (one energy per crystal or HCAL cell:

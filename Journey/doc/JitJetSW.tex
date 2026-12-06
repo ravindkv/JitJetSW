@@ -80,6 +80,16 @@
 \newcommand{\ptHat}{\ensuremath{\hat{p}_{\mathrm{T}}}}
 \newcommand{\shat}{\ensuremath{\hat{s}}}
 \newcommand{\abseta}{\ensuremath{|\eta|}}
+% the energy tag before every chapter title (Rule B0 of the Constitution): what the stage does to the energy of the
+% event. [E+] adds, [E-] removes, [E+-] adds and removes, [E++] / [E--] adds / removes much, [E0] neither (a
+% reconstruction or a decision). The second argument is the plain text of the PDF bookmarks.
+\newcommand{\Etag}[2]{\texorpdfstring{[E$#1$]}{[E#2]}}
+\newcommand{\Eplus}{\Etag{+}{+}}
+\newcommand{\Eminus}{\Etag{-}{-}}
+\newcommand{\Ezero}{\Etag{0}{0}}
+\newcommand{\Epm}{\Etag{\pm}{+-}}
+\newcommand{\Epp}{\Etag{{+}{+}}{++}}
+\newcommand{\Emm}{\Etag{{-}{-}}{--}}
 % a TikZ histogram bar: \histbar{bin}{height} inside a tikzpicture with x = one bin, y = one unit
 \newcommand{\histbar}[2]{\fill[histfill, draw=histline, line width=0.4pt] (#1,0) rectangle (#1+1,#2); \ifnum#2>0 \node[above, font=\tiny] at (#1+0.5,#2) {#2}; \fi}
 
@@ -117,10 +127,10 @@
 \title{\textbf{JitJet: Journey is the Jet}\\[6pt]
   \large ONE \bbbar{} event, the SAME event, followed at every stage of the CMS simulation:\\
   matrix element, parton shower, matching and merging, multiparton interactions, hadronisation, decays,\\
-  generator jets, pileup, the hand-over to Geant4, the detector simulation, the digitisation\\
-  the Level-1 trigger and the High Level Trigger}
+  generator jets, pileup, the hand-over to Geant4, the detector simulation, the digitisation,\\
+  the Level-1 trigger, the readout and the High Level Trigger}
 \author{\code{JitJetSW/Journey}, \code{doc/JitJetSW.tex}}
-\date{CMSSW\_15\_0\_5, the CMS detector of Run 3 with the 2025 settings of the release (chapters 08--13),
+\date{CMSSW\_15\_0\_5, the CMS detector of Run 3 with the 2025 settings of the release (chapters 08--14),
   $pp$ at $13.6\TeV$; the event is run 1, lumi 1, event 1 of
   \code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root}}
 
@@ -137,29 +147,33 @@ gives the numbers of the event that explain the physics of the stage, closes its
 stage added to or removed from the event, with the $\eta$--$\phi$ display of the event at that stage) and ends
 with the open problems of the stage for the Phase-2 (HL-LHC) detector, found by digging into the CMSSW
 configuration. A stage that does not change the event but decides whether it is kept, a \emph{checkpoint} (the
-Level-1 trigger of chapter~\ref{ch:12_L1T}, the High Level Trigger of chapter~\ref{ch:13_HLT}), is a longer chapter with one section per step of the decision. Every chapter has a script, \code{test/<chapter>/run\_<chapter>.sh}, that produces exactly the files
+Level-1 trigger of chapter~\ref{ch:12_L1T}, the High Level Trigger of chapter~\ref{ch:14_HLT}), is a longer chapter with one section per step of the decision.
+The tag in front of every chapter title says what the stage does to the energy of the event: \Eplus{} it adds energy,
+\Eminus{} it removes some, \Epm{} it adds and removes, \Epp{} and \Emm{} it adds or removes much, \Ezero{} it does
+neither: a reconstruction or a decision, which regroups, measures or judges the energy without changing it. Every chapter has a script, \code{test/<chapter>/run\_<chapter>.sh}, that produces exactly the files
 it quotes in \code{test/<chapter>/out/}, and a technical companion, \code{doc/chapter/chapter\_<chapter>.md}, with the
 \code{cmsDriver.py} and \code{cmsRun} commands, the walk-through of the configurations, and every number in full.
 The output of each chapter is the input of the next: \code{test/runAll.sh} runs the whole journey in order.
 
 \begin{center}
-\begin{tabular}{@{}llp{8.2cm}@{}}
+\begin{tabular}{@{}lllp{8.2cm}@{}}
 \toprule
-chapter & stage & what the stage does to the event \\
+chapter & energy & stage & what the stage does to the event \\
 \midrule
-\ref{ch:01_ME} & ME & the matrix element: two partons in, $b\bar b$ out, nothing else \\
-\ref{ch:02_PS} & PS & the parton showers (ISR, FSR) dress the hard process with gluons \\
-\ref{ch:03_MnM} & MnM & matching and merging: an empty stage for this leading-order event \\
-\ref{ch:04_MPI} & MPI & multiparton interactions and the beam remnants \\
-\ref{ch:05_Had} & Had & hadronisation: the partons become primary hadrons \\
-\ref{ch:06_Decay} & Decay & the hadron decays: the full generator event \\
-\ref{ch:07_GenJet} & GenJet & the stable particles are clustered into generator jets \\
-\ref{ch:08_PU} & PU & pileup at generator level: the other collisions of the bunch crossing \\
-\ref{ch:09_G4} & G4 & the hand-over to Geant4: which particles it accepts and drops \\
-\ref{ch:10_SIM} & SIM & the detector simulation: field, decays, showers, hits; the library and the mixing \\
-\ref{ch:11_DIGI} & DIGI & the digitisation up to the front-ends: the signal alone, one collision alone, signal with pileup \\
-\ref{ch:12_L1T} & L1T & checkpoint: the Level-1 trigger, from trigger primitives to the decision of the menu, then the readout \\
-\ref{ch:13_HLT} & HLT & checkpoint: the High Level Trigger, from the raw event to the decision of the paths \\
+\ref{ch:01_ME} & \Eplus & ME & the matrix element: two partons in, $b\bar b$ out, nothing else \\
+\ref{ch:02_PS} & \Ezero & PS & the parton showers (ISR, FSR) dress the hard process with gluons \\
+\ref{ch:03_MnM} & \Ezero & MnM & matching and merging: an empty stage for this leading-order event \\
+\ref{ch:04_MPI} & \Epp & MPI & multiparton interactions and the beam remnants \\
+\ref{ch:05_Had} & \Ezero & Had & hadronisation: the partons become primary hadrons \\
+\ref{ch:06_Decay} & \Eminus & Decay & the hadron decays: the full generator event; the neutrinos take energy away \\
+\ref{ch:07_GenJet} & \Ezero & GenJet & the stable particles are clustered into generator jets \\
+\ref{ch:08_PU} & \Epp & PU & pileup at generator level: the other collisions of the bunch crossing \\
+\ref{ch:09_G4} & \Emm & G4 & the hand-over to Geant4: which particles it accepts and drops \\
+\ref{ch:10_SIM} & \Emm & SIM & the detector simulation: field, decays, showers, hits; the library and the mixing \\
+\ref{ch:11_DIGI} & \Epm & DIGI & the digitisation up to the front-ends: the signal alone, one collision alone, signal with pileup \\
+\ref{ch:12_L1T} & \Ezero & L1T & checkpoint: the Level-1 trigger, from the trigger primitives to the decision of the menu \\
+\ref{ch:13_FED} & \Eminus & FED & the readout after the accept: selective readout, zero suppression, the raw event \\
+\ref{ch:14_HLT} & \Ezero & HLT & checkpoint: the High Level Trigger, from the raw event to the decision of the paths \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -178,6 +192,7 @@ chapter & stage & what the stage does to the event \\
 \input{chapter/chapter_10_SIM}
 \input{chapter/chapter_11_DIGI}
 \input{chapter/chapter_12_L1T}
-%\input{chapter/chapter_13_HLT}
+\input{chapter/chapter_13_FED}
+\input{chapter/chapter_14_HLT}
 
 \end{document}

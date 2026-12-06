@@ -1,4 +1,4 @@
-// HLTPFAnalyzer: step 4 of the High Level Trigger for one event (chapter 13, HLT, of the JitJet book): particle flow
+// HLTPFAnalyzer: step 4 of the High Level Trigger for one event (chapter 14, HLT, of the JitJet book): particle flow
 // and the PF jets.
 //
 //   particle flow links the tracks of step 3 with the calorimeter clusters (ECAL, HCAL, HF, preshower: built from

@@ -1,0 +1,88 @@
+% chapter_16_Track.tex -- chapter 16 of the JitJet book: the offline tracking: the pixel and strip hits, the iterative track finding and the track selection (generalTracks).
+% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
+% Kind of stage: a reconstruction step, the energy unchanged (E0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
+% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
+% Every number will come from test/16_Track/out/; the companion doc/chapter/chapter_16_Track.md will list them.
+
+\chapter{\Ezero{} 16 -- Track: the charged particles found in the tracker}
+\label{ch:16_Track}
+
+\section{What this chapter is about}
+\textbf{Plan.}
+\begin{itemize}
+\item Kind of stage: a reconstruction step, the energy unchanged (E0): the tracker measures the momenta of the charged particles; the ledger compares what is found with the truth (TrackingParticles)
+\item A TikZ diagram of the steps and a table at a glance
+\item Made by (CMSSW\_15\_0\_5):
+  \begin{itemize}
+  \item \code{siPixelClusters} (\path{RecoLocalTracker/SiPixelClusterizer/python/SiPixelClusterizer_cfi.py}), \code{siPixelRecHits}
+  \item \code{siStripClusters} (\path{RecoLocalTracker/SiStripClusterizer/python/DefaultClusterizer_cff.py}), \code{siStripMatchedRecHits}
+  \item the iterations of \path{RecoTracker/IterativeTracking/python/iterativeTkConfig.py} (\code{\_iterations\_trackingPhase1}: InitialStep, LowPtQuadStep, HighPtTripletStep, LowPtTripletStep, DetachedQuadStep, DetachedTripletStep, PixelPairStep, MixedTripletStep, PixelLessStep, TobTecStep, JetCoreRegionalStep) and the muon-seeded steps
+  \item \code{generalTracks}
+  \end{itemize}
+\end{itemize}
+
+\section{From the previous chapter}
+\textbf{Plan.}
+\begin{itemize}
+\item In: the RECO file of 15 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 15; this chapter explains the part of it that makes its collections and analyses them on that file)
+\item The HLT tracking of 14 Step 3 ran only around the trimmed pixel vertices (115 full tracks): offline tracks the whole event
+\item The pixel and strip digis of 11\_DIGI (Lorentz angle, APV deconvolution)
+\end{itemize}
+
+\section{Step 1: clusters and hits}
+\label{sec:16_step1}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item \code{siPixelClusters} (thresholds in electrons), \code{siStripClusters} (channel, seed and cluster signal-to-noise)
+\item The hit positions and errors (the cluster-parameter estimators)
+\item Numbers: clusters in the cones of our jets, signal and pileup (truth)
+\end{itemize}
+
+\section{Step 2: one iteration, from seed to track}
+\label{sec:16_step2}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The InitialStep as the example: seeds from pixel quadruplets, the pattern recognition (Kalman filter; check whether the Run3\_2025 era uses mkFit), the final fit
+\item The selection: the classifier and its working points
+\item One track of the b jet followed through
+\end{itemize}
+
+\section{Step 3: the iterations and the merged collection}
+\label{sec:16_step3}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item The list of iterations; each one masks the hits used before
+\item The JetCoreRegionalStep in the dense core of high-\pt{} jets; the muon-seeded steps
+\item \code{generalTracks}: tracks per iteration in our event
+\end{itemize}
+
+\section{Step 4: the tracks of our jets and the truth}
+\label{sec:16_step4}
+\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
+and a display of the event after the step:
+\begin{itemize}
+\item Association to TrackingParticles by hits: efficiency, fakes, duplicates in the two jets
+\item The displaced tracks of the $B^-$ decay (needed in 25\_BTag)
+\item The $\bar b$ jet at $\eta \approx -3.7$ is outside the tracker ($|\eta| < 2.5$)
+\end{itemize}
+
+\section{Ledger and display}
+\label{sec:16_ledger}
+\textbf{Plan.}
+\begin{itemize}
+\item Two parts (as Rule G): energy: nothing added or removed; the charged \pt{} of each jet, true (TrackingParticles) and tracked
+\item What was found: tracks per iteration, signal and pileup tracks (truth)
+\item Display: the tracks in $\eta$-$\phi$ with their \pt{}, the jets marked
+\end{itemize}
+
+\section{Open problems for Phase-2}
+\label{sec:16_phase2}
+\textbf{Plan.}
+\begin{itemize}
+\item The Phase-2 tracker (outer tracker of 2S and PS modules, inner tracker to $|\eta| = 4$): the iterations of the Phase-2 configuration of the release
+\item Which cuts of the Run-3 iterations are carried into Phase-2; the combinatorics at PU 200
+\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
+\end{itemize}

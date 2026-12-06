@@ -1,6 +1,29 @@
 
 --------------------------------------------
-2026-12-04| P45_RefactorCh11DIGICh12L1T
+2026-12-05| P81_RefactorCh12L1TAddedCh13FED
+--------------------------------------------
+
+I am thinking of keeping a separate chapter for FED so that the L1T is pure decision
+making chapter (as we know) and FED would assemble the digi with zero suppression. In
+the FED, we can also cover the DIGI2RAW part that is used for HLT:
+Ch11 DIGI: hits to digi making (as it stands now) -> minimal loss in energy from the event
+Ch12 L1T: decision making -> no loss in energy
+Ch13 FED: assembler -> loss in energy
+Ch14 HLT: decision making -> no loss in energy
+
+what do you say?
+
+Followups(1):
++ Yes, split it
++ Rename other chapters
++ Put [E+], [E-], [E0], [E+-], [E++], [E--] before the title of every chapter (1 to 30). [E0] means no loss in energy so it is mostly reconstruction. Double ++ (--) means too much
+ gain (loss).
+
+Followups(2):
++ Please check if the numbers from doc/chapter/chapter_11_DIGI.tex, doc/chapter/chapter_12_L1T.tex, doc/chapter/chapter_13_FED.tex, doc/chapter/chapter_14_HLT.tex are propagated correctly to each chapters. Fix if needed.
+
+--------------------------------------------
+2026-12-04| P80_RefactorCh11DIGICh12L1T
 --------------------------------------------
 For a more natural flow, let us refactor the doc/chapter/chapter_11_DIGI.tex and 
 test/11_DIGI/ where in the refactored  version, we will cover mostly the digitisation 

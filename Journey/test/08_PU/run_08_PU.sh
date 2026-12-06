@@ -9,7 +9,7 @@
 #   (8b) the draw: the MixingModule (seed MIXSEED, Poisson(PU) per bunch crossing, the library in sequence, early crossings
 #        first) in the bunch crossings BUNCHES = -12..3 of the Run-3 scenarios of the release, at generator level
 #        (common/pileupDraw_cfg.py): which library events go into which crossing; SKIP and NPU must be its early and
-#        in-time counts (WARNING_intime_08_PU.txt otherwise). Chapter 09 uses the same SKIP/NPU; chapters 10-13 still
+#        in-time counts (WARNING_intime_08_PU.txt otherwise). Chapter 09 uses the same SKIP/NPU; chapters 10-14 still
 #        mix bx -1..1 (jitjet_common.sh).
 #   (8a+8b) the overlay: the stable particles of the NPU in-time collisions (library events SKIP+1 .. SKIP+NPU, the ones
 #        the draw puts into bunch crossing 0 of this signal event) are added to the signal
@@ -30,7 +30,7 @@
 # Variables: PUEVENTS=1000 PUSEED=20241 MIXSEED=12345 PU=60 BUNCHES=-12,3 SKIP=746 NPU=64 (jitjet_common.sh) PUTYPE=fixed
 #            JETS=ak4GenJetsPU JETPTMIN=3 LABELPTMIN=30
 # PUEVENTS: the draw of bx -12..3 uses 995 library events; the first 250 are those of the 250-event library of
-# chapters 10-13 (same seeds, the events come out in the same order). Chapter 09 hands all 1000 to Geant4.
+# chapters 10-14 (same seeds, the events come out in the same order). Chapter 09 hands all 1000 to Geant4.
 # REGEN=0 keeps the existing library step1_GEN_MinBias_08_PU.root (read by chapter 09) and redoes only the analysis.
 set -euo pipefail
 CHAPTER=08_PU

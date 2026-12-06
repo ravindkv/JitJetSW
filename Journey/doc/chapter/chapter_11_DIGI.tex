@@ -1,6 +1,6 @@
 % chapter_11_DIGI.tex -- chapter 11 of the JitJet book: the digitisation, with and without pileup: what the
-% front-end electronics holds while the Level-1 trigger decides. The trigger primitives and the readout after the
-% accept (ECAL selective readout, preshower and HCAL zero suppression, the strip FED algorithm) are chapter 12.
+% front-end electronics holds while the Level-1 trigger decides. The trigger primitives are chapter 12; the readout
+% after the accept (ECAL selective readout, preshower and HCAL zero suppression, the strip FED algorithm) chapter 13.
 % Every number comes from test/11_DIGI/out/ (ledger_11_DIGI.txt, digiAnalyzer_{signal,pileup,mixed}_11_DIGI.log,
 % thresholds_11_DIGI.txt, examples_11_DIGI.txt, counts_11_DIGI.txt, the PNG pages), from test/10_SIM/out/
 % (simHits_signal_10_SIM.log, step3_MIX_10_SIM.log), from the FWLite extras and the conddb dumps listed in
@@ -8,7 +8,7 @@
 % B3 is split into one subsection per digitiser (the teaching layout of chapters 09-11): what it does, the
 % parameters, the numbers of the event, a figure.
 
-\chapter{11 -- DIGI: the hits become electronics signals and the pileup is mixed in}
+\chapter{\Epm{} 11 -- DIGI: the hits become electronics signals and the pileup is mixed in}
 \label{ch:11_DIGI}
 
 \section{What this chapter is about}
@@ -25,8 +25,8 @@ stage of the journey, the trigger as much as the reconstruction, sees only digis
 
 The production \code{DIGI} step does a little more than the front-ends: it also makes the calorimeter trigger
 primitives, and the suppression that the back-end boards apply once the Level-1 trigger has accepted the event. The
-book stops this job where the front-ends stop and moves the rest to chapter~\ref{ch:12_L1T}, where it happens in
-time (the same six modules with the same parameters, taken out by \path{python/digiReadout_cff.py}). Not all zero
+book stops this job where the front-ends stop and moves the rest to where it happens in time: the primitives to
+chapter~\ref{ch:12_L1T}, the suppression to chapter~\ref{ch:13_FED} (the same six modules with the same parameters, taken out by \path{python/digiReadout_cff.py}). Not all zero
 suppression waits for the trigger, though (table~\ref{tab:11_where}). The pixels compare every pixel with a threshold
 in the readout chip, before anything is sent, so their digis are suppressed here as in the detector. The strips are
 suppressed here too, but by a shortcut of the simulation. The calorimeters come out unsuppressed: every crystal and
@@ -43,10 +43,10 @@ subdetector & where the suppression happens & chapter \\
 \midrule
 pixels & threshold in the readout chip, before the accept & 11 \\
 strips & pedestal, common-mode and zero suppression in the front-end driver (FED), after the accept; the simulation
-  applies the zero suppression in the digitiser (section~\ref{sec:11_strip}) & 11 (shortcut), explained in 12 \\
-ECAL & selective readout in the data concentrator card (DCC), after the accept, steered by the trigger primitives & 12 \\
-preshower & zero suppression, after the accept & 12 \\
-HCAL & zero suppression in the back-end, after the accept & 12 \\
+  applies the zero suppression in the digitiser (section~\ref{sec:11_strip}) & 11 (shortcut), explained in 13 \\
+ECAL & selective readout in the data concentrator card (DCC), after the accept, steered by the trigger primitives & 13 \\
+preshower & zero suppression, after the accept & 13 \\
+HCAL & zero suppression in the back-end, after the accept & 13 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -86,8 +86,8 @@ of their own, after \code{mix}.};
 \node[font=\scriptsize, text=black!60, anchor=west] at (-1.1,-1.6) {\ref*{sec:11_pixel}--\ref*{sec:11_muon}: pixels, strips, ECAL, HCAL, muons};
 \foreach \a/\b in {c1/c2,c2/c3,c3/c4,c4/c5,c5/c6} \draw[->] (\a) -- (\b);
 \draw[->] (mix.south) -- ++(0,-0.35) -| (c1.north);
-\node[tp, text width=4.6cm] (tp) at (11.75,-2.95) {chapter~\ref{ch:12_L1T}: the calorimeter trigger primitives,
-then, after the accept, the selective readout and the zero suppression};
+\node[tp, text width=4.6cm] (tp) at (11.75,-2.95) {chapter~\ref{ch:12_L1T}: the calorimeter trigger primitives;
+chapter~\ref{ch:13_FED}, after the accept: the selective readout and the zero suppression};
 \draw[->] (c6.south) -- (c6.south|-tp.north);
 \node[text width=6.6cm, align=left, font=\tiny] at (3.15,-2.55) {\ttfamily simSiPixelDigis, simSiStripDigis:ZeroSuppressed,\\
 simEcalUnsuppressedDigis (EB, EE, ES: every crystal),\\
@@ -97,8 +97,8 @@ simHcalUnsuppressedDigis (HB, HE, HO, HF: every channel),\\ simMuonDTDigis, simM
 are put side by side, each collision shifted in time by $25\ns$ per bunch crossing (bx), from $-300\ns$ (bx $-12$) to
 $+75\ns$ (bx $+3$). Bottom: what every digitiser
 does to the hits of one channel, and the modules that write the digis (bottom left). The job stops where the
-front-ends stop: the calorimeter frames are kept for every channel, and what the trigger and the readout make of
-them is chapter~\ref{ch:12_L1T}.}
+front-ends stop: the calorimeter frames are kept for every channel; what the trigger makes of them is
+chapter~\ref{ch:12_L1T}, what the readout makes of them chapter~\ref{ch:13_FED}.}
 \label{fig:11_chain}
 \end{figure}
 
@@ -143,8 +143,8 @@ table~\ref{tab:11_glance}: the mixing and the time windows, then the pixels, the
 muon chambers. Each says, like a step of chapter~\ref{ch:12_L1T}, what the electronics does, which parameters decide
 it and where they are set, and what it made of our event, with one data frame or one channel followed by hand. A
 subsection then puts the three samples side by side and one says what the 2025 conditions changed. What the trigger
-makes of the calorimeter frames, and what the readout keeps of every subdetector once the trigger has said yes, is the
-subject of chapter~\ref{ch:12_L1T}.
+makes of the calorimeter frames is the subject of chapter~\ref{ch:12_L1T}; what the readout keeps of every
+subdetector once the trigger has said yes, that of chapter~\ref{ch:13_FED}.
 
 \section{From the previous chapter}
 
@@ -204,7 +204,7 @@ and this is what decides how much of the out-of-time pileup survives.
 \caption{The cuts of the digitisers of the mixed configuration (\code{test/11\_DIGI/out/thresholds\_11\_DIGI.txt}, the
 parameter sets of \code{process.mix.digitizers} and of the muon modules after the mixing; the payloads from \code{conddb
 dump}, companion section~4). ``DB'' means the value is a payload of the global tag, not a number in the python. The
-cuts of the readout after the Level-1 accept are in chapter~\ref{ch:12_L1T}.}
+cuts of the readout after the Level-1 accept are in chapter~\ref{ch:13_FED}.}
 \label{tab:11_cuts}
 \begin{tabular}{p{1.4cm}p{14.2cm}}
 \toprule
@@ -218,7 +218,7 @@ strip & APV in deconvolution mode, hits within \code{TOFCutForDeconvolution} $=5
 (\path{APVShapeDeco_320.txt}); per-strip noise from DB (no pedestal and no common mode in the zero-suppressed mode);
 247\,e per ADC count; the zero suppression of the FED applied by the digitiser, \code{FedAlgorithm = 4}: a strip above
 5 times its noise, or above 2 times with a neighbour above 2 times (DB, \code{SiStripThreshold\_Ideal\_31X\_v2};
-chapter~\ref{ch:12_L1T}) \\
+chapter~\ref{ch:13_FED}) \\
 ECAL & 2250 (EB) / 1800 (EE) photoelectrons per GeV, laser correction from DB, pulse shape from DB, 10 samples, peak
 in sample 6, correlated noise (the \code{CorrNoiseMatrix} vectors), constant term 0.3\,\%; a frame for every crystal
 (\code{simEcalUnsuppressedDigis}); ES: 3 samples, a frame for every strip with a hit and for every strip whose noise
@@ -428,7 +428,7 @@ suppression that in the detector the front-end driver (FED) applies after the Le
 \textbf{The parameters.} The noise of each strip is the payload \code{SiStripNoises} (\code{SingleStripNoise = True}).
 The zero suppression is the algorithm of the FED, \code{FedAlgorithm = 4}, with the thresholds of the payload
 \code{SiStripThreshold\_Ideal\_31X\_v2}: a strip is kept if its charge is above 5 times its noise, or above 2 times
-with a neighbour above 2 times. Chapter~\ref{ch:12_L1T} explains the algorithm and why it lets noise through.
+with a neighbour above 2 times. Chapter~\ref{ch:13_FED} explains the algorithm and why it lets noise through.
 
 \begin{plainwords}[A shortcut: the strips are suppressed before the trigger has decided]
 In the detector the APV25 keeps the samples of all its 128 strips in an analogue pipeline while the Level-1 trigger
@@ -440,7 +440,7 @@ only the noise of each strip and calls the FED algorithm at once, since the pede
 add are the ones the FED would subtract. The pedestals and the common mode (\code{CommonModeNoise = True}, RMS 5.92,
 3.08, 1.08 and 2.44 ADC counts in the TIB, TID, TOB and TEC) are simulated only in the \emph{virgin raw} mode, which
 writes all strips (lines 521--616). So the strips leave this chapter already suppressed, $31\,602$ digis for the
-signal out of some ten million strips, and chapter~\ref{ch:12_L1T}, where the FED belongs, has nothing left to do to
+signal out of some ten million strips, and chapter~\ref{ch:13_FED}, where the FED belongs, has nothing left to do to
 them.
 \end{plainwords}
 
@@ -480,12 +480,12 @@ crystal, and a barrel crystal stays at gain 12 up to some $130\GeV$.
 The front-end holds these ten samples for each of the $75\,848$ crystals while the Level-1 trigger decides, and this
 chapter keeps them all (\code{simEcalUnsuppressedDigis}). Which of them are written is decided only after the trigger
 has accepted the event, by the \emph{selective readout}, which is steered by the trigger primitives computed from the
-same samples: chapter~\ref{ch:12_L1T}, steps 1 and 7. The preshower (ES), two planes of silicon strips in front of the
+same samples: chapter~\ref{ch:12_L1T}, step 1, and chapter~\ref{ch:13_FED}. The preshower (ES), two planes of silicon strips in front of the
 endcaps, keeps 3 samples. Its digitiser does not write all its $137\,216$ strips: it makes a frame for every strip with
 a hit and adds, at random, frames for the strips whose noise alone would pass three times its width, $0.13$\,\% of
 them or about 185 per event (\code{ESDigitizer::createNoisyList}, \path{SimCalorimetry/EcalSimAlgos/src/ESDigitizer.cc};
 four times the width at high gain). That is a shortcut of the simulation, not a cut of the detector: the zero
-suppression of the preshower comes after the accept (chapter~\ref{ch:12_L1T}).
+suppression of the preshower comes after the accept (chapter~\ref{ch:13_FED}).
 
 \begin{plainwords}[A worked example: one crystal of the $b$ jet]
 The barrel crystal $(i\eta,i\phi)=(-82,239)$, at the edge of the barrel next to the $b$ jet, received $3.72\GeV$ in time.
@@ -519,7 +519,7 @@ and 2.4 times the summed amplitude of the signal alone, and the spread of the fi
 counts in the barrel and from 1.98 to 2.98 in the endcaps: the tails of the pulses of the earlier crossings. The
 preshower holds 1247 frames for the signal and $83\,554$ for the bunch crossing, three fifths of its strips. How much of
 this pileup reaches the trigger and the readout depends on the filters they apply to the samples, which subtract much
-of the earlier crossings (chapter~\ref{ch:12_L1T}, step 1).
+of the earlier crossings (chapter~\ref{ch:12_L1T}, step 1, and chapter~\ref{ch:13_FED}).
 
 \begin{figure}[!htb]
 \centering
@@ -580,7 +580,7 @@ threshold, in steps of half a nanosecond (\path{SimCalorimetry/HcalSimAlgos/inte
 \textbf{The parameters.} HB and HE write 10 time slices, with the \emph{sample of interest}, the slice of our
 crossing, at 6; the HF writes 3, sample of interest 2; HO 10. The digitiser makes a frame for every channel, hit or not
 (\code{doEmpty = True}), so that the noise is everywhere. Which frames are written is decided after the Level-1 accept,
-by the zero suppression of the back-end (chapter~\ref{ch:12_L1T}, step 7).
+by the zero suppression of the back-end (chapter~\ref{ch:13_FED}).
 
 \textbf{The numbers of the event.} The frames of figure~\ref{fig:11_frames} show what the QIE sees. The HE channel at
 the heart of the $b$ jet reads codes 5 to 11 in the first five slices (pedestal and noise; the TDC answers 63, no
@@ -719,7 +719,7 @@ and 61 endcap frames instead of 132: the pileup, spread thin over many crystals,
 gains from the noise. The SiPMs of the HCAL have twice the dark current in 2025 (HB: 14.9 instead of $7.7\,\mu$A):
 library event 747 has 66 HB frames above 20 codes instead of 12, the signal 76 instead of 25. The rest differs little,
 and by chance (the digitisers share one random engine). What changed most is what the trigger primitives and the
-readout make of these frames: chapter~\ref{ch:12_L1T}.
+readout make of these frames: chapters~\ref{ch:12_L1T} and~\ref{ch:13_FED}.
 
 \FloatBarrier
 \section{Ledger and display}
@@ -856,7 +856,7 @@ simulations in CMSSW\_6.X''. Only the bias rails of the PS macro-pixels are inef
 40\,MHz, peak in sample 6, the noise correlation matrices of
 \path{SimCalorimetry/EcalSimProducers/python/ecalDigiParameters_cff.py} and the 2250 photoelectrons per GeV of
 \path{ecalSimParameterMap_cff.py}, none with a Phase-2 modifier (the Run-3 trigger primitives and selective readout
-that still run on these frames are chapter~\ref{ch:12_L1T}). The new front-end (16 samples at 160\,MHz, two gains,
+that still run on these frames are chapters~\ref{ch:12_L1T} and~\ref{ch:13_FED}). The new front-end (16 samples at 160\,MHz, two gains,
 \path{EcalConstants.h}) is \code{EcalDigiProducer\_Ph2} in \path{ecalDigitizer_Ph2_cfi.py}, switched on only by
 \code{phase2\_ecal\_devel}, not in the era; its noise matrices are ``Phase2 noise correlation matrices with fake numbers
 to simply test the code flow'' (\path{ecalDigiParameters_Ph2_cff.py}). The ageing, \code{ageEcal} of

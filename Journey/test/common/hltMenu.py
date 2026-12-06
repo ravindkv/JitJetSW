@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# hltMenu.py: the HLT menu that chapter 13 ran, read from the configuration itself so that the book quotes what
+# hltMenu.py: the HLT menu that chapter 14 ran, read from the configuration itself so that the book quotes what
 # CMSSW actually ran (like l1tSettings.py for chapter 12).
-#   python3 hltMenu.py <step5_HLT_..._cfg.py> [path ...]
+#   python3 hltMenu.py <step6_HLT_..._cfg.py> [path ...]
 # Section 1: the menu: its name in the configuration database, the paths by kind, the datasets and streams, what
 # python/hltL1Menu_cff.py changed to run it on the Level-1 menu of chapter 12. Section 2: the anatomy of the jet paths of the
 # book (default HLT_PFJet110, HLT_PFJetFwd140, HLT_DiPFJetAve100_HFJEC, HLT_PFJet40): every module in the order it
 # runs, with its C++ type. Section 3: the parameters of the modules that the chapter describes, step by step. What is
 # not here is in the database: the jet energy corrections (payloads AK4CaloHLT, AK4PFHLT of JetCorrectionsRecord), the
-# calibrations of the detectors; the analyzers print those (out/hlt_13_HLT.log).
+# calibrations of the detectors; the analyzers print those (out/hlt_14_HLT.log).
 import os, re, sys
 
 def load(cfg):

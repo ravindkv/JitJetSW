@@ -7,3 +7,6 @@ some plugin (EDProducer, EDFilter, etc) and we will describe in about one-paragr
 the plugin does and show the distributions of all variables that an EDProducer produces
 or EDFilter cuts. The idea is to cover all intermediate steps used end-to-end when we
 cmsRun a command until finishes.
+
+The .tex files can hold the physics distributions while the .md file can show the commands
+and flowchart of the EDProducers what they do.

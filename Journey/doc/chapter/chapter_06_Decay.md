@@ -1,4 +1,4 @@
-# Chapter 06, Decay: technical companion
+# [E-] Chapter 06, Decay: technical companion
 
 The technical companion of `doc/chapter/chapter_06_Decay.tex` (Rule C of `Constitution.txt`): the commands of
 `test/06_Decay/run_06_Decay.sh`, the walk-through of the configuration it writes, the analyzers, and every

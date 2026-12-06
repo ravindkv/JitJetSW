@@ -8,7 +8,7 @@
 # suppression, the HCAL technical-trigger bits) are taken out (python/digiReadout_cff.py, frontEnd) and run in chapter
 # 12; the unsuppressed ECAL frames, their input, are kept in the output. Two subdetectors suppress here all the same:
 # the pixels (the threshold of the readout chip, as in the detector) and the strips (the digitiser applies the zero
-# suppression of the front-end driver itself, the shortcut of every CMS simulation; chapter 12 explains it).
+# suppression of the front-end driver itself, the shortcut of every CMS simulation; chapter 13 explains it).
 # Three samples:
 #   (11a) signal    the signal event alone through the DIGI step (no pileup mixing)
 #   (11b) pileup    one library collision (library event SKIP+1) alone through the DIGI step
@@ -54,7 +54,7 @@ run_digi() {  # run_digi <case> <input> <event> <pileup args...>
   shift 3
   local cfg=$CHDIR/step3_DIGI_${case}_${CHAPTER}_cfg.py out=step3_DIGI_${case}_${CHAPTER}.root log=$OUT/step3_DIGI_${case}_${CHAPTER}.log
   if (( REUSE )) && [[ -s $OUT/$out ]]; then echo "($case) reusing $out"; return 0; fi
-  # the front-ends only: the trigger primitives and the readout of the DIGI step are left to chapter 12 (python/digiReadout_cff.py)
+  # the front-ends only: the trigger primitives of the DIGI step are left to chapter 12, the readout to chapter 13 (python/digiReadout_cff.py)
   local customise="from JitJetSW.Journey.digiReadout_cff import frontEnd; process = frontEnd(process)"
   customise+='\n'"process.source.eventsToProcess = cms.untracked.VEventRange('$ev')"
   (( $# )) && customise+='\n'"process.mix.input.sequential = cms.untracked.bool(True)"'\n'"process.mix.playback = cms.untracked.bool(True)"
@@ -78,7 +78,7 @@ cat "$OUT"/run_signal.log "$OUT"/run_pileup.log 2> /dev/null || true
 # ------------------------------------------------------------------------------------------ the digis drawn and counted
 # The calorimeter frames are those of the front-ends, every channel (calo=unsuppressed): all are counted, those with a
 # pulse of at least ECAL_MIN_AMP / HCAL_MIN_AMP ADC counts above their pedestal are drawn and summed (a cut of the drawing,
-# not of the detector: what the readout keeps is decided in chapter 12).
+# not of the detector: what the readout keeps is decided in chapter 13).
 draw() {  # draw <case> <event> <label>
   local case=$1 ev=$2 label=$3
   local a=digiAnalyzer_${case}_${CHAPTER}

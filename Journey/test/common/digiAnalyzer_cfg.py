@@ -10,7 +10,7 @@
 # calo=unsuppressed (chapter 11): the calorimeter frames as the front-ends hold them, every channel
 #     (simEcalUnsuppressedDigis, simHcalUnsuppressedDigis); with ecalMinAmp / hcalMinAmp only the frames with a pulse
 #     of at least that many ADC counts above their pedestal are drawn and summed, all of them are counted
-# calo=readout (chapter 12): the frames that the readout keeps after the Level-1 accept (simEcalDigis: the ECAL
+# calo=readout (chapter 13): the frames that the readout keeps after the Level-1 accept (simEcalDigis: the ECAL
 #     selective readout, simEcalPreshowerDigis, simHcalDigis: the HCAL zero suppression)
 #
 # globalTag, era and geometry are those of the DIGI step (the positions of the digis come from the reco geometry).
@@ -49,7 +49,7 @@ options.register('hcalSignalTS', -1, VarParsing.multiplicity.singleton, VarParsi
 options.register('maxDrawn', 8000, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  'tracker / muon digis drawn per subdetector (every k-th beyond that; the counts stay exact; 0: all)')
 options.register('calo', 'readout', VarParsing.multiplicity.singleton, VarParsing.varType.string,
-                 'calorimeter frames: unsuppressed (every channel, chapter 11) or readout (after the selective readout / zero suppression, chapter 12)')
+                 'calorimeter frames: unsuppressed (every channel, chapter 11) or readout (after the selective readout / zero suppression, chapter 13)')
 options.register('hcalNSumTS', 2, VarParsing.multiplicity.singleton, VarParsing.varType.int, 'HCAL time slices summed for the amplitude')
 options._tags, options._tagOrder = {}, []
 options.parseArguments()

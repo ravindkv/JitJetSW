@@ -1,0 +1,217 @@
+JitJet: Journey is the Jet. ONE bbbar event and the SAME event followed at every STAGE.
+
+
+This is the constitution of the JitJet book, which every chapter has to follow. Since we focus only on the ONE bbbar event, we can keep generatig only ONE bbbar event (in case of statistical limitation, we can generate more for illustration)
+
+Rule A: Every chapter XYZ has 
+    (A1) test/XYZ/prefix_XYZ.sh/.py            the scripts
+    (A2) test/XYZ/out/prefix_XYZ.log/.root/.pdf       logs, root, plots (just the pdf from this chapter)
+    (A3) doc/chapter/chapter_XYZ.tex the book chapter: physics
+    (A4) doc/chapter/chapter_XYZ.md  the technical companion, not compiled into the .tex
+
+Rule B: The doc/chapter/chapter_XYZ.tex has exactly these sections (B1-B5, and (B6) only when it applies)
+    (B0) the title of every chapter (01 to 30) starts with its ENERGY TAG, what the stage does to the energy of the event:
+           [E+]   adds energy                  [E-]   removes energy           [E+-]  adds and removes
+           [E++]  adds much (too much)         [E--]  removes much (too much)
+           [E0]   no gain and no loss: mostly a reconstruction or a decision, which regroups, measures or judges the
+                  energy without changing it
+         In the .tex the tag is a macro of doc/JitJetSW.tex in the \chapter title (\Eplus, \Eminus, \Epm, \Epp, \Emm,
+         \Ezero: "\chapter{\Ezero{} 12 -- L1T: ...}"); in the .md it is plain text in the first line ("# [E0] Chapter 12,
+         L1T: technical companion"). The tags of 01-14 are in the List of chapters; the ledger (B4) is the evidence for it.
+    (B1) What this chapter is about in 1-2 paragraphs (in a detector chapter, Rule J, and a checkpoint chapter, Rule G,
+         also the diagram of the chain and the table "at a glance")
+    (B2) connection to the previous chapter in 1-2 paragraphs
+    (B3) the numbers supporting/explaining the physics of the chapter (in a detector chapter, Rule J, one subsection
+         per ingredient of the stage).
+    (B4) ledger table summerising  how much energy was added/removed from the event and the eta-phi display plot
+    (B5) open problems for the Phase-2 LHC, after a DETAILED digging inside CMSSW for the release CMSSW_15_0_5 (e.g. what cuts/thresholds/calibrations have not been updated since Run-2 or Run-3 
+    (B6) OPTIONAL hand-over section "Made here for the next stage: ...", placed between (B3) and (B4), in 2-3 pages: when a stage makes
+         something that is not used by the stage itself but by a LATER stage, it is explained where it is MADE: what it is,
+         how it is made, why it is made here and not in the stage that uses it, and its numbers for our event.
+         At most one per chapter. No chapter has one at present: a module that a production step runs only for a later stage,
+         and that draws no random number, is moved to the stage that uses it, with the same configuration, so that its products
+         are unchanged (python/digiReadout_cff.py: of what the production DIGI step makes, the calorimeter trigger primitives
+         run in the L1 job of 12_L1T and the readout after the Level-1 accept in the DIGI2RAW job of 13_FED; 11_DIGI stops at
+         the front-ends). Until 4 December 2026 the primitives were made in 11_DIGI and explained there in a hand-over
+         section; until 5 December 2026 the readout was step 7 of 12_L1T.
+
+Rule C: The doc/chapter/chapter_XYZ.md companion has exactly these sections
+    (C1) The cmsDriver commands. How to run and what each argument mean
+    (C2) The cmsRun on python config commands. How to run and a quick walk-through for different parts of the python config. What is the content of the output root file.
+    (C3) The cmsRun analyser config commands. A quick overview and what it producess (pdf, log) 
+    (C4) The full/partial tables: every number the doc/chapter/chapter_XYZ.tex quotes
+
+Rule D:
+ 
+    All chapters/*.tex are included in doc/JitJetSW.tex file which is compiled and produces the final pdf
+
+Rule E: 
+    The output of previous chapter goes as input to the current chapter and so on
+
+Rule F: 
+    The test dir can hold common scripts to avoid duplications with test/XYZ
+
+Rule G: Checkpoint chapters (12_L1T, 14_HLT)
+    A checkpoint is a stage which does not add/remove energy from the event: it looks at the event and DECIDES whether the event is kept.
+    The decision is taken in several major steps, so a checkpoint chapter is big and is broken into sections, one per step:
+    (G1) doc/chapter/chapter_XYZ.tex has (B1), (B2), then ONE SECTION PER MAJOR STEP in place of (B3), then (B4) and (B5)
+    (G2) every step section is 2-3 pages and illustrates, for our event, step by step how the decision is built: what the step receives
+         from the previous step, what it does (the algorithm in plain words), its parameters/thresholds, the numbers of our event,
+         and an eta-phi display plot showing how the event looks AFTER this step
+    (G3) the ledger of (B4) has two parts: the energy the trigger SEES from step to step (nothing is added to or removed from the recorded
+         event), and the DECISION: which algorithms/paths fired and by which margin; the display is the event as the last step sees it
+    (G4) the plugins analyse the different steps (one plugin per group of steps, one pdf per plugin); ONE sample only, the mixed event
+         (Rule H). What the pileup does to the decision is read from the truth the file still carries (the genJets of the signal,
+         the simulated particles behind an object), not from separate signal and pileup samples
+    (G5) the companion (C1)-(C4) is unchanged; (C4) lists the numbers step by step
+    The steps:
+        12_L1T: (1) calorimeter trigger primitives (ECAL, HCAL): made in the L1 job from the unsuppressed frames of 11_DIGI
+                    (python/digiReadout_cff.py, triggerPrimitives; in production the DIGI step makes them)
+                (2) calorimeter Layer-1: receives, calibrates and sums the trigger primitives into trigger towers
+                (3) calorimeter Layer-2: jets, e/gamma, taus, energy sums
+                (4) muon trigger primitives and the muon track finders (BMTF, OMTF, EMTF)
+                (5) the global muon trigger (uGMT)
+                (6) the global trigger (uGT): every algorithm of the menu in parallel, the final decision
+                The accept (the FinalOR) and the readout that follows it are 13_FED (Rule J): 12_L1T only decides
+        14_HLT: (1) the raw event of 13_FED, the L1 seed and the prescale: hltGtStage2Digis, HLTL1TSeed, HLTPrescaler
+                (2) calorimeter jets: ECAL/HCAL rec-hits, calorimeter towers, AK4 calo jets and their corrections, the calo-jet cut
+                (3) tracking and vertices: pixel tracks and vertices, the vertices kept, the iterative tracking, the PF vertices
+                (4) particle flow and PF jets: PF candidates, AK4 PF jets, rho and the jet energy corrections
+                (5) the decision of the paths: the last filters, TriggerResults, the datasets and the streams
+                The menu is the one the release gives the 2025 RelVals, HLT:@relval2025 = 2025v10, module for module the
+                GRun menu (Rule I); its seeds are checked against the L1 menu of 12_L1T by python/hltL1Menu_cff.py (Rule E:
+                it reads the L1 menu from the output of 12_L1T; with the 2025 L1 menu it changes no seed and removes no
+                path). The path followed through the steps is HLT_PFJet110, seeded by L1_SingleJet90.
+
+Rule H: Signal and pileup are followed separately only up to 11_DIGI
+    The DIGI stage is the LAST stage at which the signal and the pileup exist apart. Up to 11_DIGI (08_PU, 09_G4, 10_SIM, 11_DIGI)
+    a chapter may show the three samples: signal alone, one pileup collision alone, signal + pileup (mixed).
+    (H1) from 12_L1T onwards (12_L1T, 13_FED, 14_HLT and every later stage) ONLY the mixed event is followed: no separate signal or pileup
+         sample, in the scripts (one cmsDriver/cmsRun, one analyzer job, no <case> in the file names), in the .tex and in the .md
+    (H2) the input (Rule E) of 12_L1T is therefore the mixed file of 11_DIGI only: test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root
+    (H3) anything that still needs the signal alone or the pileup alone (e.g. the strip digis of the signal alone, their noise)
+         is computed and shown in 11_DIGI, the last chapter where it exists; later chapters quote it from there. What the pileup
+         does to the trigger primitives of 12_L1T and to the readout of 13_FED is read from the truth of the mixed file (G4)
+
+Rule I: The CMS chapters use the settings of the release year, 2025
+    CMSSW_15_0_5 is a release of 2025, so the CMS-centric chapters (08_PU, 09_G4, 10_SIM, 11_DIGI, 12_L1T, 13_FED, 14_HLT) run with the
+    2025 Run-3 settings of the release (upgradeWorkflowComponents.py, key '2025'): --conditions auto:phase1_2025_realistic
+    (150X_mcRun3_2025_realistic_v1), --era Run3_2025, --geometry DB:Extended, --beamspot DBrealistic, 13.6 TeV, and in
+    14_HLT the HLT menu of that key, -s HLT:@relval2025 (= 2025v10).
+    The year of a chapter is the variable YEAR of test/common/jitjet_common.sh (CONDITIONS and ERA follow from it).
+    (I1) the generator chapters 01_ME .. 07_GenJet keep the 2024 settings (auto:phase1_2024_realistic, Run3_2024): at generator
+         level the conditions only give the beam spot of the vertex smearing (SimBeamSpotObjectsRcd), the same payload in both
+         global tags
+    (I2) only the CMS settings (global tag, era, the defaults of the analyzer configs, the labels) move to 2025: the event, the
+         pileup (PU = 60, bunch crossings -12..3, SKIP = 746, NPU = 64), the number of events and the seeds stay the same
+         (the bunch crossings are not a year setting: the 2025 switch was made with bx -1..1, SKIP = 71, NPU = 68 and a
+         250-collision library; since 16 November 2026 for 08_PU and 09_G4 and since 21 November 2026 for 10_SIM .. 14_HLT
+         the book uses the window -12..3 of every Run-3 scenario of the release, with a 1000-collision library whose first
+         250 events are the old ones; set in jitjet_init of jitjet_common.sh)
+    (I3) a chapter moved to 2025 is rerun and compared with its 2024 output; what the 2025 conditions change in the event (or the
+         fact that nothing changes, and why) is said in its .tex (B2 or B3) and listed with the evidence (conddb, the compared
+         files) in its .md (C4). The compared files stay in the repository, never in a scratch area: a script of the chapter,
+         test/XYZ/run_XYZ_2024.sh, remakes the 2024 run next to the 2025 one in test/XYZ/out2024/ and writes the comparison
+         (12_L1T: run_12_L1T_2024.sh, yearCompare_12_L1T.py -> out2024/compare_12_L1T.txt; 11_DIGI: run_11_DIGI_2024.sh, its
+         mixed file made by run_12_L1T_2024.sh; 13_FED: run_13_FED_2024.sh, yearCompare_13_FED.py -> out2024/compare_13_FED.txt,
+         on the 2024 L1 file of 12_L1T/out2024; 14_HLT: run_14_HLT_2024.sh on the 2024 raw file of 13_FED/out2024); a chapter
+         without such a script quotes its 2024 numbers from the git history of its own .md
+    (I4) the move is made in two steps:
+         (a) 08_PU, 09_G4, 10_SIM: done. The 2025 global tag has the geometry (141DD4hepV2_Extended2024), the field map and the
+             simulated beam spot of 2024, and the five modifiers Run3_2025 adds to Run3_2024 act only in RECO and L1: the outputs
+             are identical to the 2024 ones, collision by collision and hit by hit
+         (b) 11_DIGI, 12_L1T, 13_FED, 14_HLT: done. They read conditions that do differ (ECAL selective-readout thresholds, laser
+             transparency and trigger-primitive tables, HCAL SiPM parameters, the pixel Lorentz angle and templates, the L1
+             menu L1Menu_Collisions2025_v1_0_0, the CICADA model of the era), and their numbers changed: fewer ECAL barrel
+             frames read out (766 instead of 1489), darker endcap crystals (59 instead of 78 GeV of ECAL primitives in tower
+             rings 26-28; neither year has a Level-1 jet in ring 28), 54 of 465 L1 algorithms (2024: 30 of 408);
+             the HLT menu is the one the release gives the 2025 RelVals, HLT:@relval2025 = 2025v10 (module for module
+             GRun), complete (898 paths), since its seeds match the 2025 L1 menu. The path of the book, L1_SingleJet90 ->
+             HLT_PFJet110, accepts the event with either year; each chapter has a "What the year changed" paragraph
+
+Rule J: The detector chapters (09_G4, 10_SIM, 11_DIGI, 13_FED) teach how CMS is simulated, ingredient by ingredient
+    These four stages are where the event meets the detector: the hand-over to Geant4, the physics of the particles in
+    the material, the electronics, the readout. Every later stage is built on them, and a student learns there what a SimHit and a
+    digi are, so they are written for learning in the manner of a checkpoint chapter (Rule G), while keeping the
+    sections of Rule B (B1-B5):
+    (J1) (B1) has, as in a checkpoint chapter, a TikZ diagram of the chain of the stage (the CMSSW module or class under
+         each box, the number of the subsection that explains it) and a table "at a glance": one row per ingredient,
+         what it does, its number for our event; and a paragraph saying how the chapter is organised
+    (J2) (B3) is broken into one \subsection per ingredient of the stage (numbered, e.g. 10.3.3), 1-2 pages each, with
+         the four parts of a step of Rule G (G2):
+           What it does        the physics or the electronics in plain words; every Geant4/CMSSW word explained
+                               the first time it is used
+           The parameters      the value and where it is set: the python (_cfi.py), the geometry XML, the global-tag
+                               payload
+           The numbers of the event
+           a figure            an analyzer page of test/XYZ/out/, or a TikZ drawing made from numbers of out/ or of
+                               the release (a schematic is labelled as such and carries no invented number)
+         The ingredients:
+           09_G4    the detector given to Geant4, the hand-over cuts, the decays already made by the generator, each
+                    for the signal and the pileup (the hand-over only: what Geant4 does with the primaries is 10_SIM)
+           10_SIM   the magnetic field, the decays in flight, the electromagnetic physics, the hadronic physics, the
+                    signal station by station, the pileup library and one collision, the mixing, where the pileup goes
+           11_DIGI  the mixing and the time windows of the digitisers, the pixels, the strips, the ECAL and the
+                    preshower, the HCAL, the muon chambers, the three samples side by side, what the year changed; up to
+                    the front-ends: what each subdetector holds while the Level-1 trigger decides, and which of them
+                    suppress before the accept (the pixels; the strips as a shortcut of the simulation)
+           13_FED   after the Level-1 accept of 12_L1T: the accept, the tracker (suppressed before it), the ECAL selective
+                    readout, the preshower and the HCAL zero suppression, the muon chambers (read out by their trigger),
+                    DIGI2RAW and the raw event, the round trip through the unpackers, what the year changed; it ends with
+                    the raw event the HLT of 14_HLT receives
+    (J3) every key idea gets a plainwords box (the hand-over, the production cuts, the radiation length and the
+         electromagnetic shower, the hadronic shower, the HF shower library, the Lorentz angle, the APV deconvolution,
+         the strip zero suppression made by the digitiser, ...); a worked example, a number of our event computed step by step from its inputs, is
+         preferred to a bare statement
+    (J4) the numbers the analyzers do not print are read from the ROOT files of out/ with FWLite by a script of the
+         chapter (test/09_G4/g4Extras_09_G4.py -> out/extras_09_G4.txt, test/10_SIM/simExtras_10_SIM.py ->
+         out/extras_10_SIM.txt, test/11_DIGI/digiExamples_11_DIGI.py -> out/examples_11_DIGI.txt,
+         test/13_FED/readout_13_FED.py and rawData_13_FED.py -> out/readout_13_FED.txt, out/raw_13_FED.txt), run at the end
+         of run_XYZ.sh; no cmsRun job is rerun for them
+    (J5) (B2), (B4), (B5) and the companion (C1)-(C4) are unchanged in form; (C4) lists every number the subsections
+         quote, with the file, the FWLite script, the conddb payload or the release file it comes from
+
+Rule K: Displays of many hits
+    (K1) a page with more than about 100 000 markers (the mixed event of 10_SIM: 2.1 million tracker hits) draws the pileup
+         BINNED, one TH2 of counts per bunch-crossing class (log z) underneath the signal markers and the followed primaries:
+         markers drawn class after class cover each other (the late crossings hide the early ones that dominate), counts do not.
+         Built in SimHitAnalyzer (binPileupAbove = 100000: TRK, ECAL and ALL of the mixed event of 10_SIM): one box per bin,
+         its area log10(1 + N) / log10(1 + Nmax) of the bin, filled by the three classes as nested squares whose visible
+         areas are in proportion to their counts (early outside, late in the middle, in-time in the centre)
+    (K2) the PNG of an analyzer page is rendered from its PDF by pdftoppm (plugins/PdfPng.h), not painted by ROOT (hours for 2 M markers)
+
+List of chapters (with the energy tag of (B0)):
+    01: [E+]  ME
+    02: [E0]  PS
+    03: [E0]  MnM (matching and merging, since our event is LO, and just bbbar the MnM stage does nothing so just .tex file mentioning this fact)
+    04: [E++] MPI
+    05: [E0]  Had
+    06: [E-]  Decay
+    07: [E0]  GenJet
+    08: [E++] PU (2025 settings, Rule I)
+    09: [E--] G4 (detector chapter, Rule J: three subsections, the hand-over only; 2025 settings, Rule I)
+    10: [E--] SIM (detector chapter, Rule J: eight subsections; 2025 settings, Rule I)
+    11: [E+-] DIGI (detector chapter, Rule J: eight subsections; the last chapter with signal and pileup apart, Rule H; it
+        stops at the front-ends: the trigger primitives are 12_L1T, the readout after the accept 13_FED; 2025 settings, Rule I)
+    12: [E0]  L1T (checkpoint, Rule G: the Level-1 trigger of 2025, six steps, from the trigger primitives to the decision of
+        the menu; the mixed event only, Rule H; 2025 settings, Rule I)
+    13: [E-]  FED (detector chapter, Rule J: eight subsections; the readout after the Level-1 accept, the suppression in the
+        front-end drivers and DIGI2RAW, the raw event the HLT receives; the mixed event only, Rule H; 2025 settings, Rule I)
+    14: [E0]  HLT (checkpoint, Rule G: the High Level Trigger of the 2025 menu of the release, HLT:@relval2025, five steps,
+        on the raw event of 13_FED; the mixed event only, Rule H; 2025 settings, Rule I)
+
+Length of each chapter:
+    The physics comes first: the lengths below are targets that keep the book readable, not limits. A chapter takes the
+    pages the physics of our event needs: it may grow beyond its target for a new effect, a number derived step by step, or
+    a figure that shows what the text cannot, and it may stay below it when the stage has less to say. It never grows by
+    repetition: a number is explained once, where it belongs, and referred to elsewhere. The same holds for the page counts
+    of B6, G2 and J2. doc/chapter/checkChapter.sh reports the pages against the targets; going beyond them is not an error.
+    Targets (pdf pages):
+        8 +-2 (01_ME .. 08_PU)
+        a chapter with a hand-over section (B6): 2-3 more
+        detector chapters (Rule J), 1-2 pages per subsection:
+            09_G4    8-10
+            10_SIM   14-17
+            11_DIGI  14-17
+            13_FED   10-13
+        checkpoint chapters (Rule G): 20-25 (2-3 pages per step)
