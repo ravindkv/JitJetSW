@@ -34,3 +34,6 @@ Journey/test/11_DIGI/out2024
 Journey/test/12_L1T/*.log
 Journey/test/14_HLT/out
 Journey/test/14_HLT/*.log
+Journey/test/TTbar/*/out/
+Journey/test/TTbar/*/*.log
+Journey/test/30_TTbar/__pycache__

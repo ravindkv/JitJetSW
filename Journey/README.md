@@ -1,9 +1,9 @@
 # JitJetSW/Journey: JitJet, Journey is the Jet
 
 ONE bbbar event (Pythia8 `q qbar -> b bbar`, 13.6 TeV, tune CP5, pTHat > 100 GeV; run 1, lumi 1, event 1) and the
-SAME event followed through every stage of the CMS simulation, one chapter per stage. The rules of the book are
-`Constitution.txt`; the book is `doc/JitJetSW.tex` (`pdflatex JitJetSW.tex` twice in `doc/`), which inputs the fourteen
-chapters `doc/chapter/chapter_<XX_YYY>.tex`; every chapter has a technical companion `doc/chapter/chapter_<XX_YYY>.md`
+SAME event followed through every stage of the CMS simulation and reconstruction, one chapter per stage. The rules of
+the book are `ConstitutionV1.txt`; the book is `doc/JitJetSW.tex` (`pdflatex JitJetSW.tex` twice in `doc/`), which inputs
+the thirty chapters, `doc/chapter/chapter_<XX_YYY>.tex` (30, TTbar, follows a second event, an all-hadronic ttbar, through the same 29 stops in `test/TTbar/`); every chapter has a technical companion `doc/chapter/chapter_<XX_YYY>.md`
 and a script `test/<XX_YYY>/run_<XX_YYY>.sh` that produces, in `test/<XX_YYY>/out/`, exactly the files the chapter
 quotes. `doc/chapter/README.md` says how a chapter is written. The tag in front of every chapter title (Rule B0 of the
 Constitution) says what the stage does to the energy of the event: [E+] adds, [E-] removes, [E+-] adds and removes,
@@ -25,6 +25,21 @@ Constitution) says what the stage does to the energy of the event: [E+] adds, [E
 | `12_L1T` | [E0] | checkpoint (Rule G, 22 pages): the Level-1 trigger of 2025 in six steps (calorimeter trigger primitives, made here by `triggerPrimitives` of `python/digiReadout_cff.py`; Layer-1, Layer-2, muon track finders, uGMT, uGT), for the mixed event only (the signal with its pileup) | `step4_L1_12_L1T.root`, L1TCaloAnalyzer / L1TMuonAnalyzer / L1TGlobalAnalyzer / TrigPrimAnalyzer pages, `trigprim_12_L1T.txt`, `thresholds_12_L1T.txt`, `settings_12_L1T.txt`, `truth_12_L1T.txt`, ledger |
 | `13_FED` | [E-] | detector chapter (Rule J, 11 pages): the readout after the Level-1 accept (`readout` of `python/digiReadout_cff.py`: ECAL selective readout, preshower and HCAL zero suppression), DIGI2RAW (the raw event, 678 FEDs) and the round trip through the unpackers, for the mixed event only | `step5_RAW_13_FED.root`, `unpack_13_FED.root`, DigiAnalyzer pages (`calo=readout`), `readout_13_FED.txt`, `raw_13_FED.txt`, `thresholds_13_FED.txt`, ledger |
 | `14_HLT` | [E0] | checkpoint (Rule G): the High Level Trigger on the raw event of chapter 13 (the 2025 menu of the release, `HLT:@relval2025` = `2025v10`, its seeds checked against the L1 menu of chapter 12 by `python/hltL1Menu_cff.py`) in five steps (raw event and L1 seed, calorimeter jets, tracking and vertices, particle flow and PF jets, the decision of the paths), for the mixed event only | `step6_HLT_14_HLT.root`, HLTPathAnalyzer / HLTCaloAnalyzer / HLTTrackAnalyzer / HLTPFAnalyzer pages, `menu_14_HLT.txt`, ledger |
+| `15_CaloHit` | [E-] | detector chapter (Rule J, 12 pages): runs the offline reconstruction of the book, ONE job (`step7`, `-s RAW2DIGI,L1Reco,RECO,RECOSIM`, what the event content drops kept by `keepReco` of `python/recoKeep_cff.py`), and explains its first part: the calorimeters unpacked, the ECAL multifit (the out-of-time pileup subtracted), the ECAL to GeV, MAHI, HF and HO, offline against HLT | `step7_RECO_15_CaloHit.root` (read by 16-24), `dump_15_CaloHit.root` (RecoDump: the cells and their constants), `hits_15_CaloHit.txt`, `params_15_CaloHit.txt`, `calo_15_CaloHit.pdf` (pages `ecalfit`, `mahi`, `bjet`, `bbarjet`, `etaphi`), ledger |
+| `16_Track` | [E0] | reconstruction chapter (Rule L1, 12 pages): the offline tracking in four steps (clusters and hits, one iteration from seed to track, the iterations and `generalTracks`, the tracks of our jets and their TrackingParticles); no job of its own | `dump_16_Track.root` (RecoDump: clusters, tracks and their truth), `tracks_16_Track.txt`, `params_16_Track.txt`, `track_16_Track.pdf` (pages `clusters`, `iterations`, `followed`, `bjet`, `etaphi`), ledger |
+| `17_Vertex` | [E0] | reconstruction chapter (Rule L1, 11 pages): the beam spot, the tracks clustered in z, the vertex fit, the leading vertex and the tracks it owns (a small job, `vertexAssoc_17_Vertex_cfg.py`, for the track-vertex association) | `dump_17_Vertex.root`, `assoc_17_Vertex.root`, `vertices_17_Vertex.txt`, `params_17_Vertex.txt`, `vertex_17_Vertex.pdf` (pages `beamspot`, `zview`, `zoom`, `match`, `resolution`), ledger |
+| `18_Lepton` | [E0] | reconstruction chapter (Rule L1, 11 pages): the muons (segments, standalone, global and tracker muons) and the electron candidates (superclusters, seeds, GSF tracks, conversions), compared with the TrackingParticles and the Geant4 record of the signal | `dump_18_Lepton.root`, `leptons_18_Lepton.txt`, `params_18_Lepton.txt`, `lepton_18_Lepton.pdf` (pages `muon`, `brem`, `ecal`), ledger |
+| `19_PFCluster` | [E+-] | reconstruction chapter in subsections (Rule L2, 13 pages): the PF rec-hits (a threshold per cell), seeds and topological clusters (rebuilt and checked), the sharing between showers, the ECAL cluster corrections, the HCAL depths, HF, HO and preshower | `pfclusters_19_PFCluster.txt`, `params_19_PFCluster.txt`, `pf_19_PFCluster.pdf` (pages `threshold`, `ecal`, `hcal`, `ecalcorr`, `hf`, `etaphi`), ledger |
+| `20_PFBlock` | [E0] | reconstruction chapter (Rule L1, 12 pages): the elements of particle flow (tracks extrapolated to the calorimeters, clusters, the HF), the links between them, and the blocks (union-find), with the block of each of our jets (a small job, `pfTracks_20_PFBlock_cfg.py`, for the trajectory points the RECO file does not keep) | `pftrack_20_PFBlock.root`, `pfblocks_20_PFBlock.txt`, `params_20_PFBlock.txt`, `block_20_PFBlock.pdf` (pages `elements`, `links`, `blocks`, `hf`, `sizes`, `etaphi`), ledger |
+| `21_PFCand` | [E+-] | reconstruction chapter in subsections (Rule L2, 13 pages): the particle-flow algorithm on the blocks: muons and electrons first, charged hadrons (the track replaces the calorimeter), the calibration of the hadron energy (the payload of `PFCalibrationRcd`, `conddb` dump), photons and neutral hadrons from the excess, the HF candidates | `pfcalib_21_PFCand.xml`, `calibfunc_21_PFCand.txt`, `pfcands_21_PFCand.txt`, `balance_21_PFCand.txt`, `params_21_PFCand.txt`, `cand_21_PFCand.pdf` (pages `types`, `bjet`, `balance`, `calib`, `hf`, `etaphi`), ledger |
+| `22_PUMit` | [E--] | reconstruction chapter in subsections (Rule L2, 12 pages): the pileup in our jets by truth, charged-hadron subtraction (CHS, redone and checked), PUPPI (classes, the alpha, the median and RMS redone, the weights recomputed), CHS and PUPPI side by side (a small job, `pumit_22_PUMit_cfg.py`, for CHS and PUPPI with the PUPPI diagnostics) | `pumit_22_PUMit.root`, `pumit_22_PUMit.txt`, `cands_22_PUMit.txt`, `params_22_PUMit.txt`, `pu_22_PUMit.pdf` (pages `zview`, `chs`, `alpha`, `weights`, `hf`, `etaphi`), ledger |
+| `23_RecoJet` | [E0] | reconstruction chapter (Rule L1, 11 pages): anti-kT R = 0.4 on the PF, CHS and PUPPI candidates, the jet areas and rho (redone), the calorimeter, track and AK8 jets, our two jets against their generator jets (a small job, `jets_23_RecoJet_cfg.py`, for the AK4 jets with `jetPtMin = 0`) | `jets_23_RecoJet.root`, `recojets_23_RecoJet.txt`, `jets_23_RecoJet.txt`, `params_23_RecoJet.txt`, `jet_23_RecoJet.pdf` (pages `bjet`, `ptmin`, `rho`, `calo`, `response`, `etaphi`), ledger |
+| `24_JEC` | [E+-] | reconstruction chapter in subsections (Rule L2, 9 pages): runs the PAT (MiniAOD) job of the book (`step8`, `-s PAT`, the input of 25-29) and explains the jet energy corrections of the global tag: the payloads (`JetCorrectorDBReader`, a small job), L1FastJet (the pileup offset of the CHS jets), L2Relative and L3Absolute, the PUPPI jets | `step8_MINIAOD_24_JEC.root`, `jec_24_JEC_<level>_<label>.txt`, `gt_24_JEC.txt`, `jec_24_JEC.txt`, `jets_24_JEC.txt`, `params_24_JEC.txt`, `jec_24_JEC.pdf` (pages `l1`, `l2pt`, `l2eta`, `steps`, `jets`), ledger |
+| `25_BTag` | [E0] | reconstruction chapter (Rule L1, 13 pages): the tracks that miss the vertex (impact parameters and their significance), the secondary vertices, the networks DeepJet, ParticleNet and UParT, and the decision on our two jets against their hadron flavour (a small job, `btagInfos_25_BTag_cfg.py`, for the tag infos the MiniAOD does not keep) | `btagInfos_25_BTag.root`, `btag_25_BTag.txt`, `tracks_25_BTag.txt`, `params_25_BTag.txt`, `btag_25_BTag.pdf` (pages `xy`, `rz`, `scores`, `discr`, `etaphi`), ledger |
+| `26_BReg` | [E+] | reconstruction chapter in subsections (Rule L2, 10 pages): what our b jet is missing (the neutrino of the B, its electron), the regressions of UParT and ParticleNet (visible and with the neutrino), the numbers of our two jets | `jets_26_BReg.txt`, `breg_26_BReg.txt`, `params_26_BReg.txt`, `breg_26_BReg.pdf` (pages `miss`, `reg`, `num`, `event`), ledger |
+| `27_MET` | [E+-] | reconstruction chapter in subsections (Rule L2, 10 pages): the true MET (the neutrino of the B), raw PF MET and its groups, PUPPI MET, Type-1 (by hand from the PAT jets), the MET filters with the two ECAL crystals that fail the laser filter (a small job, `laser_27_MET_cfg.py`, the filter in debug mode) | `laser_27_MET.log`, `met_27_MET.txt`, `vectors_27_MET.txt`, `params_27_MET.txt`, `met_27_MET.pdf` (pages `raw`, `puppi`, `type1`, `filters`, `event`), ledger |
+| `28_MiniAOD` | [E-] | reconstruction chapter in subsections (Rule L2, 8 pages): what the PAT job of 24 keeps: the event content (RECOSIM against MINIAODSIM, by kind of object, `edmEventSize`), the packed PF candidates (one for one, the rounding, the track details, the PUPPI weights), the slimmed jets, MET and the pruned and packed generator particles | `size_reco_28_MiniAOD.txt`, `size_mini_28_MiniAOD.txt`, `mini_28_MiniAOD.txt`, `vectors_28_MiniAOD.txt`, `params_28_MiniAOD.txt`, `mini_28_MiniAOD.pdf` (pages `content`, `packed`, `slim`, `event`), ledger |
+| `29_NanoAOD` | [E-] | reconstruction chapter in subsections (Rule L2, 8 pages): runs the NANO job of the book (`step9`, `-s NANO`, NANOAODSIM, the format an analysis reads) on the MiniAOD of 24: the flat tables, the precision of every float (against a twin at full precision, `fullPrecision_29_NanoAOD_cfg.py`), our event in NanoAOD | `step9_NANO_29_NanoAOD.root`, `step9_NANOfull_29_NanoAOD.root`, `size_29_NanoAOD.md`, `doc_29_NanoAOD.md`, `nano_29_NanoAOD.txt`, `vectors_29_NanoAOD.txt`, `params_29_NanoAOD.txt`, `nano_29_NanoAOD.pdf` (pages `tables`, `precision`, `event`), ledger |
 
     cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test
     ./runAll.sh                       # the whole journey in order (chapter 10 is the longest, about 40 minutes, most of it the pileup library)
@@ -43,17 +58,24 @@ Geant4 as process `SIMFULL` on the 09 files (the transport-only products are dro
 digitisers on the 16 bunch crossings -12..3 (`python/mixOnly_cff.py`, which also writes the playback record of the
 draw), 11 runs the DIGI step three
 times on the 10 files, the mixed one replaying the draw of 10 (`process.mix.playback = True`), 12 the Level-1 trigger on
-the mixed file of 11, 13 the readout after its accept and DIGI2RAW on the file of 12, 14 the HLT on the raw event of 13. The common machinery is in
+the mixed file of 11, 13 the readout after its accept and DIGI2RAW on the file of 12, 14 the HLT on the raw event of 13,
+15 the offline reconstruction, one job, on the file of 14; 16-23 each explain a part of that job and analyse its output
+with FWLite (Rule L of the Constitution), with a small job of their own only where the RECO file does not keep a product
+or a check needs one (17 the track-vertex association, 20 the extrapolated tracks, 22 CHS and PUPPI with the PUPPI
+diagnostics, 23 the AK4 jets without threshold); 24 runs the PAT (MiniAOD) job on the file of 15, the input of 25-29. The common machinery is in
 `test/common/`: `jitjet_common.sh` (sourced by every script: environment check, plugin build, `run_driver`,
 `run_cmsrun`, `pdf_pages_png`, `gen_stage`), the analyzer configurations and the ledger scripts
-(`genLedger.py`, `g4Ledger.py`, `simLedger.py`, `digiLedger.py`, `digiThresholds.py`, `minBiasGenStats.py`).
+(`genLedger.py`, `g4Ledger.py`, `simLedger.py`, `digiLedger.py`, `digiThresholds.py`, `minBiasGenStats.py`), and for
+the reconstruction chapters `recoDump_cfg.py` (the job of `RecoDump`), `recoCommon.py` (the event, the generator jets of
+the signal, the cells), `recoDisplay.py` (the pages), `recoTruth.py` (the Geant4 families of the signal), `recoParams.py`
+(the effective parameters of the modules of the RECO job).
 Earlier layouts (the stage directories `GEN/`, `SIM/`, `PU_2024/`, the Phase-2 runs, the old run scripts and the
 first pileup chapters) are parked, untouched, in `test/tmp/` and `doc/tmp/`.
 
 ## The analyzers (plugins/)
 
 All analyzers draw with ROOT into a multi-page PDF (one PDF per job; ROOT keeps one PDF open) and print their numbers
-to stdout; the book includes the PDFs of chapters 01-08 directly, chapters 09-14 render the pages to PNG for the book
+to stdout; the book includes the PDFs of chapters 01-08 directly, chapters 09-24 render the pages to PNG for the book
 (`PNG=1`), always from the PDF with `pdftoppm -cropbox`: the scripts with `pdf_pages_png`, the analyzers with
 `savePNG` (`plugins/PdfPng.h`, the PNG named after the page, 72 dpi like ROOT's), never with ROOT's own PNG, which
 paints every marker again (Constitution, Rule K); all keep the logs.
@@ -111,6 +133,11 @@ paints every marker again (Constitution, Rule K); all keep the logs.
   `genParticles:xyz0`). HLTPFAnalyzer: the PF candidates by kind, the AK4 PF jets with their composition and their
   corrections (payload `AK4PFHLT`, binned in eta and phi), the two signal jets constituent by constituent.
   `test/common/hltMenu.py` dumps the menu as configured, `hltLedger.py` writes the ledger.
+- **RecoDump** (`test/common/recoDump_cfg.py`): what the reconstruction chapters 15-19 need from the event setup,
+  written as flat trees for their FWLite scripts: the position and the constants of every calorimeter channel with a
+  rec-hit (for the ECAL the ADC-to-GeV, intercalibration, laser, pedestal, pulse shape and the PF threshold; for the
+  HCAL the response, gain, pedestal and the PF noise and seed thresholds of `HcalPFCuts`), the tracker clusters and the
+  hits of the tracks with their TrackingParticles (`doTracker`, `doTracks`), the muon segments and hits (`doMuons`).
 - **JourneyTransportPhysics**: a Geant4 physics list with all particles and no process, so that only the
   transportation acts (chapters 09 and 10). A physics list built outside the release cannot be mixed with the
   simulation "biglib" (its own static Geant4), so those cmsRun jobs run with the biglib directories removed from
@@ -127,8 +154,8 @@ paints every marker again (Constitution, Rule K); all keep the logs.
 
 ## Phase-2 (HL-LHC)
 
-The CMS chapters 08-14 run with the 2025 settings of the release (`auto:phase1_2025_realistic`, `Run3_2025`, and in
-14_HLT the 2025 menu `HLT:@relval2025`; Rule I of the Constitution); the generator chapters 01-07 keep 2024 (at
+The CMS chapters 08-15 run with the 2025 settings of the release (`auto:phase1_2025_realistic`, `Run3_2025`, and in
+14_HLT the 2025 menu `HLT:@relval2025`; Rule I of the Constitution), 16-23 analyse the 2025 RECO job of 15 and 24 runs the 2025 PAT job; the generator chapters 01-07 keep 2024 (at
 generator level the two are the same). The year of a chapter is `YEAR` in `test/common/jitjet_common.sh`. In this
 release the 2025 global tag has the geometry, the field map and the simulated beam spot of 2024, so 08-10 are identical
 with either year; the two years part at the digitisation (11-14 say in a "What the year changed" paragraph how).

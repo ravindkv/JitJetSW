@@ -1,104 +1,529 @@
-% chapter_15_CaloHit.tex -- chapter 15 of the JitJet book: the offline local reconstruction of the calorimeters: the raw data unpacked, the ECAL and HCAL pulses fitted (out-of-time pileup subtracted), calibrated to GeV and zero-suppressed.
-% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
-% Kind of stage: removes energy (E-). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
-% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/14_HLT/out/step6_HLT_14_HLT.root.
-% Every number will come from test/15_CaloHit/out/; the companion doc/chapter/chapter_15_CaloHit.md will list them.
+% chapter_15_CaloHit.tex -- chapter 15 of the JitJet book: the offline local reconstruction of the calorimeters: the raw
+% data unpacked, the ECAL and HCAL pulses fitted (the out-of-time pileup subtracted), calibrated to GeV. A detector
+% chapter (Rule J: B1 with the chain and the table at a glance, B2, B3 split into one subsection per ingredient, B4, B5),
+% the first chapter of the way back, from the bytes of chapter 13 to energies. ONE sample: the mixed event (Rule H).
+% The RECO job of the book runs here (step7, read by the chapters 16-23).
+% Every number comes from test/15_CaloHit/out/ (hits_15_CaloHit.txt, ledger_15_CaloHit.txt, params_15_CaloHit.txt, the
+% PNG pages of calo_15_CaloHit.pdf); the companion doc/chapter/chapter_15_CaloHit.md lists them.
 
 \chapter{\Eminus{} 15 -- CaloHit: the calorimeters reconstructed offline, the out-of-time pileup subtracted}
 \label{ch:15_CaloHit}
 
 \section{What this chapter is about}
-\textbf{Plan.}
-\begin{itemize}
-\item Kind of stage: removes energy (E$-$): the out-of-time pileup in the pulses is subtracted, the hits below the zero-suppression thresholds are dropped; the calibration sets the scale
-\item The chain raw data $\to$ digis $\to$ uncalibrated rec-hits (amplitude, time) $\to$ calibrated rec-hits (GeV): a TikZ diagram and a table at a glance (as in Rule J)
-\item The offline reconstruction is ONE cmsRun job (RECO), run here; chapters 16-23 explain its other parts on the same file
-\item Made by (CMSSW\_15\_0\_5):
-  \begin{itemize}
-  \item \code{ecalDigis}, \code{hcalDigis} (RAW2DIGI)
-  \item \code{ecalMultiFitUncalibRecHit} (\path{RecoLocalCalo/EcalRecProducers/python/ecalMultiFitUncalibRecHit_cfi.py})
-  \item \code{ecalRecHit} (\code{ecalRecHit\_cfi.py}), \code{ecalPreshowerRecHit}
-  \item \code{hbheprereco} (MAHI, \path{RecoLocalCalo/HcalRecProducers/python/HBHEMahiParameters_cfi.py})
-  \item \code{hfreco} (\code{HFPhase1Reconstructor\_cfi.py}), \code{horeco} (\path{RecoLocalCalo/Configuration/python/hcalLocalReco_cff.py})
-  \end{itemize}
-\end{itemize}
+
+The High Level Trigger of chapter~\ref{ch:14_HLT} kept the event. From here on the book follows the event into the
+\emph{offline reconstruction}, the program that turns every raw event that CMS stores into the objects of physics:
+tracks, vertices, leptons, particle-flow candidates, jets. It is one long \code{cmsRun} job, and this chapter runs it,
+once, on our event; the chapters that follow open its output file one part at a time. Its first part, the subject of
+this chapter, is the \emph{local reconstruction of the calorimeters}: for every crystal of the ECAL and every cell of the
+HCAL whose samples the readout of chapter~\ref{ch:13_FED} wrote, one energy and one time, the \emph{rec-hit}.
+
+Three things happen on the way, one per question a student should ask of a calorimeter signal. Which part of the pulse
+belongs to our crossing? A crystal's pulse lasts some $300\ns$, twelve bunch crossings, so the ten samples of our crossing
+also hold the tails and the starts of the pulses of the crossings around it; a fit separates them and keeps only the
+in-time one. That is where the event loses energy, and why the chapter carries the tag \Eminus{}: of the $2952\GeV$
+that the ECAL fits find in the samples written, four fifths belong to other crossings and are subtracted. How much
+energy is a pulse? The calibration multiplies the amplitude by a few constants of the global tag. Can the channel be
+trusted? The channel status of the database removes those that cannot. The chapter takes the calorimeters one at a time
+(figure~\ref{fig:15_chain}, table~\ref{tab:15_glance}) and ends with the rec-hits that the particle flow of
+chapter~\ref{ch:19_PFCluster} will cluster.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2.5pt},
+  ec/.style={box, fill=green!12, text width=3.3cm}, hc/.style={box, fill=orange!15, text width=3.3cm}]
+\node[box, fill=red!12, text width=2.0cm, minimum height=14mm] (raw) at (0,0) {raw event\\(ch.~\ref{ch:13_FED}, \ref{ch:14_HLT})\\{\tiny\ttfamily rawDataCollector}};
+\node[box, fill=black!8, text width=2.3cm, minimum height=30mm] (unp) at (3.0,0) {unpackers\\(15.3.1)\\[2pt]{\tiny\ttfamily ecalDigis\\ ecalPreshowerDigis\\ hcalDigis}};
+\node[ec] (fit) at (6.6,2.1) {ECAL: the amplitude (15.3.2)\\{\tiny\ttfamily ecalMultiFitUncalibRecHit}};
+\node[ec] (cal) at (10.6,2.1) {ECAL: ADC to GeV (15.3.3)\\{\tiny\ttfamily ecalRecHit}};
+\node[ec] (es) at (10.6,0.75) {preshower (15.3.3)\\{\tiny\ttfamily ecalPreshowerRecHit}};
+\node[hc] (mahi) at (8.6,-0.6) {HB, HE: MAHI (15.3.4)\\{\tiny\ttfamily hbhereco}};
+\node[hc] (hf) at (8.6,-1.95) {HF, HO (15.3.5)\\{\tiny\ttfamily hfprereco, hfreco, horeco}};
+\node[box, fill=blue!10, text width=2.0cm, minimum height=14mm] (pf) at (13.6,0.0) {rec-hits\\$\to$ particle flow\\(ch.~19)};
+\draw[->] (raw) -- (unp);
+\draw[->] (unp.east) -- ++(0.3,0) |- (fit.west); \draw[->] (fit) -- (cal);
+\draw[->] (unp.east) -- ++(0.3,0) |- (es.west);
+\draw[->] (unp.east) -- ++(0.3,0) |- (mahi.west); \draw[->] (unp.east) -- ++(0.3,0) |- (hf.west);
+\draw[->] (cal.east) -| (pf.north); \draw[->] (es.east) -- ++(0.35,0) |- ([yshift=2mm]pf.west);
+\draw[->] (mahi.east) -- ++(1.3,0) |- ([yshift=-2mm]pf.west); \draw[->] (hf.east) -| (pf.south);
+\node[font=\scriptsize, align=center] at (4.9,-2.9) {15.3.6: the same chain in the HLT of ch.~\ref{ch:14_HLT}, compared rec-hit by rec-hit};
+\end{tikzpicture}
+\caption{The local reconstruction of the calorimeters in the RECO job, and the subsections that explain each part.
+ECAL in green, HCAL in orange. The unpackers read the blocks of bytes of chapter~\ref{ch:13_FED}; each calorimeter
+then makes one rec-hit, an energy and a time, per channel written.}
+\label{fig:15_chain}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The local reconstruction of the calorimeters at a glance, for our event (\code{hits\_15\_CaloHit.txt},
+\code{ledger\_15\_CaloHit.txt}).}
+\label{tab:15_glance}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
+\toprule
+ & ingredient & what it does & in our event \\
+\midrule
+15.3.1 & unpacking & the bytes of the 678 blocks back to digis & every frame written comes back: EB 766, EE 623, ES $18\,287$, HCAL $10\,542$ \\
+15.3.2 & ECAL multifit & fits ten pulses, one per crossing $-5$ to $+4$, to the ten samples; keeps the in-time one & in time 175.2 (EB) and $439.6\GeV$ (EE); out of time 451.6 and $1885.9\GeV$ \\
+15.3.3 & ECAL to GeV & amplitude $\times$ ADC-to-GeV $\times$ intercalibration $\times$ laser; channel status & 759 EB rec-hits, $172.3\GeV$; 623 EE, $439.5\GeV$; 7 EB frames dropped \\
+15.3.4 & MAHI (HB, HE) & the same idea for the HCAL: eight pulses fitted to eight samples & HB $660.6\GeV$, HE $2690.3\GeV$, where two samples give 1069.5 and $6097.8\GeV$ \\
+15.3.5 & HF, HO & the charge of the crossing, no fit; the two anodes of a phototube combined & HF 1728 rec-hits, $E_{\mathrm T}=1329.6\GeV$; HO $2.2\GeV$ \\
+15.3.6 & offline and HLT & the same rec-hits in the HLT of chapter~\ref{ch:14_HLT}? & the same energies; 3 EB rec-hits more at the HLT \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chapter follows \emph{one} event (\path{test/15_CaloHit/run_15_CaloHit.sh}), the event of
+chapters~\ref{ch:11_DIGI} to~\ref{ch:14_HLT}: the signal with the 995 collisions of the 16 bunch crossings $-12$ to $+3$,
+64 of them in its own crossing (Rule H). Section~\ref{sec:15_numbers} has one subsection per ingredient, each with what it
+does, its parameters, the numbers of our event and a figure; the ledger section adds the energy up, the last section says
+what is not ready for Phase-2. The two jets of the signal are the yardstick throughout: the $b$ jet at $\eta=-1.59$,
+$\phi=-2.08$ (generator $\pt=117.8\GeV$, $80.3\GeV$ without its neutrinos), at the border of the ECAL barrel and
+endcap, and the $\bar b$ jet at $\eta=-3.75$ (generator $\pt=115.9\GeV$), in the forward calorimeter HF.
 
 \section{From the previous chapter}
-\textbf{Plan.}
-\begin{itemize}
-\item In: the raw event of 13\_FED (678 FEDs, 1734.1 kB), carried through 14\_HLT with its HLT decision (HLT\_PFJet110 accepted); the event now belongs to a primary dataset
-\item The HLT made calorimeter rec-hits already (14, Step 2): offline runs the same algorithms on the whole detector with the offline settings; say only what differs
-\item The truth still in the file: the energies of the simulated hits, signal and pileup apart, quoted from 11\_DIGI (Rule H)
-\end{itemize}
 
-\section{The numbers of the event}
+One file of chapter~\ref{ch:14_HLT} enters (Rule E), \path{test/14_HLT/out/step6_HLT_14_HLT.root}: the raw event that
+the readout of chapter~\ref{ch:13_FED} built, 678 blocks of bytes, $1734.1\,$kB, with the decision of the HLT next to it
+(\code{HLT\_PFJet110} accepted) and the truth of the earlier chapters (the generator particles, the simulated hits of the
+signal, the tracking particles of the mixing). The HLT already made calorimeter rec-hits, in its step~2
+(chapter~\ref{ch:14_HLT}): it unpacked the same bytes and ran the same algorithms, and subsection~\ref{sec:15_vshlt}
+compares the two rec-hit by rec-hit. The offline reconstruction does not reuse them: it starts again from the raw data,
+with the offline conditions, and keeps the HLT products only as a record.
+
+The job is step~7 of the book, the first part of step~3 of a 2025 RelVal, which runs the reconstruction, PAT and NANO
+in one job; the book splits it at the same boundaries, the reconstruction here, PAT in chapter~24 and NANO in
+chapter~29:
+\begin{verbatim}
+cmsDriver.py step7 -s RAW2DIGI,L1Reco,RECO,RECOSIM
+    --datatier GEN-SIM-RECO --eventcontent FEVTDEBUGHLT
+    --conditions auto:phase1_2025_realistic --era Run3_2025 --geometry DB:Extended
+\end{verbatim}
+\code{RAW2DIGI} unpacks, \code{L1Reco} turns the Level-1 objects of the raw data into collections, \code{RECO} is the
+reconstruction, \code{RECOSIM} adds what needs the truth (the matching of tracks to tracking particles, of muons to
+simulated muons). For our one event the job takes about a minute. Its event content, \code{FEVTDEBUGHLT}, keeps the raw
+data, the HLT products and the truth next to the reconstructed collections, but not the intermediate products that this
+chapter and the next ones explain: the unpacked digis, the uncalibrated ECAL rec-hits, the seeds and track candidates of
+the tracking, the particle-flow rec-hits. A function of the book, \code{keepReco} of \path{python/recoKeep_cff.py},
+adds them to the output by name, and one line asks the HBHE reconstructor to write its input per channel
+(\code{hbhereco.saveInfos = True}) for the example of subsection~\ref{sec:15_mahi}; neither changes a reconstructed
+number. The output, \path{step7_RECO_15_CaloHit.root}, is the input of chapters~\ref{ch:16_Track} to~23. The job runs with the 2025
+settings from the start (Rule I).\footnote{All numbers of this chapter are in \path{test/15_CaloHit/out/}:
+\path{hits_15_CaloHit.txt} (read with FWLite by \path{caloHits_15_CaloHit.py} from the RECO file and from
+\path{dump_15_CaloHit.root}, in which the analyzer \code{RecoDump} wrote the position and the calibration constants of
+every channel from the event setup), \path{ledger_15_CaloHit.txt}, \path{params_15_CaloHit.txt} (the parameters of the
+modules, as the job ran them); the companion lists them.}
+
+\section{The calorimeters, from the bytes to the rec-hits}
 \label{sec:15_numbers}
-\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
-\emph{The numbers of the event} and a figure.
 
 \subsection{Unpacking the raw data}
 \label{sec:15_unpack}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{RAW2DIGI}: \code{ecalDigis}, \code{hcalDigis}, \code{siPixelDigis}, \code{siStripDigis}, the muon digis: the bytes of 13 back to digis
-\item Check: the unpacked digis against the simulated digis of 11\_DIGI (is the packing of 13 lossless?)
-\item The ECAL selective readout decided in 13\_FED, seen in the raw data
-\end{itemize}
+
+\textbf{What it does.} The \emph{unpackers} read the blocks of bytes of the raw event and give back the digis that the
+packers of chapter~\ref{ch:13_FED} wrote into them: \code{ecalDigis} (\code{EcalRawToDigi}) the ten samples of every
+crystal written, with its gain, from the FEDs 601 to 654; \code{ecalPreshowerDigis} the three samples of every
+preshower strip; \code{hcalDigis} (\code{HcalRawToDigi}) the frames of the HCAL, QIE11 for the barrel and endcap
+(10 samples, the sample of our crossing the sixth), QIE10 for the HF (3 samples), and the HO frames. They also read the
+headers and the trigger primitives of each block and flag a block whose header does not match the crossing. The muon
+and tracker unpackers of \code{RAW2DIGI} run in the same step and are used from chapter~\ref{ch:16_Track} on.
+
+\textbf{The numbers of the event.} Every frame that the readout wrote comes back, no more and no fewer: EB 766, EE 623,
+ES $18\,287$, HB 2518, HE 4557 (the 7075 QIE11 frames), HF 3456, HO 11. Chapter~\ref{ch:13_FED} showed for the HLT
+that the round trip is exact, digi by digi; the offline unpackers are the same modules. All 1389 ECAL frames stayed at
+gain 12, the most sensitive of the three: no crystal of the event saw enough energy to switch to gain 6. None of the
+HCAL frames carries the mark of the zero suppression that asks to drop it (\code{zsMarkAndPass}). Unpacking adds or
+removes nothing; from here on every number is a property of the algorithms.
 
 \subsection{ECAL: the amplitude of a pulse (multifit)}
 \label{sec:15_ecalfit}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{ecalMultiFitUncalibRecHit}: 10 samples of 25 ns, the in-time pulse and the out-of-time pulses fitted together with the pulse-shape templates
-\item The parameters: \code{ecalMultiFitUncalibRecHit\_cfi.py}, the pulse shapes and covariances of the global tag
-\item Worked example: the hottest crystal of the b jet, the out-of-time energy it loses
-\end{itemize}
+
+\textbf{What it does.} The ten samples of a crystal, $25\ns$ apart, are the starting point: a pedestal of about 200 ADC
+counts and, if a particle hit the crystal in our crossing, a pulse that peaks in the sixth sample (sample 5, counting
+from 0) and then decays slowly. The shape of the pulse is known: it is a payload of the global tag,
+\code{EcalPulseShapes}, twelve numbers per crystal, the height of the pulse sample by sample relative to its peak. For
+the crystal of figure~\ref{fig:15_ecalfit} they are 0.12, 0.76, 1.00, 0.90, 0.69, 0.49, 0.34, 0.25, 0.17, 0.12, 0.09,
+0.06: five crossings after its peak a pulse still has a quarter of its height. With a collision every $25\ns$ and 60 of
+them per crossing, every sample therefore holds the tails of the pulses of the earlier crossings and the starts of the
+later ones. The \emph{multifit} (\code{ecalMultiFitUncalibRecHit}, the class \code{EcalUncalibRecHitWorkerMultiFit})
+describes the ten samples as a sum of ten pulses of that shape, one per bunch crossing from $-5$ to $+4$, and fits
+their ten amplitudes at once. The amplitude of the pulse of crossing 0, in ADC counts, is what the rec-hit keeps; the
+nine others are kept beside it, as \code{outOfTimeAmplitude}, and play no further role. The time of the pulse is
+measured afterwards, by comparing the samples with the template shifted in time (\code{crossCorrelationMethod}).
+
+\begin{plainwords}[Ten unknowns from ten samples]
+Ten amplitudes from ten samples looks like an exact solution, which would follow every wiggle of the noise. Two things
+make it a fit. The amplitudes cannot be negative, since light does not subtract: the fit is a \emph{non-negative least
+squares} fit (NNLS), and most of the ten amplitudes end at exactly zero. And the $\chi^2$ is not a plain sum of squares:
+it uses the covariance of the noise from sample to sample, a payload of the global tag (\code{EcalSamplesCorrelation}),
+and the spread of the pulse shape itself (\code{EcalPulseCovariances}). The fit also knows nothing of the crossings
+before $-5$: the tails of their pulses, at most a fifth of their height by sample 0, look like the end of a pulse of
+crossing $-5$, and land there.
+\end{plainwords}
+
+\textbf{The parameters.} They are the defaults of
+\path{RecoLocalCalo/EcalRecProducers/python/ecalMultiFitUncalibRecHit_cfi.py}, as the job ran them
+(\path{params_15_CaloHit.txt}): \code{activeBXs} $= -5,\ldots,+4$; the
+pedestal is the one of the payload \code{EcalPedestals}, not measured from the samples (\code{dynamicPedestals = False});
+\code{timealgo = crossCorrelationMethod}, with the time computed only for amplitudes above 10 ADC counts
+(\code{amplitudeThreshold}); a barrel crystal whose time is more than 3 times its resolution away from zero is
+flagged out of time (\code{outOfTime\-Threshold\-Gain12pEB}; 12 for gains 6 and 1; 1000 in the endcaps, that is never).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{15_CaloHit/out/calo_15_CaloHit_ecalfit_run1_event1.png}
+\caption{The multifit of the ECAL crystal of the $b$ jet with the most energy, EE $(ix,iy)=(28,13)$ at $\eta=-1.632$
+(\code{calo\_15\_CaloHit\_ecalfit\_run1\_event1.png}). Dots: the ten samples minus the pedestal of 200 counts; red: the
+pulse of our crossing, $106.8$ ADC counts; blue dashed: the out-of-time pulses the fit found (crossings $-5$, $-4$ and
+$+3$); black: their sum. Right: the step from ADC counts to GeV of subsection~\ref{sec:15_ecalcalib}.}
+\label{fig:15_ecalfit}
+\end{figure}
+
+\textbf{The numbers of the event.} The crystal of figure~\ref{fig:15_ecalfit} is the one of the $b$ jet with the most
+energy. Its samples read 203, 204, 203, 212, 281, 307, 296, 275, 255, 238 ADC counts: a pedestal of 200, the rise in
+samples 3 and 4, the peak in sample 5. The fit gives the in-time pulse $106.8$ counts, with $\chi^2=4.2$, and finds
+three small out-of-time pulses, 1.2, 2.4 and 1.9 counts in the crossings $-5$, $-4$ and $+3$, which explain the 3 to 4
+counts of the first samples. Here the signal dominates and the subtraction is small; over the whole ECAL it is not.
+Converted to GeV with the constants of subsection~\ref{sec:15_ecalcalib}, the in-time amplitudes of the 766 barrel
+crystals add up to $175.2\GeV$ and the out-of-time ones to $451.6\GeV$, two and a half times more; in the 623 endcap
+crystals $439.6\GeV$ are in time and $1885.9\GeV$ out of time. By crossing, the barrel gives $84.2\GeV$ to $-1$ and
+$114.6\GeV$ to $+1$, the neighbours, and $60.9\GeV$ to $-5$, which collects the tails of the seven crossings before it;
+in the endcaps, where the pileup is denser, crossing $-5$ takes the most, $454.1\GeV$. Crossing $+4$ takes 36.7 and
+$104.9\GeV$ although the mixing of chapter~\ref{ch:11_DIGI} put no collision there: the fit uses its freedom to absorb
+noise and the starts of the pulses of $+3$; the out-of-time amplitudes are a means to clean the in-time one, not
+measurements. The median $\chi^2$ is 5.3 in the barrel and 4.7 in the endcaps, for ten samples.
 
 \subsection{ECAL: from ADC counts to GeV}
 \label{sec:15_ecalcalib}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{ecalRecHit}: ADC-to-GeV, intercalibration, laser transparency correction (2025 conditions, Rule I), channel status, flags
-\item The preshower: \code{ecalPreshowerRecHit}
-\end{itemize}
+
+\textbf{What it does.} \code{ecalRecHit} (\code{EcalRecHitWorkerSimple}) turns the amplitude $A$ of a crystal into an
+energy:
+\[ E = A \times c_{\mathrm{ADC\to GeV}} \times c_{\mathrm{IC}} \times c_{\mathrm{laser}}(t). \]
+$c_{\mathrm{ADC\to GeV}}$ is one number for the barrel and one for the endcaps (payload \code{EcalADCToGeVConstant}),
+the energy of one ADC count of an average crystal at gain 12. The \emph{intercalibration} $c_{\mathrm{IC}}$
+(\code{EcalIntercalibConstants}) corrects the crystal for being more or less efficient than the average: its light
+yield, its photodetector, its amplifier. The \emph{laser correction} $c_{\mathrm{laser}}(t)$ corrects for the light lost
+to radiation damage, which darkens the crystals with time; in the detector a laser shines into every crystal at regular
+intervals during the run, and the payload \code{EcalLaserAPDPNRatios} keeps the response so measured, which the job evaluates at the time
+of the event. The digitiser of chapter~\ref{ch:11_DIGI} divided the light by the same constants, so that the
+reconstruction undoes, crystal by crystal, what the simulated detector did. The same module applies the \emph{channel
+status} (\code{EcalChannelStatus}): a crystal whose status is in the list \code{ChannelStatusToBeExcluded} gives no
+rec-hit, and a crystal declared dead is handed to a recovery algorithm.
+
+\textbf{The parameters.} $c_{\mathrm{ADC\to GeV}}=0.03894\GeV$ in the barrel and $0.06818\GeV$ in the endcaps. The
+excluded statuses are \code{kDAC}, \code{kNoisy}, \code{kNNoisy}, \code{kFixedG6}, \code{kFixedG1}, \code{kFixedG0},
+\code{kNonRespondingIsolated}, \code{kDeadVFE}, \code{kDeadFE}, \code{kNoDataNoTP}; a laser correction outside 0.5 to 3
+in the barrel, 0.5 to 8 in the endcaps, flags the rec-hit \code{kPoorCalib}.
+
+\textbf{The numbers of the event.} For the crystal of figure~\ref{fig:15_ecalfit}:
+$106.8\times0.06818\times0.9300\times2.0133=13.64\GeV$, $E_{\mathrm T}=5.14\GeV$; its laser correction of 2.01 says that
+by 2025 this endcap crystal has lost half of its transmission. Over the crystals with a rec-hit, the intercalibration
+spreads from 0.75 to 1.36 in the barrel (median 1.02) and from 0.38 to 2.06 in the endcaps, and the laser correction from
+1.15 to 2.51 in the barrel (median 1.46) and from 1.21 to 103 in the endcaps (median 2.02): the endcaps, closer to the
+beams, are darker, and 104 of their crystals are flagged \code{kPoorCalib}. The noise of a crystal, the spread of its
+pedestal times these constants, is $0.19\GeV$ in the barrel and $0.26\GeV$ in the endcaps (medians). The barrel gives 759
+rec-hits, $172.3\GeV$ ($E_{\mathrm T}=126.0\GeV$), the endcaps 623, $439.5\GeV$ ($E_{\mathrm T}=109.5\GeV$). Seven barrel
+frames give none: their status is on the excluded list (one \code{kDAC}, two \code{kNoisy}, three \code{kDeadFE}, one
+\code{kNoDataNoTP}). One endcap crystal of status \code{kNonRespondingIsolated} gets a rec-hit of zero energy flagged
+\code{kDead}, from the recovery. No rec-hit is negative: the multifit allows no negative amplitude.
+
+Does it give back what Geant4 deposited? The file still holds the simulated hits of the signal (not those of the
+pileup), so the question can be asked crystal by crystal. In the 6 barrel crystals in which the signal deposited more
+than $1\GeV$ in time, it deposited $12.11\GeV$ and the rec-hits hold $11.85\GeV$; in the 21 such endcap crystals,
+$63.84\GeV$ and $66.85\GeV$. The crystal of figure~\ref{fig:15_ecalfit} received $12.78\GeV$ from the signal and reads
+$13.64\GeV$; the rest is in-time pileup and noise, which no fit can tell from the signal. Around the $b$ jet
+($\Delta R<0.4$) the signal deposited $92.0\GeV$ in 275 crystals, all of them read out and reconstructed: the readout of
+chapter~\ref{ch:13_FED} read that region in full, and the rec-hits there hold $96.1\GeV$.
+
+The preshower in front of the endcaps (\code{ecalPreshowerRecHit}, \code{ESRecHitSimAlgo}) is simpler: a weighted sum of
+its three samples minus the pedestal, times a calibration in units of the energy of a minimum-ionising particle
+(\code{ESIntercalibConstants}, \code{ESMIPToGeVConstant}), corrected for the angle at which the particles cross the
+silicon. Its $18\,287$ strips give $18\,287$ rec-hits with $4967\MeV$ in the silicon, 449 of them above $1\MeV$; the
+particle flow uses them to locate a photon in front of the endcap crystals.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{15_CaloHit/out/calo_15_CaloHit_bjet_run1_event1.png}
+\caption{The rec-hits around the $b$ jet (\code{calo\_15\_CaloHit\_bjet\_run1\_event1.png}): crystals as squares (barrel
+red, endcap orange; side growing as $\sqrt{E_{\mathrm T}}$), HCAL towers as green boxes with the $E_{\mathrm T}$ of their
+depths summed. The circle is the generator jet, $R=0.4$; the jet sits on the border of the barrel ($|\eta|<1.479$) and
+the endcap.}
+\label{fig:15_bjet}
+\end{figure}
 
 \subsection{HCAL barrel and endcap: MAHI}
 \label{sec:15_mahi}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{hbheprereco}: the fit of the in-time and neighbouring bunch crossings with the SiPM pulse shape (\code{HBHEMahiParameters\_cfi.py}: the crossings fitted)
-\item The response corrections and thresholds; the pileup of the 16 crossings (bx -12..3) in HB and HE
-\end{itemize}
+
+\textbf{What it does.} The barrel and endcap HCAL face the same problem with a faster pulse: the light of the
+scintillator tiles, read by silicon photomultipliers, arrives within two to three samples. Its reconstruction,
+\code{hbhereco} (\code{HBHEPhase1Reconstructor}), therefore uses the same idea under the name \emph{MAHI} (``minimisation
+at HCAL, iterative''): eight pulses of the HCAL shape, one per crossing from $-3$ to $+4$, fitted with non-negative
+amplitudes to eight of the ten samples of a cell (\code{use8ts}: the samples 2 to 9, in which the sample of our crossing,
+the SOI, is the fourth), with the noise of each sample and the spread of the pulse shape in the $\chi^2$. The amplitude
+of the in-time pulse, times the gain and the response correction of the cell (\code{HcalRespCorrs}), is the energy of
+the rec-hit. Next to it the rec-hit keeps two simpler numbers: M0 (\code{eraw}), the charge of the SOI and the sample
+after it, pedestal subtracted and corrected for the part of the pulse outside the two samples, the simpler method of
+earlier years; and the MAHI amplitude of the next crossing (\code{eaux}). Before reconstructing a cell, the module asks
+the database whether to drop it: a cell whose status (\code{HcalChannelQuality}) has one of the bits \code{HcalCellMask},
+\code{HcalCellOff}, \code{HcalCellDead} gives no rec-hit.
+
+\textbf{The parameters} (\path{RecoLocalCalo/HcalRecProducers/python/HBHEMahiParameters_cfi.py},
+\path{params_15_CaloHit.txt}). \code{activeBXs} $=-3,\ldots,+4$; \code{dynamicPed = False}; \code{chiSqSwitch = -1}
+(MAHI is never replaced by a simpler method, whatever the $\chi^2$); \code{applyTimeSlew = True} (a small pulse arrives
+later than a large one, and the template is shifted for it); M0 adds \code{samplesToAdd = 2} samples with the
+containment correction of \code{correctionPhaseNS = 6.0}. The pulse shape, the sample of interest and the gains come
+from the conditions (\code{HcalRecoParams}, \code{HcalGains}, \code{HcalRespCorrs}, \code{HcalPedestals}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{15_CaloHit/out/calo_15_CaloHit_mahi_run1_event1.png}
+\caption{MAHI on the HCAL cell of the $b$ jet with the most energy, HE $(i\eta,i\phi)=(-18,50)$, depth 3
+(\code{calo\_15\_CaloHit\_mahi\_run1\_event1.png}). Bars: the charge of each of the eight samples used, minus the
+pedestal, times the gain; the SOI is sample 3. Lines: the energy of the in-time pulse by MAHI (red) and by M0 (black
+dashed, from the two samples in the dashed box), and the MAHI pulse of the next crossing (blue).}
+\label{fig:15_mahi}
+\end{figure}
+
+\textbf{The numbers of the event.} The cell of figure~\ref{fig:15_mahi} is the HE cell of the $b$ jet with the most
+energy. Its eight samples hold 164, 105, 241, $23\,188$, 9240, 2436, 987, 1026\,fC, on a pedestal of 152\,fC; at
+$0.00068\GeV$ per fC the SOI holds $15.60\GeV$ and the next sample $6.15\GeV$. M0 adds the two, $21.75\GeV$, and
+divides by the fraction of the pulse they contain: $24.89\GeV$. MAHI, which fits the pulse over all eight samples, gives
+$24.20\GeV$, with $\chi^2=1.37$, and a pulse of $0.16\GeV$ in the next crossing. One cell, a large pulse, little
+pileup: the two methods agree within 3\,\%. Over the event they do not. The 2518 barrel rec-hits hold
+$660.6\GeV$ ($E_{\mathrm T}=478.6\GeV$) where M0 counts $1069.5\GeV$; the 4448 endcap rec-hits $2690.3\GeV$
+($E_{\mathrm T}=512.1\GeV$) where M0 counts $6097.8\GeV$: MAHI takes 409 and $3408\GeV$ away as pulses of other
+crossings, mostly of the earlier ones whose tails sit in the SOI. Only 70 barrel and 847 endcap cells keep more than
+$1\GeV$; 1110 keep exactly zero. The HE wrote 4557 frames and gives 4448 rec-hits: the 109 missing cells are the
+cells of depth 1 at $|i\eta|=18$, all around in $\phi$, whose status \code{0x8002} has the bit \code{HcalCellMask} (and
+the trigger mask) set in the 2025 conditions.
 
 \subsection{HF and HO}
 \label{sec:15_hf}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{hfreco} (\code{HFPhase1Reconstructor\_cfi.py}): the two anodes of the HF photomultipliers, the timing and charge-asymmetry flags against window hits
-\item \code{horeco}; the $\bar b$ jet at $\eta \approx -3.7$ lives in HF
-\end{itemize}
+
+\textbf{What it does.} The forward calorimeter is a block of steel with quartz fibres along the beam. The charged
+particles of a shower make Cherenkov light in the fibres, a fast signal: one sample holds it, and there is nothing to
+fit. Half the fibres run the full depth of the calorimeter (the \emph{long} fibres, depth 1 of a rec-hit), half start
+$22\cm$ deeper (the \emph{short} ones, depth 2). An electromagnetic shower is over before the short fibres begin, a
+hadronic one is not: the two depths tell an electron or photon from a hadron. Each fibre bundle has its phototube, and
+each phototube has two anodes, read separately, so that a spurious signal made by a particle hitting the
+glass window of the tube, which shows up in one anode only, can be recognised (the dual-anode readout of the Phase-1 upgrade). \code{hfprereco}
+(\code{HFPreReconstructor}) takes the charge of the sample of our crossing of each anode and pairs the two anodes of a
+tube; \code{hfreco} (\code{HFPhase1Reconstructor}, algorithm \code{HFFlexibleTimeCheck}) combines them into one energy
+with the gain and the response correction of the cell, uses the time measured by the TDC of the QIE10, and sets the
+noise flags (long against short energy, \code{HFLongShort}; the shape of the neighbourhood, \code{HFS8S1Ratio},
+\code{HFPET}; the asymmetry of the two anodes). The outer calorimeter HO, a layer of scintillator outside the solenoid,
+is reconstructed by \code{horeco} (\code{HcalHitReconstructor}) as the charge of a window of samples.
+
+\textbf{The parameters.} \code{hfprereco}: \code{sumAllTimeSlices = False}, the SOI only; \code{hfreco}: time windows
+of $\pm1000\ns$ (\code{tlimits}, every time passes), the weights of the anodes \code{energyWeights} (two per
+combination of good anodes: 1 when both are good, 2 when only one is), \code{setNoiseFlags = True}. \code{horeco}:
+the window and the sample of interest from \code{HcalRecoParams} (\code{recoParamsFromDB = True}).
+
+\textbf{The numbers of the event.} The HF reads all its 3456 anodes (chapter~\ref{ch:13_FED}: no zero suppression),
+which make 1728 pre-rec-hits and 1728 rec-hits, $40\,618\GeV$ of energy but $E_{\mathrm T}=1329.6\GeV$: at
+$|\eta|>3$ a little transverse energy is a lot of energy. The long fibres hold $27\,430\GeV$, the short $13\,188\GeV$.
+1368 rec-hits carry a time from the TDC; none carries a noise flag. The $\bar b$ jet is entirely in the HF: 34 rec-hits
+within $\Delta R<0.4$ with $E_{\mathrm T}=152.9\GeV$, more than the $115.9\GeV$ of the generator jet; the difference is
+the pileup, which no fit removes from a single sample, and the response of the HF, which chapter~24 (JEC) corrects.
+Its hottest tower, $(i\eta,i\phi)=(-34,11)$, holds $1265.6\GeV$ in its long fibres ($E_{\mathrm T}=59.8\GeV$) and
+$E_{\mathrm T}=29.1\GeV$ in its short ones (figure~\ref{fig:15_bbarjet}): a hadronic shower. The HO wrote 11 cells; their
+11 rec-hits hold $2.2\GeV$.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{15_CaloHit/out/calo_15_CaloHit_bbarjet_run1_event1.png}
+\caption{The HF rec-hits around the $\bar b$ jet (\code{calo\_15\_CaloHit\_bbarjet\_run1\_event1.png}): one box per tower
+of $10^\circ$ in $\phi$, $E_{\mathrm T}$ in GeV of the long fibres (blue, lower number) and of the short fibres (cyan,
+upper number). The circle is the generator jet, $R=0.4$.}
+\label{fig:15_bbarjet}
+\end{figure}
 
 \subsection{Offline and HLT side by side}
 \label{sec:15_vshlt}
-\textbf{Plan.}
-\begin{itemize}
-\item The rec-hits of 14 Step 2 (EB 762 hits, 173.1 GeV, ...) against the offline ones, per subdetector
-\item Why they differ: regions, thresholds, the modules of the HLT menu (to be read in \code{menu\_14\_HLT.txt})
-\end{itemize}
+
+\textbf{What it does.} The HLT of chapter~\ref{ch:14_HLT} unpacked the same bytes and made its own rec-hits, with the
+modules of its menu: the ECAL multifit and MAHI in their portable versions, which the HLT farm can run on GPUs
+(\code{hltHbhereco} is a \code{HcalRecHitSoAToLegacy}: it converts the output of \code{hltHbheRecoSoA}), the HF and HO
+as offline. They are in the file, so the comparison is rec-hit by rec-hit, matched by their channel
+(table~\ref{tab:15_vshlt}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{The rec-hits of the offline reconstruction and of the HLT (chapter~\ref{ch:14_HLT}, step~2), per calorimeter
+(\code{hits\_15\_CaloHit.txt}, section 6). Energies in GeV.}
+\label{tab:15_vshlt}
+\begin{tabular}{@{}l r r r r >{\raggedright\arraybackslash}p{6.4cm}@{}}
+\toprule
+ & \multicolumn{2}{c}{offline} & \multicolumn{2}{c}{HLT} & \\
+ & rec-hits & $E$ & rec-hits & $E$ & the difference \\
+\midrule
+EB & 759 & 172.3 & 762 & 173.1 & 3 crystals of status \code{kDAC}, \code{kNoisy}: $0.8\GeV$ at the HLT \\
+EE & 623 & 439.5 & 623 & 439.5 & none \\
+HB + HE & 6966 & 3350.9 & 6600 & 3350.9 & 366 cells of zero energy offline only \\
+HF & 1728 & $40\,617.7$ & 1728 & $40\,617.7$ & none \\
+HO & 11 & 2.2 & 11 & 2.2 & none \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The numbers of the event.} On the channels that both have, offline and HLT give the same energy within
+$0.01\GeV$; the HF and HO rec-hits are identical. The differences are in which channels make a rec-hit. The HLT
+excludes no channel status (its \code{ChannelStatusToBeExcluded} is empty): it keeps the three barrel crystals of
+status \code{kDAC} and \code{kNoisy} that the offline drops, and kills, like the offline, the four dead ones. The HLT
+leaves out 366 HBHE cells whose MAHI energy is exactly zero, which the offline keeps. For the calorimeter rec-hits of
+2025, the HLT is the offline reconstruction: the jets of the HLT and the offline jets differ by what is built on top of
+the rec-hits (the towers and the corrections of the HLT, the particle flow of the offline), not by the rec-hits.
 
 \section{Ledger and display}
 \label{sec:15_ledger}
-\textbf{Plan.}
-\begin{itemize}
-\item Ledger per subdetector (EB, EE, ES, HB, HE, HF, HO): the simulated energy of 11\_DIGI (in-time, out-of-time) $\to$ the rec-hit energy; the difference split into out-of-time pileup subtracted, below threshold, calibration
-\item Display: the rec-hits in $\eta$-$\phi$ (ET), the genJets of 07 marked
-\end{itemize}
 
+The ledger of the chapter (table~\ref{tab:15_ledger}) follows the energy of each calorimeter from what the fits find in
+the samples written to what the rec-hits keep. It shows where the tag \Eminus{} comes from: the fits remove, as pulses
+of other crossings, $2337.5\GeV$ of the $2952.3\GeV$ the ECAL samples hold and $3816.4\GeV$ of the $7167.3\GeV$ that
+M0 counts in the HCAL barrel and endcap. That energy is real, it is the pileup of the crossings $-12$ to $+3$; it is
+removed because it does not belong to the crossing of our event. What stays is the energy of our crossing: the signal
+and the 64 collisions that share it, which no fit can separate (chapter~22, PUMit, takes them on with the
+tracks). The channel status removes 7 barrel crystals and 109 HE cells; the thresholds of the readout already acted
+in chapter~\ref{ch:13_FED}, and no new threshold is applied here: a rec-hit of $0.01\GeV$ is kept, and the particle
+flow of chapter~\ref{ch:19_PFCluster} decides what is noise.
+
+\begin{table}[!htb]
+\centering\small
+\caption{The ledger of the local reconstruction of the calorimeters (\code{ledger\_15\_CaloHit.txt}). Energies in GeV.
+ECAL: the in-time and out-of-time amplitudes of the multifit (in GeV with the constants of each crystal); HB, HE: M0
+against MAHI; HF, HO: no fit.}
+\label{tab:15_ledger}
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & frames & rec-hits & in the samples & out of time & rec-hits $E$ & $E_{\mathrm T}$ \\
+\midrule
+EB & 766 & 759 & 626.8 & 451.6 & 172.3 & 126.0 \\
+EE & 623 & 623 & 2325.5 & 1885.9 & 439.5 & 109.5 \\
+HB & 2518 & 2518 & 1069.5 & 408.9 & 660.6 & 478.6 \\
+HE & 4557 & 4448 & 6097.8 & 3407.5 & 2690.3 & 512.1 \\
+HF & 3456 & 1728 & -- & -- & $40\,617.7$ & 1329.6 \\
+HO & 11 & 11 & -- & -- & 2.2 & 1.7 \\
+\midrule
+all & & & & & $44\,582.5$ & 2557.4 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{the two jets of the signal: $E_{\mathrm T}$ of the rec-hits within $\Delta R<0.4$ of the generator jet}} \\
+$b$ jet (gen $117.8$, visible $80.3$) & \multicolumn{6}{l}{EB 4.0, EE 34.9, HB 3.9, HE 31.3: $74.1$} \\
+$\bar b$ jet (gen $115.9$) & \multicolumn{6}{l}{HF 152.9} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two jets read in opposite directions. The $b$ jet collects $74.1\GeV$ of transverse energy in its cone, less than
+the $80.3\GeV$ that its visible particles carry: the ECAL measures the photons and electrons right, as the comparison with
+Geant4 showed, but the HCAL answers a hadron with less than its energy (a calorimeter like the CMS HCAL sees less of the
+nuclear part of a shower than of its electromagnetic part), and some of the particles of the jet left the cone or
+curled away in the field. The $\bar b$ jet in the HF collects $152.9\GeV$, more than its $115.9\GeV$: there the
+pileup of our crossing weighs most. Neither number is a jet yet; the particle flow and the jet energy corrections of
+the following chapters will make one.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{15_CaloHit/out/calo_15_CaloHit_etaphi_run1_event1.png}
+\caption{The calorimeter rec-hits of the event (\code{calo\_15\_CaloHit\_etaphi\_run1\_event1.png}): $E_{\mathrm T}$
+summed per cell of $5^\circ\times5^\circ$ (the HCAL towers of $10^\circ$ and $20^\circ$ shared over the cells they cover),
+rec-hits with $E>0$, log scale. Circles: the generator jets above $30\GeV$, $R=0.4$. The dotted lines mark the borders of
+the barrel ($|\eta|=1.479$) and of the HF ($|\eta|=3$). The HF is full: every one of its cells is read, and the pileup
+fills it.}
+\label{fig:15_etaphi}
+\end{figure}
+
+\FloatBarrier
 \section{Open problems for Phase-2}
 \label{sec:15_phase2}
-\textbf{Plan.}
-\begin{itemize}
-\item The Phase-2 ECAL barrel electronics (sampling at 40 MHz): which uncalibrated rec-hit producer the Phase-2 configs of the release use instead of the multifit
-\item HGCAL replaces EE and HE: what is left of the Run-3 parameters (MAHI crossings, HF flags, thresholds) in the Phase-2 configs of CMSSW\_15\_0\_5
-\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
-\end{itemize}
+\begin{sloppypar}
+
+This section describes CMSSW\_15\_0\_5, the release of the book, as it is in \path{$CMSSW_RELEASE_BASE/src}, not the
+development branch, which changes every day. The Phase-2 configuration is the one of the default Phase-2 version
+\code{Run4D110} (\path{Configuration/Geometry/python/defaultPhase2ConditionsEra_cff.py}, line 5): era
+\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, whose calorimeter payloads are those of
+\code{150X\_mcRun4\_realistic\_v1} (\path{upgradeWorkflowComponents.py}, lines 3171--3176; \path{autoCond.py}, line
+111). We generated its RECO job with \code{cmsDriver.py -s RAW2DIGI,RECO,RECOSIM --no\_exec} and compared it module by
+module (\code{dumpPython()}) with the 2025 job of this chapter. One fact explains much of what follows: the Phase-2 era
+is built on the base Run-3 era (\code{Run3\_noMkFit}, made from \code{Run3}), not on \code{Run3\_2025}
+(\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23); what the later Run-3 eras add does not reach Phase-2.
+
+\textbf{The Phase-2 ECAL electronics are in the release, but not in the Phase-2 reconstruction.} The new barrel
+front-end samples every $6.25\ns$ (160\,MHz), 16 samples, with two gains, 10 and 1
+(\path{DataFormats/EcalDigi/interface/EcalConstants.h}, lines 19--36). Its reconstruction,
+\code{EcalUncalibRecHitPhase2WeightsProducer}, is switched on only by the modifier \code{phase2\_ecal\_devel}
+(\path{RecoLocalCalo/Configuration/python/ecalLocalRecoSequence_cff.py}, lines 51--54), which is not in the era: only
+the workflow \code{\_ecalDevel} adds it, and that workflow reconstructs the ECAL alone
+(\code{RECO:reconstruction\_ecalOnly}) after ``temporarily remove trigger \& downstream steps''
+(\path{upgradeWorkflowComponents.py}, lines 1840--1887). The default Phase-2 RECO runs \code{ecalMultiFitUncalibRecHit},
+the multifit of this chapter, on Run-3 digis of 10 samples of $25\ns$. And the Phase-2 algorithm is not a fit: it is one
+weighted sum of the 16 samples, with 16 fixed weights written in the C++
+(\path{RecoLocalCalo/EcalRecProducers/plugins/EcalUncalibRecHitPhase2WeightsProducer.cc}, line 37; they add up to
+$2\times10^{-6}$, so a flat baseline cancels), no pulse-shape payload, no out-of-time amplitude, an amplitude error of 1
+and a $\chi^2$ of 0 for every crystal (lines 131--133). It reads the simulated digis \code{simEcalUnsuppressedDigis}
+(line 72), not digis unpacked from raw data, and \code{ecalRecHit} then switches off the dead-channel killing and
+recovery (\path{ecalRecHit_cfi.py}, lines 117--126).
+
+\textbf{At 200 collisions the multifit keeps the pulse templates of 2015 and the crossings of our event.} In the Phase-2
+RECO, \code{ecalMultiFitUncalibRecHit} fits the same ten crossings as our 2025 job (\code{activeBXs} $-5\ldots+4$) with
+the same payloads: \code{EcalPulseShapes\_mc}, \code{EcalPulseCovariances\_mc} and \code{EcalSamplesCorrelation\_mc} are
+the tags of both global tags, their payloads inserted on 7 February 2015 (\code{conddb list}). The pileup of the default
+Phase-2 workflows, \code{AVE\_200\_BX\_25ns} (\path{relval_steps.py}, line 4617), fills only the crossings $-3$ to $+3$
+(\path{Configuration/StandardSequences/python/Mixing.py}, line 184): the fitted crossings $-5$, $-4$ and $+4$ never
+receive pileup in the Phase-2 validation, while our event has pileup in $-12\ldots+3$, and subsection~\ref{sec:15_ecalfit}
+showed that crossing $-5$ then collects the most. A $-12\ldots+3$ variant at 200 collisions exists (line 185), but no
+workflow of \path{relval_steps.py} or \path{upgradeWorkflowComponents.py} names it.
+
+\textbf{A comment says the Run-3 ECAL timing is carried over to Phase-2; the era says no.}
+\path{ecalMultiFitUncalibRecHit_cfi.py} (line 6) and \path{ecalRecHit_cfi.py} (line 102) both read ``use CC timing
+method for Run3 and Phase 2 (carried over from Run3 era)''. But the modifier \code{ecal\_cctiming} is added only by
+\path{Era_Run3_2025_cff.py} (lines 8 and 10), which the Phase-2 era does not contain. Our 2025 job measures the time of
+a crystal with \code{crossCorrelationMethod} and the offset \code{EcalTimeOffsetConstant\_cctiming\_v01\_mc} (inserted
+on 19 July 2023); the Phase-2 job uses \code{RatioMethod}, \code{EcalTimeCalibConstants\_mc} (9 June 2009) and
+\code{EcalTimeOffsetConstant\_v01\_mc} (19 May 2011), and its four barrel thresholds of the out-of-time flag are all 5,
+where our job has 3 (gain 12) and 12 (gains 6 and 1) (the two effective configurations).
+
+\textbf{The HCAL of the Phase-2 job takes its calibrations from C++, not from the global tag, and has not aged.} The era
+contains \code{hcalHardcodeConditions} (\path{Era_Phase2_cff.py}, line 24). Through
+\path{CalibCalorimetry/HcalPlugins/python/Hcal_Conditions_forGlobalTag_cff.py} (lines 197--237), which every job loads
+(\path{Configuration/StandardSequences/python/AdditionalConditions_cff.py}, line 6), 26 HCAL records, among them the
+gains, the pedestals, the response corrections, the MAHI pulse shapes (\code{RecoParams}) and the PF thresholds, are
+numbers of that file and of \path{CalibCalorimetry/HcalAlgos/src/HcalDbHardcode.cc}, and \code{es\_prefer\_hcalHardcode}
+makes them win over the global tag (the electronics map and the HF PMT parameters still come from it). The Phase-2
+global tag lists \code{HcalRespCorrs\_v5.00\_mc} (inserted on 1 September 2015) and \code{HcalPFCuts\_2023\_V1.0\_mc},
+but neither the Phase-2 RECO nor the Phase-2 DIGI+HLT job reads them; our 2025 job reads
+\code{HcalRespCorrs\_2025\_MOY\_v3\_mc} (31 January 2025). With \code{iLumi = -1} (line 18, ``for Upgrade: fb-1'') and
+\code{HBRecalibration = False} (line 19, ``True for Upgrade''), no darkening correction is built
+(\path{CalibCalorimetry/HcalPlugins/src/HcalHardcodeCalibrations.cc}, line 201) and every response correction is 1
+(lines 658--697), apart from the layer-0 weight $0.5/1.2$. The HB gain is $0.0006252\GeV$/fC, ``average from 2017
+HEP17'' (line 112 of the conditions file), the MAHI pulse shape number 208 (line 119). The ECAL of the same global tag,
+instead, has the tags that \path{SLHCUpgradeSimulations/Configuration/python/aging.py} writes for 1000\,fb$^{-1}$ (lines
+192--197): \code{EcalLaserAPDPNRatios\_TL1000\_upgrade\_8deg\_mc} and
+\code{EcalPedestals\_TL1000\_upgradeTIA\_8deg\_mc}, inserted on 4 May 2017. The default Phase-2 workflow thus pairs an
+ECAL in the state of 1000\,fb$^{-1}$ with an HCAL at zero; an aged HCAL comes only with the workflows \code{Aging1000}
+and \code{Aging3000} (\path{upgradeWorkflowComponents.py}, lines 2089--2120).
+
+\textbf{MAHI, HF and HO at 200 collisions: the configuration of our 2025 event.} \code{hbhereco}, \code{hfprereco},
+\code{hfreco} and \code{horeco} have the same \code{dumpPython()} in the Phase-2 and the 2025 configurations. MAHI fits
+the same eight crossings, $-3\ldots+4$ (\path{RecoLocalCalo/HcalRecProducers/python/HBHEMahiParameters_cfi.py}, line
+12), at 200 collisions per crossing as at the 60 of our event; the HE is gone (\code{killHE},
+\path{Hcal_Conditions_forGlobalTag_cff.py}, line 257) and the HB keeps the fit of Run~3. The HF reconstruction that
+measured our $\bar{b}$ jet is unchanged as well
+(\path{RecoLocalCalo/HcalRecProducers/python/HFPhase1Reconstructor_cfi.py}): ``Timing cuts: pass everything for now''
+($\pm1000\ns$, lines 31--33), the slopes of the S9S1 noise filter, \code{\_slopes\_S9S1\_run1} scaled into
+\code{\_slopes\_S9S1\_run2} (lines 4--10), ``As of March 2010, the R threshold is a simple fixed value: R>0.98'' (line
+170) and ``should move from 0.98 to 0.8?'' (line 199). Its PMT parameters are \code{HFPhase1PMTParams\_2017\_v1.0\_mc}
+in both global tags (inserted on 12 September 2016). In Phase-2 the HF energy scale is a hardcoded gain, 0.14 for depths
+1 and 3 and 0.135 for depths 2 and 4 (line 170 of the conditions file; \path{HcalDbHardcode.cc}, lines 100--105), times
+a response correction of 1.
+
+\textbf{A preshower that is not there.} The calorimeters of the D110 geometry are the HCAL, the ECAL barrel and the
+HGCAL, with no ECAL endcap and no preshower (\code{SelectedCalos},
+\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31). The Phase-2 RECO still runs
+\code{ecalPreshowerDigis} and \code{ecalPreshowerRecHit}, \code{ecalRecHit} still has its endcap inputs, and the global
+tag still carries the 12 preshower payloads of our 2025 job (\code{ESIntercalibConstants\_LG\_UL\_2018\_mc}, \ldots).
+Only the reduced preshower rec-hits are removed
+(\path{RecoEcal/EgammaClusterProducers/python/reducedRecHitsSequence_cff.py}, lines 172--176), and only
+\code{phase2\_ecal\_devel} takes the preshower out of the local reconstruction (\path{ecalLocalRecoSequence_cff.py},
+line 54). Without a preshower in the geometry, these modules have nothing to reconstruct.
+\end{sloppypar}

@@ -1,89 +1,578 @@
-% chapter_19_PFCluster.tex -- chapter 19 of the JitJet book: the particle-flow rec-hits (thresholds), the topological clusters, the sharing of energy between showers and the ECAL cluster corrections.
-% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
-% Kind of stage: adds and removes energy (E+-). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
-% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number will come from test/19_PFCluster/out/; the companion doc/chapter/chapter_19_PFCluster.md will list them.
+% chapter_19_PFCluster.tex -- chapter 19 of the JitJet book: the particle-flow rec-hits (thresholds), the seeds and the
+% topological clusters, the sharing of energy between showers, the ECAL cluster corrections, the HCAL depths, the HF and
+% the preshower. Kind of stage: adds and removes energy (E+-). Layout (Rule L2): the five sections of Rule B, B3 in one
+% subsection per ingredient (as the detector chapters of Rule J). ONE sample: the mixed event (Rule H). Input (Rule E):
+% test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of chapter 15) and the cell dump of chapter 15.
+% Every number comes from test/19_PFCluster/out/ (pfclusters_19_PFCluster.txt, ledger_19_PFCluster.txt,
+% params_19_PFCluster.txt, the PNG pages of pf_19_PFCluster.pdf); the companion doc/chapter/chapter_19_PFCluster.md
+% lists them.
 
 \chapter{\Epm{} 19 -- PFCluster: the calorimeter energy in clusters, thresholds and corrections}
 \label{ch:19_PFCluster}
 
 \section{What this chapter is about}
-\textbf{Plan.}
-\begin{itemize}
-\item Kind of stage: adds and removes energy (E$\pm$): the PF rec-hit thresholds remove energy, the ECAL cluster corrections add it
-\item A TikZ diagram of the chain and a table at a glance
-\item Made by (CMSSW\_15\_0\_5):
-  \begin{itemize}
-  \item \code{particleFlowRecHitECAL} (\path{RecoParticleFlow/PFClusterProducer/python/particleFlowRecHitECAL_cfi.py}), \code{particleFlowRecHitHBHE}, \code{particleFlowRecHitHF}, \code{particleFlowRecHitPS}
-  \item \code{particleFlowClusterECALUncorrected}, \code{particleFlowClusterECAL} (\code{particleFlowClusterECAL\_cff.py})
-  \item \code{particleFlowClusterHBHE} (\code{particleFlowClusterHBHE\_cfi.py}), \code{particleFlowClusterHCAL}, \code{particleFlowClusterHF}, \code{particleFlowClusterPS}
-  \end{itemize}
-\end{itemize}
+
+Particle flow, the algorithm of the next chapters, describes the event as a list of particles: a charged hadron is
+a track and the calorimeter energy at its end, a photon is ECAL energy with no track, a neutral hadron HCAL energy
+with no track. To do that it needs the calorimeter energy cut into pieces, one per shower, each with a position that
+a track can be compared with and an energy that can be compared with the momentum of the track. The rec-hits of
+chapter~\ref{ch:15_CaloHit} are not such pieces: they are cells, 1382 crystals and 6966 HCAL cells in the barrel and
+endcaps alone, most of them holding a little pileup or noise. This chapter turns them into \emph{particle-flow
+clusters}, in four steps: a threshold per cell decides which rec-hits are worth keeping; the local maxima above a
+second threshold become \emph{seeds}, and the cells that touch become \emph{topological clusters}; inside a
+topological cluster with several seeds, the energy of each cell is \emph{shared} between the seeds as if every seed
+were the centre of a shower of known width; in the ECAL, a regression \emph{corrects} the energy of every cluster for
+what the thresholds and the gaps lost. The HCAL clusters of the different depths are then joined into one cluster per
+shower, and the forward calorimeter HF, the outer HCAL and the preshower get their own clusters.
+
+The chapter carries the tag \Epm{}: it removes and adds energy. The thresholds remove $947.6\GeV$ of the
+$44\,582.5\GeV$ of the rec-hits, 59\,\% of the energy of the HCAL barrel and 62\,\% of that of the ECAL endcaps; the
+ECAL regression adds $67.9\GeV$, a quarter of the energy of each small cluster; a factor of 1.07 on the inner rings of
+the HF adds $266.6\GeV$; $86.6\GeV$ is lost in PF rec-hits that no seed reaches. Figure~\ref{fig:19_chain} shows the chain, table~\ref{tab:19_glance} what each step does to
+our event.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
+  st/.style={box, fill=blue!8, text width=2.45cm}, res/.style={box, fill=green!12, text width=3.2cm}]
+\node[box, fill=black!8, text width=1.6cm, minimum height=14mm] (rh) at (0,0) {rec-hits\\(ch.~\ref{ch:15_CaloHit})};
+\node[st, minimum height=26mm] (pfrh) at (2.75,0) {PF rec-hits:\\a threshold per cell (19.3.1)\\[2pt]{\tiny\ttfamily particleFlowRecHit\\ ECAL, HBHE, HF,\\ HO, PS}};
+\node[st, minimum height=26mm] (topo) at (5.75,0) {seeds and\\topological clusters (19.3.2)\\[2pt]{\tiny rebuilt here: not stored}};
+\node[st, minimum height=26mm] (share) at (8.75,0) {sharing: one PF cluster per seed (19.3.3)\\[2pt]{\tiny\ttfamily particleFlowCluster\\ ECALUncorrected,\\ HBHE, HF, HO, PS}};
+\node[res] (ec) at (12.75,1.6) {ECAL: corrected (19.3.4)\\{\tiny\ttfamily particleFlowClusterECAL}};
+\node[res] (hc) at (12.75,0) {HCAL: depths merged (19.3.5)\\{\tiny\ttfamily particleFlowClusterHCAL}};
+\node[res] (hf) at (12.75,-1.6) {HF, HO, preshower (19.3.5)\\{\tiny\ttfamily particleFlowClusterHF, HO, PS}};
+\draw[->] (rh) -- (pfrh); \draw[->] (pfrh) -- (topo); \draw[->] (topo) -- (share);
+\draw[->] (share.east) -- ++(0.35,0) |- (ec.west); \draw[->] (share.east) -- (hc.west);
+\draw[->] (share.east) -- ++(0.35,0) |- (hf.west);
+\node[font=\scriptsize, align=center] at (6.2,-2.6) {all of them go to the particle-flow block, chapter~20 (PFBlock);\\
+the preshower clusters to the ECAL clusters behind them (19.3.5)};
+\end{tikzpicture}
+\caption{From the rec-hits to the particle-flow clusters in the RECO job of chapter~\ref{ch:15_CaloHit}, and the
+subsections that explain each step. The topological clusters exist only inside the cluster producers; this chapter
+rebuilds them from the PF rec-hits to show them.}
+\label{fig:19_chain}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The particle-flow clusters at a glance, for our event (\code{pfclusters\_19\_PFCluster.txt},
+\code{ledger\_19\_PFCluster.txt}).}
+\label{tab:19_glance}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.1cm}@{}}
+\toprule
+ & step & what it does & in our event \\
+\midrule
+19.3.1 & PF rec-hits & keeps a rec-hit above the threshold of its cell (global tag), unless a flag marks it & EB 759 $\to$ 160, EE 623 $\to$ 80, HB 2518 $\to$ 259, HE 4448 $\to$ 1802; HB loses 59\,\%, EE 62\,\% of its energy \\
+19.3.2 & seeds, topological clusters & a seed is a local maximum above a second threshold; cells that touch are joined & ECAL 201 seeds in 199 topological clusters; HBHE 632 seeds in 209, the largest a ring of 67 seeds \\
+19.3.3 & sharing & each cell shared between the seeds of its topological cluster, a Gaussian shower around each & ECAL: 8 of 238 crystals shared; HBHE: 1198 of 1916 cells \\
+19.3.4 & ECAL corrections & a regression multiplies each cluster by $1.09$ to $1.33$ & EB $+25.6\,\%$, EE $+21.9\,\%$; a photon of $15.6\GeV$: $13.64\to15.48\GeV$ \\
+19.3.5 & HCAL depths, HF, HO, PS & the clusters of the HCAL depths joined in depth; HF one cluster per cell; the preshower tied to the ECAL & 632 $\to$ 197 HCAL clusters; 1355 HF clusters, 31 in the $\bar b$ jet \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chapter follows \emph{one} event (\path{test/19_PFCluster/run_19_PFCluster.sh}), the event of
+chapters~\ref{ch:11_DIGI} to~\ref{ch:18_Lepton}: the signal with the 995 collisions of the bunch crossings $-12$ to
+$+3$, 64 of them in its own crossing (Rule H). Section~\ref{sec:19_numbers} has one subsection per step; the ledger
+follows the energy of each calorimeter and of the two jets through them; the last section says what is not ready for
+Phase-2. The two jets of the signal are again the yardstick: the $b$ jet at $\eta=-1.59$, $\phi=-2.08$, on the border
+of the ECAL barrel and endcap, whose photons chapter~\ref{ch:18_Lepton} followed into superclusters, and the $\bar b$
+jet at $\eta=-3.75$, in the HF.
 
 \section{From the previous chapter}
-\textbf{Plan.}
-\begin{itemize}
-\item In: the RECO file of 15 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 15; this chapter explains the part of it that makes its collections and analyses them on that file); the rec-hits of 15
-\item The HLT PF clusters of 14 Step 4
-\end{itemize}
 
-\section{The numbers of the event}
+No new job: the offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}, and its file
+\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here (Rule E), as it entered
+chapters~\ref{ch:16_Track} to~\ref{ch:18_Lepton}. Of its content this chapter reads the calorimeter rec-hits of
+chapter~\ref{ch:15_CaloHit} and the products of the modules that make the particle-flow clusters, which run in the
+same job after the local reconstruction: the PF rec-hits (\code{particleFlowRecHitECAL}, \code{HBHE}, \code{HF},
+\code{HO}, \code{PS}) and the clusters (\code{particleFlowClusterECALUncorrected}, \code{ECAL}, \code{HBHE},
+\code{HCAL}, \code{HF}, \code{HO}, \code{PS}). The event content of the job does not keep the PF rec-hits;
+\code{keepReco} of \path{python/recoKeep_cff.py} adds them, and every cluster collection, by name. A second file of
+chapter~\ref{ch:15_CaloHit}, \path{dump_15_CaloHit.root}, gives the position of every cell and the thresholds that the
+global tag assigns to it. The truth comes from the Geant4 hits of the signal in the same RECO file, grouped by the
+particle of the generator that made them, as in chapter~\ref{ch:18_Lepton}.
+
+The HLT of chapter~\ref{ch:14_HLT} clustered the same rec-hits with the same algorithms in its step~4, for its PF jets;
+the offline clusters of this chapter are made again from the offline rec-hits. One product is not in the file: the
+topological clusters, and the list of the neighbours of each PF rec-hit, exist only inside the cluster producers. The
+script of the chapter, \path{pfClusters_19_PFCluster.py}, rebuilds them from the PF rec-hits with the rules of the
+release (the neighbours, the seeds, the growth) and checks the result against the PF clusters of the file: the same
+201 ECAL seeds and 632 HBHE seeds, and the same cells in them.\footnote{All numbers of this chapter are in
+\path{test/19_PFCluster/out/}: \path{pfclusters_19_PFCluster.txt} (read with FWLite by \path{pfClusters_19_PFCluster.py}
+from the RECO file and the cell dump), \path{ledger_19_PFCluster.txt}, \path{params_19_PFCluster.txt} (the parameters
+of the modules, as the job ran them); the companion lists them.}
+
+\section{From rec-hits to particle-flow clusters}
 \label{sec:19_numbers}
-\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
-\emph{The numbers of the event} and a figure.
 
 \subsection{The particle-flow rec-hits and their thresholds}
 \label{sec:19_pfrechit}
-\textbf{Plan.}
-\begin{itemize}
-\item Thresholds of ECAL (per crystal, global tag), HCAL (per depth: global tag or python, to be checked for 2025), HF, preshower
-\item The energy dropped in our jets
-\end{itemize}
 
-\subsection{Topological clusters and seeds}
+\textbf{What it does.} One producer per calorimeter, \code{PFRecHitProducer}, copies each rec-hit that passes its
+quality tests into a \emph{PF rec-hit}: the energy, the time, the position of the cell (the front face of the
+crystal, the centre of the HCAL cell), its depth, and the list of its neighbours that the clustering will walk. The
+test that matters is a threshold per cell. In the ECAL it comes from the global tag, one value per crystal
+(\code{PFRecHitQTestDBThreshold}, payload \code{EcalPFRecHitThresholds}), and a rec-hit is kept if its energy is above
+it; a second test drops the rec-hits flagged as spikes (\code{kWeird}, \code{kDiWeird}), recovered towers, and those
+above $2\GeV$ flagged out of time (\code{PFRecHitQTestECAL}). In the HCAL barrel and endcap the threshold is one value
+per cell, also from the global tag (\code{HcalPFCuts}, read because \code{usePFThresholdsFromDB = True}). The HF has
+python thresholds, $1.2\GeV$ for the long fibres and $1.8\GeV$ for the short ones, the HO $0.05\GeV$. The preshower
+has none, but drops every rec-hit whose three samples do not have the shape of a pulse of our crossing (the flags of
+\code{ESRecHitSimAlgo}, \code{PFRecHitQTestES}). The thresholds are set from the noise: a crystal of the endcap
+whose transparency has dropped is calibrated with a larger factor, its noise in GeV grows, and so does its threshold.
+
+\textbf{The parameters.} In the barrel, the thresholds of the crystals that have a rec-hit lie between $0.331$ and
+$0.485\GeV$, median $0.357\GeV$; in the endcap they climb with $|\eta|$, median $0.693\GeV$ (at most $1.967$) at
+$1.479<|\eta|<2.0$, $2.989\GeV$ at $2.0<|\eta|<2.5$, and $11.46\GeV$, up to $54.2\GeV$, beyond $|\eta|=2.5$. The HCAL
+thresholds of \code{HcalPFCuts\_2025\_mc} are one value per depth: in the barrel $0.6\GeV$ in depth 1 ($1.2\GeV$ at
+$|i\eta|=16$), $0.4\GeV$ in depths 2 and 3, $0.5\GeV$ in depth 4; in the endcap $0.2\GeV$ in depth 1 and $0.3\GeV$ in
+depths 2 to 7 ($0.5\GeV$ in the first rings, $|i\eta|=16$, 17). The python file of the module holds other values, 0.1,
+0.2, 0.3 and $0.3\GeV$ for the barrel; with \code{usePFThresholdsFromDB = True} they are not read.
+
+\textbf{The numbers of the event.} Table~\ref{tab:19_pfrh} and figure~\ref{fig:19_threshold}. The thresholds keep one
+barrel crystal in five, one endcap crystal in eight, one HCAL barrel cell in ten and two HCAL endcap cells in five.
+What they remove is mostly pileup and noise: in the ECAL barrel $47.9\GeV$ go, of which the signal had put $2.84\GeV$ in those crystals (Geant4); in the
+HCAL barrel $391.6\GeV$ in 2259 cells, $0.17\GeV$ per cell. The HCAL endcap keeps 93\,\% of its energy: its rec-hits
+hold $0.60\GeV$ on average, those of the barrel $0.26\GeV$, and its thresholds are lower. Beyond $|\eta|=2.5$ nothing of the ECAL endcap is kept, $114.1\GeV$ of rec-hits, $2.17\GeV$ of it
+from the signal.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Rec-hits and PF rec-hits per calorimeter (\code{pfclusters\_19\_PFCluster.txt}). Energies in GeV. The signal
+columns: the energy that the particles of the signal deposited (Geant4) in the crystals kept and in those dropped. HF:
+dropped below the thresholds, the PF rec-hits with the factor 1.07; PS: dropped by the flags.}
+\label{tab:19_pfrh}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+ & rec-hits & $E$ & PF rec-hits & $E$ & dropped $E$ & signal kept & signal dropped \\
+\midrule
+EB & 759 & 172.27 & 160 & 124.35 & 47.92 (27.8\,\%) & 17.77 & 2.84 \\
+EE & 623 & 439.49 & 80 & 165.74 & 273.75 (62.3\,\%) & 67.48 & 35.26 \\
+\quad $b$ jet, EE & & & & 66.85 & 22.84 & 62.30 & 22.49 \\
+HB & 2518 & 660.58 & 259 & 268.98 & 391.60 (59.3\,\%) & & \\
+HE & 4448 & 2690.31 & 1802 & 2513.91 & 176.40 (6.6\,\%) & & \\
+HO & 11 & 2.21 & 8 & 2.21 & 0.00 & & \\
+HF & 1728 & $40\,617.7$ & 1373 & $40\,826.3$ & 57.9 & & \\
+PS & $18\,287$ & 4.967 & 5295 & 1.958 & 3.009 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $b$ jet is where the ECAL thresholds hurt. In its endcap crystals ($\Delta R<0.4$) the thresholds drop $22.84\GeV$
+of rec-hits, and $22.49\GeV$ of it is signal: the tails of the showers of its photons, spread over crystals that each
+hold less than the $0.7$ to $2\GeV$ their thresholds ask. A quarter of the signal energy that the jet left in the
+endcap, $22.49$ of $84.79\GeV$, does not reach the clusters. The ECAL correction of subsection~\ref{sec:19_emcorr} is
+meant to give it back.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{19_PFCluster/out/pf_19_PFCluster_threshold_run1_event1.png}
+\caption{The rec-hits of the ECAL (top) and of the HCAL barrel and endcap (bottom) against $\eta$
+(\code{pf\_19\_PFCluster\_threshold\_run1\_event1.png}), with the threshold of the cell of each (black dots): coloured,
+those kept as PF rec-hits; grey, those dropped. The ECAL thresholds follow the noise of each crystal and climb from
+$0.4\GeV$ at the border of the barrel to tens of GeV at $|\eta|=3$; the HCAL ones are one value per depth.}
+\label{fig:19_threshold}
+\end{figure}
+
+Two calorimeters turn their rec-hits into something else. The HF reads each tower with a long fibre $L$, which sees
+the whole shower, and a short one $S$, which starts $22\cm$ deeper and sees mostly its hadronic part.
+\code{PFHFRecHitCreator} makes of the pair an electromagnetic PF rec-hit, $\mathrm{HF\_EM}=L-S$, and a hadronic one,
+$\mathrm{HF\_HAD}=2S$ (or $S+L$ when $L-S$ is below $0.4\GeV$), so that $L+S$ is kept, and multiplies both by
+\code{HFCalib29} $=1.07$ in the rings $|i\eta|\le32$. Of the 1728 HF rec-hits (864 long, 864 short), 251 fall below
+the thresholds ($57.9\GeV$); the rest become 680 HF\_EM PF rec-hits ($15\,056.9\GeV$) and 693 HF\_HAD
+($25\,769.4\GeV$), and the factor adds $266.6\GeV$. A pair is dropped when one fibre is large and the other almost
+empty, the mark of a particle that hit a phototube; there is none in our event. The preshower keeps 5295 of its
+$18\,287$ strips ($1.958$ of $4.967\GeV$): $12\,992$ are rejected by the shape of their three samples, 6398 because
+the ratio of the second to the third sample is too large, 3838 because of the first to the second, 1329 because the
+third is the largest. A pulse of another crossing peaks in another sample: the preshower, which does not fit its pulses, drops it this
+way.
+
+\subsection{Seeds and topological clusters}
 \label{sec:19_topo}
-\textbf{Plan.}
-\begin{itemize}
-\item Seeds (local maxima above the seed threshold), the topological growth through the neighbours above the gathering threshold
-\item The clusters of our jets
-\end{itemize}
+
+\textbf{What it does.} A \emph{seed} is a PF rec-hit above a seeding threshold whose energy is larger than that of
+each of its neighbours (\code{LocalMaximumSeedFinder}, the PF rec-hits taken in order of decreasing energy, the
+neighbours of a seed masked). In the ECAL the neighbours are the eight crystals around (barrel and endcap apart); in
+the HCAL a seed is compared with its four nearest neighbours in the same depth, and the cells of two depths, or of the
+barrel and the endcap, are never neighbours. A \emph{topological cluster} then grows from each seed through every
+neighbour (eight, corners included) above a gathering threshold, then the neighbours of those, until no cell is left
+(\code{Basic2DGenericTopoClusterizer}). A PF rec-hit that no seed reaches is lost to the particle flow.
+
+\textbf{The parameters.} ECAL: seeds above $0.23\GeV$ in the barrel, above $0.6\GeV$ and $\pt=0.15\GeV$ in the
+endcap; gathering above $0.08$ and $0.3\GeV$, below the PF thresholds of the barrel and of nearly all of the endcap
+(\path{particleFlowClusterECALUncorrected_cfi.py}). HCAL barrel and endcap: the seeds and the gathering thresholds of
+\code{HcalPFCuts\_2025\_mc}, the gathering threshold equal to the PF threshold, the seeds $1.0$, $0.6$, $0.6$ and
+$0.8\GeV$ in the depths 1 to 4 of the barrel, $0.3$ and $0.5\GeV$ in the endcap. HF: seeds above $1.4\GeV$ with
+\code{nNeighbours = 0}, no local-maximum condition at all, gathering above $0.8\GeV$. HO: $0.08$ and $0.05\GeV$;
+preshower: $0.12$ and $0.06\MeV$.
+
+\textbf{The numbers of the event.} The rebuilt clusters match the file: in the ECAL 201 seeds, each the seed of a
+PF cluster, in 199 topological clusters (197 with one seed, 2 with two), 238 of the 240 PF rec-hits in them; the two
+left out are endcap crystals of $0.34$ and $0.50\GeV$ with no seed in reach. Of the 235 ECAL PF rec-hits above the
+seeding threshold, 34 are not seeds because a neighbour has more energy. In the $b$ jet, 13 topological clusters hold
+15 seeds and $74.0\GeV$ (figure~\ref{fig:19_ecal}). The HCAL is another world. Its 2061 PF rec-hits give 632 seeds but
+only 209 topological clusters, and the largest are rings: in depth 1 of the endcap, $1.61<|\eta|<2.93$, so many cells are
+above $0.2\GeV$ at 64 collisions that one topological cluster runs all the way round in $\phi$, 267 cells and
+67 seeds on the positive side ($383.1\GeV$), 305 cells and 63 seeds on the negative side ($443.2\GeV$); depth 2 makes
+another of 61 seeds. The $b$ jet touches 14 HCAL topological clusters with 188 seeds and 749 cells, $1168.7\GeV$:
+those rings. In the barrel, 120 PF rec-hits with $71.0\GeV$ stay out of every cluster: they pass the PF threshold
+but neither are seeds nor touch one. In the HF every PF rec-hit above $1.4\GeV$ is a seed: 1355 clusters for 1373 PF
+rec-hits.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{19_PFCluster/out/pf_19_PFCluster_ecal_run1_event1.png}
+\caption{The $b$ jet in the ECAL (\code{pf\_19\_PFCluster\_ecal\_run1\_event1.png}), a window of
+$-1.80<\eta<-1.36$ and $-2.36<\phi<-1.76$ around the axis of the generator jet (magenta cross), all of it within
+$\Delta R<0.4$. Filled squares: the PF rec-hits, coloured by the cluster that takes most of their energy, with their
+energy above $0.8\GeV$; stars: seeds; crosses: the PF clusters, numbered by energy; small grey squares: rec-hits
+below their threshold. Right: each cluster with its raw and corrected energy and the particle that made most of its
+signal (Geant4). Clusters 1 and 7 share one topological cluster, as do 3 and 8.}
+\label{fig:19_ecal}
+\end{figure}
 
 \subsection{Sharing the energy between showers}
 \label{sec:19_share}
-\textbf{Plan.}
-\begin{itemize}
-\item The Gaussian-shower model: a cell shared by several seeds
-\item Worked example in the b jet
-\end{itemize}
+
+\textbf{What it does.} A topological cluster with one seed becomes one PF cluster with all its cells. With $n$ seeds
+it becomes $n$ PF clusters that share its cells (\code{Basic2DGenericPFlowClusterizer}). Each seed is taken as the
+centre of a shower whose profile across the calorimeter is a Gaussian of width $\sigma$; a cell $j$ at a distance
+$d_{ij}$ from the position of cluster $i$ gives it the fraction
+\[
+f_{ij}=\frac{E_i\,e^{-d_{ij}^2/2\sigma^2}}{\sum_k E_k\,e^{-d_{kj}^2/2\sigma^2}},
+\]
+where $E_i$ is the energy of the cluster. The positions and the energies depend on the fractions, so the step is
+repeated, up to 50 times, until the positions move by less than a tolerance. A seed keeps all of its own energy and
+none of another seed's (\code{excludeOtherSeeds}). The fractions of a cell add up to one: sharing moves energy between
+clusters, it neither adds nor removes any.
+
+\textbf{The parameters.} $\sigma=1.5\cm$ in the ECAL, less than the width of a crystal (about $2.2\cm$ in the barrel,
+$2.9\cm$ in the endcap); $\sigma=10\cm$ in the HCAL, the HF and the HO; $0.3\cm$ in the preshower, whose strips are
+$1.9\mm$ wide. The position of an ECAL cluster is a mean of the positions of its crystals with logarithmic weights,
+corrected for the depth of the shower (\code{ECAL2DPositionCalcWithDepthCorr}).
+
+\textbf{The numbers of the event.} The fractions of every cell add to one, and the energy of every cluster is the sum
+of fraction times energy of its cells: $289.25\GeV$ in the ECAL, $2701.90\GeV$ in the HCAL barrel and endcap,
+$40\,821.6\GeV$ in the HF. In the ECAL only the two topological clusters with two seeds share, 8 of the 238 crystals;
+in the HCAL 1198 of 1916 cells are shared, most with fractions close to 0 or 1. Table~\ref{tab:19_share} follows the
+larger ECAL case, in the $b$ jet: 9 crystals, $25.40\GeV$, with two seeds. The seed S2, $8.39\GeV$, is a crystal of the
+converted photon of $44.3\GeV$ (chapter~\ref{ch:18_Lepton}); the seed S1, $2.86\GeV$, four
+crystals away, is a crystal of a photon of $3.6\GeV$ from the $b$ fragmentation.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Sharing in a topological cluster of the $b$ jet with two seeds (\code{pfclusters\_19\_PFCluster.txt}): the
+crystals ($ix$, $iy$) and their energy, the fractions given to the two PF clusters, and the signal energy in each crystal
+by its source (Geant4): the photon of the seed S1, the converted photon of the seed S2 (with its $e^\pm$), others.}
+\label{tab:19_share}
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+crystal & $E$ [GeV] & $f_{\mathrm{S1}}$ & $f_{\mathrm{S2}}$ & $\gamma$ $3.6\GeV$ & $\gamma$ $44.3\GeV$ & others \\
+\midrule
+(31,7) seed S2 & 8.385 & 0 & 1 & 0.000 & 7.799 & 0.083 \\
+(30,8) & 4.080 & 0 & 1 & 0.000 & 2.724 & 1.404 ($K^0_{\mathrm S}$) \\
+(30,7) & 3.404 & 0 & 1 & 0.000 & 2.790 & 0.696 ($K^0_{\mathrm S}$) \\
+(29,8) & 2.865 & 0 & 1 & 0.002 & 2.892 & 0.040 \\
+(28,11) seed S1 & 2.861 & 1 & 0 & 2.535 & 0.009 & 0.058 \\
+(31,8) & 2.144 & 0 & 1 & 0.000 & 1.963 & 0.066 \\
+(27,10) & 0.577 & 1 & 0 & 0.034 & 0.624 & 0.023 \\
+(28,8) & 0.562 & 0.025 & 0.975 & 0.002 & 0.335 & 0.032 \\
+(28,9) & 0.525 & 1 & 0 & 0.006 & 0.408 & 0.020 \\
+\midrule
+PF cluster & & 3.976 & 21.426 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{plainwords}[A narrow Gaussian is almost ``the nearest seed'']
+With $\sigma=1.5\cm$ and crystals $2.9\cm$ apart, $e^{-d^2/2\sigma^2}$ is $0.15$ one crystal away from the centre of a
+cluster and $0.0006$ two crystals away. A crystal next to one cluster and two crystals from the other goes almost
+entirely to the first, unless the second has a few hundred times its energy. The model is right for one photon; it does
+not know that a converted photon spreads its $e^+e^-$ pair in $\phi$.
+\end{plainwords}
+
+The table shows both sides of that. Seven crystals are given, correctly, to S2. Two, (27,10) and (28,9), go wholly to
+S1: they sit next to S1 and far from the position of S2, but $1.03\GeV$ of their signal is the converted photon of S2,
+whose $e^+e^-$ pair, bent apart by the magnetic field, spread its energy wider than one shower. The PF cluster of S1 has $3.98\GeV$, for
+$2.58\GeV$ of its own photon. A $K^0_{\mathrm S}$ of $20.6\GeV$, from the decay of a $D^0$, adds
+$2.3\GeV$ to the cluster of S2, most of it in two crystals. The second case, 7 crystals and $11.80\GeV$ (clusters 3 and 8 of
+figure~\ref{fig:19_ecal}), gives the photon of $9.4\GeV$ a cluster of $8.85\GeV$; the other, $2.95\GeV$, is seeded by a
+crystal of the converted photon ($1.3\GeV$ of it) but holds as much of a photon of $7.9\GeV$ ($1.37\GeV$). In the HCAL the example of the $b$ jet, two
+seeds of 9.52 and $0.74\GeV$ in depth 2, gives two clusters of 21.70 and $2.00\GeV$; only two of the 11 cells are
+split, $0.985/0.015$ and $0.952/0.048$: even with $\sigma=10\cm$ the HCAL cells of the endcap are large enough that
+the nearest seed takes nearly all.
 
 \subsection{The ECAL cluster corrections}
 \label{sec:19_emcorr}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{particleFlowClusterECAL}: the energy lost in gaps and below the thresholds, corrected (payload of the global tag); energy added
-\end{itemize}
 
-\subsection{HCAL, HF and preshower clusters}
+\textbf{What it does.} The raw energy of an ECAL cluster is less than the energy of the photon that made it: part of
+the shower falls in crystals below their thresholds (subsection~\ref{sec:19_pfrechit}), into the gaps between modules,
+or behind the crystals. \code{particleFlowClusterECAL} (\code{CorrectedECALPFClusterProducer},
+\code{PFClusterEMEnergyCorrector}) multiplies the energy of each cluster by a factor from a regression trained on
+simulated photons: a set of boosted decision trees in the global tag that returns the mean of $\ln(E_{\mathrm{true}}/
+E_{\mathrm{raw}})$, kept between $-0.336$ and $0.916$, and the cluster gets $E=e^{\mathrm{mean}}\,E_{\mathrm{raw}}$. In
+the endcap the energy of the preshower clusters in front of it is added first:
+$E=e^{\mathrm{mean}}\,(E_{\mathrm{raw}}+E_{\mathrm{PS1}}+E_{\mathrm{PS2}})$. The inputs are the raw energy, the position
+of the seed crystal (in the barrel $i\eta$, $i\phi$ and their place within the module, in the endcap $ix$, $iy$), the
+preshower fraction in the endcap, and the number of crystals with energy in the $5\times5$ around the seed, counted up to
+three.
+
+\textbf{The parameters.} One tree per category, chosen by the readout of the seed tower and by the $\pt$ of the
+cluster: zero-suppressed (\code{ZS}) towers, read crystal by crystal above a threshold, have one tree; full-readout
+(\code{FR}) towers, read entire, three, for $\pt<2.5$, 2.5 to 6 and above $6\GeV$ (\code{srfAwareCorrection = True});
+above $\pt=300\GeV$ the trees are evaluated at $300\GeV$. The payloads are \code{ecalPFClusterCorRun3\_V0} of the global tag.
+
+\textbf{The numbers of the event.} Figure~\ref{fig:19_ecalcorr}. The barrel: 141 clusters, $124.35\GeV$ raw,
+$156.13\GeV$ corrected, $+25.6\,\%$; 121 are in zero-suppressed towers, 20 in full readout. The endcap: 60 clusters,
+$164.90\GeV$ raw (plus $0.08\GeV$ of preshower), $201.05\GeV$ corrected, $+21.9\,\%$. The regression does not know
+whether a cluster is a photon. Most of the clusters of the event are pileup (the signal is $17.8$ of the $124.4\GeV$ of
+the barrel PF rec-hits), and every small one, below $5\GeV$, gets a factor of about 1.25, 1.33 for the full-readout
+barrel clusters below $\pt=2.5\GeV$. The energetic photons of the $b$ jet come out right. The photon of $15.6\GeV$, a
+cluster of one crystal that holds $12.70$ of the $15.33\GeV$ it left in the ECAL, goes from $13.64$ to
+$15.48\GeV$; the photon of $5.2\GeV$, in the barrel, from $4.22$ to $5.19\GeV$. The photon of $9.4\GeV$ goes from 8.85
+to $10.31\GeV$, $0.9\GeV$ too much, the size of what in its crystals is not its own ($8.85-7.96=0.89\GeV$): the factor
+corrects the pileup with the photon. In the $b$ jet the 15 ECAL clusters go from 74.01 to $86.60\GeV$ ($E_{\mathrm T}$
+29.42 to 34.46); the signal in their crystals is $68.97\GeV$, and $22.49\GeV$ more of it stayed below the
+thresholds.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{19_PFCluster/out/pf_19_PFCluster_ecalcorr_run1_event1.png}
+\caption{The ECAL regression (\code{pf\_19\_PFCluster\_ecalcorr\_run1\_event1.png}): corrected over raw energy for every
+ECAL cluster (dots barrel, squares endcap), coloured by its category; stars: the photons of the $b$ jet that have more
+than 80\,\% of their ECAL energy in one cluster, at the factor they would need ($E_{\mathrm{gen}}/E_{\mathrm{raw}}$),
+joined to the factor they got. The small clusters, nearly all pileup, get about 1.25.}
+\label{fig:19_ecalcorr}
+\end{figure}
+
+\subsection{HCAL depths, HF, HO and preshower}
 \label{sec:19_hcal}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{particleFlowClusterHBHE} (depths, timing), \code{particleFlowClusterHCAL}, \code{particleFlowClusterHF}, \code{particleFlowClusterPS}
-\item The $\bar b$ jet in HF
-\end{itemize}
 
+\textbf{What it does.} The HCAL barrel and endcap are read in several depths, up to 4 in the barrel and 7 in the
+endcap, and \code{particleFlowClusterHBHE} clusters each depth on its own. One hadron crosses several depths;
+\code{particleFlowClusterHCAL} (\code{PFMultiDepthClusterizer}) joins its clusters. It links a cluster to a cluster of a
+deeper layer when both $|\Delta\eta|$ and $|\Delta\phi|$ are less than twice their combined widths (the widths measured
+on the energy of their cells, at least 0.1), keeps for each cluster one link from the nearest shallower layer, and joins
+the chains that the links make; the energy is the sum. The HF clusters are almost cells: with no local-maximum
+condition every HF\_EM or HF\_HAD PF rec-hit above $1.4\GeV$ is a seed, and a neighbour between 0.8 and $1.4\GeV$ joins
+it. The HO clusters (\code{particleFlowClusterHO}) are made as the HCAL ones, and the preshower ones
+(\code{particleFlowClusterPS}) with $\sigma=0.3\cm$; each preshower cluster is tied to the endcap ECAL cluster behind it,
+whose correction uses its energy.
+
+\textbf{The numbers of the event.} The 632 HCAL clusters of single depths become 197 (table~\ref{tab:19_hcal},
+figure~\ref{fig:19_hcal}): 69 of one depth, 53 of two, 30 of three, and 14 of all seven, the energy unchanged at
+$2701.90\GeV$. In the $b$ jet, 15 depth clusters ($72.69\GeV$) become 3 HCAL clusters ($67.93\GeV$, $E_{\mathrm T}=27.56$):
+$36.77\GeV$ at $\eta=-1.592$, $\phi=-2.163$ from the depths 1 to 4, $29.11\GeV$ at $\eta=-1.523$, $\phi=-1.917$ from
+the depths 1 to 5, and $2.05\GeV$; the energy of the others now sits in merged clusters whose position is outside the
+cone. In the HF, 662 HF\_EM clusters ($15\,052\GeV$) and 693 HF\_HAD ($25\,769\GeV$); the $\bar b$ jet holds 15 HF\_EM
+clusters ($983.0\GeV$, $E_{\mathrm T}=45.5$, the largest $637.4\GeV$) and 16 HF\_HAD ($2213.8\GeV$, $E_{\mathrm T}=104.5$,
+the largest $1256.9\GeV$) (figure~\ref{fig:19_hf}). The HO makes 6 clusters ($2.13\GeV$); particle flow uses them. The
+preshower makes 1821 clusters in its first plane and 1893 in the second ($1.85\GeV$); 32 endcap ECAL clusters receive
+preshower energy, $0.084\GeV$ in all.
+
+\begin{table}[!htb]
+\centering\small
+\caption{The HCAL clusters merged over the depths, and the HF clusters (\code{pfclusters\_19\_PFCluster.txt}).}
+\label{tab:19_hcal}
+\begin{tabular}{@{}l r r l@{}}
+\toprule
+ & clusters & $E$ [GeV] & in the jet ($\Delta R<0.4$, by the position of the cluster) \\
+\midrule
+HBHE, one per depth & 632 & 2701.90 & $b$ jet: 15, $72.69\GeV$ ($E_{\mathrm T}=29.70$) \\
+HCAL, depths merged & 197 & 2701.90 & $b$ jet: 3, $67.93\GeV$ ($E_{\mathrm T}=27.56$) \\
+\quad by depths held & \multicolumn{3}{l}{1: 69, 2: 53, 3: 30, 4: 17, 5: 8, 6: 6, 7: 14} \\
+HF\_EM & 662 & $15\,052.2$ & $\bar b$ jet: 15, $983.0\GeV$ ($E_{\mathrm T}=45.48$) \\
+HF\_HAD & 693 & $25\,769.4$ & $\bar b$ jet: 16, $2213.8\GeV$ ($E_{\mathrm T}=104.51$) \\
+HO & 6 & 2.13 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{19_PFCluster/out/pf_19_PFCluster_hcal_run1_event1.png}
+\caption{The $b$ jet in the HCAL (\code{pf\_19\_PFCluster\_hcal\_run1\_event1.png}): the towers (the depths summed), coloured
+by the merged cluster that takes most of their energy; dots: the clusters of single depths (\code{d1} to \code{d7});
+open crosses: the clusters merged over the depths. The two large ones in the jet hold the depths 1 to 4 and 1 to 5.}
+\label{fig:19_hcal}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{19_PFCluster/out/pf_19_PFCluster_hf_run1_event1.png}
+\caption{The HF on the side of the $\bar b$ jet (\code{pf\_19\_PFCluster\_hf\_run1\_event1.png}): the HF\_EM ($L-S$, left)
+and HF\_HAD ($2S$, right) PF rec-hits per cell, log scale; red crosses: the HF clusters in the jet, one per cell. Most
+cells hold a PF rec-hit: the pileup fills the HF.}
+\label{fig:19_hf}
+\end{figure}
+
+\FloatBarrier
 \section{Ledger and display}
 \label{sec:19_ledger}
-\textbf{Plan.}
-\begin{itemize}
-\item Ledger per calorimeter and per jet: rec-hits (15) $\to$ PF rec-hits (thresholds: -) $\to$ clusters (sharing: 0) $\to$ corrected ECAL clusters (+)
-\item Display: the clusters in $\eta$-$\phi$
-\end{itemize}
 
+The ledger (table~\ref{tab:19_ledger}) follows the energy of each calorimeter from the rec-hits of
+chapter~\ref{ch:15_CaloHit} to the corrected clusters. The thresholds take, the clustering takes a little more (the PF
+rec-hits that no seed reaches), the ECAL correction gives back. In all, $699.7\GeV$ of the $44\,582.5\GeV$ are lost,
+1.6\,\%; most of the energy of the event is in the HF, and the HF gains. Without the HF the balance is a loss of
+$903.6\GeV$ of $3964.8\GeV$, 23\,\%, most of it in the HCAL barrel and the ECAL endcap, where the thresholds are high
+compared with what a cell receives.
+
+\begin{table}[!htb]
+\centering\small
+\caption{The ledger of the particle-flow clusters (\code{ledger\_19\_PFCluster.txt}). Energies in GeV. HB and HE: the
+clusters of \code{particleFlowClusterHBHE}, by the layer of their seed. EE corrected includes the energy of the
+preshower clusters that the correction adds. Jets: $E_{\mathrm T}$ within $\Delta R<0.4$ of the generator jet (rec-hits
+and PF rec-hits by cell, clusters by their position); generator $\pt$: $b$ jet $117.8\GeV$ ($80.3\GeV$ without its
+neutrinos), $\bar b$ jet $115.9\GeV$.}
+\label{tab:19_ledger}
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+ & rec-hits (ch.~\ref{ch:15_CaloHit}) & PF rec-hits & in clusters & corrected & change \\
+\midrule
+EB & 172.3 & 124.3 & 124.3 & 156.1 & $-16.1$ ($-9.4\,\%$) \\
+EE & 439.5 & 165.7 & 164.9 & 201.1 & $-238.4$ ($-54.3\,\%$) \\
+HB & 660.6 & 269.0 & 198.0 & 198.0 & $-462.6$ ($-70.0\,\%$) \\
+HE & 2690.3 & 2513.9 & 2503.9 & 2503.9 & $-186.4$ ($-6.9\,\%$) \\
+HF & $40\,617.7$ & $40\,826.3$ & $40\,821.6$ & $40\,821.6$ & $+203.9$ ($+0.5\,\%$) \\
+HO & 2.2 & 2.2 & 2.1 & 2.1 & $-0.1$ \\
+\midrule
+all & $44\,582.5$ & $43\,901.5$ & $43\,814.9$ & $43\,882.8$ & $-699.7$ ($-1.6\,\%$) \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{the two jets of the signal, $E_{\mathrm T}$}} \\
+$b$ jet & 74.1 & 62.2 & 59.1 (by cell 61.4) & 64.2 & $-9.9$ \\
+$\bar b$ jet & 152.9 & 152.1 & 150.0 (by cell 152.1) & 150.0 & $-2.9$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{counts: rec-hits, PF rec-hits, topological clusters, seeds = PF clusters}} \\
+ECAL & 1382 & 240 & 199 & 201 & \\
+HBHE & 6966 & 2061 & 209 & 632 & (merged: 197) \\
+HF & 1728 & 1373 & -- & 1355 & \\
+HO & 11 & 8 & -- & 6 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two jets show the two faces. The $b$ jet loses $11.9\GeV$ of $E_{\mathrm T}$ to the thresholds, most of it in the
+endcap crystals, where it is nearly all signal; the correction gives back $5.0\GeV$ to its ECAL clusters, and the HCAL clusters whose position
+falls outside the cone take some away: $64.2\GeV$, against the $80.3\GeV$ of its visible particles. The $\bar b$ jet in
+the HF loses $2.9\GeV$: most of its energy is in cells far above the thresholds of 1.2 and $1.8\GeV$. It keeps
+$150.0\GeV$ for a generator jet of $115.9\GeV$: the pileup of our crossing, which no threshold of this chapter
+removes. The display (figure~\ref{fig:19_etaphi}) shows the clusters
+of the whole event; the particle flow of chapters~20 (PFBlock) and~21 (PFCand) will link them to the tracks.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{19_PFCluster/out/pf_19_PFCluster_etaphi_run1_event1.png}
+\caption{The particle-flow clusters of the event (\code{pf\_19\_PFCluster\_etaphi\_run1\_event1.png}): $E_{\mathrm T}$ of the
+corrected ECAL, the merged HCAL, the HF and the HO clusters, summed in cells of $\eta$ and $\phi$ at the position of
+each cluster, log scale. Circles: the generator jets above $30\GeV$, $R=0.4$.}
+\label{fig:19_etaphi}
+\end{figure}
+
+\FloatBarrier
 \section{Open problems for Phase-2}
 \label{sec:19_phase2}
-\textbf{Plan.}
-\begin{itemize}
-\item HGCAL clustering (TICL) replaces the PF clustering in the endcaps in the Phase-2 configuration of the release
-\item Which Run-3 thresholds (payloads, python) the Phase-2 configs keep; the thresholds at PU 200
-\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
-\end{itemize}
+\begin{sloppypar}
+
+As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
+not the development branch: the RECO job of the default Phase-2 version \code{Run4D110} (era \code{Phase2C17I13M9},
+global tag \code{auto:phase2\_realistic\_T33}, \code{150X\_mcRun4\_realistic\_v1} for the calorimeters), generated with
+\code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the 2025 job of
+chapter~\ref{ch:15_CaloHit}, whose PF clusters this chapter analyses.
+
+\textbf{Phase-2 keeps the PF clustering of this chapter in the barrel and the HF; the HGCAL brings its own.}
+\code{particleFlowRecHitECAL}, \code{HBHE}, \code{HF}, \code{HO}, \code{PS} and
+\code{particleFlowClusterECALUncorrected}, \code{HBHE}, \code{HCAL}, \code{HF}, \code{HO}, \code{PS} have the same
+\code{dumpPython()} in the Phase-2 and the 2025 configurations; only \code{particleFlowClusterECAL} reads another input,
+a copy of the clusters with a time (\path{RecoParticleFlow/PFClusterProducer/python/particleFlowCluster_cff.py}, lines
+89--90). The preshower modules (\code{PS}) still run, on a preshower that the D110 geometry does not have
+(section~\ref{sec:15_phase2}). The HGCAL is added beside them (lines 72--76). Its PF rec-hits are cut on the noise, not
+on an energy: ``all the HGCRecHits with energy not exceeding 5 sigma noise'' are dropped
+(\path{particleFlowRecHitHGC_cfi.py}, lines 25--29). Its PF clusters have no seed, no topological growth and no Gaussian
+sharing: one cluster per TICL trackster that is a photon or an electron (categories 0 and 1,
+\path{DataFormats/HGCalReco/interface/Trackster.h}, lines 27--28) with a probability above 0.8
+(\path{particleFlowClusterHGC_cfi.py}, lines 47--55), and they feed only the e/$\gamma$ superclusters. The hadrons of
+the endcaps arrive as finished PF candidates from \code{pfTICL}, built without the modifier \code{ticl\_v5}
+(\code{isTICLv5 = False}; \path{RecoHGCal/TICL/python/iterativeTICL_cff.py}, line 108), and are merged with those of the
+barrel (\path{RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py}, lines 47--56); the PF block drops the
+endcap tracks that \code{pfTICL} has already used (\path{particleFlowBlock_cfi.py}, lines 15--37). The seeds, the
+topological growth and the Gaussian sharing of this chapter (\code{showerSigma} 1.5 in the ECAL, 10 in the HCAL) are
+therefore, in Phase-2, the reconstruction of the barrel and the HF, with the settings of our 2025 event. The HCAL
+endcap rings of subsection~\ref{sec:19_topo}, topological clusters of 60 seeds at 64 collisions, are gone with the
+HCAL endcap; the HCAL barrel stays.
+
+\textbf{ECAL: the payload decides, the thresholds of the python file never act.} A crystal becomes a PF rec-hit only
+above its own threshold of the global tag (\code{PFRecHitQTestDBThreshold}, \code{hit.energy() > threshold},
+\path{RecoParticleFlow/PFClusterProducer/interface/PFRecHitQTests.h}, lines 82--84). In the Phase-2 global tag this is
+\code{EcalPFRecHitThresholds\_phase2\_mixed}, inserted on 18 April 2019: from $0.324$ to $1.20\GeV$ in the barrel,
+median $0.500\GeV$ (\code{conddb dump}); our 2025 job reads \code{EcalPFRecHitThresholds\_34sigma\_TL235} (15 May 2020),
+from $0.184$ to $0.911\GeV$, median $0.381\GeV$ over the whole barrel, and $0.357\GeV$ for the 759 crystals of our
+event (subsection~\ref{sec:19_pfrechit}). The Phase-2 barrel thresholds are higher by about a third: at 200 collisions
+the barrel would drop, with the same cut, a larger part of the showers of a jet like ours, whose barrel crystals lost
+$0.64\GeV$ of signal at the 2025 thresholds. The seeding threshold of $0.23\GeV$ and the gathering threshold of
+$0.08\GeV$ (\path{particleFlowClusterECALUncorrected_cfi.py}, lines 58 and 70) lie below the PF threshold of every one
+of the 61200 barrel crystals in Phase-2, and of all but two in 2025: every PF rec-hit is gathered and, with no $\pt$
+condition in the barrel (line 59), every local maximum is a seed. The ``crystal-dependent seeding thresholds'' are
+defined (lines 43--46) but commented out (line 135). \path{SLHCUpgradeSimulations/Configuration/python/aging.py} raises
+the two python thresholds for its aged scenarios (gathering $0.175\GeV$ at 1000\,fb$^{-1}$, $0.435\GeV$ at
+3000\,fb$^{-1}$, seeds 2.5 times higher: lines 202--229); the default workflow takes the ECAL conditions of its
+1000\,fb$^{-1}$ (section~\ref{sec:15_phase2}) but not these thresholds.
+
+\textbf{HCAL barrel: lower thresholds at 200 collisions than at 64.} \code{particleFlowRecHitHBHE} and
+\code{particleFlowClusterHBHE} take their cuts and seeds from the conditions, ``Use DB conditions for cuts\&seeds for
+Run3 and Phase2'' (\path{particleFlowRecHitHBHE_cfi.py}, lines 65--69; \path{particleFlowClusterHBHE_cfi.py}, lines
+168--171). In our 2025 job they come from \code{HcalPFCuts\_2025\_mc} (inserted on 13 November 2024); the cell dump of
+chapter~\ref{ch:15_CaloHit} reads them for every cell with a rec-hit: in the barrel 0.6, 0.4, 0.4 and $0.5\GeV$ for the
+depths 1 to 4, seeds 1.0, 0.6, 0.6 and $0.8\GeV$ (subsection~\ref{sec:19_pfrechit}). In Phase-2 the record comes from
+the hardcoded HCAL conditions of section~\ref{sec:15_phase2}, filled by \code{makePFCut}
+(\path{CalibCalorimetry/HcalAlgos/src/HcalDbHardcode.cc}, lines 181--215): ``aging-independent (lumi=0) intialization
+for Phase2 using "HBphase1" numbers'', 0.1, 0.2, 0.3 and $0.3\GeV$ for the rec-hits and 0.125, 0.25, 0.35, $0.35\GeV$
+for the seeds of depths 1--4, the values of the python file marked ``offline 2021''/``offline 2019''
+(\path{particleFlowRecHitHBHE_cfi.py}, lines 5 and 54--58; \path{particleFlowClusterHBHE_cfi.py}, lines 10 and
+138--142). The default Phase-2 job thus cuts the HCAL barrel at a sixth (depth 1) to three quarters (depth 3) of the
+thresholds of our 2025 job, at three times the pileup. In our event the 2025 thresholds already removed $391.6\GeV$ in
+2259 barrel cells, 59\,\% of the barrel energy, and left 120 PF rec-hits that reach no seed; with the Phase-2 seeds,
+0.125 to $0.35\GeV$, most of them would be seeds or touch one; and with cuts below the $0.2\GeV$ that let the endcap
+depth 1 of our event grow rings of 60 seeds, the barrel at 200 collisions could grow such rings too. The same function holds a table for 300, 1000, 3000 and 4500\,fb$^{-1}$ (at 3000: 1.0, 2.0,
+2.0, $2.0\GeV$ and seeds 1.25, 2.5, 2.5, $2.5\GeV$, lines 199--203), ``from
+SLHCUpgradeSimulations/Configuration/python/aging.py'' (line 198), used only when \code{iLumi} equals one of the four
+to $10^{-6}$ (lines 204--211); \code{iLumi} is $-1$ in the default workflow. \path{aging.py} also writes the python
+thresholds of the two modules (lines 88--119), which \code{usePFThresholdsFromDB = True} ignores. The
+\code{HcalPFCuts\_2023\_V1.0\_mc} of the Phase-2 global tag is not read, neither by the Phase-2 RECO nor by the
+Phase-2 DIGI+HLT job, whose configuration has the same \code{es\_prefer\_hcalHardcode}.
+
+\textbf{HF: the thresholds of our $\bar{b}$ jet, now with tracks.} The HF PF rec-hits keep python thresholds, $1.2\GeV$
+in depth 1 and $1.8\GeV$ in depth 2 (\code{usePFThresholdsFromDB = False}, \path{particleFlowRecHitHF_cfi.py}, lines 30
+and 34), with the factor \code{HFCalib29 = 1.07} (line 20); the HF clusters are seeded above $1.4\GeV$ and gathered
+above $0.8\GeV$ (\path{particleFlowClusterHF_cfi.py}, lines 39, 43, 56, 60). No Phase-2 modifier changes them: the
+clusters of our $\bar{b}$ jet at $\eta=-3.75$ would be cut in the same way at 200 collisions as at 64, and the pileup
+that already gives the jet $150.0\GeV$ for $115.9\GeV$ would be three times larger. What changes is around them: under the modifier
+\code{phase2\_tracker} (line 62) the PF block gets the links \code{TRACK:HFEM} and \code{TRACK:HFHAD}
+(\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 41--64; ``Keep all track-HFHAD links for
+now'', line 59), which our 2025 job does not have. The HF clusters that these tracks meet are cut with the thresholds
+of our 2025 job, whose PF block links no track to the HF.
+
+\textbf{The ECAL cluster corrections: a Run-3 regression and a perfect clock.} \code{particleFlowClusterECAL} applies
+the regression of this chapter in both jobs, with \code{srfAwareCorrection = True} and \code{maxPtForMVAEvaluation =
+300}, set under the modifiers of 2016 and 2017 (\path{particleFlowClusterECAL_cff.py}, lines 8--12). Its payload labels
+are written in the C++, \code{ecalPFClusterCor2017V2\_EB\_ZS\_mean\_25ns} and so on
+(\path{RecoParticleFlow/PFClusterProducer/src/PFClusterEMEnergyCorrector.cc}, lines 109--126), and both global tags map
+them to the same tags, \code{ecalPFClusterCorRun3\_V0\_\ldots}, inserted on 29 November 2021: Phase-2 corrects its
+barrel clusters with the Run-3 regression, which in our event already raises every pileup cluster by a quarter; and the list still names the endcap trees, for an endcap that Phase-2 no longer has. The tree is
+chosen by the selective-readout flag of the tower, zero-suppressed or full readout (lines 338--369), read from
+\code{ecalDigis}; in Phase-2 the selective readout of the digitization (\code{configFromCondDB},
+\path{SimCalorimetry/EcalSelectiveReadoutProducers/python/ecalDigis_cfi.py}, line 26) follows
+\code{EcalSRSettings\_TL1000\_upgrade\_8deg\_mc}, in our 2025 job
+\code{EcalSRSettings\_2024\_EBZS9.5\_EEZS6.0\_DCC2\_mc}. In Phase-2 the ECAL clusters also get a time
+(\path{particleFlowCluster_cff.py}, lines 78--90): \code{particleFlowTimeAssignerECAL} takes
+\code{ecalBarrelClusterFastTimer:PerfectResolutionModel} (\path{particleFlowClusterTimeAssigner_cfi.py}, lines 5--8),
+the time of the most energetic crystal of the cluster
+(\path{RecoParticleFlow/PFSimProducer/plugins/EcalBarrelClusterFastTimer.cc}, lines 161--189) read from
+\code{mix:EBTimeDigi}, which the mixing module makes from the Geant4 hits \code{g4SimHits:EcalHitsEB}
+(\path{SimCalorimetry/EcalSimProducers/python/ecalTimeDigiParameters_cff.py}, line 4), smeared by a resolution of
+$10^{-6}\ns$ (\path{SimTracker/TrackAssociation/plugins/PerfectResolutionModel.cc}, line 8). The time of a Phase-2 ECAL
+PF cluster is the simulation truth: in data, there is no \code{EBTimeDigi} to read.
+\end{sloppypar}

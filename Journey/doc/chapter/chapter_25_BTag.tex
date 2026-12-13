@@ -1,79 +1,553 @@
-% chapter_25_BTag.tex -- chapter 25 of the JitJet book: b tagging: the impact parameters, the secondary vertices and the neural networks (DeepJet, ParticleNet, UParT).
-% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
-% Kind of stage: a reconstruction step with a decision, the energy unchanged (E0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
-% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/24_JEC/out/step8_MINIAOD_24_JEC.root, test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number will come from test/25_BTag/out/; the companion doc/chapter/chapter_25_BTag.md will list them.
+% chapter_25_BTag.tex -- chapter 25 of the JitJet book: b tagging: the impact parameters, the secondary vertices and
+% the neural networks (DeepJet, ParticleNet, UParT). Kind of stage: a reconstruction step with a decision, the energy
+% unchanged (E0). Layout (Rule L1): B1, B2, one section per step, B4, B5. ONE sample: the mixed event (Rule H).
+% Input (Rule E): test/24_JEC/out/step8_MINIAOD_24_JEC.root (the PAT job of chapter 24 made the b tagging); the truth
+% from test/15_CaloHit/out/step7_RECO_15_CaloHit.root and test/16_Track/out/dump_16_Track.root. The small job
+% test/25_BTag/btagInfos_25_BTag_cfg.py makes the b tagging again and keeps the tag infos.
+% Every number comes from test/25_BTag/out/ (btag_25_BTag.txt, ledger_25_BTag.txt, tracks_25_BTag.txt,
+% params_25_BTag.txt, the PNG pages of btag_25_BTag.pdf); the companion doc/chapter/chapter_25_BTag.md lists them.
 
 \chapter{\Ezero{} 25 -- BTag: is it a b jet?}
 \label{ch:25_BTag}
 
+\begin{sloppypar}
 \section{What this chapter is about}
-\textbf{Plan.}
-\begin{itemize}
-\item Kind of stage: a reconstruction step with a decision, the energy unchanged (E0): a score, not an energy
-\item A TikZ diagram of the steps and a table at a glance
-\item Made by (CMSSW\_15\_0\_5):
-  \begin{itemize}
-  \item \code{inclusiveCandidateVertexFinder}, \code{inclusiveCandidateSecondaryVertices} (\path{RecoVertex/AdaptiveVertexFinder/python/inclusiveVertexing_cff.py})
-  \item \code{pfDeepFlavourJetTags} (\path{RecoBTag/ONNXRuntime/python/pfDeepFlavour_cff.py})
-  \item \code{pfParticleNetFromMiniAODAK4PuppiCentralJetTags} (\code{pfParticleNetFromMiniAODAK4\_cff.py})
-  \item \code{pfUnifiedParticleTransformerAK4JetTags} (\code{pfUnifiedParticleTransformerAK4\_cff.py})
-  \item \code{patJetFlavourAssociation} (\path{PhysicsTools/PatAlgos/python/mcMatchLayer0/jetFlavourId_cff.py}): the hadron flavour from ghost B hadrons
-  \end{itemize}
-\end{itemize}
+
+A $b$ quark leaves the collision inside a $B$ hadron, which lives about $1.5\ps$: $c\tau=491\um$ for our $B^-$. At the
+momentum of ours, $235.8\GeV$, time dilation stretches this by $\gamma\beta=44.7$, and the $B^-$ flew $7.83\mm$ before
+it decayed (chapter~\ref{ch:06_Decay}). Its decay products therefore do not come from the primary vertex: their tracks
+miss it by a few hundred micrometres, they meet at a secondary vertex of their own, and their mass and their momentum
+across the jet axis remember the $5.28\GeV$ of the $B$. One $B$ decay in five also gives an electron or a muon. No jet
+of light quarks or gluons has all of this; a jet of a $c$ quark has some of it, smaller: the $D$ hadrons live shorter
+($c\tau=123\um$ for the $D^0$) and weigh $1.87\GeV$.
+
+\emph{b tagging} turns these signs into a number per jet. Step~1 measures how much each track of the jet misses the
+primary vertex, its \emph{impact parameter}; step~2 looks for the secondary vertices; step~3 gives the tracks, the
+vertices and all particles of the jet to neural networks, which return a probability for each \emph{flavour} ($b$, $c$,
+light quarks, gluon); step~4 is the decision, a cut on a combination of these probabilities, made by the analysis. The
+energy of the jet is not touched: the chapter carries the tag \Ezero{}. In 2025 three networks run on every PUPPI jet:
+DeepJet, ParticleNet and UParT (the Unified Particle Transformer), all in the PAT job of chapter~\ref{ch:24_JEC}.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
+  st/.style={box, fill=blue!8, text width=3.4cm}]
+\node[box, fill=black!8, text width=3.0cm] (in) at (0,0) {packed candidates, primary vertices, \code{slimmedJetsPuppi} (ch.~\ref{ch:24_JEC})};
+\node[st] (s1) at (4.1,1.3) {step 1: \code{pfImpactParameter-} \code{TagInfos}\\[1pt]{\tiny impact parameters}};
+\node[box, fill=orange!20, text width=3.4cm] (ivf) at (4.1,-1.3) {\code{inclusiveCandidate-} \code{SecondaryVertices} (RECO)\\[1pt]{\tiny $\to$ \code{slimmedSecondaryVertices}}};
+\node[st] (s2) at (8.15,-1.3) {step 2: \code{pfInclusiveSecondary-} \code{VertexFinderTagInfos}\\[1pt]{\tiny vertices of the jet}};
+\node[st] (s3) at (8.15,1.3) {step 3: DeepJet, ParticleNet, UParT\\[1pt]{\tiny \code{...TagInfos}, \code{...JetTags} (ONNX)}};
+\node[st] (s4) at (12.2,1.3) {step 4: discriminators\\[1pt]{\tiny $b$ against all, $c$ against $b$, \ldots}};
+\node[box, fill=green!12, text width=3.4cm] (out) at (12.2,-1.3) {\code{pat::Jet::} \code{bDiscriminator()} (MiniAOD); hadron flavour};
+\draw[->] (in) |- (s1); \draw[->] (in) |- (ivf); \draw[->] (ivf) -- (s2); \draw[->] (s1) -- (s2);
+\draw[->] (s1) -- (s3); \draw[->] (s2) -- (s3); \draw[->] (s3) -- (s4); \draw[->] (s4) -- (out);
+\end{tikzpicture}
+\caption{The b tagging of the PAT job (chapter~\ref{ch:24_JEC}), as made again by the small job of this chapter. The
+secondary vertices are found once per event in the RECO job (chapter~\ref{ch:15_CaloHit}); the rest runs per jet.}
+\label{fig:25_chain}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The steps at a glance, for our two jets (\code{btag\_25\_BTag.txt}, \code{ledger\_25\_BTag.txt}). The $b$ jet
+has $\pt=78.79\GeV$ at $\eta=-1.575$, the $\bar b$ jet $126.74\GeV$ at $\eta=-3.753$ (\code{slimmedJetsPuppi}).}
+\label{tab:25_glance}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+step & what it does & $b$ jet & $\bar b$ jet \\
+\midrule
+1 impact parameters & measures how much each track misses the primary vertex & 9 tracks; the two pions of the $D^0$ at 6.8 and 5.4$\sigma$; track counting 5.40 & no track ($\abseta>2.5$) \\
+2 secondary vertices & fits displaced tracks to a common point & 3 tracks, $0.670\GeV$, $5.88\mm$ from the primary vertex (2.6$\sigma$); true $B^-$ decay $1.97\mm$ away & none \\
+3 networks & probabilities per flavour from all particles and vertices of the jet & $b$-like / $c$: DeepJet 0.62 / 0.37, ParticleNet 0.26 / 0.74, UParT 0.50 / 0.50 & DeepJet light 0.67; forward ParticleNet $q$ 0.68, $g$ 0.32 \\
+4 decision & a cut on a discriminator; the truth: the hadron flavour & UParT $b$ against all 0.495, the highest of the event; flavour 5 & no score ($-10$); flavour 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chapter follows \emph{one} event (\path{test/25_BTag/run_25_BTag.sh}), the event of chapters~\ref{ch:11_DIGI}
+to~\ref{ch:24_JEC}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
+crossing (Rule H). Figure~\ref{fig:25_chain} shows the chain, table~\ref{tab:25_glance} what each step makes of our two
+jets. The MiniAOD keeps only the outputs of the networks, not what they were given; a small job therefore makes the b
+tagging of the PAT job again on the MiniAOD and keeps the \emph{tag infos}, the per-jet records of tracks, vertices and
+inputs that the networks read.
 
 \section{From the previous chapter}
-\textbf{Plan.}
-\begin{itemize}
-\item In: the MiniAOD of 24 (the PAT job, which writes the MiniAOD, is run in chapter 24; this chapter explains the part of it that makes its collections and analyses them on that file) and the RECO file of 15 (tracks, secondary vertices)
-\item The $B^-$ of 06\_Decay: its decay length, the semileptonic decay
-\end{itemize}
+
+The input is the MiniAOD of chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} (Rule E): the
+9 jets of \code{slimmedJetsPuppi}, the 2667 packed PF candidates, the 50 primary vertices of
+\code{offlineSlimmedPrimaryVertices}, and the 3 secondary vertices of \code{slimmedSecondaryVertices}. Our primary
+vertex is at $(0.2740, -0.1683, 31.1403)\mm$, $-2.6$, $0.7$ and $20.9\um$ from the true one (chapter~\ref{ch:17_Vertex}).
+The scores of the networks are stored in the jets.
+
+The truth comes from the RECO file of chapter~\ref{ch:15_CaloHit} (the generator particles and the
+\code{TrackingParticle}s of the simulation) and from the association of the tracks to the simulated particles by their
+hits in chapter~\ref{ch:16_Track}. For each packed candidate the script finds its track among \code{generalTracks} (same
+charge, $\Delta R<0.01$), the \code{TrackingParticle} that left most of its hits, and the generator particle behind it
+(\code{TrackOrigin} in \path{test/common/recoTruth.py}). The association of MiniAOD itself
+(\code{packedPFCandidateToGenAssociation}) links only 2 of the 2667 candidates in our event.
+
+Our $B^-$ (chapter~\ref{ch:06_Decay}) has $\pt=94.28\GeV$ at $\eta=-1.567$. It decays semileptonically,
+$B^-\to e^-\bar\nu_e D^{*0}_0(2300)$, at $(-1.2825, -2.8831, 23.9442)\mm$: $7.828\mm$ from the primary vertex, $3.130\mm$
+of it in the transverse plane. The $D^{*0}_0$ decays at once to $D^0\pi^0$, and the $D^0$ flies another $100.2\um$ before
+$D^0\to K^{*-}\rho^+$. Its stable charged products are the electron ($\pt=4.95\GeV$), the $\pi^-$ of the $K^{*-}$
+($11.00\GeV$) and the $\pi^+$ of the $\rho^+$ ($13.31\GeV$); the $K^0_S$ of the $K^{*-}$ ($7.96\GeV$) decays in the
+tracker. Chapter~\ref{ch:18_Lepton} found that the electron of the $B$ has no track, and that a photon of $44.3\GeV$ of
+the decay converted at $r\approx3\cm$: its two legs are tracks in the jet, with the electron at $12.50\GeV$. The $B^+$ of
+the $\bar b$ jet flies $117.3\mm$, but at $\eta=-3.75$ only $5.5\mm$ of it are transverse, and none of its products
+reaches the tracker.\footnote{All numbers of this chapter are in \path{test/25_BTag/out/}: \path{btag_25_BTag.txt} (the
+numbers of the steps), \path{ledger_25_BTag.txt}, \path{tracks_25_BTag.txt} (the tracks, vertices and jets for the
+pages), \path{params_25_BTag.txt} (the parameters of the modules, as the PAT and RECO jobs ran them) and
+\path{btagInfos_25_BTag.log}; the companion lists them.}
 
 \section{Step 1: the tracks that miss the vertex}
 \label{sec:25_step1}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item Impact parameters and their significance; the tracks of the $B^-$ decay
-\end{itemize}
 
+\textbf{What the step does.} The \emph{impact parameter} (IP) of a track is its distance of closest approach to the
+primary vertex, in three dimensions (IP$_\mathrm{3D}$) or in the transverse plane (IP$_\mathrm{2D}$, the $d_{xy}$ of
+chapter~\ref{ch:16_Track}). It gets a sign: positive if the point of closest approach lies in front of the vertex along
+the jet axis, negative if behind. A track from a decay in flight crosses the jet axis downstream, so its IP is positive
+and of the order of $c\tau$ of the parent, whatever its boost; a track from the primary vertex has an IP that is only
+the error of the measurement, as often positive as negative. Divided by its error, the IP becomes the
+\emph{significance}. The module \code{pfImpactParameterTagInfos} (a \code{CandIPProducer}) takes, for each jet, the
+charged candidates within $\Delta R=0.4$ of its axis, makes a track from each (for packed candidates the
+\emph{pseudo-track} rebuilt from the stored parameters and errors, chapter~\ref{ch:28_MiniAOD}), extrapolates it in the magnetic field
+to the vertex, and stores IP$_\mathrm{2D}$, IP$_\mathrm{3D}$, their significances, the distance of the track to the jet
+axis and the \emph{decay length}, the distance from the vertex to the point where the track comes closest to the axis.
+
+The oldest taggers read only these numbers. \emph{Track counting} sorts the tracks by their 3D significance and returns
+the second (\emph{high efficiency}) or the third (\emph{high purity}): one track can be a mismeasurement, two rarely
+are. It takes only tracks within $0.07\cm$ of the jet axis and closer than $5\cm$ to the vertex, which removes tracks
+from other collisions and from long-lived $K^0_S$ and $\Lambda$. \emph{Jet probability} turns the IP of each track
+into the probability that a track of the primary vertex has a larger one, using resolution functions measured in the
+global tag, and combines them for the jet.
+
+\textbf{The parameters} (\path{params_25_BTag.txt}), of
+\code{pfImpactParameterTagInfos\allowbreak SlimmedPuppiWithDeepTags}, the tag info of the PUPPI jets:
+\code{candidates = packedPFCandidates}, \code{primaryVertex = offlineSlimmedPrimaryVertices}, \code{maxDeltaR = 0.4},
+\code{minimumTransverseMomentum = 1.0}, \code{minimumNumberOfPixelHits = 1}, \code{minimumNumberOfHits = 0},
+\code{maximumChiSquared = 5.0}, \code{maximumTransverseImpactParameter = 0.2} and
+\code{maximumLongitudinalImpactParameter = 17}~cm, \code{computeProbabilities = True}. Track counting (\path{RecoBTag/ImpactParameter/python/}
+\path{candidateTrackCounting3D2ndComputer_cfi.py}): \code{impactParameterType = 0} (3D),
+\code{maximumDistanceToJetAxis = 0.07}, \code{maximumDecayLength = 5.0}, \code{nthTrack = 2}.
+
+\textbf{The numbers of the event.} The 9 jets have 0 to 9 selected tracks; the two beyond the tracker, our $\bar b$ jet
+at $\eta=-3.75$ and a jet at $4.84$, have none. Our $b$ jet has 9 (table~\ref{tab:25_tracks}, figure~\ref{fig:25_xy}).
+Three come from the $B^-$: the two pions of the $D^0$ miss the vertex by $156$ and $105\um$ in 3D, 6.8 and 5.4 standard
+deviations, and the conversion electron by $86\um$ (2.0$\sigma$). The $\pi^-$ of the $K^0_S$ misses by $488\um$ with a
+\emph{negative} sign ($-10.3\sigma$): the sign assumes a decay on the jet axis, near the vertex; the $K^0_S$ decayed
+away from the $B$ vertex, and its pion passes the primary vertex on the side behind it. Four tracks belong to other collisions: their IP$_\mathrm{2D}$ is
+small, as for any track of the beam line, but they pass 4 to $65\mm$ away in $z$, which makes IP$_\mathrm{3D}$ huge,
+up to $24\mm$ and 157$\sigma$. The cut on the distance to the jet axis removes them from track counting (they are 0.15
+to $2.4\cm$ from it). Five tracks remain, with significances $6.77, 5.40, 1.98, -0.80, -10.33$: track counting gives
+the second, 5.398 by hand, against 5.3999 stored by \code{pfTrackCountingHighEffBJetTags\allowbreak Puppi}, which the PAT job
+computes on the PF candidates of RECO, before the packing rounds their track parameters. Jet probability gives 0.460.
+
+The jet has 7 charged constituents; two are not selected. One is a pion of $0.47\GeV$ (below $1\GeV$). The other is the
+positron of the conversion, $3.64\GeV$: its normalised $\chi^2$ is 9, above 5. It would have been the most significant
+track of the jet: it starts at the conversion point, $3\cm$ from the beam, and misses the vertex by $685\um$, $9.1\sigma$.
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Step 1: the 9 tracks of our $b$ jet in \code{pfImpactParameterTagInfos}, sorted by 3D significance
+(\code{btag\_25\_BTag.txt}, section~1). The origin is that of the simulation (chapter~\ref{ch:16_Track}); $d_z$ is the
+distance in $z$ to the primary vertex.}
+\label{tab:25_tracks}
+\begin{tabular}{@{}r r r r r r r l@{}}
+\toprule
+\pt{} [GeV] & charge & IP$_\mathrm{2D}$ [$\mu$m] & $\sigma$ & IP$_\mathrm{3D}$ [$\mu$m] & $\sigma$ & $d_z$ [mm] & origin \\
+\midrule
+1.39 & $+$ & $-392$ & $-2.7$ & 20\,319 & 109.7 & $-50.0$ & pileup, collision 26 \\
+1.31 & $+$ & 24 & 0.3 & 1572 & 21.8 & $-3.8$ & pileup, collision 24 \\
+11.05 & $-$ & 87 & 3.5 & 156 & 6.8 & $-0.4$ & $B^-$: $\pi^-$ of the $K^{*-}$ ($D^0$ decay) \\
+13.21 & $+$ & 13 & 0.6 & 105 & 5.4 & $-0.3$ & $B^-$: $\pi^+$ of the $\rho^+$ ($D^0$ decay) \\
+12.50 & $-$ & $-30$ & $-0.3$ & 86 & 2.0 & $-0.2$ & $B^-$: $e^-$ of the converted photon \\
+2.09 & $+$ & $-27$ & $-0.5$ & $-39$ & $-0.8$ & 0.1 & signal, prompt \\
+6.96 & $-$ & $-488$ & $-10.4$ & $-488$ & $-10.3$ & 0.0 & $B^-$: $\pi^-$ of the $K^0_S$ \\
+1.45 & $-$ & $-196$ & $-1.6$ & $-24\,041$ & $-153.5$ & $-64.7$ & pileup, collision 52 \\
+1.38 & $-$ & $-20$ & $-0.2$ & $-15\,347$ & $-156.6$ & $-43.3$ & pileup, collision 44 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{25_BTag/out/btag_25_BTag_xy_run1_event1.png}
+\caption{Step 1: the 9 tracks of our $b$ jet in the transverse plane, $6\times5.6\mm$ around the primary vertex
+(\code{btag\_25\_BTag\_xy\_run1\_event1.png}): straight lines through their point of closest approach, red from the
+$B^-$, blue other signal, grey dashed pileup. Stars: the primary vertex (black) and the true $B^-$ decay (magenta); red
+dot: the secondary vertex of step~2.}
+\label{fig:25_xy}
+\end{figure}
+
+\FloatBarrier
 \section{Step 2: the secondary vertices}
 \label{sec:25_step2}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item The inclusive vertex finder (IVF); the vertex of the $B^-$ (and of the $D$) against the truth (06)
-\end{itemize}
 
+\textbf{What the step does.} The secondary vertices are found once per event, without jets, by the \emph{inclusive
+vertex finder} (IVF) of the RECO job, on the tracks of the PF candidates. \code{inclusiveCandidateVertexFinder} takes
+the tracks above $0.8\GeV$ within $3\mm$ of the primary vertex in $z$; those with IP$_\mathrm{3D}\ge50\um$ and a
+significance of at least 1.2 are \emph{seeds}. Around each seed it collects the tracks that pass within $0.5\mm$ of it,
+fits them to a common point with an adaptive fitter, which gives each track a weight by its distance to the vertex,
+and keeps the vertex if its 2D distance to the primary vertex is above 2.5 standard deviations and its flight direction
+within $\cos\alpha>0.95$ of its momentum. \code{candidateVertexMerger} removes a vertex that shares more than 70\,\% of
+its tracks with another and lies within 2$\sigma$ of it, \code{candidateVertexArbitrator} gives each track to the
+vertex it fits best, the primary or a secondary one, and a last merger removes the vertices that share more than
+20\,\% of their tracks with another within 10$\sigma$. MiniAOD stores the result as
+\code{slimmedSecondaryVertices}, each with pointers to its packed candidates.
+
+Per jet, \code{pfInclusiveSecondaryVertexFinder\allowbreak TagInfos} (a \code{CandSecondaryVertexProducer}) takes the vertices
+within $\Delta R=0.3$ of the jet axis and applies the cuts of a $b$ vertex: a 2D flight between $100\um$ and
+$2.5\cm$ and above 2$\sigma$, a mass below $6.5\GeV$, at least two tracks, fewer than 79\,\% of them shared with the
+primary vertex, and no pair of tracks within $50\MeV$ of the $K^0_S$ mass.
+
+\textbf{The parameters} (\path{params_25_BTag.txt};
+\path{RecoVertex/AdaptiveVertexFinder/python/inclusiveVertexing_cff.py}):
+\code{inclusiveCandidateVertexFinder}: \code{tracks = particleFlow}, \code{minPt = 0.8},
+\code{maximumLongitudinalImpactParameter = 0.3}, \code{seedMin3DIPValue = 0.005}, \code{seedMin3DIPSignificance = 1.2},
+\code{clusterMaxDistance = 0.05}, \code{clusterMaxSignificance = 4.5}, \code{maxNTracks = 30},
+\code{vertexMinDLen2DSig = 2.5}, \code{vertexMinAngleCosine = 0.95}, \code{vertexReco.finder = avr} (adaptive vertex
+reconstructor). \code{candidateVertexMerger}: \code{maxFraction = 0.7}, \code{minSignificance = 2};
+\code{candidateVertexArbitrator}: \code{dRCut = 0.4}, \code{distCut = 0.04}, \code{sigCut = 5},
+\code{trackMinPt = 0.4}; \code{inclusiveCandidateSecondaryVertices}: \code{maxFraction = 0.2}, \code{minSignificance =
+10}. The tag info: \code{extSVCollection = slimmedSecondaryVertices}, \code{extSVDeltaRToJet = 0.3},
+\code{vertexCuts}: \code{distVal2dMin = 0.01}, \code{distVal2dMax = 2.5}, \code{distSig2dMin = 2.0},
+\code{massMax = 6.5}, \code{fracPV = 0.79}, \code{multiplicityMin = 2}, \code{v0Filter.k0sMassWindow = 0.05}.
+
+\textbf{The numbers of the event.} The finder keeps 3 vertices in the whole event, and MiniAOD stores the same 3
+(figure~\ref{fig:25_rz}). One is the vertex of our $b$ jet ($\Delta R=0.03$): at $(-0.876, -2.162, 25.733)\mm$, 3
+tracks, the two pions of the $D^0$ and the conversion electron, a mass of $0.670\GeV$, $\pt=36.76\GeV$ (47\,\% of the
+jet), a flight of $5.877\mm$ in 3D (2.57$\sigma$) and $2.302\mm$ in 2D (2.46$\sigma$), $\cos\alpha=0.9998$. It is the
+only vertex in the tag info of the jet. Against the truth, it is $1.971\mm$ from the decay of the $B^-$ and $2.071\mm$
+from that of the $D^0$: it lies between the primary vertex and the decays, on the line of flight. The tracks are almost
+parallel (the products of a boosted decay), so they cross at a small angle, and the position along the flight is known
+only to $5.877/2.57=2.3\mm$: $1.97\mm$ is within one error. The conversion electron does not come from the decay point
+at all, but from a photon that converted $3\cm$ from the beam; it pulls the vertex too.
+
+The mass, $0.670\GeV$, is far below the $5.28\GeV$ of the $B$: the neutrino, the electron, the $K^0_S$ and the photons
+are missing, and what is left, two pions of the $D^0$, is not even a $D$. A second vertex is within $\Delta R=0.35$ of
+the jet: two pions of the signal collision that do not come from the $B$ ($2.09$ and $1.09\GeV$; the first misses the
+vertex by $-39\um$), mass $0.501\GeV$, $1.14\mm$ from the primary vertex.
+The finder's cut of 2.5$\sigma$ applies to its own fit, before the arbitration; seen from the primary vertex of
+MiniAOD, the flight is $0.43\mm$ in 2D, 1.0$\sigma$, and the tag info drops it. The third vertex, $7.34\mm$ from the
+primary vertex and far from our jets, pairs a pion of the signal with a pion of collision~57: a chance crossing.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{25_BTag/out/btag_25_BTag_rz_run1_event1.png}
+\caption{Step 2: the tracks of our $b$ jet seen from the side (\code{btag\_25\_BTag\_rz\_run1\_event1.png}): $z$
+along the beam against the transverse distance from the primary vertex along the jet. The secondary vertex (red dot)
+sits on the line of flight, short of the true $B^-$ decay (magenta star).}
+\label{fig:25_rz}
+\end{figure}
+
+\FloatBarrier
 \section{Step 3: the networks}
 \label{sec:25_step3}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item DeepJet, ParticleNet, UParT: inputs (constituents, secondary vertices), outputs (probabilities b, c, light, g)
+
+\textbf{What the step does.} The networks take the jet as lists of objects, each with a set of numbers, and return one
+probability per class; the classes sum to one. They were trained on simulated jets whose flavour was known. The
+\emph{tag info} of each network, a C++ module, collects its inputs from the packed candidates, the vertices and the
+tag infos of steps 1 and 2; the \emph{jet tags} module runs the network with ONNX Runtime and writes one number per
+class and jet.
+\begin{itemize}[nosep]
+\item \emph{DeepJet} (\code{pfDeepFlavourTagInfos}, \code{pfDeepFlavourJetTags}) reads up to 25 charged candidates
+with 16 numbers each (the IPs and their significances, the momentum relative to the jet axis, the track quality, the
+PUPPI weight, the association to the vertex), up to 25 neutral ones with 6 (the \pt{} fraction, $\Delta R$, photon or
+not, the HCAL fraction, the PUPPI weight), up to 4 secondary vertices with 12, and 15 numbers of the whole jet. Its
+classes are $b$, $bb$ (two $B$ hadrons), \emph{lep}$b$ (a $B$ with a lepton), $c$, $uds$ and $g$.
+\item \emph{ParticleNet} (\code{pfParticleNetFromMiniAODAK4\allowbreak PuppiCentral\ldots}) treats the jet as a cloud of points in
+$(\Delta\eta,\Delta\phi)$ and learns from each point and its neighbours: up to 50 candidates with 41 numbers, 5
+vertices with 10, 5 \emph{lost tracks} (tracks that are not PF candidates) with 19. It gives $b$, $c$, $uds$, $g$, the
+electron, muon and ten $\tau$ classes, and the regression of the jet \pt{} of chapter~\ref{ch:26_BReg}. A forward version runs
+for $2.5<\abseta<5$ with the classes $q$ and $g$ only.
+\item \emph{UParT} (\code{pfUnifiedParticleTransformerAK4\ldots}), a transformer, lets every object look at every
+other, with numbers for each pair: 29 charged candidates with 25 numbers, 25 neutral with 8, 5 vertices with 14, 5
+lost tracks with 18. It separates $u$, $d$ and $s$, besides $b$, $bb$, \emph{lep}$b$, $c$, $g$, the leptons and the
+$\tau$, and also regresses the \pt.
 \end{itemize}
 
+\textbf{The parameters} (\path{params_25_BTag.txt}). The weights: \path{RecoBTag/Combined/data/DeepFlavourV04_12X_training/DeepJet_Run3_122X.onnx},
+\path{ParticleNetFromMiniAODAK4/PUPPI/Central/modelfile/model.onnx} (and \code{Forward}),
+\path{UParTAK4/PUPPI/V01/modelfile/model.onnx}, in the data package \code{RecoBTag-Combined V01-29-00}. The jets:
+\code{updatedPatJets\allowbreak SlimmedPuppiWithDeepTags}, the \code{slimmedJetsPuppi} before the scores. DeepJet:
+\code{min\_candidate\_pt = 0.95}, \code{max\_jet\_eta = 2.5} and \code{min\_jet\_pt = 15}, which only gate the
+vertex seeds of an option that is off (\code{run\_deepVertex = False}): DeepJet is evaluated on every jet. ParticleNet
+central and UParT: \code{max\_jet\_eta = 2.5}, \code{min\_jet\_pt = 0}; beyond, UParT writes $-1$ in every class.
+UParT: \code{min\_candidate\_pt = 0.1}, with the lost tracks.
+
+\textbf{The numbers of the event.} DeepJet sees our $b$ jet as $69.65\GeV$ (the raw PUPPI jet), with 6 charged
+candidates, 7 neutral ones and 2 secondary vertices, and $n_\mathrm{PV}=50$. The charged ones are the 5 selected tracks
+of step~1 and the conversion positron, which step~1 rejected for its $\chi^2$: DeepJet sorts them by 2D significance and
+puts it first, $685\um$ at 9.1$\sigma$. The $\pi^-$ of the $K^0_S$ is given with a significance of $-1.0$, not $-10.3$:
+every IP significance is bounded from below at $-1$
+(\path{RecoBTag/FeatureTools/interface/ChargedCandidateConverter.h}, lines 56 and 58). The neutral ones are 7 photons of
+1.4 to $5.8\GeV$, no neutral hadron. The vertices are the two of step~2, the fake one included: DeepJet takes every
+vertex within $\Delta R=0.4$ of the jet, without the cuts of the tag info (\path{DeepFlavourTagInfoProducer.cc}, line
+317).
+
+Table~\ref{tab:25_scores} and figure~\ref{fig:25_scores} give the answers. All three networks hesitate between $b$ and
+$c$: DeepJet leans to $b$ (0.62 against 0.37), ParticleNet to $c$ (0.26 against 0.74), UParT is even (0.495 and
+0.504). This is what the jet looks like: the visible decay is that of a $D^0$, two displaced pions with a mass below
+$1\GeV$ and a long flight; the lepton of the $B$ has no track, and the electron the networks do see comes from a photon.
+The classes with a lepton take 0.12 (DeepJet) and 0.17 (UParT). The light and gluon classes are at $10^{-3}$: that the
+jet has heavy flavour is not in doubt.
+
+The small job (\path{btagInfos_25_BTag_cfg.py}, 30~seconds) makes the same scores again on the MiniAOD: for our $b$
+jet DeepJet $b=0.5024$ against 0.5014 stored, UParT $b=0.3185$ against 0.3184 and $c=0.5034$ against 0.5036. Over all
+classes and jets, the largest difference is 0.037, in the \pt{} regression of UParT for a jet of $10.27\GeV$; the
+cause was not tracked down.
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{5pt}
+\caption{Step 3: the class probabilities of our $b$ jet, as stored in \code{slimmedJetsPuppi} (\code{btag\_25\_BTag.txt},
+section~3). ParticleNet gives the remaining 0.001 to the lepton and $\tau$ classes; UParT 0.0002.}
+\label{tab:25_scores}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+class & DeepJet & ParticleNet & UParT \\
+\midrule
+$b$ & 0.5014 & 0.2580 & 0.3184 \\
+$bb$ & 0.0023 & -- & 0.0023 \\
+\emph{lep}$b$ & 0.1182 & -- & 0.1742 \\
+$c$ & 0.3671 & 0.7382 & 0.5036 \\
+$uds$ ($u$, $d$, $s$) & 0.0040 & 0.0014 & 0.0010 \\
+$g$ & 0.0070 & 0.0012 & 0.0002 \\
+\midrule
+$b+bb+$\emph{lep}$b$ & 0.6219 & 0.2580 & 0.4950 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{25_BTag/out/btag_25_BTag_scores_run1_event1.png}
+\caption{Step 3: the class probabilities of the three networks for our $b$ jet
+(\code{btag\_25\_BTag\_scores\_run1\_event1.png}); red: $b+bb+$\emph{lep}$b$, green: $c$, blue: light quarks, grey:
+gluon.}
+\label{fig:25_scores}
+\end{figure}
+
+\FloatBarrier
 \section{Step 4: the decision}
 \label{sec:25_step4}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item The scores of our two jets; the working points are not in the release: say where they come from
-\item The truth flavour (hadron flavour); the $\bar b$ jet in HF cannot be tagged ($|\eta| > 2.5$)
-\end{itemize}
 
+\textbf{What the step does.} An analysis does not use the probabilities one by one but a \emph{discriminator}. For
+UParT, the module \code{pfUnifiedParticleTransformerAK4\allowbreak DiscriminatorsJetTags} (a \code{BTagProbabilityToDiscriminator})
+writes $B$ against all $=(b+bb+\mathit{lep}b)/(b+bb+\mathit{lep}b+c+u+d+s+g)$, $C$ against $B$ $=c/(c+b+bb+\mathit{lep}b)$
+and $C$ against light $=c/(c+u+d+s+g)$; where the network did not run, the numerator is negative and the module writes
+$-10$ (\path{RecoBTag/Combined/plugins/BTagProbabilityToDiscriminator.cc}, line 157). For DeepJet the sum
+$b+bb+\mathit{lep}b$ is the discriminator. The jet is called a $b$ jet if the discriminator is above a \emph{working
+point}. No module of the job cuts: \code{slimmedJetsPuppi} keeps every jet above $10\GeV$ with its scores, and the
+working points, the cuts at which 10, 1 and 0.1\,\% of the light jets pass, are measured by the BTV group on the
+simulation of each year and published with the corrections for data, outside the release.
+
+In simulation the truth is the \emph{hadron flavour}. \code{patJetFlavourAssociationPuppi} (a
+\code{JetFlavourClustering}) adds the $B$ and $C$ hadrons of the generator to the particles of the event as
+\emph{ghosts}, their momentum scaled by $10^{-18}$, and clusters again with anti-$k_\mathrm{T}$, $R=0.4$: the jets do
+not change, but each ghost ends in one of them. A jet with a $B$ ghost has flavour 5, else with a $C$ ghost 4, else 0.
+The parton flavour is found the same way with the partons.
+
+\textbf{The parameters} (\path{params_25_BTag.txt}): \code{pfUnifiedParticleTransformerAK4\allowbreak DiscriminatorsJetTags} with the
+numerators and denominators above; \code{patJetFlavourAssociationPuppi}: \code{jets = ak4PFJetsPuppi},
+\code{jetAlgorithm = AntiKt}, \code{rParam = 0.4}, \code{ghostRescaling = 1e-18}, \code{weights = puppi},
+\code{bHadrons}, \code{cHadrons}, \code{partons}, \code{leptons} from \code{patJetPartons}.
+
+\textbf{The numbers of the event} (table~\ref{tab:25_all}, figure~\ref{fig:25_discr}). Both jets of the signal have
+hadron flavour 5, one $B$ and one $C$ ghost each (the $D$ of each $B$ decay), and parton flavours $5$ and $-5$. The 7
+other jets have flavour 0. Our $b$ jet has $B$ against all $=0.4950/0.9998=0.4951$ by hand, as stored; $C$ against $B$
+0.504, $C$ against light 0.998. It is the highest of the event; the next is 0.215, a light jet of $10.28\GeV$ at
+$\eta=0.64$, which DeepJet also puts highest after ours (0.164). Whether 0.495 is a $b$ tag depends on the working
+point the analysis takes. The older training of UParT (\code{V00}, stored as \code{UParTAK4V1}) gives our jet 0.690,
+DeepCSV $0.43$; the CHS jet of the same quarks has ParticleNet (CHS) $0.119$.
+
+Our $\bar b$ jet cannot be tagged: it has no track. UParT and the central ParticleNet did not run ($-10$), the forward
+ParticleNet says quark 0.675, gluon 0.325, and DeepJet, which ran on its 5 neutral HF candidates without a track, says
+light 0.672, gluon 0.255, and $b$ 0.018. The $\bar b$ of the event, with its $B^{*+}$ of $2.4\TeV$, is a light jet to
+every tagger. UParT and ParticleNet give no score either to the jets at $\eta=-2.66$, $-2.71$ and $4.84$.
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Step 4: the discriminators of the 9 jets of \code{slimmedJetsPuppi} (\code{btag\_25\_BTag.txt}, section~4);
+$-10$: the network did not run ($\abseta>2.5$).}
+\label{tab:25_all}
+\begin{tabular}{@{}r r r r r r r l@{}}
+\toprule
+\pt{} [GeV] & $\eta$ & flavour & DeepJet $b$ & ParticleNet $B$/all & UParT $B$/all & UParT $C$/$B$ & \\
+\midrule
+126.74 & $-3.753$ & 5 & 0.018 & $-10$ & $-10$ & $-10$ & $\bar b$ \\
+78.79 & $-1.575$ & 5 & 0.622 & 0.258 & 0.495 & 0.504 & $b$ \\
+23.38 & 1.165 & 0 & 0.018 & 0.012 & 0.009 & 0.953 & \\
+17.19 & $-2.664$ & 0 & 0.094 & $-10$ & $-10$ & $-10$ & \\
+16.68 & $-2.711$ & 0 & 0.096 & $-10$ & $-10$ & $-10$ & \\
+13.76 & $-2.025$ & 0 & 0.026 & 0.041 & 0.017 & 0.940 & \\
+10.28 & 0.644 & 0 & 0.164 & 0.032 & 0.215 & 0.723 & \\
+10.27 & 1.829 & 0 & 0.029 & 0.025 & 0.011 & 0.970 & \\
+10.03 & 4.835 & 0 & 0.051 & $-10$ & $-10$ & $-10$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{25_BTag/out/btag_25_BTag_discr_run1_event1.png}
+\caption{Step 4: $B$ against all of UParT (full circles) and DeepJet ($b+bb+$\emph{lep}$b$, open circles) for every
+jet against its \pt{} (\code{btag\_25\_BTag\_discr\_run1\_event1.png}); red: hadron flavour 5, blue: 0. The jets beyond
+$\abseta=2.5$ have no UParT score and are drawn below zero.}
+\label{fig:25_discr}
+\end{figure}
+
+\FloatBarrier
 \section{Ledger and display}
 \label{sec:25_ledger}
-\textbf{Plan.}
-\begin{itemize}
-\item Two parts: energy: nothing added or removed; the decision: the scores of the two jets and the truth flavour
-\item Display: the b jet with its tracks and secondary vertices
-\end{itemize}
 
+The ledger (table~\ref{tab:25_ledger}) has two parts. \emph{Energy}: b tagging adds and removes nothing; the jets
+leave with the energy of chapter~\ref{ch:24_JEC}. \emph{Decision}: what the stage made of our two jets. Of the raw
+$69.65\GeV$ of the $b$ jet, the charged constituents carry 72\,\%; two tracks near the axis are displaced by more than
+3$\sigma$ ($24.27\GeV$), and the secondary vertex holds $36.76\GeV$. Figure~\ref{fig:25_etaphi} shows the event as the
+taggers see it.
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The ledger of b tagging (\code{ledger\_25\_BTag.txt}). Energy in GeV, before (chapter~24) and after.}
+\label{tab:25_ledger}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+\multicolumn{5}{@{}l}{\emph{energy}} \\
+jet & $E$ (24) & $E$ (25) & \pt{} (24) & \pt{} (25) \\
+\midrule
+$b$ & 198.64 & 198.64 & 78.79 & 78.79 \\
+$\bar b$ & 2705.42 & 2705.42 & 126.74 & 126.74 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{decision}} \\
+ & & $b$ jet & & $\bar b$ jet \\
+\midrule
+\multicolumn{2}{@{}l}{selected tracks, displaced ($>3\sigma$)} & 9, 2 & & 0 \\
+\multicolumn{2}{@{}l}{secondary vertex: mass, flight} & $0.670\GeV$, $5.88\mm$ & & none \\
+\multicolumn{2}{@{}l}{DeepJet $b+bb+$\emph{lep}$b$} & 0.622 & & 0.018 \\
+\multicolumn{2}{@{}l}{UParT $B$ against all} & 0.495 & & $-10$ \\
+\multicolumn{2}{@{}l}{hadron flavour (truth)} & 5 & & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{25_BTag/out/btag_25_BTag_etaphi_run1_event1.png}
+\caption{The event as the taggers see it (\code{btag\_25\_BTag\_etaphi\_run1\_event1.png}): the jets of
+\code{slimmedJetsPuppi} (dashed, red for hadron flavour 5) with their UParT score, the generator jets of the $b$ and
+the $\bar b$ (magenta), the selected tracks of the $b$ jet by origin (full: 3D significance above 3), and the
+secondary vertices (diamonds). The $\bar b$ jet lies beyond the tracker (blue lines at $\abseta=2.5$).}
+\label{fig:25_etaphi}
+\end{figure}
+
+\end{sloppypar}
+\FloatBarrier
 \section{Open problems for Phase-2}
 \label{sec:25_phase2}
-\textbf{Plan.}
-\begin{itemize}
-\item b tagging with the Phase-2 tracker and MTD in the configuration of the release; the Run-3 models kept
-\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
-\end{itemize}
+\begin{sloppypar}
+
+As in section~\ref{sec:24_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
+not the development branch: the RECO, PAT and NANO job of the default Phase-2 version \code{Run4D110} (era
+\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
+generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the same job in
+the settings of our event (\code{Run3\_2025}, \code{150X\_mcRun3\_2025\_realistic\_v1}). The modules read here are those
+that the Phase-2 job needs to make \code{slimmedJets}, \code{slimmedJetsPuppi} and \code{slimmedSecondaryVertices}: 602,
+of which 51 belong to b tagging and to the truth flavour (the producers of the TagInfos, the per-jet records of tracks,
+candidates and vertices that a tagger reads; the taggers; the secondary-vertex finder; the ghost hadrons). The weights
+of the networks are files of the data package \path{RecoBTag/Combined} in the version that the release pins,
+\code{V01-29-00} (\path{config/toolbox/el9_amd64_gcc12/tools/selected/cmsswdata.xml}, line 69). No Phase-2 job was run
+on the event.
+
+\textbf{The networks of the Phase-2 MiniAOD are those of our 2025 job, and one of them was trained on Run-2 samples.}
+Of the 51 modules, 49 are identical in both jobs, parameter by parameter. The PUPPI jets get DeepJet, ParticleNet and
+the two versions of UParT, the CHS jets ParticleNet
+(\path{PhysicsTools/PatAlgos/python/slimming/applyDeepBtagging_cff.py}, lines 21--38 and 49--75), and the weights are
+the files of our event: \path{DeepFlavourV04_12X_training/DeepJet_Run3_122X.onnx} (the default of
+\path{RecoBTag/ONNXRuntime/plugins/DeepFlavourONNXJetTagsProducer.cc}, lines 83--84), \path{UParTAK4/PUPPI/V01} and
+\path{V00} (\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines 95--96;
+\path{pfUnifiedParticleTransformerAK4V1_cff.py}, line 12) and \path{ParticleNetFromMiniAODAK4/PUPPI/Central}
+(\path{pfParticleNetFromMiniAODAK4_cff.py}, lines 91--96). The name of the DeepJet file says Run~3 and release 12\_2;
+the README of ParticleNet in the data package says that it was trained on ``about 80M jets \ldots{} from the
+Run2UL2018 samples'' (\path{ParticleNetFromMiniAODAK4/README.md}, lines 5--6). The two modules that differ are
+\code{pfDeepCSVJetTags} and \code{pfDeepCSVJetTagsPuppi}: DeepCSV, a dense network of six layers on 66 summary
+variables of the tracks and vertices of a jet, reads \path{DeepCSV_PhaseII.json} instead of \path{DeepCSV_PhaseI.json}
+under the era modifier \code{phase2\_common}, a switch of the Phase-2 era that changes a parameter
+(\path{RecoBTag/Combined/python/pfDeepCSVJetTags_cfi.py}, lines 13--27). It is the only Phase-2 modifier in the
+Python files of \path{RecoBTag}. A DeepJet retrained for Phase-2 is in the same data package
+(\path{DeepFlavourV02_PhaseII/DeepJet_retraining_phase2_new_inputs.onnx}), but only the Phase-2 HLT menu reads it
+(\path{HLTrigger/Configuration/python/HLT_75e33/modules/hltPfDeepFlavourJetTags_cfi.py}, line 20). The tau
+identification of the same PAT job gets a network of its own, \code{deepTau2026v2p5} (\path{miniAOD_tools.py}, lines
+353--355); the b tagging gets none. On our b jet the networks of 2025 give $b+bb+\mathrm{lep}b=0.622$ (DeepJet) and 0.495
+(UParT), ParticleNet gives $b=0.258$ and $c=0.738$, DeepCSV $b+bb=0.433$. In Phase-2 the same weights would judge the
+tracks of a new tracker at 200 collisions; only DeepCSV would use weights made for it.
+
+\textbf{The Phase-2 tracker would reach $\abseta=4$; the taggers stop at 2.5, and DeepJet answers beyond.} UParT and
+the central ParticleNet look at a jet only if $\abseta<2.5$ (\code{max\_jet\_eta},
+\path{UnifiedParticleTransformerAK4TagInfoProducer.cc}, lines 175 and 231--233; \path{pfParticleNetFromMiniAODAK4_cff.py},
+lines 26--32); beyond, they store $-1$ and 0 (\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines
+137--138; \path{BoostedJetONNXJetTagsProducer.cc}, lines 177--184). For $2.5\le\abseta<5$ the forward ParticleNet
+(lines 34--40 and 115--120) knows only quark and gluon: ``the scope of the forward network is reduced \ldots{}
+performing q vs.\ g tagging and jet pT regression'' (README, lines 8--9). DeepJet has the same \code{max\_jet\_eta =
+2.5}, but uses it only for the seeds of \code{run\_deepVertex}, which is \code{False}
+(\path{DeepFlavourTagInfoProducer.cc}, lines 192 and 500--501); it fills and evaluates every jet
+(\path{DeepFlavourONNXJetTagsProducer.cc}, lines 118--135). Our $\bar{b}$ jet at $\eta=-3.75$ shows all three: UParT
+$-1$, central ParticleNet 0, forward ParticleNet $q$ 0.675 and $g$ 0.325, and DeepJet, from its five neutral HF
+candidates, $uds$ 0.672, $g$ 0.255, $b+bb+\mathrm{lep}b$ 0.018. Its truth flavour is 5 (\code{patJetFlavourAssociation},
+the ghost B hadrons, the same in both dumps), and its $B^+$ flies $117\mm$ (chapter~\ref{ch:06_Decay}). In Phase-2 such a
+jet would have tracks: the vertices would take them up to $\abseta=4$ (section~\ref{sec:17_phase2}) and the PF block
+would link them to the HF (section~\ref{sec:24_phase2}). UParT and ParticleNet would still not look at it; DeepJet
+would read the tracks, with the same Run-3 weights. Even the way MiniAOD stores the
+uncertainties of a track, from which the networks compute the impact-parameter significances
+(\path{RecoBTag/FeatureTools/src/TrackInfoBuilder.cc}, lines 44 and 85--93), ends at 2.5. The variances of $d_{xy}$ and $d_z$
+are packed into 16 bits as the logarithm of their ratio to a table binned in \pt, in \abseta{} (20 bins up to 2.5) and
+in the number of hits,
+\path{DataFormats/PatCandidates/data/CovarianceParameterization_version*.root}, and the Phase-2 job takes the table of
+version~0 (``\code{\#so far: 0 is Phase0, 1 is Phase1}'', \path{PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py},
+lines 21 and 31--32), made for the pixel detector that came before the Phase-1 pixels of our job. A variance is kept to about
+$10^{-4}$ if it lies within a factor $e^4\approx55$ of the table (the range $[-4,4]$ of the logarithm in the file); on the 357 tracks of our event above $0.95\GeV$ with a
+pixel hit, the Phase-0 table misses two by more than 1\,\%, both at $\abseta>2.7$ (the Phase-1 table of our job misses
+eight). What it would do with the tracks of the Phase-2 tracker between 2.5 and 4 was not checked.
+
+\textbf{At 200 collisions the windows in $z$ are those of Run~3.} A track from a collision a few centimetres away in $z$
+misses our primary vertex by centimetres; to an impact-parameter tagger it looks like the product of a long-lived
+particle. The impact-parameter TagInfo (section~\ref{sec:25_step1}) takes every charged candidate within $\Delta R<0.4$ of
+the jet axis, whether the jet contains it or not (\code{explicitJTA} not set,
+\path{RecoBTag/ImpactParameter/plugins/IPProducer.h}, lines 88 and 104--117), with $\pt>1\GeV$, at least one pixel hit,
+$\chi^2/n_\mathrm{dof}<5$, $|d_{xy}|<0.2\cm$ and $|d_z|<17\cm$ (\path{pfImpactParameterTagInfos_cfi.py}, lines 8--13;
+\path{IPProducer.h}, lines 290--294). Around our b jet 9 tracks pass: 5 constituents of the jet and 4 tracks fitted into
+other vertices, at $d_z$ from $-0.38$ to $-6.49\cm$, to which PUPPI gave the weight 0. For DeepCSV and for the summary
+variables that DeepJet takes from it (\path{DeepFlavourTagInfoProducer.cc}, lines 306--307), a track must in addition
+pass within $0.07\cm$ of the jet axis and closer than $5\cm$ to the vertex (\code{maxDistToAxis}, \code{maxDecayLen},
+\path{RecoBTag/SecondaryVertex/python/trackSelection_cff.py}, lines 12--13; \path{TrackSelector.cc}, lines 86--87). Our
+four are 0.15 to $2.4\cm$ from the axis (\code{btag\_25\_BTag.txt}, section~1) and drop out there. For a track parallel to the jet,
+$0.07\cm$ from the axis is a window of $\pm0.07\cosh\eta=\pm0.18\cm$ in $z$ at the $\eta$ of our b jet. The vertex
+finder of section~\ref{sec:25_step2} takes the tracks of $\pt>0.8\GeV$ within $0.3\cm$ in $z$ of the primary vertex
+(\path{RecoVertex/AdaptiveVertexFinder/plugins/InclusiveVertexFinder.h}, lines 62, 64 and 207): 63 tracks in our event,
+22 of them fitted into our vertex, 20 into others and 21 into none, with 5 reconstructed vertices in the window. With 19
+collisions per cm at the centre of the Phase-2 luminous region against 7 in our crossing (section~\ref{sec:17_phase2}),
+the window of $\pm0.3\cm$ would hold about 11 collisions instead of 4, that of $\pm0.18\cm$ about 7 instead of 2.5. The
+finder drops, without a vertex, any cluster of more than 30 tracks around a seed (\code{maxNTracks = 30}, line 241). All
+these numbers are the same in both dumps, while PUPPI narrows its own window from 0.3 to $0.1\cm$ for Phase-2
+(\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 74--78; section~\ref{sec:22_phase2}).
+
+\textbf{The time of the MTD: the vertex finder would use it by itself, the networks not at all.} The secondary-vertex
+finder has three time cuts in its code. A track whose time differs from that of the primary vertex by more than 3
+standard deviations is not used (\code{maximumTimeSignificance}, \path{InclusiveVertexFinder.h}, lines 63 and 209--214),
+and a track joins a seed or a vertex only within 3.5 (\code{maxTimeSignificance},
+\path{RecoVertex/AdaptiveVertexFinder/src/TracksClusteringFromDisplacedSeed.cc}, lines 44--49 and 75;
+\path{TrackVertexArbitration.h}, lines 198--207). Each cut acts only when the times exist (``\code{only apply if time available}'',
+\path{InclusiveVertexFinder.h}, line 209): a candidate passes a time to its track only if it has one (\path{TrackingTools/TransientTrack/src/TransientTrackBuilder.cc}, lines 32--41), otherwise
+the time is not a number (\path{CandidatePtrTransientTrack.h}, lines 85--86), and the primary vertex must have a time
+error. In our 2025 event none of the 1635 PF candidates with a track has a time, nor has the vertex: the cuts never
+acted. In Phase-2 the PF candidates carry the time of the MTD, the timing layer of Phase-2, and \code{offlinePrimaryVertices} gets a time from its
+tracks, with its error in the covariance (\path{RecoVertex/PrimaryVertexProducer/interface/VertexTimeAlgorithmBase.h},
+lines 37--49; sections~\ref{sec:17_phase2} and~\ref{sec:22_phase2}). The cuts would switch on without any modifier, with
+the numbers 3 and 3.5 of the 2025 configuration, and the secondary vertices would get a time, the weighted mean of their tracks
+(\path{SVTimeHelpers.h}, lines 11--30). The networks would not see it: no file of \path{RecoBTag/FeatureTools} reads a
+time, although the Phase-2 \code{packedPFCandidates} store one (section~\ref{sec:22_phase2}). All taggers take the
+primary vertex from \code{offlinePrimaryVertices} or its slimmed copy. The vertices of the 4D annealing in $z$ and time,
+\code{offlineSlimmedPrimaryVertices4D}, are written to the Phase-2 MiniAOD (\path{MicroEventContent_cff.py}, lines
+224--226), and in the PAT job only the tau network (\code{deepTau2026v2p5ForMini}) reads them (\path{RecoTauTag/RecoTau/python/tools/runTauIdMVA.py},
+line 991).
+\end{sloppypar}

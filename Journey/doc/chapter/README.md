@@ -1,6 +1,6 @@
 # Writing a chapter of the JitJet book
 
-The rules are `Journey/Constitution.txt`; this file is the practical companion for whoever writes or extends a chapter
+The rules are `Journey/ConstitutionV1.txt`; this file is the practical companion for whoever writes or extends a chapter
 (a student, or a tool). One chapter = one stage of the journey of the ONE bbbar event (run 1, lumi 1, event 1).
 
 ## Files (Rule A)
@@ -8,17 +8,21 @@ The rules are `Journey/Constitution.txt`; this file is the practical companion f
 | file | content |
 |---|---|
 | `test/<XX_YYY>/run_<XX_YYY>.sh` | the script of the chapter; `cmsDriver.py` configurations are written next to it as `*_cfg.py` |
-| `test/<XX_YYY>/out/` | everything the script produces: `*.root`, `*.log`, `*.driver.log`, `*.pdf`, `*_page-N.png` (chapters 09-14 only), `ledger_<XX_YYY>.txt` |
+| `test/<XX_YYY>/out/` | everything the script produces: `*.root`, `*.log`, `*.driver.log`, `*.pdf`, `*_page-N.png` or `*_<page>_run1_event1.png` (chapters 09-29), `ledger_<XX_YYY>.txt` |
 | `doc/chapter/chapter_<XX_YYY>.tex` | the book chapter (physics), `\input` by `doc/JitJetSW.tex`; no preamble, starts with `\chapter{...}` |
 | `doc/chapter/chapter_<XX_YYY>.md` | the technical companion, not compiled into the book |
 
-The chapters are `01_ME 02_PS 03_MnM 04_MPI 05_Had 06_Decay 07_GenJet 08_PU 09_G4 10_SIM 11_DIGI 12_L1T 13_FED 14_HLT`; the output of chapter N
-is the input of chapter N+1 (Rule E), and `test/runAll.sh` runs them in order. Common configurations and helpers live in
+The chapters are `01_ME 02_PS 03_MnM 04_MPI 05_Had 06_Decay 07_GenJet 08_PU 09_G4 10_SIM 11_DIGI 12_L1T 13_FED 14_HLT
+15_CaloHit 16_Track 17_Vertex 18_Lepton 19_PFCluster 20_PFBlock 21_PFCand 22_PUMit 23_RecoJet 24_JEC 25_BTag 26_BReg
+27_MET 28_MiniAOD 29_NanoAOD 30_TTbar` (30 follows a second event, an all-hadronic ttbar, through the 29 stops of
+`test/TTbar/`, in one chapter around one figure; the Constitution does not fully apply to it); the output of chapter N is the input of chapter N+1 (Rule E; 16-24
+all read the RECO file of 15, 25-29 the MiniAOD file of 24 as well, 30 will read the NanoAOD file of 29), and `test/runAll.sh` runs them in order. Common configurations and helpers live in
 `test/common/` (Rule F): `jitjet_common.sh` (sourced by every script), the analyzer configurations
 (`genPartAnalyzer_cfg.py`, `genJetAnalyzer_cfg.py`, `genJetPileup_cfg.py`, `simAnalyzer_cfg.py`, `simHitAnalyzer_cfg.py`,
 `digiAnalyzer_cfg.py`, `trigPrimAnalyzer_cfg.py`, `l1tAnalyzer_cfg.py`, `hltAnalyzer_cfg.py`) and the ledger scripts (`genLedger.py`, `g4Ledger.py`,
 `simLedger.py`, `digiLedger.py`, `digiThresholds.py`, `trigPrimLedger.py`, `minBiasGenStats.py`, `l1tLedger.py`, `l1tSettings.py`,
-`l1tTruth.py`, `hltMenu.py`, `hltLedger.py`).
+`l1tTruth.py`, `hltMenu.py`, `hltLedger.py`); for the reconstruction chapters `recoDump_cfg.py`, `recoCommon.py`,
+`recoDisplay.py`, `recoTruth.py`, `recoParams.py` (below, Rule L).
 
 Signal and pileup (Rule H): up to `11_DIGI` a chapter may follow three samples (the signal alone, one pileup collision
 alone, the signal with its pileup). `11_DIGI` is the last stage at which they exist apart; from `12_L1T` on there is one
@@ -109,10 +113,10 @@ primitives; until 5 December 2026 the readout was step 7 of chapter 12. The sect
 "Made here for the next stage"; `checkChapter.sh` then accepts six sections and 2-3 more pages. The later chapter
 recalls the result in a few lines and refers back.
 
-## A detector chapter (Rule J): 09_G4, 10_SIM, 11_DIGI, 13_FED, 8-17 pages
+## A detector chapter (Rule J): 09_G4, 10_SIM, 11_DIGI, 13_FED, 15_CaloHit, 8-17 pages
 
-The four stages where the event meets the detector (the hand-over to Geant4, the physics in the material, the
-electronics, the readout) are written for learning, like a checkpoint chapter, but keep the sections of Rule B;
+The stages where the event meets the detector (the hand-over to Geant4, the physics in the material, the electronics,
+the readout, and on the way back the calorimeter rec-hits) are written for learning, like a checkpoint chapter, but keep the sections of Rule B;
 B3 is split into numbered subsections (`secnumdepth` is 2 in `doc/JitJetSW.tex`):
 
 ```latex
@@ -140,8 +144,61 @@ B3 is split into numbered subsections (`secnumdepth` is 2 in `doc/JitJetSW.tex`)
   `test/13_FED/readout_13_FED.py` and `rawData_13_FED.py` (`out/readout_13_FED.txt`, `out/raw_13_FED.txt`); no cmsRun
   job is rerun for them. The companion (C4) lists them with the script, the `conddb` payload or the release file.
 - Pages: 09_G4 8-10 (the hand-over only: detector, cuts, generator decays), 10_SIM 14-17, 11_DIGI 14-17 (up to the
-  front-ends), 13_FED 10-13 (after the accept: the readout and the raw event); `checkChapter.sh` reports the
+  front-ends), 13_FED 10-13 (after the accept: the readout and the raw event), 15_CaloHit 10-13 (the RECO job and the
+  calorimeter rec-hits); `checkChapter.sh` reports the
   subsections and the target, and how far over it the chapter is.
+
+## A reconstruction chapter (Rule L): 16_Track onwards
+
+The offline reconstruction is ONE cmsRun job, run in 15_CaloHit (`step7`, `-s RAW2DIGI,L1Reco,RECO,RECOSIM`, 2025
+settings). A reconstruction chapter explains the part of that job that makes its collections and analyses them on
+`test/15_CaloHit/out/step7_RECO_15_CaloHit.root`. It runs a small job of its own only where the RECO file does not keep
+a product the chapter shows, or a check needs one: the same modules of the release, cloned with a suffix and the inputs
+read by process name (`vertexAssoc_17_Vertex_cfg.py`, the track-vertex association; `pfTracks_20_PFBlock_cfg.py`, the
+trajectory points of the tracks; `pumit_22_PUMit_cfg.py`, CHS and PUPPI with `puppiDiagnostics`;
+`jets_23_RecoJet_cfg.py`, the AK4 jets with `jetPtMin = 0`; `btagInfos_25_BTag_cfg.py`, the tag infos of the b
+taggers; `laser_27_MET_cfg.py`, the ECAL laser filter in debug mode), checked against the products of the RECO file.
+24_JEC runs the second job of the book, PAT (`step8`, `-s PAT`, MINIAODSIM), the input of 25-29; 29_NanoAOD the
+third, NANO (`step9`, `-s NANO`, NANOAODSIM), the input of 30, with a twin at full precision
+(`fullPrecision_29_NanoAOD_cfg.py`). What the event content `FEVTDEBUGHLT` drops and a
+chapter shows is kept by `keepReco` of `python/recoKeep_cff.py`: add the module labels of the new chapter to its list
+(only modules the 2025 job runs anyway; `keep *_*_*_RECO` would make the job run modules that need payloads the 2025
+global tag does not have) and rerun chapter 15.
+
+- A stage that neither adds nor removes energy ([E0]: 16_Track, 17_Vertex, 18_Lepton, 20_PFBlock, 23_RecoJet, 25_BTag) is
+  written as a checkpoint chapter (Rule L1, next section): B1 with the chain and the table at a glance, B2, one section
+  "Step N: ..." per step (2-3 pages; \textbf{What the step does.}, \textbf{The parameters.}, \textbf{The numbers of the
+  event.} and a figure), B4, B5. A stage that changes the energy ([E+-] 19_PFCluster, 21_PFCand, 24_JEC, 27_MET; [E--]
+  22_PUMit; [E+] 26_BReg; [E-] 28_MiniAOD, 29_NanoAOD) keeps the five sections with B3 in subsections (Rule L2: \textbf{What it does.}, \textbf{The parameters.},
+  \textbf{The numbers of the event.} and a figure), as a detector chapter. `checkChapter.sh` tells them apart by the
+  "Step N:" sections.
+- The scripts of a chapter, run by `run_<XX_YYY>.sh`: `python3 test/common/recoParams.py <cfg of 15> <modules>`
+  (`out/params_<XX_YYY>.txt`: the effective parameters, era and customisations applied); if the event setup is needed,
+  `cmsRun test/common/recoDump_cfg.py ... doCalo/doTracker/doTracks/doMuons=1` (`out/dump_<XX_YYY>.root`, from
+  `plugins/RecoDump.cc`; the cell dump of 15 has every calorimeter channel with its constants and PF thresholds); a
+  numbers script `<what>_<XX_YYY>.py` (FWLite, `out/<what>_<XX_YYY>.txt` and `out/ledger_<XX_YYY>.txt`) and a pages
+  script `<what>Pages_<XX_YYY>.py` (`out/<what>_<XX_YYY>.pdf` and the PNGs, drawn with `test/common/recoDisplay.py`).
+- The truth: the TrackingParticles of all crossings (`mix:MergedTrackTruth`), the Geant4 hits and tracks of the signal
+  (`g4SimHits` of `SIMFULL`; `recoTruth.SimFamily` groups them by generator particle, a photon with its conversion),
+  the generator jets of the signal (`recoCommon`), the yardstick of every chapter.
+- A product that the job makes and does not store (the topological clusters of 19_PFCluster, the neighbours of a PF
+  rec-hit, the CHS decision and the PUPPI median and RMS of 22_PUMit, rho of 23_RecoJet, the factor of each level of
+  24_JEC) is rebuilt by the script with the rules of the release and checked against what the job stored.
+- A payload of the global tag that a chapter explains is written to a file in `out/` and read from there: the hadron
+  calibration of 21_PFCand (`conddb dump` of `PFCalibrationRcd`), the jet energy corrections of 24_JEC
+  (`JetCorrectorDBReader`, one text file per level).
+- FWLite habits: keep the `Event` of `recoCommon` alive while its products are used (a product read from a temporary
+  `Event` dangles); `recoCommon.tree_rows` returns dicts (`e['frac']`, not `e.frac`); source the environment
+  (`cmsenv`) before a run script, which stops otherwise.
+- Pages: 2-3 per step plus B1, B2, B4, B5 (four steps: 12-18); 19_PFCluster, 21_PFCand, 22_PUMit, 27_MET 10-13;
+  24_JEC, 26_BReg, 28_MiniAOD, 29_NanoAOD 8-10 (24 is short: the corrections are a few functions).
+- A file of one event says little about the size of a format: every branch or product pays a fixed cost that a file of
+  many events shares (28_MiniAOD: an empty product takes 2.3 kB; 29_NanoAOD: 101 bytes per branch, and the tree
+  `ParameterSets` is 2.2 MB of the 2.5 MB). Quote the bytes of the numbers of the event, or the size per object of the
+  large products.
+- NanoAOD from PyROOT: read the `UChar_t` singletons (`PV_npvs`) with `GetLeaf(b).GetValue(0)`; take the precision of
+  a variable from the producers that the schedule runs (`process.schedule_()` and its tasks), not from
+  `process.tasks_()`, which also holds `jetTable` (CHS, the name `Jet`, not run).
 
 ## A checkpoint chapter (Rule G): 12_L1T, 14_HLT, 20-25 pages
 

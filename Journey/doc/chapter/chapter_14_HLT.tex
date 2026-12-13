@@ -873,6 +873,7 @@ right panel lists the physics datasets.}
 
 \FloatBarrier
 \section{Open problems for Phase-2}
+\label{sec:14_phase2}
 
 This section describes CMSSW\_15\_0\_5, the release of the book, as it is in \path{$CMSSW_RELEASE_BASE/src}, not the
 development branch, which changes every day. Its Phase-2 workflows simulate 200 pileup collisions
@@ -933,9 +934,11 @@ The file has no comment, date or reference to the sample its numbers were fitted
 is off in both menus (\code{calibHF\_use = False}, \path{HLT_75e33/modules/hltParticleFlowTmpBarrel_cfi.py}, line 121,
 as in \code{hltParticleFlow} of the 2025 menu); its hadron calibration has the empty label (line 122),
 \code{PFCalibration\_Run3\_mc\_offline} in the Phase-2 global tag, an offline Run-3 one, where the Run-3 HLT reads its
-own (label \code{HLT}, \code{PFCalibration\_Run3\_2024\_online\_v1}); its HCAL thresholds come from the global tag
-(\code{usePFThresholdsFromDB = True}, \path{hltParticleFlowRecHitHBHE_cfi.py}, line 31):
-\code{HcalPFCuts\_2023\_V1.0\_mc}, the payload of our 2024 global tag, replaced in 2025 by \code{HcalPFCuts\_2025\_mc}.
+own (label \code{HLT}, \code{PFCalibration\_Run3\_2024\_online\_v1}); its HCAL thresholds come from the conditions
+(\code{usePFThresholdsFromDB = True}, \path{hltParticleFlowRecHitHBHE_cfi.py}, line 31), but not from the global tag:
+the Phase-2 job prefers the hardcoded HCAL conditions (\code{es\_prefer\_hcalHardcode}), whose \code{makePFCut} gives
+the barrel 0.1, 0.2, 0.3 and $0.3\GeV$ (chapters~\ref{ch:15_CaloHit} and~\ref{ch:19_PFCluster}), so the
+\code{HcalPFCuts\_2023\_V1.0\_mc} that its global tag lists is not read; our 2025 menu reads \code{HcalPFCuts\_2025\_mc}.
 
 \textbf{The tracking reconstructs every collision, without the timing layer.} Step~3 showed that the Run-3 HLT keeps three
 pixel vertices of 27 (\code{hltTrimmedPixelVertices}, \code{fractionSumPt2 = 0.3}) and builds full tracks only around them.

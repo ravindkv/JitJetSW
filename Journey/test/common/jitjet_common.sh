@@ -6,12 +6,20 @@
 #   source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common/jitjet_common.sh"
 #   jitjet_init; jitjet_build
 #
+# The TTbar journey of chapter 30_TTbar (test/TTbar/<chapter>/run_<chapter>.sh, the same chapters and file names) sets
+# FAMILY=TTbar before sourcing: its chapter directories are test/TTbar/<chapter>, its event the all-hadronic ttbar event
+# (TTbarAllHad_14TeV_TuneCP5_cfi, generator seed GENSEED), and jitjet_bbbar gives it the pileup of the bbbar journey.
+#
 # Functions
-#   jitjet_init                 checks CMSSW_15_0_5, sets JOURNEY, TEST, COMMON, CHDIR (= test/<chapter>), OUT (= test/<chapter>/out)
-#                               and the Run-3 settings of the chapter (YEAR: 2025 or 2024); creates OUT
+#   jitjet_init                 checks CMSSW_15_0_5, sets JOURNEY, TEST, COMMON, FAMDIR (= test, or test/TTbar for FAMILY=TTbar),
+#                               CHDIR (= FAMDIR/<chapter>), OUT (= FAMDIR/<chapter>/out) and the Run-3 settings of the chapter
+#                               (YEAR: 2025 or 2024); creates OUT
 #   jitjet_build                rebuilds the JitJetSW/Journey plugins when the plugin library is older than the sources
-#   jitjet_fragment             symlinks the bbbar fragment into Configuration/GenProduction, where cmsDriver.py looks for it
-#   jitjet_prev <chapter> <file>  prints test/<chapter>/out/<file> (the output of a previous chapter, Rule E) and checks it exists
+#   jitjet_fragment             symlinks the generator fragment of the family (bbbar or ttbar) into Configuration/GenProduction,
+#                               where cmsDriver.py looks for it
+#   jitjet_prev <chapter> <file>  prints FAMDIR/<chapter>/out/<file> (the output of a previous chapter, Rule E) and checks it exists
+#   jitjet_bbbar <chapter> <file> the same for an output of the bbbar journey (test/<chapter>/out/<file>), e.g. the pileup
+#                               library that the TTbar journey overlays
 #   run_driver <cfg> <log> <cmsDriver args...>  writes <cfg> with cmsDriver.py (its log next to <log> as <cfg>.driver.log),
 #                               then runs cmsRun <cfg> in OUT with the output in <log>, unless RUN=0
 #   run_cmsrun <cfg> <log> [key=value ...]      runs an analyzer config (cmsRun, in OUT) with VarParsing arguments
@@ -38,6 +46,11 @@
 #                  run_07_GenJet.sh and run_08_PU.sh honour it too (step2_GENJET_07_GenJet.root, the minimum-bias library)
 #   YEAR           2025 for the CMS chapters 08-14, 2024 for the generator chapters 01-07 (the defaults of CONDITIONS, ERA)
 #   CONDITIONS, ERA, GEOMETRY, BEAMSPOT, COMENERGY, PTHATMIN   the Run-3 settings (change all together for another scenario)
+#   FAMILY         BBbar (default: the journey of the book, test/<chapter>) or TTbar (chapter 30_TTbar, test/TTbar/<chapter>:
+#                  the ttbar fragment, PTHATMIN=0, ANALYZE=0, PNG=0)
+#   GENSEED        the initial seed of the generator engine (RandomNumberGeneratorService.generator); empty: the cmsDriver
+#                  default 123456789 (the bbbar event). The TTbar journey uses the first seed from 123456789 on whose ONE
+#                  event has six resolved quarks (TTbar/01_ME/run_01_ME.sh scans them and checks the value below)
 
 jitjet_init() {
   if [[ ${CMSSW_VERSION:-} != CMSSW_15_0_5 ]]; then
@@ -48,7 +61,13 @@ jitjet_init() {
   JOURNEY=$CMSSW_BASE/src/JitJetSW/Journey
   TEST=$JOURNEY/test
   COMMON=$TEST/common
-  CHDIR=$TEST/$CHAPTER
+  FAMILY=${FAMILY:-BBbar}
+  case $FAMILY in
+    BBbar) FAMDIR=$TEST ;;
+    TTbar) FAMDIR=$TEST/TTbar ;;
+    *) echo "Unknown FAMILY '$FAMILY' (BBbar, TTbar)" >&2; exit 1 ;;
+  esac
+  CHDIR=$FAMDIR/$CHAPTER
   OUT=$CHDIR/out
   mkdir -p "$OUT"
   # the Run-3 RelVal settings of the chapter (upgradeWorkflowComponents.py, keys '2024' and '2025'). CMSSW_15_0_5 is a
@@ -65,7 +84,19 @@ jitjet_init() {
   GEOMETRY=${GEOMETRY:-DB:Extended}
   BEAMSPOT=${BEAMSPOT:-DBrealistic}
   COMENERGY=${COMENERGY:-13600.0}
-  PTHATMIN=${PTHATMIN:-100}
+  if [[ $FAMILY == TTbar ]]; then
+    # the all-hadronic ttbar event of chapter 30_TTbar: no pTHat cut (Pythia8 default 0), the generator seed of the first
+    # resolved and clean event (TTbar/01_ME/run_01_ME.sh, SCAN=1), no analyzer pages (the masses are made by 30_TTbar)
+    PTHATMIN=${PTHATMIN:-0}
+    GENSEED=${GENSEED:-123456799}  # TTbar/01_ME/out/seedScan_01_ME.txt: the 11th seed, the first resolved and clean event
+    ANALYZE=${ANALYZE:-0}
+    PNG=${PNG:-0}
+    GEN_FRAGMENT=Configuration/GenProduction/python/TTbarAllHad_14TeV_TuneCP5_cfi.py
+  else
+    PTHATMIN=${PTHATMIN:-100}
+    GENSEED=${GENSEED:-}
+    GEN_FRAGMENT=Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py
+  fi
   # the pileup of the book (chapters 08 to 11): PU collisions per bunch crossing on average, in bunch crossings
   # BUNCHES, the library read in sequence. The MixingModule (seed 12345, Poisson(PU) per bunch crossing, early crossings
   # first) draws for this signal event SKIP collisions in the crossings before 0 (library events 1..SKIP) and NPU in
@@ -89,9 +120,10 @@ jitjet_init() {
     *)        PNG=${PNG:-1} ;;
   esac
   PLUGIN_LIB=$CMSSW_BASE/lib/$SCRAM_ARCH/pluginJitJetSWJourneyAuto.so
-  GEN_FRAGMENT=Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py
   CMSRUN_PREFIX=${CMSRUN_PREFIX:-}
-  echo "== Chapter $CHAPTER ($(date '+%Y-%m-%d %H:%M:%S')): scripts in $CHDIR, output in $OUT"
+  local fam=""
+  [[ $FAMILY == BBbar ]] || fam=" [$FAMILY]"
+  echo "== Chapter $CHAPTER$fam ($(date '+%Y-%m-%d %H:%M:%S')): scripts in $CHDIR, output in $OUT"
 }
 
 jitjet_build() {
@@ -111,14 +143,24 @@ jitjet_fragment() {
     mkdir -p "$CMSSW_BASE/src/${GEN_FRAGMENT%/*}"
     ln -s "$src" "$CMSSW_BASE/src/$GEN_FRAGMENT"
   fi
-  python3 -c 'import Configuration.GenProduction.BBbar_14TeV_TuneCP5_cfi' 2>/dev/null ||
+  local mod=${GEN_FRAGMENT#Configuration/GenProduction/python/}
+  python3 -c "import Configuration.GenProduction.${mod%.py}" 2>/dev/null ||
     (cd "$CMSSW_BASE/src/Configuration/GenProduction" && scram b python > /dev/null)
 }
 
 jitjet_prev() {  # jitjet_prev <chapter> <file>
+  local f=$FAMDIR/$1/out/$2
+  if [[ ! -s $f ]]; then
+    echo "Missing input $f: run ${FAMDIR#$JOURNEY/}/$1/run_$1.sh first (Rule E: the output of chapter $1 is the input of chapter $CHAPTER)" >&2
+    exit 1
+  fi
+  readlink -f "$f"
+}
+
+jitjet_bbbar() {  # jitjet_bbbar <chapter> <file>: an output of the bbbar journey (the pileup the TTbar journey borrows)
   local f=$TEST/$1/out/$2
   if [[ ! -s $f ]]; then
-    echo "Missing input $f: run test/$1/run_$1.sh first (Rule E: the output of chapter $1 is the input of chapter $CHAPTER)" >&2
+    echo "Missing input $f of the bbbar journey: run test/$1/run_$1.sh first" >&2
     exit 1
   fi
   readlink -f "$f"
@@ -164,6 +206,7 @@ gen_customise() {  # gen_customise <isr> <fsr> <mpi> <had> <decay>: the --custom
   local isr=$1 fsr=$2 mpi=$3 had=$4 decay=$5
   local joined="process.generator.comEnergy = cms.double($COMENERGY)"
   joined+='\n'"process.generator.PythiaParameters.processParameters.extend(['PhaseSpace:pTHatMin = $PTHATMIN', 'PartonLevel:ISR = $isr', 'PartonLevel:FSR = $fsr', 'PartonLevel:MPI = $mpi', 'HadronLevel:all = $had', 'HadronLevel:Hadronize = $had', 'HadronLevel:Decay = $decay'])"
+  [[ -n ${GENSEED:-} ]] && joined+='\n'"process.RandomNumberGeneratorService.generator.initialSeed = $GENSEED"
   printf '%s' "$joined"
 }
 
@@ -223,4 +266,17 @@ gen_xsec() {  # gen_xsec <isr> <fsr> <mpi> <had> <decay>
     -n "$n" -s GEN --datatier GEN --eventcontent FEVTDEBUG "${out[@]}" --customise_commands "$(gen_customise "$@")"
   (( RUN )) || return 0
   grep -E 'total cross section|final cross section' "$log" | sed 's/^/  /'
+}
+
+# the TTbar journey (FAMILY=TTbar): the tops, Ws and six quarks of a generator file of the stop (common/ttbarTruth.py) in
+# out/truth_<chapter>.txt, and the check that the hard process is the one of TTbar/01_ME (same seed, same first copies:
+# WARNING_hardprocess_<chapter>.txt otherwise)
+ttbar_truth() {  # ttbar_truth <file>
+  local f=$1 ref=$FAMDIR/01_ME/out/truth_01_ME.txt t=$OUT/truth_${CHAPTER}.txt
+  python3 "$COMMON/ttbarTruth.py" "$f" --event "$EVENT" > "$t" 2>&1 || { cat "$t" >&2; exit 1; }
+  rm -f "$OUT/WARNING_hardprocess_${CHAPTER}.txt"
+  if [[ -s $ref ]] && ! diff <(grep -E '^(masses|the tops)' "$ref") <(grep -E '^(masses|the tops)' "$t") > /dev/null; then
+    echo "WARNING: the hard process of $CHAPTER differs from 01_ME: $(grep '^masses' "$t")" | tee "$OUT/WARNING_hardprocess_${CHAPTER}.txt"
+  fi
+  grep -E '^(masses|the tops)' "$t" | sed 's/^/  /'
 }

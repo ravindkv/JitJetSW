@@ -1,0 +1,344 @@
+% chapter_30_TTbar.tex -- chapter 30 of the JitJet book: a second event, an all-hadronic ttbar, taken through the 29
+% stops of the journey; the masses of the b jets, of the W bosons and of the top quarks at every stop, in ONE figure.
+% The Constitution (ConstitutionV1.txt) does not fully apply: no length target, no per-ingredient subsections; one
+% figure (B4), the ledger is the table of the masses.
+% The jobs: test/TTbar/<chapter>/run_<chapter>.sh (test/TTbar/runAll.sh), the pileup borrowed from the bbbar journey.
+% Every number comes from test/30_TTbar/out/ (masses_30_TTbar.txt, jets_30_TTbar.txt, ledger_30_TTbar.txt,
+% ttbar_30_TTbar.pdf) and test/TTbar/*/out/; the companion doc/chapter/chapter_30_TTbar.md lists them.
+
+\chapter{\Epm{} 30 -- TTbar: the masses of the top quarks, stop by stop}
+\label{ch:30_TTbar}
+
+\begin{sloppypar}
+\section{What this chapter is about}
+
+The book has followed one event, a \bbbar{} pair, from the matrix element (chapter~\ref{ch:01_ME}) to the row of
+numbers of NanoAOD (chapter~\ref{ch:29_NanoAOD}). This chapter takes a second event through the same 29 stops: a top
+quark pair, both tops decaying to quarks,
+\[
+t \to W^+ b \to q\,\bar{q}'\,b, \qquad \bar{t} \to W^- \bar{b} \to q\,\bar{q}'\,\bar{b} ,
+\]
+six quarks and so six jets. Their masses follow from the jets: the mass of the $b$ jet, the mass of the two jets of a
+$W$, the mass of the three jets of a top. At the matrix element they are the masses of the particles; afterwards each
+stop changes them in its own way. The chapter does not describe the stops again: it shows, in one figure
+(figure~\ref{fig:30_masses}), one number per particle and stop, and explains the steps of the curve with what the
+earlier chapters showed.
+
+The tag \Epm: along the journey the jets gain energy (showers into the cone, pileup) and lose it (radiation out of the
+cone, neutrinos, thresholds, pileup subtraction), and the masses follow.
+
+\section{The event}
+\label{sec:30_event}
+
+\textbf{The generator.} Pythia8 with the CP5 tune at $\sqrt{s}=13.6\TeV$: the processes \code{Top:gg2ttbar} and
+\code{Top:qqbar2ttbar}, $m_t = 172.5\GeV$ (\code{6:m0}), both $W$ bosons forced to quarks (\code{24:onMode = off},
+\code{24:onIfAny = 1 2 3 4 5}), no cut on \ptHat{}
+(\path{Configuration/GenProduction/python/TTbarAllHad_14TeV_TuneCP5_cfi.py} of \code{JitJetSW}). The stops 01--06
+switch the stages of the generator on one by one as in the \bbbar{} book (ISR and FSR at 02, MPI at 04, hadronisation at
+05, decays at 06), with the same seed.
+
+\textbf{The choice of the event.} The \bbbar{} book follows the first event of the default seeds. Here the figure needs
+a jet for each of the six quarks at every stop, and the first events do not give one: their quarks are too soft or too
+forward. The event is the first one, from the \code{cmsDriver} seed 123456789 on, that passes two tests
+(\path{test/TTbar/01_ME/out/seedScan_01_ME.txt}):
+\begin{itemize}[nosep]
+\item \emph{resolved}: the six quarks of the matrix element have $\pt>30\GeV$, $\abseta<2.4$ and $\Delta R>0.4$ from
+  each other;
+\item \emph{clean}: at the full generator (the configuration of 06), each quark has its own anti-$k_\mathrm{T}$ 0.4 jet
+  of the stable particles (no neutrinos), the nearest within $\Delta R<0.4$, carrying 0.7--1.3 of its \pt.
+\end{itemize}
+Of the seeds 123456789--123456800, ten fail the first test. Seed 123456792 is resolved, but not clean: its $\bar{b}$
+radiates a gluon at a large angle, its jet keeps 0.31 of the quark's \pt, and the $\bar{q}$ of the $W^-$ keeps 0.58.
+Seed 123456799, the eleventh, passes both tests, with ratios 0.86 ($b$), 1.04 ($\bar{b}$), 1.02 and 0.78 (the quarks of
+the $W^+$), 1.08 and 0.94 (those of the $W^-$). Pythia8 is not reseeded between events, so the $k$-th event of a job is
+not the same hard process at every stage of the generator; every job runs one event, 1:1:1, with this seed
+(\code{GENSEED} of \path{test/common/jitjet_common.sh}).
+
+\textbf{The hard process.} At the matrix element (table~\ref{tab:30_quarks}) the two tops have $\pt=96.8\GeV$,
+$\eta=-1.31$ and $-2.07$, nearly back to back in $\phi$; the $W$ bosons have 78.42 and $79.61\GeV$, the tops 172.65 and
+$172.05\GeV$, the values that Pythia8 draws from the Breit-Wigner shapes of the resonances. The $b$ quarks carry most of
+the momentum of their tops; the quarks of the $W$ decays have $31$--$49\GeV$. All six quarks are in the barrel and the
+endcaps, $-1.53<\eta<-0.45$. The $W^+$ decays to $u\bar{d}$ and the $W^-$ to $d\bar{u}$; we call the quarks $q_+$,
+$\bar{q}_+$ (from the $W^+$) and $q_-$, $\bar{q}_-$ (from the $W^-$).
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{5pt}
+\caption{The six quarks of the event at the matrix element (stop 01) and just before their final-state shower at the
+full generator (stop 06), the copies that the jets are matched to from 06 on (\code{jets\_30\_TTbar.txt}).}
+\label{tab:30_quarks}
+\begin{tabular}{@{}lllrrrrrr@{}}
+\toprule
+ & & & \multicolumn{3}{c}{01, matrix element} & \multicolumn{3}{c}{06, before the shower} \\
+\cmidrule(lr){4-6}\cmidrule(l){7-9}
+quark & & from & \pt\ [GeV] & $\eta$ & $\phi$ & \pt\ [GeV] & $\eta$ & $\phi$ \\
+\midrule
+$b$ & & $t$ & 115.88 & $-0.789$ & $-1.916$ & 116.91 & $-0.783$ & $-1.915$ \\
+$\bar{b}$ & & $\bar{t}$ & 114.26 & $-1.526$ & $1.221$ & 112.14 & $-1.540$ & $1.244$ \\
+$q_+$ & $u$ & $W^+$ & 30.87 & $-0.445$ & $-0.795$ & 27.55 & $-0.443$ & $-0.801$ \\
+$\bar{q}_+$ & $\bar{d}$ & $W^+$ & 48.54 & $-0.895$ & $2.026$ & 48.19 & $-0.900$ & $2.032$ \\
+$q_-$ & $d$ & $W^-$ & 38.52 & $-0.931$ & $-2.974$ & 38.87 & $-0.916$ & $-2.972$ \\
+$\bar{q}_-$ & $\bar{u}$ & $W^-$ & 39.45 & $-1.534$ & $-0.288$ & 38.53 & $-1.552$ & $-0.304$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The pileup is that of the \bbbar{} event.} No pileup library is made for this event. Stop 08 overlays the
+minimum-bias library of chapter~\ref{ch:08_PU} at generator level, stop 10 mixes the full-simulation library of
+chapter~\ref{ch:10_SIM}, with the same draw: 60 collisions per bunch crossing on average, Poisson, bunch crossings
+$-12$ to 3, the library in sequence, 64 collisions in time (library events 747--810). The draw of the MixingModule does
+not depend on the signal: the playback record of the $t\bar{t}$ event has the same collisions in every bunch crossing as
+that of the \bbbar{} event, 995 in all (\path{test/TTbar/10_SIM/out/draw_10_SIM.txt}, ``the same draw: yes''). The
+vertex smearing does not depend on the generator seed either: the generated vertex is at $z=3.1119\cm$ in both events.
+
+\textbf{The jobs.} \path{test/TTbar/<chapter>/run_<chapter>.sh}, with the names of the \bbbar{} book, run by
+\path{test/TTbar/runAll.sh}: the generator stages 01--06, the generator jets (07), the overlay (08), Geant4 without the
+field and physics (09) and with them (10, plus the mixing), the digitisation (11), L1 (12), the readout (13), the HLT
+menu \code{@relval2025} (14), RECO (15), PAT (24) and NANO (29), with the settings of 2024 up to 07 and of 2025 from 08
+on, as in the book. The stops 16--23 and 25--28 run no job of their own, as in the book: they read the files of 15 and
+24; 17 runs the small vertex job of chapter~\ref{ch:17_Vertex} again. The masses are made afterwards by
+\path{test/30_TTbar/run_30_TTbar.sh}.
+
+\section{The jets of every stop}
+\label{sec:30_jets}
+
+Every stop gets a set of jets. Where CMS makes jets (07, 08, 12, 14, 23--29) we take them; elsewhere we cluster, with
+the anti-$k_\mathrm{T}$ algorithm and $R=0.4$ (\code{fastjet}), the objects that the stop holds
+(table~\ref{tab:30_masses}): partons, hadrons, Geant4 primaries, calorimeter cells, tracks, PF clusters, block elements,
+PF candidates. The cells are those of a small analyzer written for this chapter, \code{TTbarCellDump}
+(\path{plugins/TTbarCellDump.cc}). It writes one energy per cell of ECAL, HB, HE and HF, with a direction from the
+centre of the cell and the primary vertex at the origin:
+\begin{itemize}[nosep]
+\item 10, SimHits: the deposits of the signal plus the in-time pileup collisions of the library, HCAL scaled by the
+  sampling factors of the simulation (\code{hcalSimParameters}), so that a cell holds the energy of an electron;
+\item 11, the front-end frames (\code{simEcalUnsuppressedDigis}, \code{simHcalUnsuppressedDigis}) and 13, the frames that
+  are read out (\code{simEcalDigis}, \code{simHcalDigis}): ``method 0'', one sample less its pedestal times the
+  calibration of the conditions (for HB/HE the two samples of the triggered bunch crossing, less the effective pedestal
+  that MAHI uses; HF: the sum of its two anodes, the same as \code{hfreco}), above the thresholds of particle flow;
+\item 15, the rec-hits (\code{ecalRecHit}, \code{hbhereco}, \code{hfreco}) above the same thresholds.
+\end{itemize}
+The L1 jets (12) have no mass: their $b$ masses are 0. Stops 17 and 18 take the tracks that the association of the jet
+and MET group gives to vertex 0, the vertex that CHS and PUPPI see as the hard collision (section~\ref{sec:30_vertex}).
+
+\textbf{One jet per quark.} The six quarks are the last copies before the final-state shower: those of the stop's own
+generator record for 01--05, those of the full generator (06) from 06 on. In order of decreasing quark \pt, each gets the
+nearest jet not yet taken within $\Delta R<0.4$, if $|\pt^\mathrm{jet}-\pt^\mathrm{quark}|/\pt^\mathrm{jet}<3$: the
+rules of the parton matching of PAT (\code{patJetPartonMatch}, \code{maxDeltaR = 0.4}, \code{maxDPtRel = 3.0},
+\path{PhysicsTools/PatAlgos/python/mcMatchLayer0/jetMatch_cfi.py}). The second condition keeps a fragment of a few GeV
+from standing for a jet. At the three stops of tracks alone (16--18), which see only the charged part of a jet, the
+match uses $\Delta R$ only. Then
+\[
+m_b = m(j_b), \qquad m_{W^\pm} = m(j_{q_\pm} + j_{\bar{q}_\pm}), \qquad m_t = m(j_{q_+} + j_{\bar{q}_+} + j_b) ,
+\]
+and the same for $\bar{t}$. Truth tells which jet is which; there is no combinatorics. Of the 29 stops $\times$ six
+quarks, two have no jet: $q_+$ and $\bar{q}_-$ at L1 (section~\ref{sec:30_l1}); the masses of their $W$ and top are not
+defined there. The two checks of the script hold: at 21 the jets clustered from the PF candidates, and at 22 those from
+the PUPPI-weighted candidates, have the \pt{} of the RECO jets (\code{ak4PFJets}, \code{ak4PFJetsPuppi}) to
+$3\times10^{-6}\GeV$.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.97\textwidth]{30_TTbar/out/ttbar_30_TTbar.pdf}
+\caption{The masses at every stop of the journey: the $b$ and $\bar{b}$ jets (top), the $W^+$ and $W^-$ (middle), $t$
+and $\bar{t}$ (bottom), one number per particle and stop. Dashed: the masses of the generator, $m_b=4.8$,
+$m_W=80.385$, $m_t=172.5\GeV$. Grey: the stops whose jets are clustered from calorimeter cells or are L1 objects (10--13,
+15). Open markers at the floor: no jet for one of the quarks ($q_+$ and $\bar{q}_-$ at L1). The numbers are those of
+table~\ref{tab:30_masses} (\code{ttbar\_30\_TTbar.pdf}).}
+\label{fig:30_masses}
+\end{figure}
+
+\begin{table}[!tbp]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{The masses [GeV] at every stop (\code{masses\_30\_TTbar.txt}); ``--'': a quark of the $W$ has no jet.}
+\label{tab:30_masses}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{7.2cm}rrrrrr@{}}
+\toprule
+stop & the jets of the stop & $b$ & $\bar{b}$ & $W^+$ & $W^-$ & $t$ & $\bar{t}$ \\
+\midrule
+01 ME & the six quarks (no clustering) & 4.80 & 4.80 & 78.42 & 79.61 & 172.65 & 172.05 \\
+02 PS & partons of the showers & 6.22 & 4.80 & 52.59 & 78.80 & 129.10 & 171.54 \\
+03 MnM & as 02 (nothing matched or merged) & 6.22 & 4.80 & 52.59 & 78.80 & 129.10 & 171.54 \\
+04 MPI & partons, with MPI and remnants & 7.85 & 8.32 & 69.73 & 78.56 & 157.49 & 177.95 \\
+05 Had & primary hadrons & 10.23 & 21.13 & 69.45 & 87.46 & 154.76 & 188.96 \\
+06 Decay & stable particles, neutrinos included & 10.60 & 16.18 & 67.17 & 80.78 & 152.36 & 179.86 \\
+07 GenJet & \code{ak4GenJetsNoNu} & 9.73 & 16.18 & 67.17 & 80.78 & 143.21 & 179.86 \\
+08 PU & the same, plus the 64 in-time collisions & 33.66 & 48.92 & 134.85 & 148.98 & 240.34 & 286.95 \\
+09 G4 & Geant4 primaries, signal and in time & 33.65 & 48.92 & 134.76 & 148.98 & 240.22 & 286.95 \\
+10 SIM & calorimeter SimHits, signal and in time & 14.34 & 22.51 & 91.67 & 104.86 & 160.39 & 223.03 \\
+11 DIGI & front-end frames above the PF thresholds & 24.74 & 27.83 & 141.04 & 136.86 & 242.77 & 286.43 \\
+12 L1T & Level-1 jets, bx 0 (massless) & 0 & 0 & -- & -- & -- & -- \\
+13 FED & read-out frames above the PF thresholds & 13.37 & 18.87 & 46.95 & 76.60 & 112.55 & 181.23 \\
+14 HLT & \code{hltAK4PFJetsCorrected} & 12.33 & 13.01 & 40.96 & 75.12 & 111.44 & 172.87 \\
+15 CaloHit & rec-hits above the PF thresholds & 7.83 & 13.29 & 29.34 & 42.09 & 74.24 & 117.31 \\
+16 Track & high-purity tracks & 13.23 & 11.80 & 57.03 & 83.13 & 112.21 & 138.08 \\
+17 Vertex & tracks of vertex 0 (JME association) & 5.21 & 3.76 & 27.08 & 47.38 & 66.04 & 77.10 \\
+18 Lepton & as 17, the muon tracks replaced by the muons & 5.20 & 3.76 & 27.08 & 47.38 & 66.04 & 77.10 \\
+19 PFCluster & PF clusters (ECAL, HCAL, HF) & 6.31 & 9.13 & 24.21 & 43.23 & 68.10 & 118.43 \\
+20 PFBlock & block elements (tracks and clusters) & 20.20 & 21.37 & 85.74 & 132.18 & 187.05 & 265.24 \\
+21 PFCand & PF candidates & 17.70 & 16.79 & 70.27 & 92.66 & 150.78 & 196.82 \\
+22 PUMit & PF candidates weighted by PUPPI & 10.92 & 10.05 & 42.05 & 58.29 & 105.93 & 142.45 \\
+23 RecoJet & \code{ak4PFJetsPuppi} (raw) & 10.92 & 10.05 & 42.05 & 58.29 & 105.93 & 142.45 \\
+24 JEC & \code{slimmedJetsPuppi} (L2L3) & 12.02 & 11.53 & 46.15 & 65.14 & 116.68 & 160.81 \\
+25 BTag & as 24 & 12.02 & 11.53 & 46.15 & 65.14 & 116.68 & 160.81 \\
+26 BReg & as 24, the $b$ jets regressed (UParT) & 11.31 & 14.52 & 46.15 & 65.14 & 113.70 & 177.54 \\
+27 MET & as 26 & 11.31 & 14.52 & 46.15 & 65.14 & 113.70 & 177.54 \\
+28 MiniAOD & packed candidates $\times$ PUPPI $\times$ the factors of 26 & 11.30 & 14.49 & 46.10 & 65.11 & 113.60 &
+177.28 \\
+29 NanoAOD & \code{Jet} of NanoAOD, the $b$ jets regressed & 11.31 & 14.52 & 46.15 & 65.15 & 113.69 & 177.50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The masses along the journey}
+\label{sec:30_journey}
+
+\textbf{The generator, 01--07.} At 01 the masses are those of the particles. The shower of 02 takes them apart: the
+$q_+$ radiates a gluon at a large angle, its jet keeps $14.9\GeV$ of $31.6$, and $m_{W^+}$ falls to $52.6\GeV$, $m_t$
+to $129.1\GeV$; the $b$ quark loses $34\GeV$ out of its cone. This is a draw of the shower with MPI off, a different one
+from that of 04 (as in chapters~\ref{ch:02_PS} and \ref{ch:04_MPI}): with MPI on, the $q_+$ keeps its jet (28.3 of
+$27.6\GeV$) and $m_{W^+}$ is $69.7\GeV$. From 04 to 06 the jets keep their \pt{} and gain mass: the radiation that stays
+in the cone (04), then the hadrons, which have mass of their own and spread the energy (05: 10.2 and $21.1\GeV$ for the
+$b$ jets), then their decays (06). At 06 $m_{W^+}=67.2\GeV$: the $\bar{q}_+$ has lost a fifth of its \pt{} (its jet
+$37.4\GeV$ of $48.2$, the 0.78 of the clean test). $m_{W^-}=80.8\GeV$ is close to the generated mass. From 06 to 07 the
+neutrinos leave: the $b$ jet goes from 117.5 to $100.4\GeV$, $17\GeV$ of neutrinos from the decays of its $b$ hadron, and
+$m_t$ from 152.4 to $143.2\GeV$; the other five jets have no neutrino.
+
+\textbf{The pileup, 08--09.} The 64 collisions of our bunch crossing add their particles to every cone: the $b$ jets
+gain 28 and $27\GeV$ of \pt, the jets of the $W$ decays $20$--$33\GeV$. A soft particle at the edge of the cone adds little
+\pt{} but much mass. The masses jump: $33.7$ and $48.9\GeV$ for the $b$ jets, 135 and $149\GeV$ for the $W$, 240 and
+$287\GeV$ for the tops. Geant4 (09) takes the particles with $p>40\MeV$ and $\abseta<5.5$: the masses change by
+$0.1\GeV$.
+
+\textbf{The calorimeter, 10--15 (grey).} The SimHits (10) are lower than the particles of 09 in every jet, the masses fall
+(14.3 and $22.5\GeV$ for the $b$ jets, 160 and $223\GeV$ for the tops): the 3.8\,T field curls the soft charged
+particles of the pileup away from the cone, and a hadron leaves less in a cell than an electron of the same energy (the
+cells are on the electron scale). The digis (11) have more: method 0 of a frame takes whatever is in the sample, the
+deposits of the bunch crossings before ours included. The ECAL barrel has $2200\GeV$ in the frames above the thresholds,
+for $983\GeV$ of SimHits in time. The jets of 11 are not those of 10: within $\Delta R<0.4$ of the $\bar{q}_-$ the ECAL
+holds $67\GeV$ at 11, $18\GeV$ at 10 and $15\GeV$ at 13, and its jet at 11 is a $56.7\GeV$ jet whose axis is $0.32$
+away. The masses of 11 are the highest of the detector stops: $m_{W^+}=141\GeV$, $m_t=243\GeV$. The readout (13)
+suppresses the cells of low interest: $380\GeV$ remain in the barrel, and the masses fall to 47 and $77\GeV$ for the $W$,
+113 and $181\GeV$ for the tops. The rec-hits (15) fit the pulse with the shapes of the neighbouring bunch crossings
+(chapter~\ref{ch:15_CaloHit}): $188\GeV$ in the barrel, and the lowest masses of the calorimeter, 29 and $42\GeV$ for the
+$W$, 74 and $117\GeV$ for the tops; the cells are still on the electron scale, and the $q_+$ jet has $8.8\GeV$.
+
+\textbf{The trigger, 12 and 14.} The L1 jets have no mass: the $b$ masses are 0. The $b$ jets are there, 79.5 and
+$151.5\GeV$; $q_+$ and $\bar{q}_-$ have no L1 jet (section~\ref{sec:30_l1}). The HLT (14) makes particle-flow jets with
+its own tracking and clustering and calibrates them: $m_{W^-}=75.1\GeV$ and $m_{\bar{t}}=172.9\GeV$, close to the
+generated masses, but $m_{W^+}=41.0\GeV$ and $m_t=111.4\GeV$: the $q_+$ and $\bar{q}_+$ jets have 14.5 and $26.7\GeV$
+(28.0 and $37.4\GeV$ at 07). The event is accepted by 76 of the 733 paths of the menu, among them
+\code{HLT\_PFHT280\_QuadPFJet30\_PNet2BTagMean0p55}, a path made for such events: four jets, two of them b-tagged.
+
+\textbf{The tracks, 16--18.} The tracks of all collisions (16) carry the charged part of the jets, pileup included:
+71.0 and $52.9\GeV$ for the $b$ jets, $m_{W^\pm}$ 57.0 and $83.1\GeV$. The tracks of the hard collision (17) carry only the charged part of our
+jets: 53.8 of the $117\GeV$ of the $b$ quark, 27.3 of the $112\GeV$ of the $\bar{b}$, and the lowest masses of the
+journey, 66 and $77\GeV$ for the tops. Two muons replace their tracks at 18; the masses change by $0.01\GeV$.
+
+\textbf{Particle flow, 19--23.} The PF clusters (19) are the rec-hits grouped, without the tracks; the response to
+hadrons is calibrated only when particle flow makes its candidates (chapter~\ref{ch:21_PFCand}). A jet made mostly of
+charged hadrons is small: the $q_+$ jet, $25.6\GeV$ of tracks at 16, has $6.9\GeV$ of clusters, and $m_{W^+}$ is
+$24.2\GeV$. The elements of the blocks
+(20) count each charged particle twice, as a track and as a cluster: the masses rise to 187 and $265\GeV$ for the tops.
+The PF candidates (21) count it once, with the pileup: 151 and $197\GeV$. PUPPI (22) weights the candidates: 194 of the
+2697 keep a weight above 0. The jets lose their pileup and part of their own neutral energy: the $W$ jets have 16.3,
+25.2, 31.8 and $26.2\GeV$ (28.0, 37.4, 42.1 and $36.1\GeV$ at 07), $m_{W^\pm}$ 42.1 and $58.3\GeV$, $m_t$ 105.9 and
+$142.5\GeV$. The RECO jets \code{ak4PFJetsPuppi} (23) are these jets.
+
+\textbf{The corrections, 24--29.} The jet energy corrections (24) multiply the raw jets of 23: the $W$ jets by
+1.09--1.13, the $b$ jets by 1.10 and 1.15: $m_t=116.7$ and $m_{\bar{t}}=160.8\GeV$. The b tag (25) changes no energy:
+both $b$ jets are tagged, $B$ vs.\ all of UParT 0.999 and 0.992. The regression (26) replaces the corrections of the
+$b$ jets: the raw \pt{} times \code{ptcorr} times \code{ptnu} of UParT, $0.931\times1.112=1.035$ for the $b$ jet and
+$1.198\times1.206=1.445$ for the $\bar{b}$ jet, 0.941 and 1.260 times the corrected jets of 24: $m_t=113.7$,
+$m_{\bar{t}}=177.5\GeV$. The $b$ jet has $17\GeV$ of neutrinos and loses $6\GeV$ ($93.0\GeV$, for 117.5 with the
+neutrinos); the $\bar{b}$ jet has none and gains $30\GeV$ ($146.4\GeV$, for 116.6). The MET (27, PUPPI MET $27.3\GeV$)
+changes no jet. MiniAOD (28) keeps the candidates of the jets with packed momenta and weights: its masses are those of
+26 within $0.3\GeV$. NanoAOD (29) rounds the jets: its masses are those of 26 within $0.05\GeV$.
+
+\textbf{At the end of the journey} the event has $m_{W^+}=46.2$ and $m_{W^-}=65.2\GeV$, $m_t=113.7$ and
+$m_{\bar{t}}=177.5\GeV$. The $b$ jets are near their generator jets, before the regression (98.8 and $116.2\GeV$ for
+100.4 and 116.6); the four jets of the $W$ are not: 17.6, 28.0, 35.3 and $29.4\GeV$, 0.63 to 0.84 of their generator
+jets. A two-jet mass goes as $\sqrt{\pt^{1}\pt^{2}}$: $\sqrt{0.63\times0.75}=0.69$ is the ratio of $m_{W^+}$ at 29
+and at 07. The jets of the $W$ lose their energy at PUPPI (22) and get back only a tenth (24).
+
+\section{What the event shows}
+\label{sec:30_shows}
+
+\subsection{Vertex 0 is a pileup collision}
+\label{sec:30_vertex}
+
+The vertex of our collision is reconstructed at $z=3.11188\pm0.00108\cm$, $0.6\um$ from the generated $3.11194\cm$,
+with 94 tracks of weight above 0.5. It is not vertex 0. Vertex 0 is at $z=3.04805\pm0.00359\cm$, with 15 tracks: one of
+the 64 pileup collisions of our crossing, generated at $3.0479\cm$ (\code{addPileupInfo}), $0.64\mm$ from ours. The
+sorter ranks the vertices by a score made of the \pt{} of the jets of the tracks it gives each vertex
+(chapter~\ref{ch:17_Vertex}): vertex 0 scores 2078, ours 1105 (the small job of chapter~\ref{ch:17_Vertex} run on this
+event, \path{test/TTbar/17_Vertex/out/assoc_17_Vertex.root}). Vertex 0 owes its score to our $b$ jet. Within
+$\Delta R<0.4$ of the $b$ quark the sorter gives vertex 0 $17.9\GeV$ of tracks by $\Delta z$ and $32.5\GeV$ by the rule
+for the tracks of $b$ hadrons, and ours $2.5\GeV$. That rule (\code{BTrack},
+\path{CommonTools/RecoAlgos/src/PrimaryVertexAssignment.cc}, lines 136--174) takes a track that no vertex fit has taken
+and that lies within $\Delta R<0.5$ of a calorimeter jet above $25\GeV$, and gives it to the vertex from which the axis
+of the jet passes nearest to the track, within $0.7\mm$ (\code{minJetPt}, \code{maxJetDeltaR},
+\code{maxDistanceToJetAxis}). The displaced tracks of our $b$ hadron pass nearer to the axis drawn from vertex 0. The tracks that the sorter
+gives to vertex 0 make a jet of $51.3\GeV$ at the $b$ quark and one of $16.2\GeV$ at the $\bar{b}$; at the quarks of the
+$W$ decays it has 0.4 to $1.7\GeV$ of tracks, or none within 0.4.
+
+The jets do not suffer from it. CHS does not use the sorter's association but that of the jet and MET group
+(\code{primaryVertexAssociationJME}, \path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}), and PUPPI applies the
+same rules in its own code (chapter~\ref{ch:22_PUMit}). Their first rule recovers a primary vertex split in two: a track
+in the fit of vertex 1 or 2 goes to vertex 0 if it passes within $0.2\cm$ of vertex 0 in $z$
+(\code{NumOfPUVtxsForCharged = 2}, \code{DzCutForChargedFromPUVtxs = 0.2}; lines 72--75 of the same file). Our vertex is
+vertex 1, $0.064\cm$ from vertex 0, and its tracks pass. Vertex 0 thus gets 131 of the 1482 tracks of the sorter, the
+tracks of our jets among them: these are the tracks of stops 17 and 18. Had our collision been ranked fourth or lower,
+or been more than $2\mm$ from vertex 0, CHS and PUPPI would have counted its charged particles as pileup.
+
+\subsection{L1 does not see the jets of the \texorpdfstring{$W^+$}{W+} and the \texorpdfstring{$W^-$}{W-} quarks}
+\label{sec:30_l1}
+
+Our crossing has eight L1 jets: 151.5, 79.5, 33.0, 32.0, 24.5, 24.0, 14.0 and $1.5\GeV$. The $\bar{b}$, $b$, $q_-$ and
+$\bar{q}_+$ have theirs, within $\Delta R=0.02$, 0.05, 0.05 and 0.19. The nearest L1 jets to the $q_+$ and the
+$\bar{q}_-$ are those of the $b$ and the $\bar{b}$, 1.15 and 1.57 away. An L1 jet starts from a seed, a tower of at
+least $4\GeV$ that is the largest of the $9\times9$ towers around it (\code{jetSeedThreshold}, chapter~\ref{ch:12_L1T}).
+Within $\Delta R<0.4$ the $q_+$ has $17.5\GeV$ in 20 towers, the largest $3.0\GeV$; the $\bar{q}_-$, at $\eta=-1.55$ in
+the transition of barrel and endcap, $9.0\GeV$ in 12 towers, the largest $2.0\GeV$. Neither has a seed. The $q_-$ and
+$\bar{q}_+$ have towers of 14.0 and $5.0\GeV$ and their jets. The limit of six jets per side in $\eta$ (all six quarks
+are at $\eta<0$) plays no role: the main processors had the same eight jets before the demultiplexer
+(\code{simCaloStage2Digis:MP}). The two quarks have 27.6 and $38.5\GeV$, but little of it in the calorimeter: their
+rec-hit jets have 8.8 and $13.7\GeV$. The $W$ and top masses of L1 are not defined; the open markers of
+figure~\ref{fig:30_masses} stand for them. The event is accepted at L1, and by the HLT, all the same.
+
+\subsection{The jets of the \texorpdfstring{$W$}{W} lose a third of their energy}
+
+From 07 to 29 the $b$ jets keep their \pt{} within 2\% before the regression, the jets of the $W$ lose 16--37\%. In this
+event the loss is made at PUPPI (22): the jets of the PF candidates (21) have 28.6, 37.5, 47.9 and $42.0\GeV$, the
+pileup included; PUPPI leaves 16.3, 25.2, 31.8 and $26.2\GeV$. A charged particle of vertex 0 keeps its weight of 1; a
+neutral one gets a weight that compares the charged particles of vertex 0 around it with those of the pileup
+(chapter~\ref{ch:22_PUMit}), and the neutral particles of a soft jet have few charged particles of vertex 0 around them.
+The corrections of 24 multiply these jets by 1.09--1.13. The jets of the $W$ are the softest of the event, and the $W$
+and top masses of the end of the journey are low because of them.
+
+\subsection{The \texorpdfstring{$b$}{b} regression goes the other way}
+
+The regression of UParT is trained to bring a $b$ jet to its generator jet with the neutrinos (\code{ptcorr} to the
+generator jet, \code{ptnu} for the neutrinos). Our $b$ jet has $17\GeV$ of neutrinos; the regression gives it less than
+the corrections of 24 (1.035 of the raw \pt{} instead of 1.10), though its neutrino part is 1.112. Our $\bar{b}$ jet has
+none, and the regression raises it by 26\% over the corrections of 24. A regression is right in the mean over many jets;
+on one jet it can be wrong either way. Here it moves $m_{\bar{t}}$ from 160.8 to $177.5\GeV$, $5\GeV$ above the mass of
+the generator.
+
+\section{Open problems}
+\label{sec:30_open}
+
+\textbf{One event.} Every number of this chapter is one event: none is a resolution, a bias or a rate. The masses of a
+sample of all-hadronic $t\bar{t}$ events at each stop would need the jobs of test/TTbar run on many events. The generator
+stages 01--06 can only show the same hard process for many events if each event has its own seed (Pythia8 is not
+reseeded between events); the scan of the seeds, two tests per seed, would have to run over thousands of seeds.
+
+\textbf{How often is vertex 0 a pileup collision?} The \code{BTrack} rule gave vertex 0 the tracks of our $b$ jet; the
+JME association gave the jets back their tracks because the two vertices were $0.64\mm$ apart. How often vertex 0 is not
+the $t\bar{t}$ collision at PU 60, and how often CHS and PUPPI then lose the charged particles of the event, needs a
+sample; so does the question of the first resolved event (seed 123456792), where PUPPI removed a whole $b$ jet: $70.4\GeV$
+of PF candidates within $\Delta R<0.4$, $1.0\GeV$ after PUPPI, its displaced tracks in no vertex fit and nearer in $z$ to
+pileup vertices.
+
+\textbf{The response of soft jets after PUPPI.} Four jets of $20$--$40\GeV$ lost a third of their \pt{} at PUPPI and got
+back a tenth at the corrections. Whether the corrections of the global tag (\code{auto:phase1\_2025\_realistic}) bring
+the mean of such jets to one at PU 60 is a question for a sample of jets, not for this event.
+\end{sloppypar}

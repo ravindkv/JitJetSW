@@ -1,77 +1,484 @@
-% chapter_22_PUMit.tex -- chapter 22 of the JitJet book: pileup mitigation: CHS removes the charged particles of the other vertices, PUPPI weights every particle.
-% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
-% Kind of stage: removes much energy (E--). Layout: the five sections of Rule B, B3 in one subsection per ingredient.
-% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number will come from test/22_PUMit/out/; the companion doc/chapter/chapter_22_PUMit.md will list them.
+% chapter_22_PUMit.tex -- chapter 22 of the JitJet book: pileup mitigation on the particle-flow candidates of chapter 21:
+% charged-hadron subtraction (CHS) removes the charged hadrons of the other vertices, PUPPI gives every particle a
+% weight. Kind of stage: removes much energy (E--). Layout (Rule L2): the five sections of Rule B, B3 in one subsection
+% per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root
+% (the RECO job of chapter 15), the track dump of chapter 17 (the truth of the tracks), and the small job of the chapter
+% (pumit_22_PUMit_cfg.py: CHS and PUPPI made again, with the diagnostics of PUPPI).
+% Every number comes from test/22_PUMit/out/ (pumit_22_PUMit.txt, ledger_22_PUMit.txt, params_22_PUMit.txt, the PNG
+% pages of pu_22_PUMit.pdf); the companion doc/chapter/chapter_22_PUMit.md lists them.
 
 \chapter{\Emm{} 22 -- PUMit: the pileup taken out, charged-hadron subtraction and PUPPI}
 \label{ch:22_PUMit}
 
 \section{What this chapter is about}
-\textbf{Plan.}
-\begin{itemize}
-\item Kind of stage: removes much energy (E$--$)
-\item The book continues with PUPPI, the jets of Run 3 (\code{Jet} in NanoAOD is AK4 PUPPI in this release, \path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}); CHS is shown side by side
-\item Made by (CMSSW\_15\_0\_5):
-  \begin{itemize}
-  \item \code{pfNoPileUpJME} (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}) with \code{primaryVertexAssociationJME} (17)
-  \item \code{puppi} (\path{CommonTools/PileupAlgos/python/Puppi_cff.py})
-  \end{itemize}
-\end{itemize}
+
+Chapter~\ref{ch:21_PFCand} wrote the event down as 2667 particles. Most of them do not belong to our collision: of the
+1629 charged hadrons, 1385 come from the 64 other collisions of the crossing. A jet made of all particles collects
+them: the $b$ jet has $14.2\GeV$ of pileup tracks in its cone, the median pileup density of the event, $\rho$, is
+$39.6\GeV$ per unit of $\eta\times\phi$, or $19.9\GeV$ in a cone of $R=0.4$. This chapter takes the pileup out
+\emph{before} the jets are made, in the two ways of CMS. The \emph{charged-hadron subtraction} (CHS) removes a charged
+hadron whose track the fit of another vertex took, and nothing else: it knows only tracks. \emph{PUPPI} (pileup per
+particle identification) gives every particle a weight between 0 and 1: 1 or 0 for a track of vertex~0 or of another
+vertex, and for the rest, neutral particles and tracks no vertex took, a weight from how much \pt{} of vertex~0
+surrounds them. A particle of our collision sits in a jet among other particles of our collision; a pileup particle
+sits among the soft, spread-out particles of the other collisions.
+
+The chapter carries the tag \Emm{}: it removes much energy. The scalar sum of \pt{} of the candidates, $2893.4\GeV$,
+falls to $2180.3\GeV$ after CHS and to $331.9\GeV$ after the PUPPI weights; the jets above $5\GeV$, 152 of them
+without mitigation, become 127 with CHS and 11 with PUPPI. Our two jets lose less: the $b$ jet goes from $85.6$ to
+$73.6\GeV$ (CHS) and $69.7\GeV$ (PUPPI), for $80.3\GeV$ of visible generator \pt; the $\bar b$ jet in the HF, out of
+reach of the tracker, keeps its $146.6\GeV$ with CHS and goes to $124.5\GeV$ with PUPPI, for $115.9\GeV$.
+Figure~\ref{fig:22_chain} shows the chain, table~\ref{tab:22_glance} what each ingredient does to our event.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
+  st/.style={box, fill=blue!8, text width=3.0cm}, res/.style={box, fill=green!12, text width=2.7cm}]
+\node[box, fill=black!8, text width=2.7cm] (pf) at (0,0.9) {{\ttfamily particleFlow}\\(ch.~\ref{ch:21_PFCand})};
+\node[box, fill=black!8, text width=2.7cm] (vx) at (0,-0.9) {{\ttfamily offlinePrimary\-Vertices}\\(ch.~\ref{ch:17_Vertex})};
+\node[st] (chs) at (4.3,1.3) {CHS (22.3.2)\\[2pt]{\tiny\ttfamily goodOfflinePrimaryVertices,\\ pfPileUpJME, pfNoPileUpJME}};
+\node[st] (pup) at (4.3,-1.3) {PUPPI (22.3.3)\\[2pt]{\tiny\ttfamily puppi: a weight\\ per candidate}};
+\node[res] (jc) at (8.6,1.3) {{\ttfamily ak4PFJetsCHS}};
+\node[res] (jp) at (8.6,-1.3) {{\ttfamily ak4PFJetsPuppi},\\ {\ttfamily ak8PFJetsPuppi}};
+\node[box, fill=orange!20, text width=2.6cm] (cmp) at (12.3,0) {side by side (22.3.4)\\ to the jets of\\ chapter~23 (RecoJet)};
+\draw[->] (pf.east) -- ++(0.5,0) |- (chs.west); \draw[->] (pf.east) -- ++(0.5,0) |- (pup.west);
+\draw[->] (vx.east) -- ++(0.8,0) |- (chs.west); \draw[->] (vx.east) -- ++(0.8,0) |- (pup.west);
+\draw[->] (chs) -- (jc); \draw[->] (pup) -- (jp);
+\draw[->] (jc.east) -| (cmp.north); \draw[->] (jp.east) -| (cmp.south);
+\end{tikzpicture}
+\caption{The pileup mitigation in the RECO job of chapter~\ref{ch:15_CaloHit}, and the subsections that explain each
+ingredient. Both read the particle-flow candidates and the vertices; CHS removes candidates, PUPPI weights them, and
+the jet clustering of chapter~23 multiplies each four-momentum by its weight.}
+\label{fig:22_chain}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The pileup mitigation at a glance, for our event (\code{pumit\_22\_PUMit.txt}, \code{ledger\_22\_PUMit.txt}).}
+\label{tab:22_glance}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+ & ingredient & what it does & in our event \\
+\midrule
+22.3.1 & the pileup in our jets & the truth of every track; the pileup density $\rho$ & 1385 of 1629 charged hadrons from pileup, $1041.6$ of $1246.4\GeV$, all of the signal crossing; $\rho=39.6\GeV$ \\
+22.3.2 & CHS & removes a charged hadron that the fit of another good vertex took & 947 removed, $713.0\GeV$: $685.5\GeV$ of pileup, $13.2\GeV$ of signal; 617 in no fit kept, $471.1\GeV$ \\
+22.3.3 & PUPPI & weight 1 or 0 from the vertex; for the rest a weight from $\alpha$, the \pt{} of vertex~0 around the particle & 124 of 2667 candidates keep a weight above 0; $\sum w\,\pt=331.9\GeV$; pileup tracks $1041.6\to22.5\GeV$ \\
+22.3.4 & side by side & the jets from all, CHS and PUPPI candidates & $b$ jet $85.6$, $73.6$, $69.7\GeV$ (visible $80.3$); $\bar b$ jet $146.6$, $146.6$, $124.5\GeV$ (generator $115.9$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The chapter follows \emph{one} event (\path{test/22_PUMit/run_22_PUMit.sh}), the event of
+chapters~\ref{ch:11_DIGI} to~\ref{ch:21_PFCand}: the signal with the 995 collisions of the bunch crossings $-12$ to
+$+3$, 64 of them in its own crossing (Rule H). Section~\ref{sec:22_numbers} has one subsection per ingredient; the
+ledger follows the \pt{} from the candidates of chapter~\ref{ch:21_PFCand} through CHS and PUPPI; the last section
+says what is not ready for Phase-2. The book continues with PUPPI, the default of Run~3 (the AK4 jets of NanoAOD are
+PUPPI jets in this release, \path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}); CHS stays beside it.
 
 \section{From the previous chapter}
-\textbf{Plan.}
-\begin{itemize}
-\item In: the RECO file of 15 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 15; this chapter explains the part of it that makes its collections and analyses them on that file); the PF candidates of 21, the vertices of 17
-\item The pileup in our jets, known from the truth (08, 11)
-\end{itemize}
 
-\section{The numbers of the event}
+The pileup mitigation runs in the offline reconstruction, the one \code{cmsRun} job of chapter~\ref{ch:15_CaloHit},
+whose file \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here (Rule E). It reads the candidates of
+\code{particleFlow} (chapter~\ref{ch:21_PFCand}) and the vertices of \code{offlinePrimaryVertices}
+(chapter~\ref{ch:17_Vertex}). The file keeps the PUPPI weights (a \code{ValueMap<float>} named \code{puppi}, one
+number per candidate) and the jets made from both, but not the list of CHS candidates, nor the vertices CHS uses, nor
+what PUPPI computed on the way. A small job of this chapter, \path{pumit_22_PUMit_cfg.py}, therefore runs the modules
+of the release again on the RECO file, with the settings of the RECO job and the diagnostics of PUPPI switched on
+(\code{puppiDiagnostics = True}: the $\alpha$ of every particle, the median and the RMS of its region), and clusters
+the CHS and PUPPI jets again. Nothing in these modules is random: the CHS candidates are the 947 of the script, the
+weights agree with those of the RECO file to the last digit, and the jets are those of the file
+(\path{pumit_22_PUMit.txt}). The truth of every track comes from the track dump of
+chapter~\ref{ch:17_Vertex}.\footnote{All numbers of this chapter are in \path{test/22_PUMit/out/}:
+\path{pumit_22_PUMit.txt} (the numbers of the ingredients, from \path{puMit_22_PUMit.py}), \path{ledger_22_PUMit.txt},
+\path{cands_22_PUMit.txt} (every candidate with its class, weight and CHS decision), \path{params_22_PUMit.txt} (the
+parameters of the modules, as the job ran them); the companion lists them.}
+
+\begin{sloppypar}
+In 2025 neither CHS nor PUPPI reads the vertex association of chapter~\ref{ch:17_Vertex}
+(\code{primaryVertexAssociationJME}): in both the parameter \code{useVertexAssociation} is \code{False}, and they
+redo the association themselves, from the weights of the vertex fits, with the numbers of that module copied into
+their parameters.
+\end{sloppypar}
+
+\section{Taking the pileup out}
 \label{sec:22_numbers}
-\textbf{Plan.} One subsection per ingredient, each with \emph{What it does}, \emph{The parameters},
-\emph{The numbers of the event} and a figure.
 
 \subsection{The pileup in our jets}
 \label{sec:22_pu}
-\textbf{Plan.}
-\begin{itemize}
-\item The PF candidates in the jet cones from the pileup (truth), charged and neutral; in-time and out-of-time crossings
-\end{itemize}
+
+\textbf{What it does.} Nothing yet: this subsection measures what the next ones remove. For a charged particle the
+truth is known, from the hits of its track (chapter~\ref{ch:17_Vertex}); for a photon, a neutral hadron or an HF
+tower it is not, since the calorimeter adds the energy of all collisions in a cell. The pileup of a neutral
+particle is only known on average: \code{fixedGridRhoFastjetAll} is the median, over a grid of cells in
+$\eta$ and $\phi$, of the \pt{} of all candidates per unit area, the $\rho$ of the jet energy corrections of
+chapter~24.
+
+\textbf{The numbers of the event.} Of the 1629 charged hadrons, 118 ($130.6\GeV$) come from the signal, 1385
+($1041.6\GeV$) from pileup collisions and 126 ($74.2\GeV$) from no particle at all (tracks made of hits of several
+particles). Every pileup track comes from the signal crossing: none from the 15 other crossings, whose hits the time
+windows of the tracker digitisers mostly suppress (chapter~\ref{ch:11_DIGI}). Out-of-time pileup thus enters only through the calorimeters. In
+the cone of the $b$ jet ($\Delta R<0.4$ around the generator jet) the charged candidates are 7 of the signal
+($49.92\GeV$, the electron of $12.50\GeV$ among them), 18 of pileup ($14.22\GeV$) and one of no particle
+($0.67\GeV$), with 12 photons ($22.80\GeV$) of unknown origin. The $\bar b$ jet has 17 HF candidates, $147.62\GeV$,
+and no track. With $\rho=39.565\GeV$, a cone of area $\pi R^2=0.503$ collects $19.89\GeV$ of pileup on average.
+Figure~\ref{fig:22_zview} shows the charged hadrons within $6\mm$ of vertex~0 along the beam: the signal (red)
+gathers at vertex~0, but the pileup vertices 4 and 19, $0.65$ and $0.92\mm$ away, are close enough to share tracks
+with it.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_zview_run1_event1.png}
+\caption{The charged hadrons within $0.6\cm$ of vertex~0, \pt{} against the $z$ of the track at the beam line
+(\code{pu\_22\_PUMit\_zview\_run1\_event1.png}). Colour: the truth of the track (red signal, blue pileup, grey no
+particle); filled: kept by CHS, open: removed. Lines: the vertices of \code{goodOfflinePrimaryVertices}, vertex~0 in
+red.}
+\label{fig:22_zview}
+\end{figure}
 
 \subsection{Charged-hadron subtraction (CHS)}
 \label{sec:22_chs}
-\textbf{Plan.}
-\begin{itemize}
-\item \code{pfNoPileUpJME}: the charged candidates associated with a pileup vertex are removed; what stays (neutrals, charged without a vertex)
-\end{itemize}
+
+\textbf{What it does.} \code{pfPileUpJME} (C++ type \code{PFPileUp}, algorithm \code{PFPileUpAlgo}) looks at the
+charged hadrons only, \code{particleId} \code{h}: electrons, muons, photons, neutral hadrons and the HF are never
+touched. For each it finds the vertex whose fit gave its track the largest weight. The candidate is pileup if that
+vertex is not vertex~0, unless it is vertex 1 or 2 and the candidate lies within $0.2\cm$ of vertex~0 in $z$; a track
+that no fit took is kept. \code{pfNoPileUpJME} is what remains, the input of \code{ak4PFJetsCHS}.
+
+\begin{sloppypar}
+\textbf{The parameters} (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, \path{params_22_PUMit.txt}).
+\code{Vertices = goodOfflinePrimaryVertices}, whose \code{cut} keeps the vertices that are not fake, with
+$\mathrm{ndof}\geq4$, $|z|\leq24\cm$ and $\rho\leq2\cm$; \code{NumOfPUVtxsForCharged = 2} and
+\code{DzCutForChargedFromPUVtxs = 0.2}, copied from \code{primaryVertexAssociationJME};
+\code{checkClosestZVertex = False} (a track in no fit is not given to the vertex nearest in $z$);
+\code{useVertexAssociation = False}.
+\end{sloppypar}
+
+\textbf{The numbers of the event.} 48 of the 50 vertices are good. The script redoes the decision for every charged
+hadron and finds the 947 of \code{pfPileUpJME22}, the same set. Table~\ref{tab:22_chs} splits them by truth.
+CHS removes $685.5$ of the $1041.6\GeV$ of pileup tracks (65.8\,\%), and $13.20\GeV$ of signal: 16 soft tracks,
+12 of them taken by the fits of vertices 4 and 19, the two pileup vertices next to ours; the 0.2-cm rescue does not
+help them, since it applies to vertices 1 and 2 only, and none of our charged hadrons uses it. What CHS leaves is
+mostly the tracks that no fit took: 617, $471.1\GeV$, of which $355.2\GeV$ are pileup. The vertex finding of
+chapter~\ref{ch:17_Vertex} never offered them to a fit: 236 ($158.0\GeV$) beyond $\abseta=2.4$, 158 ($142.6\GeV$) with
+an impact parameter above $4\sigma$ from the beam line, 178 ($110.6\GeV$) with too few pixel or silicon layers or a
+poor $\chi^2$; only 39 ($55.2\GeV$) were offered and got no weight, and 6 ($4.7\GeV$) are in the two vertices that
+are not good.
+
+\begin{table}[!htb]
+\centering\small
+\caption{CHS on the 1629 charged hadrons, by decision and by the truth of the track: number and \pt{} in GeV
+(\code{pumit\_22\_PUMit.txt}). No charged hadron comes from an out-of-time crossing.}
+\label{tab:22_chs}
+\begin{tabular}{@{}l rr rr rr@{}}
+\toprule
+ & \multicolumn{2}{c}{signal} & \multicolumn{2}{c}{pileup} & \multicolumn{2}{c}{no particle} \\
+\midrule
+kept: vertex 0 & 55 & 56.80 & 3 & 0.91 & 7 & 4.59 \\
+kept: in no vertex fit & 47 & 60.57 & 489 & 355.20 & 81 & 55.29 \\
+removed: another vertex & 16 & 13.20 & 893 & 685.53 & 38 & 14.29 \\
+\midrule
+all & 118 & 130.58 & 1385 & 1041.64 & 126 & 74.17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the $b$ jet (figure~\ref{fig:22_chs}) CHS removes 17 charged hadrons, $13.82\GeV$, all of them pileup, and keeps
+2 of vertex~0 ($2.57\GeV$) and 6 in no fit ($35.93\GeV$, $0.40\GeV$ of it pileup). The four hardest charged hadrons
+of the jet are among the six, and for a reason that has nothing to do with pileup: they do not come from the
+collision point. The tracks of $13.21$ and $11.05\GeV$ are pions of the decay of the $D^0$ of the $B^-$, made at
+$\rho=0.32\cm$, $z=2.39\cm$, about $8\mm$ from vertex~0 along the jet: their $d_z$ to vertex~0 is $6.7$ and
+$6.8\sigma$.
+The tracks of $6.96$ and $3.64\GeV$, the pion of the $K^0_S$ and the positron of the conversion of
+chapter~\ref{ch:21_PFCand}, miss the beam line by $10.7$ and $9.2\sigma$. A $b$ jet keeps its decay products under CHS
+because the vertex fit rejects them.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_chs_run1_event1.png}
+\caption{The $b$ jet under CHS (\code{pu\_22\_PUMit\_chs\_run1\_event1.png}): the charged candidates within 0.5 of
+the jet axis, by truth (red signal, blue pileup, grey no particle), filled if kept and open if removed; photons in
+green. Circle: the generator jet, $R=0.4$.}
+\label{fig:22_chs}
+\end{figure}
 
 \subsection{PUPPI: a weight for every particle}
 \label{sec:22_puppi}
-\textbf{Plan.}
-\begin{itemize}
-\item The local shape $\alpha$ from the charged particles of the leading vertex, the median and RMS of the pileup, the weight
-\item The regions in $\eta$ of \code{Puppi\_cff.py}; in HF, without tracks
-\end{itemize}
+
+\textbf{What it does.} \code{puppi} (\code{PuppiProducer}) first puts every candidate in a class. A charged
+particle whose track is in the fit of vertex~0 (the first vertex whose fit has the track), or of vertex 1 or 2 within
+$0.2\cm$ of vertex~0, gets the weight 1; one in the fit of another vertex gets 0. A charged particle that no fit took
+counts as from vertex~0 above $20\GeV$, or beyond $\abseta=2.4$ within $0.3\cm$ of it in $z$, or above $4\GeV$ if
+vertex~0 is the vertex nearest in $z$. Everything else, the neutral particles and the remaining tracks, is weighted.
+For a particle $i$ PUPPI computes
+\[
+\alpha_i=\ln\sum_{j}\Big(\frac{p_{\mathrm{T},j}}{\Delta R_{ij}}\Big)^2,\qquad \Delta R_{ij}<0.4,
+\]
+over the charged particles $j$ of vertex~0 in the central region, over all particles beyond $\abseta=2.5$, where there
+are no tracks ($\alpha=0$ if there is none). A particle of a jet of vertex~0 has hard neighbours close by and a large
+$\alpha$. The pileup sets the reference: the median and the RMS of $\alpha$ of the charged particles fitted into
+pileup vertices, within $\abseta<2$, the RMS taken from the values below the median only. The weight is the
+cumulative $\chi^2$ distribution with one degree of freedom at $(\alpha-\mathrm{median})\,|\alpha-\mathrm{median}|/
+\mathrm{RMS}^2$: 0 below the median, 0.68 one RMS above it, near 1 beyond three. Then come the cuts: a weighted
+particle whose $w\,\pt$ falls below the neutral threshold gets 0, a photon above $20\GeV$ within $\abseta<2.5$ gets 1,
+a neutral above $20\GeV$ keeps at least $(\pt-20)/180$, and a weight below 0.01 becomes 0.
+
+\textbf{The parameters} (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, \path{params_22_PUMit.txt}). Two
+algorithms (\code{algos}), both with $\alpha$ as above (\code{algoId = 5}, \code{cone = 0.4}), the reference from
+$\abseta<2$ (\code{EtaMaxExtrap = 2}) and the low-pileup correction (\code{applyLowPUCorr = True}: median and RMS
+lowered according to the fraction of vertex-0 particles below the median). The central one, $\abseta<2.5$: $\alpha$
+from the charged particles of vertex~0 (\code{useCharged = True}), reference particles above $0.1\GeV$
+(\code{rmsPtMin}), threshold $0.2\GeV+0.015\GeV\times N$. The forward one, for $2.5<\abseta<3$ and $\abseta>3$: $\alpha$
+from all particles, reference above $0.5\GeV$, thresholds $1.7$ and $2.0\GeV+0.08\GeV\times N$, median scaled by 0.9
+and 0.75, RMS by 1.2 and 0.95. $N$ is the number of vertices that are not fake, with $\mathrm{ndof}\geq4$ and
+$|z|\leq24\cm$ (\code{vtxNdofCut}, \code{vtxZCut}). The vertices are \code{offlinePrimaryVertices}, all 50 of them
+(\code{vertexName}); \code{applyCHS = True}, \code{PtMaxCharged = 20}, \code{EtaMinUseDeltaZ = 2.4},
+\code{DeltaZCut = 0.3}, \code{UseFromPV2Recovery = True} with \code{PtMinForFromPV2Recovery = 4},
+\code{PtMaxPhotons = 20}, \code{PtMaxNeutrals = 200} from \code{PtMaxNeutralsStartSlope = 20},
+\code{MinPuppiWeight = 0.01}.
+
+\textbf{The numbers of the event.} $N=48$: the neutral thresholds are $0.92\GeV$ for $\abseta<2.5$, $5.54\GeV$ for
+$2.5<\abseta<3$ and $5.84\GeV$ beyond. Weight 1 from the vertex: 66 charged particles in the fit of vertex~0
+($74.8\GeV$), 22 in no fit beyond $\abseta=2.4$ near vertex~0 ($16.9\GeV$), 2 in no fit above $4\GeV$ with vertex~0
+nearest ($20.2\GeV$); weight 0: 958 in the fit of another vertex ($728.7\GeV$); weighted: 587 tracks in no fit
+($429.4\GeV$) and 1032 neutral particles ($1623.5\GeV$). The central reference (figure~\ref{fig:22_alpha}) is made of
+801 pileup particles, 332 of them with $\alpha=0$, which the median skips: median $2.8811$, RMS of the 250 values below
+it $1.8006$; 26 of the 51 vertex-0 particles lie below that median, and the low-pileup correction lowers both by
+$0.1026$, to $2.7785$ and $1.6979$. The forward reference, 485 particles, gives $6.4479$ and $0.6639$ after the
+correction, hence $5.8031$ and $0.7967$ for $2.5<\abseta<3$ and $4.8359$ and $0.6307$ beyond. The script redoes the
+median, the RMS and every weight from the diagnostics; the largest difference to the job is $2.7\times10^{-8}$.
+
+Of the weighted particles of $\abseta<2.5$, 447 ($363.8\GeV$) lie below the median and 172 ($108.2\GeV$) fall under
+the threshold; 17 keep a weight between 0 and 1 ($55.6\GeV$ before the weight) and 9 the weight 1 ($34.7\GeV$).
+Beyond $\abseta=3$ the threshold decides: 762 HF candidates, $1138.7\GeV$, are below $5.84\GeV$ times their weight,
+11 below the median, and 6 keep a weight. In all, 124 of the 2667 candidates keep a weight above 0
+(figure~\ref{fig:22_weights}). The pileup tracks fall from $1041.6$ to $22.5\GeV$, the signal tracks from $130.6$ to
+$99.4\GeV$: PUPPI loses the 16 signal tracks that CHS removed and $18.0\GeV$ more, soft signal tracks in no fit whose
+$\alpha$ or $w\,\pt$ is too small. In the $b$ jet everything hard survives: the tracks of $13.21$ and $6.96\GeV$ by the
+4-GeV rule, the track of $11.05\GeV$, whose nearest vertex is vertex~4 ($0.024$ against $0.031\cm$), and that of
+$3.64\GeV$ by their $\alpha$, $13.24$ and $13.39$, six RMS above the median, and the photons above $1\GeV$ with
+$\alpha$ from $8.7$ to $13.3$.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_alpha_run1_event1.png}
+\caption{$\alpha$ of the particles of $\abseta<2$ (\code{pu\_22\_PUMit\_alpha\_run1\_event1.png}): charged particles of
+pileup vertices (blue, the reference), of vertex~0 (red), and the weighted ones (green). Black: the median of the
+reference after the low-pileup correction, dashed: one RMS above.}
+\label{fig:22_alpha}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_weights_run1_event1.png}
+\caption{The PUPPI weight of every candidate in $\eta$ and $\phi$ (\code{pu\_22\_PUMit\_weights\_run1\_event1.png}): grey
+dots 0, orange between 0 and 1, red 1, sized by \pt. Circles: the two generator jets.}
+\label{fig:22_weights}
+\end{figure}
 
 \subsection{CHS and PUPPI side by side}
 \label{sec:22_cmp}
-\textbf{Plan.}
-\begin{itemize}
-\item The two jets: energy removed by CHS and by PUPPI, per kind
-\end{itemize}
 
+\textbf{What it does.} The jets of chapter~23 are clustered three times from the same candidates: all of them
+(\code{ak4PFJets}), the CHS candidates (\code{ak4PFJetsCHS}), and all candidates with their four-momenta multiplied
+by the PUPPI weight (\code{ak4PFJetsPuppi}, \code{applyWeight = True}, \code{srcWeights = puppi}; also
+\code{ak8PFJetsPuppi} with $R=0.8$). Here only the effect on our two jets is shown; the clustering itself is the
+subject of chapter~23.
+
+\textbf{The numbers of the event.} The jets above $5\GeV$ are 152, 127 and 11; above $30\GeV$, 10, 6 and 2. Within the
+cone of the $b$ jet, the charged \pt{} goes from $64.81$ (all) to $50.99$ (CHS) and $49.92\GeV$ (PUPPI), the photons
+from $22.80$ to $22.80$ and $19.99\GeV$, the sum from $87.61$ to $73.79$ and $69.91\GeV$. Beyond CHS, PUPPI takes
+from the $b$ jet one pileup track ($0.40\GeV$), the track of no particle ($0.67\GeV$), and 5 photons of $2.81\GeV$,
+the hardest $0.60\GeV$, all under the threshold of $0.92\GeV$. Whose they are the calorimeter cannot tell; chapter~\ref{ch:21_PFCand}
+found the photons and conversion electrons of the jet, $38.94\GeV$, within $0.3\GeV$ of the photons of the
+generator, which suggests that most of them are the jet's own. The jets follow:
+$85.63\GeV$ with 38 constituents, $73.62\GeV$ with 22, $69.65\GeV$ with 14. In the HF (figure~\ref{fig:22_hf}) only
+PUPPI acts: the five towers of the $\bar b$ jet above the threshold, $85.67$, $12.99$, $11.00$, $9.01$ and
+$6.36\GeV$, keep the weight 1 ($\alpha$ from $9.3$ to $12.4$, against a median of $4.84$); the twelve others, from
+$3.56\GeV$ down, are cut by the threshold whatever their $\alpha$. The jet falls from $146.56\GeV$ (17 constituents)
+to $124.47\GeV$ (5), $22.1\GeV$ less, close to $\rho\,\pi R^2=19.9\GeV$; the generator jet has $115.9\GeV$.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_hf_run1_event1.png}
+\caption{The $\bar b$ jet in the HF under PUPPI (\code{pu\_22\_PUMit\_hf\_run1\_event1.png}): HF candidates with the
+weight 1 (red, filled) and 0 (grey, open), \pt{} in GeV written for those in the cone. Circle: the generator jet,
+$R=0.4$.}
+\label{fig:22_hf}
+\end{figure}
+
+\FloatBarrier
 \section{Ledger and display}
 \label{sec:22_ledger}
-\textbf{Plan.}
-\begin{itemize}
-\item Ledger: PF (21) $\to$ CHS $\to$ PUPPI, energy per kind and per jet; the removed energy against the true pileup in the cones
-\item Display: the candidates with their PUPPI weights
-\end{itemize}
 
+The ledger (table~\ref{tab:22_ledger}) follows the scalar sum of \pt{} from the candidates of
+chapter~\ref{ch:21_PFCand} through CHS and PUPPI. CHS removes $713.0\GeV$, all of it charged; PUPPI keeps
+$331.9\GeV$ of the $2893.4\GeV$, 11\,\%: $147.0\GeV$ of the charged particles, $23.8\GeV$ of the photons, $30.1\GeV$
+of the neutral hadrons and $131.0\GeV$ of the $1301.0\GeV$ in the HF, almost all of it the $\bar b$ jet. Of the
+$1041.6\GeV$ of pileup tracks, CHS removes $685.5$ and PUPPI keeps $22.5\GeV$. Figure~\ref{fig:22_etaphi} shows where:
+CHS acts only within the tracker; PUPPI acts everywhere and leaves the two jets.
+
+\begin{table}[!htb]
+\centering\small
+\caption{The ledger of the pileup mitigation (\code{ledger\_22\_PUMit.txt}): number of candidates and scalar sum of
+\pt{} in GeV. CHS: the candidates kept; PUPPI: the candidates of weight above 0, and $\sum w\,\pt$. Jets: the cone
+$\Delta R<0.4$ around the generator jet, and the matched jet.}
+\label{tab:22_ledger}
+\begin{tabular}{@{}l rr rr rr@{}}
+\toprule
+ & \multicolumn{2}{c}{PF (ch.~\ref{ch:21_PFCand})} & \multicolumn{2}{c}{CHS} & \multicolumn{2}{c}{PUPPI} \\
+\midrule
+charged ($h$, $e$, $\mu$) & 1635 & 1269.9 & 688 & 556.8 & 99 & 147.0 \\
+photons & 164 & 132.0 & 164 & 132.0 & 9 & 23.8 \\
+neutral hadrons & 69 & 190.5 & 69 & 190.5 & 10 & 30.1 \\
+HF & 799 & 1301.0 & 799 & 1301.0 & 6 & 131.0 \\
+\midrule
+all & 2667 & 2893.4 & 1720 & 2180.3 & 124 & 331.9 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{the two jets of the signal, \pt: cone / jet}} \\
+$b$ jet (visible 80.3) & & 87.61 / 85.63 & & 73.79 / 73.62 & & 69.91 / 69.65 \\
+$\bar b$ jet (generator 115.9) & & 147.62 / 146.56 & & 147.62 / 146.56 & & 125.03 / 124.47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{22_PUMit/out/pu_22_PUMit_etaphi_run1_event1.png}
+\caption{The scalar sum of \pt{} of the candidates against $\eta$ (\code{pu\_22\_PUMit\_etaphi\_run1\_event1.png}): all
+(grey, $2893.4\GeV$), CHS (blue, $2180.3\GeV$), PUPPI (red, $331.9\GeV$). The peaks at $\eta=-3.7$ and $-1.6$ are the
+$\bar b$ and the $b$ jet.}
+\label{fig:22_etaphi}
+\end{figure}
+
+\FloatBarrier
 \section{Open problems for Phase-2}
 \label{sec:22_phase2}
-\textbf{Plan.}
-\begin{itemize}
-\item PUPPI at PU 200 in the Phase-2 configuration of the release: the Run-3 tunes kept; the vertex-time compatibility with MTD
-\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
-\end{itemize}
+\begin{sloppypar}
+
+As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
+not the development branch: the RECO and PAT job of the default Phase-2 version \code{Run4D110} (era
+\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, \code{150X\_mcRun4\_realistic\_v1}), generated
+with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the 2025 job of
+chapter~\ref{ch:15_CaloHit}, whose PF candidates CHS and PUPPI clean in this chapter. Neither \code{PFPileUp} (CHS)
+nor \code{PuppiProducer} reads anything from the event setup: no payload of the global tag enters the pileup
+mitigation, and every number below is written in a python file or in the C++ code of the release.
+
+\textbf{PUPPI is the only one of the two with a Phase-2 tune, and its charged region stops half a unit before the
+tracks.} Under the modifier \code{phase2\_common}, active in \code{Phase2C17I13M9} and not in \code{Run3\_2025},
+\path{CommonTools/PileupAlgos/python/Puppi_cff.py} (lines 74--102) changes the cut on $\Delta z$ and replaces the whole
+list of $\eta$ regions (\code{algos}) of \code{puppi} and of its copy \code{puppiNoLep}, which gives electrons and
+muons the weight 1 (lines 107--109); nothing else differs between the two dumps. Our 2025 job has three regions.
+$\abseta<2.5$ uses the ``central'' algorithm, whose $\alpha$ sums only the charged particles of vertex~0
+(\code{useCharged = True}, lines 3--13), with a neutral threshold of $0.2\GeV$ plus $0.015\GeV$ per vertex and no
+rescaling of the pileup reference (the defaults of \path{CommonTools/PileupAlgos/src/PuppiAlgo.cc}, lines 250--257;
+``only one PSet is defined in reference'', \path{Puppi_cff.py}, line 46). $2.5<\abseta<3.0$ and $\abseta>3.0$ use the
+``forward'' algorithm, whose $\alpha$ sums all particles (\code{useCharged = False}, lines 15--25), with thresholds of
+$1.7$ and $2.0\GeV$ plus $0.08\GeV$ per vertex, the RMS of the pileup scaled by 1.20 and 0.95 and its median by 0.90
+and 0.75 (lines 48--59). The Phase-2 list (lines 79--101) has $\abseta<2.5$ and $2.5<\abseta<3.5$ with the central
+algorithm, thresholds of $0.2\GeV$ plus $0.015$ and $0.030\GeV$ per vertex and both scale factors at 1.0, and
+$\abseta>3.5$ with the forward algorithm, $2.0\GeV$ plus $0.08\GeV$ per vertex, RMS $\times1.0$, median $\times0.75$.
+The only comment is ``\code{\#Normally 0}'' beside \code{ptMin} (lines 83 and 93). The Run-3 settings of
+$2.5<\abseta<3.0$ are dropped, and the slice $3.0<\abseta<3.5$, forward in 2025, becomes central. The Phase-2 vertex
+finding takes tracks up to $\abseta=4.0$ (``\code{\# higher eta cut for the phase 2 tracker}'',
+\path{RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py}, lines 137--140; 2.4 in 2025, line 19), and
+\code{EtaMinUseDeltaZ} follows it from 2.4 to 4.0, with \code{DeltaZCut} from 0.3 to $0.1\cm$
+(section~\ref{sec:17_phase2}); the charged $\alpha$, however, ends at 3.5. Between 3.5 and 4.0, where our $\bar{b}$
+jet lies ($\eta=-3.75$), $\alpha$ is still computed from all particles, as in the HF of 2025, and for that jet the two
+configurations differ only by the RMS factor, 0.95 in 2025 and 1.0 in Phase-2. Our 2025 PUPPI took the jet from
+$146.6$ to $124.5\GeV$ (generator $115.9\GeV$) without a single track. In Phase-2 its charged particles would have
+tracks, which the PF block can link to the HF (section~\ref{sec:19_phase2}): those fitted into a vertex would get the
+weight 1 or 0 from that vertex, whatever the region (\path{CommonTools/PileupAlgos/src/PuppiContainer.cc}, lines
+304--307), and the others, unless above $20\GeV$ or above $4\GeV$ with vertex~0 nearest in $z$, would be weighted like
+neutral particles, since the $\Delta z$ rescue acts only from $\abseta=4.0$ on
+(\path{CommonTools/PileupAlgos/plugins/PuppiProducer.cc}, lines 279--294).
+
+\textbf{The pileup reference is still measured within $\abseta<2$, and Phase-2 drops the factors that carried it to
+the endcaps.} In every region the $\alpha$ of a particle is compared with the median and the RMS of the $\alpha$ of
+the charged particles fitted into a pileup vertex, but only of those with $\abseta$ below \code{EtaMaxExtrap} and \pt\
+above \code{rmsPtMin} (0.1 and $0.5\GeV$ for the central and the forward algorithm): ``\code{for all eta regions,
+compute mean/RMS from the central charged PU}'' (\path{PuppiAlgo.cc}, lines 88--89 and 99--103). Each region then
+scales them by its \code{RMSEtaSF} and \code{MedEtaSF} (lines 175--178), and the weight is the cumulative $\chi^2$
+distribution, for one degree of freedom, at $(\alpha-\mathrm{median})\,|\alpha-\mathrm{median}|/\mathrm{RMS}^2$ (lines
+206 and 214).
+\code{EtaMaxExtrap} is 2.0 in every region of both configurations (\path{PuppiAlgo.cc}, line 257; \path{Puppi_cff.py},
+lines 56, 88 and 98). In Phase-2, where the charged pileup is fitted into vertices up to $\abseta=4.0$, the reference
+is still taken from $\abseta<2$ and carried up to $\abseta=3.5$ with factors of 1.0: the pileup at $\abseta=3$ is
+taken to look like the pileup at $\abseta<2$, while for $2.5<\abseta<3.0$ the 2025 job scales the RMS by 1.20 and the
+median by 0.90. The
+correction ``\code{for the low PU case}'' (\code{applyLowPUCorr = True}, \path{PuppiAlgo.cc}, lines 104 and 159--170:
+median and RMS lowered according to the fraction of particles of vertex~0 below the median) is applied at 200
+collisions as at 64, with no modifier in either configuration, and the ``experimental'' weight with the $\Delta z$ of
+the particle stays off (\code{useExp = False}, \path{PuppiContainer.cc}, lines 290--296). The median and the RMS are
+measured in each event, so they follow the amount of pileup by themselves; what python fixes is where they are
+measured and how they are carried forward.
+
+\textbf{The neutral threshold rises by a fixed amount per vertex, with the slopes of Run~3.} A neutral particle, or a
+track that no vertex took and no rule rescued, keeps its weight only if its weighted \pt\ exceeds \code{MinNeutralPt}
+$+$ \code{MinNeutralPtSlope}${}\times N$ (\path{CommonTools/PileupAlgos/interface/PuppiAlgo.h}, line 33;
+\path{PuppiContainer.cc}, line 319), where $N$ counts not collisions but the vertices of \code{offlinePrimaryVertices}
+that are not fake, with $\mathrm{ndof}\ge4$ and $|z|\le24\cm$ (\path{PuppiProducer.cc}, lines 166--174;
+\code{vtxNdofCut = 4}, \code{vtxZCut = 24} in both dumps). Our crossing of 65 collisions gave 50 vertices, of which
+$N=48$ count: the threshold was $0.2+0.015\times48=0.92\GeV$ for $\abseta<2.5$, $5.54\GeV$ for $2.5<\abseta<3.0$ and
+$5.84\GeV$ beyond 3.0, where our $\bar{b}$ jet lies. Weights and threshold together left 11 PUPPI jets above $5\GeV$,
+against 127 for CHS and 152 without any pileup removal. In Phase-2 the central and forward slopes are those of Run~3
+and the threshold has no ceiling: each additional hundred vertices raises it by $1.5\GeV$ for $\abseta<2.5$, $3\GeV$
+for $2.5<\abseta<3.5$ and $8\GeV$ beyond 3.5. At 200 collisions the soft neutral particles of a jet like our $\bar{b}$
+jet would thus be cut harder, the more so the more vertices the vertex finding separates
+(section~\ref{sec:17_phase2}); for $3.0<\abseta<3.5$ the Phase-2 threshold, $0.2+0.03N$, would stay below the 2025
+one, $2.0+0.08N$, at any $N$. The protections are those of Run~3 in both jobs: a neutral above $20\GeV$ keeps at least
+$(\pt-20\GeV)/180\GeV$ of its weight (\code{PtMaxNeutralsStartSlope = 20}, \path{Puppi_cff.py}, line 37,
+\code{PtMaxNeutrals = 200}; \path{PuppiContainer.cc}, lines 326--328), a photon above $20\GeV$ keeps the weight 1 within
+$\abseta<2.5$ (\code{PtMaxPhotons}, line 38; \code{EtaMaxPhotons = 2.5}; lines 322--324), and a track that no vertex
+took counts as from vertex~0 above $20\GeV$ (\code{PtMaxCharged}), or above $4\GeV$ if the vertex nearest in $z$ is
+vertex~0 (\code{UseFromPV2Recovery}, \path{Puppi_cff.py}, lines 39--40; \path{PuppiProducer.cc}, lines 281 and
+287--288), a nearest vertex chosen, at 200 collisions, among about 19 collisions per cm at the centre of the luminous
+region instead of 7 in our crossing (section~\ref{sec:17_phase2}). In our $b$ jet that rule kept two of the four
+hardest tracks (section~\ref{sec:22_puppi}).
+
+\textbf{CHS enters Phase-2 unchanged: no $\Delta z$, no time, only the vertex fit.} \code{pfPileUpJME},
+\code{pfNoPileUpJME}, \code{goodOfflinePrimaryVertices}, \code{particleFlowPtrs} and \code{ak4PFJetsCHS} have the same
+\code{dumpPython()} in both configurations. \code{PFPileUp} looks only at charged hadrons (\code{particleId} \code{h},
+\path{CommonTools/ParticleFlow/src/PFPileUpAlgo.cc}, lines 15--21; electrons and muons are never removed), gives each
+the vertex in whose fit its track has the largest weight (lines 40--62), and removes it only if that vertex is not
+vertex~0, unless it is vertex 1 or 2 and the track lies within $0.2\cm$ of vertex~0 in $z$ (lines 25--36;
+\code{NumOfPUVtxsForCharged = 2}, \code{DzCutForChargedFromPUVtxs = 0.2},
+\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines 15--16 and 27--32). With
+\code{checkClosestZVertex = False} (line 29) a track that no fit took is kept, and so is a track of a vertex that
+fails \code{goodOfflinePrimaryVertices} ($\mathrm{ndof}\ge4$, $|z|\le24\cm$, $\rho\le2\cm$,
+\path{CommonTools/ParticleFlow/python/goodOfflinePrimaryVertices_cfi.py}, line 5). The Phase-2 values of
+\code{primaryVertexAssociationJME} (\code{maxDzForPrimaryAssignment = 0.1}, \code{EtaMinUseDz = 4.0}, lines 20--25),
+whose ``\code{parameters are used as input to faster implementations in pfPileUpJME and pfCHS and puppi}'' (lines
+8--10), never reach CHS: \code{pfPileUpJME} copies only the two numbers above (lines 30--31), and the association
+module itself is in the schedule of neither job. \code{PFPileUp} could read a full association instead
+(\code{useVertexAssociation}, \path{CommonTools/ParticleFlow/plugins/PFPileUp.cc}, lines 172--182); it is \code{False}
+in both. In our event CHS took the $b$ jet from $85.6$ to $73.6\GeV$ (generator $80.3\GeV$ without neutrinos) and kept
+in it 7 charged hadrons, $36.06\GeV$, that no vertex fit took, the decay products of section~\ref{sec:22_chs} among
+them; the $\bar{b}$ jet, beyond the tracker of 2025, kept all its $146.6\GeV$. At 200 collisions, whatever the vertex
+finding fails to fit, merges into vertex~0, or fits into vertex 1 or 2 within $0.2\cm$ of it (a window that would hold
+about 7.5 collisions, section~\ref{sec:17_phase2}), would stay in the CHS jet; and with vertex tracks up to
+$\abseta=4.0$, CHS could remove pileup charged hadrons from a jet at $\eta=-3.75$, which in 2025 it cannot touch.
+
+\textbf{The time of the MTD reaches the PF candidates and the vertices, and neither CHS nor PUPPI reads it.} In
+Phase-2 the MTD (MIP Timing Detector, the ``Fast Timing detector'' of the D110 geometry, LYSO crystals in the barrel and
+silicon sensors in the endcaps, \path{Configuration/Geometry/README.md}, lines 136, 143 and 178) gives the tracks a
+time. The PF block imports it from \code{tofPID:t0}, with a quality cut on \code{mtdTrackQualityMVA}
+(\code{TrackTimingImporter} under \code{phase2\_timing\_layer},
+\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 80--105), the charged PF candidates carry it
+(\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 3189--3191), and the vertices of \code{offlinePrimaryVertices},
+which both CHS and PUPPI read, get a time from their tracks (section~\ref{sec:17_phase2}). \code{PuppiProducer} fills
+its particles with \pt, $\eta$, $\phi$, mass, rapidity, charge, PDG id, $\Delta z$ and $d_0$ (\path{PuppiProducer.cc},
+lines 186--192 and 264--265); the field \code{time} of its \code{RecoObj} (``\code{Usefule Info}'',
+\path{CommonTools/PileupAlgos/interface/RecoObj.h}, lines 16 and 32) is never filled, and the vertex of a track is found
+by the fit weight or by $\Delta z$ alone (\path{PuppiProducer.cc}, lines 223--251). \code{PFPileUpAlgo} uses only the
+fit weights. The vertex association of the release knows the time: \code{PrimaryVertexAssignment} adds
+$(\Delta t/\sigma_t)^2$ to the distance and requires $\Delta t/\sigma_t<3$ (\code{maxDtSigForPrimaryAssignment},
+\path{CommonTools/RecoAlgos/src/PrimaryVertexAssignment.cc}, lines 45--50, 87--101, 121 and 128), but \code{useTiming}
+is \code{False} (the default, \path{CommonTools/RecoAlgos/plugins/PrimaryVertexSorter.h}, line 377) in
+\code{primaryVertexAssociation} and \code{primaryVertexAssociationJME} of both dumps, and neither CHS nor PUPPI reads an
+association (\code{useVertexAssociation = False}). The time is only kept for later: the \code{packedPFCandidates} of
+MiniAOD store it in Phase-2 (\code{storeTiming = True} under \code{phase2\_timing},
+\path{PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py}, lines 47--48; \code{False} in 2025). At 200
+collisions, about three times denser in $z$ than in our crossing, the CHS and the PUPPI of this release would separate
+the collisions in $z$ alone, as they did for our 2025 event.
+\end{sloppypar}

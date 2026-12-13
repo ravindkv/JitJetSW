@@ -89,4 +89,16 @@
 <use name="HLTrigger/HLTcore"/>
 <use name="CondFormats/JetMETObjects"/>
 <use name="JetMETCorrections/Objects"/>
+<use name="CalibCalorimetry/EcalLaserCorrection"/>
+<use name="CalibFormats/HcalObjects"/>
+<use name="CalibFormats/CaloObjects"/>
+<use name="CondFormats/EcalObjects"/>
+<use name="CondFormats/HcalObjects"/>
+<use name="DataFormats/TrackerRecHit2D"/>
+<use name="SimTracker/TrackerHitAssociation"/>
+<use name="DataFormats/DTRecHit"/>
+<use name="DataFormats/CSCRecHit"/>
+<use name="DataFormats/GEMRecHit"/>
+<use name="DataFormats/RPCRecHit"/>
+<use name="DataFormats/SiStripDetId"/>
 <flags EDM_PLUGIN="1"/>

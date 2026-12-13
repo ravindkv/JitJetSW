@@ -17,12 +17,13 @@ Rule B: The doc/chapter/chapter_XYZ.tex has exactly these sections (B1-B5, and (
                   energy without changing it
          In the .tex the tag is a macro of doc/JitJetSW.tex in the \chapter title (\Eplus, \Eminus, \Epm, \Epp, \Emm,
          \Ezero: "\chapter{\Ezero{} 12 -- L1T: ...}"); in the .md it is plain text in the first line ("# [E0] Chapter 12,
-         L1T: technical companion"). The tags of 01-14 are in the List of chapters; the ledger (B4) is the evidence for it.
-    (B1) What this chapter is about in 1-2 paragraphs (in a detector chapter, Rule J, and a checkpoint chapter, Rule G,
-         also the diagram of the chain and the table "at a glance")
+         L1T: technical companion"). The tags of 01-29 are in the List of chapters; the ledger (B4) is the evidence for it.
+    (B1) What this chapter is about in 1-2 paragraphs (in a detector chapter, Rule J, a checkpoint chapter, Rule G, and a
+         reconstruction chapter, Rule L, also the diagram of the chain and the table "at a glance")
     (B2) connection to the previous chapter in 1-2 paragraphs
     (B3) the numbers supporting/explaining the physics of the chapter (in a detector chapter, Rule J, one subsection
-         per ingredient of the stage).
+         per ingredient of the stage; in a reconstruction chapter, Rule L, one section per step or one subsection per
+         ingredient).
     (B4) ledger table summerising  how much energy was added/removed from the event and the eta-phi display plot
     (B5) open problems for the Phase-2 LHC, after a DETAILED digging inside CMSSW for the release CMSSW_15_0_5 (e.g. what cuts/thresholds/calibrations have not been updated since Run-2 or Run-3 
     (B6) OPTIONAL hand-over section "Made here for the next stage: ...", placed between (B3) and (B4), in 2-3 pages: when a stage makes
@@ -86,18 +87,20 @@ Rule G: Checkpoint chapters (12_L1T, 14_HLT)
 Rule H: Signal and pileup are followed separately only up to 11_DIGI
     The DIGI stage is the LAST stage at which the signal and the pileup exist apart. Up to 11_DIGI (08_PU, 09_G4, 10_SIM, 11_DIGI)
     a chapter may show the three samples: signal alone, one pileup collision alone, signal + pileup (mixed).
-    (H1) from 12_L1T onwards (12_L1T, 13_FED, 14_HLT and every later stage) ONLY the mixed event is followed: no separate signal or pileup
-         sample, in the scripts (one cmsDriver/cmsRun, one analyzer job, no <case> in the file names), in the .tex and in the .md
+    (H1) from 12_L1T onwards (12_L1T, 13_FED, 14_HLT, 15_CaloHit and every later stage) ONLY the mixed event is followed: no
+         separate signal or pileup sample, in the scripts (one cmsDriver/cmsRun, one analyzer job, no <case> in the file
+         names), in the .tex and in the .md
     (H2) the input (Rule E) of 12_L1T is therefore the mixed file of 11_DIGI only: test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root
     (H3) anything that still needs the signal alone or the pileup alone (e.g. the strip digis of the signal alone, their noise)
          is computed and shown in 11_DIGI, the last chapter where it exists; later chapters quote it from there. What the pileup
          does to the trigger primitives of 12_L1T and to the readout of 13_FED is read from the truth of the mixed file (G4)
 
 Rule I: The CMS chapters use the settings of the release year, 2025
-    CMSSW_15_0_5 is a release of 2025, so the CMS-centric chapters (08_PU, 09_G4, 10_SIM, 11_DIGI, 12_L1T, 13_FED, 14_HLT) run with the
-    2025 Run-3 settings of the release (upgradeWorkflowComponents.py, key '2025'): --conditions auto:phase1_2025_realistic
-    (150X_mcRun3_2025_realistic_v1), --era Run3_2025, --geometry DB:Extended, --beamspot DBrealistic, 13.6 TeV, and in
-    14_HLT the HLT menu of that key, -s HLT:@relval2025 (= 2025v10).
+    CMSSW_15_0_5 is a release of 2025, so the CMS-centric chapters (08_PU, 09_G4, 10_SIM, 11_DIGI, 12_L1T, 13_FED, 14_HLT,
+    15_CaloHit, and 16_Track onwards, which analyse the RECO job of 15_CaloHit) run with the 2025 Run-3 settings of the
+    release (upgradeWorkflowComponents.py, key '2025'): --conditions
+    auto:phase1_2025_realistic (150X_mcRun3_2025_realistic_v1), --era Run3_2025, --geometry DB:Extended, --beamspot
+    DBrealistic, 13.6 TeV, and in 14_HLT the HLT menu of that key, -s HLT:@relval2025 (= 2025v10).
     The year of a chapter is the variable YEAR of test/common/jitjet_common.sh (CONDITIONS and ERA follow from it).
     (I1) the generator chapters 01_ME .. 07_GenJet keep the 2024 settings (auto:phase1_2024_realistic, Run3_2024): at generator
          level the conditions only give the beam spot of the vertex smearing (SimBeamSpotObjectsRcd), the same payload in both
@@ -128,11 +131,15 @@ Rule I: The CMS chapters use the settings of the release year, 2025
              the HLT menu is the one the release gives the 2025 RelVals, HLT:@relval2025 = 2025v10 (module for module
              GRun), complete (898 paths), since its seeds match the 2025 L1 menu. The path of the book, L1_SingleJet90 ->
              HLT_PFJet110, accepts the event with either year; each chapter has a "What the year changed" paragraph
+         (c) 15_CaloHit: on the 2025 settings from the start (YEAR = 2025, the default of jitjet_init for every chapter after
+             07); it was never run with 2024, so the comparison of (I3), made for the chapters that moved, does not apply
 
-Rule J: The detector chapters (09_G4, 10_SIM, 11_DIGI, 13_FED) teach how CMS is simulated, ingredient by ingredient
-    These four stages are where the event meets the detector: the hand-over to Geant4, the physics of the particles in
-    the material, the electronics, the readout. Every later stage is built on them, and a student learns there what a SimHit and a
-    digi are, so they are written for learning in the manner of a checkpoint chapter (Rule G), while keeping the
+Rule J: The detector chapters (09_G4, 10_SIM, 11_DIGI, 13_FED, 15_CaloHit) teach how CMS is simulated and read back,
+        ingredient by ingredient
+    These stages are where the event meets the detector: the hand-over to Geant4, the physics of the particles in the
+    material, the electronics, the readout, and, on the way back (15_CaloHit), the calorimeter signals turned into energies
+    offline. Every later stage is built on them, and a student learns there what a SimHit, a digi and a rec-hit are, so
+    they are written for learning in the manner of a checkpoint chapter (Rule G), while keeping the
     sections of Rule B (B1-B5):
     (J1) (B1) has, as in a checkpoint chapter, a TikZ diagram of the chain of the stage (the CMSSW module or class under
          each box, the number of the subsection that explains it) and a table "at a glance": one row per ingredient,
@@ -159,6 +166,18 @@ Rule J: The detector chapters (09_G4, 10_SIM, 11_DIGI, 13_FED) teach how CMS is 
                     readout, the preshower and the HCAL zero suppression, the muon chambers (read out by their trigger),
                     DIGI2RAW and the raw event, the round trip through the unpackers, what the year changed; it ends with
                     the raw event the HLT of 14_HLT receives
+           15_CaloHit the offline local reconstruction of the calorimeters, in the RECO job of the book (step7,
+                    -s RAW2DIGI,L1Reco,RECO,RECOSIM on the output of 14_HLT, run once, here): the raw data of 13_FED
+                    unpacked (ecalDigis, hcalDigis), the amplitude of an ECAL pulse (the multifit: the in-time and
+                    out-of-time pulses fitted together), the ECAL from ADC counts to GeV and the preshower, the HCAL
+                    barrel and endcap (MAHI, hbhereco), HF and HO, offline and HLT side by side (the rec-hits of 14_HLT,
+                    step 2); it ends with the calibrated rec-hits the particle flow starts from. The job keeps what its
+                    --eventcontent FEVTDEBUGHLT drops and the chapters 15-19 show, by keepReco of python/recoKeep_cff.py
+                    (a --customise_commands line: one list of module labels, a block per chapter; only modules the
+                    2025 job runs anyway, so no product changes): for 15 the unpacked ECAL and HCAL digis
+                    (FEVTDEBUGHLT keeps only the selective-readout flags and the selectDigi subset), the uncalibrated
+                    ECAL rec-hits of the multifit and the HF pre-rec-hits; and hbhereco.saveInfos = True writes the
+                    input of MAHI per channel (no reconstructed number changes)
     (J3) every key idea gets a plainwords box (the hand-over, the production cuts, the radiation length and the
          electromagnetic shower, the hadronic shower, the HF shower library, the Lorentz angle, the APV deconvolution,
          the strip zero suppression made by the digitiser, ...); a worked example, a number of our event computed step by step from its inputs, is
@@ -180,6 +199,74 @@ Rule K: Displays of many hits
          areas are in proportion to their counts (early outside, late in the middle, in-time in the centre)
     (K2) the PNG of an analyzer page is rendered from its PDF by pdftoppm (plugins/PdfPng.h), not painted by ROOT (hours for 2 M markers)
 
+Rule L: The reconstruction chapters (16_Track onwards) read ONE job and tell it stage by stage
+    The offline reconstruction is ONE cmsRun job (step7, -s RAW2DIGI,L1Reco,RECO,RECOSIM), run in 15_CaloHit; each
+    chapter after it explains the part of that job that makes its collections and analyses them on its output,
+    test/15_CaloHit/out/step7_RECO_15_CaloHit.root (Rule E; PAT is run in 24_JEC, NANO in 29_NanoAOD). What the event
+    content drops and a chapter shows is kept by keepReco (Rule J, 15_CaloHit). A chapter runs a small job of its own
+    only where the RECO file does not keep a product it shows, or a check needs one: the modules of the release, cloned
+    with a suffix, the inputs read by process name, checked against the products of the RECO file (17_Vertex: the
+    track-vertex association; 20_PFBlock: the trajectory points of the tracks; 22_PUMit: CHS and PUPPI with the PUPPI
+    diagnostics; 23_RecoJet: the AK4 jets with jetPtMin = 0; 25_BTag: the tag infos of the b taggers; 27_MET: the ECAL
+    laser filter in debug mode). From 25_BTag on the chapters read the MiniAOD of 24_JEC as well, and 29_NanoAOD runs
+    the NANO job of the book on it (with a twin at full precision, the reference of the rounding).
+    (L1) a stage that neither adds nor removes energy ([E0]: it regroups or measures, 16_Track, 17_Vertex, 18_Lepton,
+         20_PFBlock, 23_RecoJet, 25_BTag) is written in the layout of a checkpoint chapter (Rule G): (B1) with the
+         diagram of the chain and the table at a glance, (B2), then ONE SECTION PER STEP ("Step N: ...", 2-3 pages, the
+         four parts of (G2) and a figure), then (B4) and (B5). Its ledger (B4) shows that the energy is unchanged and
+         what the stage made of it (how much of the energy of our jets is in tracks, in a vertex, in leptons)
+    (L2) a stage that changes the energy (19_PFCluster, 21_PFCand, 24_JEC, 27_MET [E+-]; 22_PUMit [E--]; 26_BReg [E+];
+         28_MiniAOD, 29_NanoAOD [E-]) keeps the five sections of Rule B with (B3) in one subsection per ingredient, as a detector chapter
+         (J1-J5); each subsection has the four parts What it does, The parameters, The numbers of the event, and a
+         figure
+    (L3) ONE sample, the mixed event (Rule H). The truth comes from what the RECO file carries: the TrackingParticles
+         of all crossings (mix:MergedTrackTruth), the Geant4 hits and tracks of the signal (g4SimHits of SIMFULL), the
+         generator particles and jets; the two jets of the signal (ak4GenJets, 07_GenJet) are the yardstick of every
+         chapter
+    (L4) the analysis: FWLite scripts of the chapter (test/XYZ/<what>_XYZ.py -> out/<what>_XYZ.txt and
+         out/ledger_XYZ.txt; test/XYZ/<what>Pages_XYZ.py -> out/<what>_XYZ.pdf and its PNGs), sharing test/common:
+         recoCommon.py (the event, the jets), recoDisplay.py (the pages), recoTruth.py (the Geant4 families of the
+         signal), recoParams.py (the effective parameters of the modules -> out/params_XYZ.txt); what needs the event
+         setup (the geometry of the cells, the thresholds of the global tag, the hit association of the tracks) is
+         written by the analyzer plugins/RecoDump.cc (test/common/recoDump_cfg.py) into out/dump_XYZ.root. A product
+         that the job makes and does not store (the topological clusters of 19_PFCluster, the CHS decision and the PUPPI
+         median and RMS of 22_PUMit, rho of 23_RecoJet, the factor of each level of 24_JEC) is rebuilt by the script
+         with the rules of the release and checked against what the job stored. A payload of the global tag that a
+         chapter explains is written into out/ and read from there (21_PFCand: conddb dump of PFCalibrationRcd;
+         24_JEC: JetCorrectorDBReader, one text file per level)
+    (L5) the companion (C1)-(C4): (C1) points to the job of 15_CaloHit and lists the products read (24_JEC: its own
+         PAT job, step8 -s PAT, MINIAODSIM, the input of 25-29); (C2) is empty or the small job of the chapter
+         (17_Vertex: vertexAssoc_17_Vertex_cfg.py; 20_PFBlock: pfTracks_20_PFBlock_cfg.py; 22_PUMit:
+         pumit_22_PUMit_cfg.py; 23_RecoJet: jets_23_RecoJet_cfg.py; 24_JEC: jecPayloads_24_JEC_cfg.py; 25_BTag:
+         btagInfos_25_BTag_cfg.py; 27_MET: laser_27_MET_cfg.py; 29_NanoAOD: its own NANO job, step9 -s NANO,
+         NANOAODSIM, the input of 30, and fullPrecision_29_NanoAOD_cfg.py); (C3) the scripts; (C4) the numbers
+    The steps:
+        16_Track:   (1) clusters and hits, (2) one iteration from seed to track, (3) the iterations and the merged
+                    collection, (4) the tracks of our jets and the truth
+        17_Vertex:  (1) the beam spot, (2) the tracks clustered in z, (3) the vertex fit, (4) the leading vertex and the
+                    tracks it owns
+        18_Lepton:  (1) the muon chambers, (2) global and tracker muons, (3) ECAL superclusters and the electron seeds,
+                    (4) GSF tracks, conversions, and the electron of the B
+        19_PFCluster (L2, subsections): the PF rec-hits and their thresholds, seeds and topological clusters, sharing
+                    the energy between showers, the ECAL cluster corrections, HCAL depths, HF, HO and preshower
+        20_PFBlock: (1) the elements, (2) the links, (3) the blocks
+        21_PFCand (L2, subsections): muons and electrons first, charged hadrons (the track replaces the calorimeter),
+                    the calibration of the hadron energy, photons and neutral hadrons (the excess), HF candidates and
+                    the cleaning
+        22_PUMit (L2, subsections): the pileup in our jets, charged-hadron subtraction (CHS), PUPPI, CHS and PUPPI side
+                    by side
+        23_RecoJet: (1) anti-kT R = 0.4, (2) jet areas and rho, (3) the other jets of the RECO job, (4) our two jets and
+                    their generator jets
+        24_JEC (L2, subsections): the PAT job and the payloads, L1FastJet (the pileup offset), L2Relative and
+                    L3Absolute (the response), PUPPI jets
+        25_BTag:    (1) the tracks that miss the vertex, (2) the secondary vertices, (3) the networks, (4) the decision
+        26_BReg (L2, subsections): what the jet is missing, the regression of UParT and ParticleNet, the numbers of
+                    our two jets
+        27_MET (L2, subsections): raw MET, PUPPI MET, Type-1 (the jet corrections propagated), the MET filters
+        28_MiniAOD (L2, subsections): the event content, the packed PF candidates, slimmed jets, MET and the
+                    generator
+        29_NanoAOD (L2, subsections): the NANO job and the tables, the precision of a number, our event in NanoAOD
+
 List of chapters (with the energy tag of (B0)):
     01: [E+]  ME
     02: [E0]  PS
@@ -199,6 +286,41 @@ List of chapters (with the energy tag of (B0)):
         front-end drivers and DIGI2RAW, the raw event the HLT receives; the mixed event only, Rule H; 2025 settings, Rule I)
     14: [E0]  HLT (checkpoint, Rule G: the High Level Trigger of the 2025 menu of the release, HLT:@relval2025, five steps,
         on the raw event of 13_FED; the mixed event only, Rule H; 2025 settings, Rule I)
+    15: [E-]  CaloHit (detector chapter, Rule J: six subsections; the calorimeters reconstructed offline: the out-of-time
+        pileup subtracted, the hits below threshold dropped, the scale set in GeV; runs the RECO job of the book on the
+        output of 14_HLT; the mixed event only, Rule H; 2025 settings from the start, Rule I (I4c))
+    16: [E0]  Track (reconstruction chapter, Rule L1: four steps; the offline tracking, from the clusters to generalTracks)
+    17: [E0]  Vertex (reconstruction chapter, Rule L1: four steps; the beam spot, the primary vertices, the leading vertex
+        and the tracks it owns)
+    18: [E0]  Lepton (reconstruction chapter, Rule L1: four steps; the muons and the electron candidates, before particle
+        flow)
+    19: [E+-] PFCluster (reconstruction chapter, Rule L2: five subsections; the PF thresholds remove energy, the ECAL
+        cluster corrections add it)
+    20: [E0]  PFBlock (reconstruction chapter, Rule L1: three steps; the elements of particle flow, their links, the
+        blocks)
+    21: [E+-] PFCand (reconstruction chapter, Rule L2: five subsections; the calorimeter energy behind the tracks goes
+        out, the hadron calibration puts energy in)
+    22: [E--] PUMit (reconstruction chapter, Rule L2: four subsections; CHS and PUPPI take the pileup out)
+    23: [E0]  RecoJet (reconstruction chapter, Rule L1: four steps; the jets, their areas and rho, our two jets)
+    24: [E+-] JEC (reconstruction chapter, Rule L2: four subsections; runs the PAT job of the book; L1FastJet removes the
+        pileup offset, L2Relative puts the response back)
+    25: [E0]  BTag (reconstruction chapter, Rule L1: four steps; the impact parameters, the secondary vertices, the
+        networks DeepJet, ParticleNet and UParT, the decision on our two jets)
+    26: [E+]  BReg (reconstruction chapter, Rule L2: three subsections; the regressions of UParT and ParticleNet put back
+        the energy the neutrino of the B took)
+    27: [E+-] MET (reconstruction chapter, Rule L2: four subsections; raw, PUPPI and Type-1 MET against the neutrino of
+        the B; the MET filters)
+    28: [E-]  MiniAOD (reconstruction chapter, Rule L2: three subsections; what the PAT job of 24_JEC keeps: packed
+        candidates, slimmed jets, pruned truth)
+    29: [E-]  NanoAOD (reconstruction chapter, Rule L2: three subsections; runs the NANO job of the book on the MiniAOD of
+        24_JEC: the flat tables, the jets above 15 GeV, the rounding of the numbers)
+    30: [E+-] TTbar (since 12 December 2026, in place of the skeleton 30_Analysis): a second event, the all-hadronic ttbar
+        of Pythia 8 (m_t = 172.5 GeV, both W to quarks), followed through the same 29 stops in test/TTbar/<stop>/
+        (run_<stop>.sh with FAMILY=TTbar, the file names of the bbbar journey; the pileup borrowed from the bbbar journey,
+        no new library). ONE chapter for the 29 stops, doc/chapter/chapter_30_TTbar.tex/.md, around ONE figure: the masses
+        of the b and bbar jets, the W+ and W-, the t and tbar at every stop, one number per particle and stop
+        (test/30_TTbar/run_30_TTbar.sh). The Constitution does NOT fully apply to this chapter: no ledger page per stop
+        (B4 is the figure), no Phase-2 digging of its own (B5 refers to the chapters of the stops), no length target.
 
 Length of each chapter:
     The physics comes first: the lengths below are targets that keep the book readable, not limits. A chapter takes the
@@ -214,4 +336,9 @@ Length of each chapter:
             10_SIM   14-17
             11_DIGI  14-17
             13_FED   10-13
+            15_CaloHit 10-13
         checkpoint chapters (Rule G): 20-25 (2-3 pages per step)
+        reconstruction chapters (Rule L): with steps (L1), 2-3 pages per step plus B1, B2, B4, B5 (four steps: 12-18:
+            16_Track, 17_Vertex, 18_Lepton, 23_RecoJet, 25_BTag; three steps: 10-15: 20_PFBlock); with subsections
+            (L2), 1-2 pages per subsection (19_PFCluster, 21_PFCand, 22_PUMit, 27_MET 10-13; 24_JEC, 26_BReg, 28_MiniAOD,
+            29_NanoAOD 8-10)

@@ -1,82 +1,456 @@
-% chapter_17_Vertex.tex -- chapter 17 of the JitJet book: the beam spot, the primary vertices, the choice of the leading vertex and the association of tracks to vertices.
-% SKELETON (2 December 2026): the plan of the chapter, not yet written; every "Plan." list is replaced by the text.
-% Kind of stage: a reconstruction step with a decision, the energy unchanged (E0). Layout: B1, B2, one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a keep-or-drop decision (proposed Rule L, not yet in the Constitution).
-% ONE sample: the event with its pileup (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number will come from test/17_Vertex/out/; the companion doc/chapter/chapter_17_Vertex.md will list them.
+% chapter_17_Vertex.tex -- chapter 17 of the JitJet book: the beam spot, the primary vertices, the choice of the leading
+% vertex and the association of tracks to vertices. A reconstruction-step chapter (Rule L1: the layout of a checkpoint
+% chapter, Rule G, for a stage that neither changes the energy nor decides whether the event is kept: B1, B2, one
+% section per step, B4, B5). Kind of stage: E0. ONE sample: the mixed event (Rule H).
+% Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of the book runs in chapter 15).
+% Every number comes from test/17_Vertex/out/ (vertices_17_Vertex.txt, ledger_17_Vertex.txt, params_17_Vertex.txt, the
+% PNG pages of vertex_17_Vertex.pdf); the companion doc/chapter/chapter_17_Vertex.md lists them.
 
 \chapter{\Ezero{} 17 -- Vertex: the collisions of the crossing, and the one that is ours}
 \label{ch:17_Vertex}
 
 \section{What this chapter is about}
-\textbf{Plan.}
-\begin{itemize}
-\item Kind of stage: a reconstruction step with a decision, the energy unchanged (E0): which collision of the crossing is the one that fired the trigger
-\item A TikZ diagram of the steps and a table at a glance
-\item Made by (CMSSW\_15\_0\_5):
-  \begin{itemize}
-  \item \code{offlineBeamSpot} (global tag, BeamSpotObjectsRcd)
-  \item \code{offlinePrimaryVertices} (\path{RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py}: track selection, deterministic annealing in z, adaptive vertex fitter), \code{offlinePrimaryVerticesWithBS}
-  \item \code{primaryVertexAssociationJME} (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}), used by CHS and PUPPI in 22
-  \end{itemize}
-\end{itemize}
+
+Our crossing holds 65 proton-proton collisions: the signal and 64 of pileup (chapter~\ref{ch:08_PU}). They all happen
+inside the \emph{luminous region}, where the two bunches overlap: a thin needle along the beam line, about $10\um$ wide
+and some $3.6\cm$ long. The collisions are therefore spread along $z$, a few millimetres apart on average, but sit on
+top of each other in $x$ and $y$. The tracks of chapter~\ref{ch:16_Track} each start at one of them, and a \emph{vertex}
+is the point from which a group of tracks comes. \emph{Primary-vertex reconstruction} sorts the tracks by the collision
+they come from: in practice, by their $z$ where they cross the beam line, then fits the point of each group.
+
+Then comes a decision. The trigger kept the event for one hard collision, ours; the analysis wants to know which of the
+vertices it is. The reconstruction ranks them by a score of the hardness of their tracks and calls the first one the
+\emph{primary vertex}. Every later chapter leans on this choice: the charged particles that do not come from it are
+those that the pileup mitigation of chapter~22 (PUMit) removes or weights down, and the $b$ tagging of chapter~25
+(BTag) measures the displacement of tracks from it. No energy is added or removed (\Ezero{}): what the chapter decides
+is \emph{which} collision is ours, and which tracks are said to belong to it.
+
+The chapter has four steps (figure~\ref{fig:17_chain}, table~\ref{tab:17_glance}): the beam spot (step~1), the tracks
+clustered in $z$ (step~2), the vertex fit (step~3), and the leading vertex with the tracks it owns (step~4).
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=14mm, align=center, inner sep=2.5pt, text width=2.25cm}]
+\node[box, fill=black!8] (bs) at (0,0) {step 1\\beam spot\\{\tiny\ttfamily offlineBeamSpot}};
+\node[box, fill=orange!15] (da) at (2.75,0) {step 2\\track filter,\\annealing in $z$};
+\node[box, fill=orange!15] (fit) at (5.5,0) {step 3\\adaptive fit\\{\tiny\ttfamily unsortedOffline\-PrimaryVertices}};
+\node[box, fill=blue!10] (sort) at (8.25,0) {step 4\\score, sort\\{\tiny\ttfamily offlinePrimary\-Vertices}};
+\node[box, fill=green!12] (as) at (11.0,0) {step 4\\tracks to vertices\\(RECO, JME rules)};
+\node[box, fill=black!4, text width=2.0cm] (use) at (13.6,0) {chapters\\20, 22, 25};
+\node[font=\scriptsize, align=center] (tk) at (2.75,1.35) {\code{generalTracks} (chapter~\ref{ch:16_Track})};
+\draw[->] (bs) -- (da); \draw[->] (da) -- (fit); \draw[->] (fit) -- (sort); \draw[->] (sort) -- (as); \draw[->] (as) -- (use);
+\draw[->] (tk) -- (da);
+\draw[->] (bs.south) -- ++(0,-0.4) -| node[pos=0.25, below, font=\scriptsize] {the beam line: impact parameters, the constraint of \code{WithBS}} (fit.south);
+\end{tikzpicture}
+\caption{The vertex reconstruction of the RECO job and the steps of the chapter. The beam spot of the global tag gives the
+beam line; the tracks are filtered and clustered in $z$ by a deterministic annealing, each cluster is fitted, the
+vertices are ranked by a score and the tracks are given to the vertices by a set of rules.}
+\label{fig:17_chain}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The vertices at a glance, for our event (\code{vertices\_17\_Vertex.txt}, \code{ledger\_17\_Vertex.txt}).}
+\label{tab:17_glance}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
+\toprule
+step & what & how & in our event \\
+\midrule
+1 & the beam spot & a payload of the global tag: the position, slopes and size of the luminous region & $x=0.0285$, $y=-0.0166$, $z_0=0.404\cm$; $\sigma_z=3.59\cm$, widths 8.3 and $8.0\um$; the signal at $z=3.112\cm$ \\
+2 & tracks clustered in $z$ & a filter on the quality and the impact parameter, then a deterministic annealing along the beam line & 1156 of 1957 tracks selected; 1108 end in a vertex \\
+3 & the vertex fit & an adaptive fit of each cluster, with and without the beam spot as a constraint & 50 vertices for 63 collisions: 33 matched, 12 merged, 4 split, 1 fake; 12 collisions lost \\
+4 & leading vertex, tracks & a score from the jets of the tracks of each vertex; the tracks given to vertices & vertex 0 is the signal, $21\um$ from the truth, score twice that of vertex 1; of the $b$ jet, $27.1\GeV$ of charged \pt{} given to vertex 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{From the previous chapter}
-\textbf{Plan.}
-\begin{itemize}
-\item In: the RECO file of 15 (the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 15; this chapter explains the part of it that makes its collections and analyses them on that file); the tracks of 16
-\item The truth: the signal and the 64 in-time pileup collisions (08\_PU), the simulated beam spot (08\_PU)
-\item The HLT pixel vertices of 14 (27, one kept by the trimming)
-\end{itemize}
+
+No job of its own for the vertices: the offline reconstruction is one \code{cmsRun} job, run in
+chapter~\ref{ch:15_CaloHit}, and this chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}
+(Rule E), at the part that made the vertices from the tracks of chapter~\ref{ch:16_Track} (\code{generalTracks}: 1957
+tracks, 1696 of high purity). The truth is that of the mixing (chapter~\ref{ch:11_DIGI}): the \emph{tracking vertices}
+of \code{mix:MergedTrackTruth}, the points where the particles that reached the tracker were made. The first of each
+collision is the point of the collision: 63 of the 65 collisions of our crossing have one; two pileup collisions sent no
+particle into the tracker. The point of each collision was drawn by the vertex smearing of the generation
+(chapter~\ref{ch:08_PU}), a \code{BetafuncEvtVtxGenerator} that reads the payload
+\path{SimBeamSpot_Realistic25ns13p6TeVEarly2024CollisionVtxSmearingParameters_v1_mc}: a Gaussian of
+$\sigma_z=3.6\cm$ around $z=0.416\cm$, and in $x$ and $y$ a width of $\sqrt{\epsilon\beta^*/2}=9.3\um$ at the centre.
+
+The HLT of chapter~\ref{ch:14_HLT} had already found the vertices once, from pixel tracks only: 27 pixel vertices, the
+signal first; it kept the three hardest for its tracking, and its particle-flow vertex~0 was the signal at
+$z=3.1145\cm$. The offline reconstruction does it again with the full tracks of all 65 collisions.
+
+The vertices themselves are in the RECO file (\code{offlinePrimaryVertices} and the others are kept by
+\code{FEVTDEBUGHLT}). Two things are not: the score with which the vertices were ranked and the association of every
+track to a vertex are made inside the sorting module and not written out. A small job of this chapter,
+\path{test/17_Vertex/vertexAssoc_17_Vertex_cfg.py}, runs the sorter again on the products of the RECO job (its
+inputs pinned to the process \code{RECO}) and writes them; it gives the same 50 vertices in the same order. The same
+job also applies the rules of \code{primaryVertexAssociationJME} (step~4) to the tracks. The script of the chapter,
+\path{test/17_Vertex/run_17_Vertex.sh}, runs this job, the dump \path{plugins/RecoDump.cc} (\code{doTracks}: the
+tracking particle of every track, hence its collision), \path{recoParams.py} and the two scripts
+\path{vertices_17_Vertex.py} (the numbers) and \path{vertexPages_17_Vertex.py} (the figures).
 
 \section{Step 1: the beam spot}
 \label{sec:17_step1}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item \code{offlineBeamSpot} from the global tag: position, width, the constraint it gives
-\item Against the simulated beam spot of the vertex smearing (08\_PU)
-\end{itemize}
+
+\textbf{What the step does.} \code{offlineBeamSpot}, a \code{BeamSpotProducer}, has no parameter of its own: it
+copies into the event the payload of the record \code{BeamSpotObjectsRcd} of the global tag. In data, the beam spot is
+measured from the tracks themselves, many times in a run (the impact parameters of many tracks against their azimuth
+draw the position of the beam); in simulation it is one payload for the whole sample,
+\path{BeamSpotObjects_Realistic25ns_13p6TeVCollisions_Winter25_mc_v1} in our 2025 global tag. It describes a line: a
+point $(x_0, y_0, z_0)$, two slopes $dx/dz$ and $dy/dz$, the widths in $x$ and $y$, and the length $\sigma_z$.
+
+The beam spot is used in three ways. Every track has an impact parameter $d_{xy}$, its distance of closest approach to the
+beam line, which tells a track from the collision from a track of a decay (step~2 and chapter~25). The fit of step~3 can
+add the beam as a measurement of $x$ and $y$ (\code{offlinePrimaryVerticesWithBS}). And the tracking regions of
+chapter~\ref{ch:16_Track} looked for seeds around it. The vertex finding gets no help in $z$: the $3.6\cm$ are 1000 times
+longer than the resolution of a vertex.
+
+\textbf{The numbers of the event} (figure~\ref{fig:17_beamspot}). The payload puts the beam at $x=0.0285$,
+$y=-0.0166\cm$, centred at $z_0=0.404\cm$, with $\sigma_z=3.594\cm$, widths of $8.3$ and $8.0\um$ and slopes of
+$10^{-6}$. The 63 true collisions have a mean of $x=0.0284$, $y=-0.0167$, $z=0.595\cm$ and spreads of 10.4 and $7.9\um$
+and $3.33\cm$: the beam spot of the reconstruction describes the one of the simulation well. Our signal is at
+$z=3.112\cm$, 0.75 $\sigma_z$ from the centre. There, the beam spot predicts 5.2 pileup collisions per cm, 2.1 within
+$2\mm$ and 10.4 within $1\cm$; the event has 2 and 10. The two nearest are $0.64$ and $0.94\mm$ away: they will matter in
+step~4.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{17_Vertex/out/vertex_17_Vertex_beamspot_run1_event1.png}
+\caption{Step 1: the $z$ of the 63 true collisions of the crossing (blue), the Gaussian of the beam spot of the global
+tag normalised to them (dashed), and the signal (red triangle).}
+\label{fig:17_beamspot}
+\end{figure}
 
 \section{Step 2: the tracks clustered in z}
 \label{sec:17_step2}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item The track selection (impact-parameter significance, hits)
-\item The deterministic annealing (\code{TkClusParameters}): the candidates of our event
-\end{itemize}
+
+\textbf{What the step does.} One module does steps 2 and 3: \code{unsortedOfflinePrimaryVertices}, a
+\code{PrimaryVertexProducer}. It first \emph{filters} the tracks (\code{TkFilterParameters}, the class
+\code{TrackFilter\-ForPVFinding}): a track is kept if its transverse impact parameter to the beam line is less than 4
+times its error (the beam width added), with an error below $1\cm$ in $d_{xy}$ and $d_z$, $\abseta<2.4$,
+$\chi^2/\mathrm{ndf}<10$, hits in at least 2 pixel layers and 5 layers in all. Any quality is accepted, high purity or
+not. The filter keeps the tracks that come from a collision and are well measured; a track of a decay far from the beam
+line fails the impact-parameter cut.
+
+Then the tracks are \emph{clustered in $z$} by a \emph{deterministic annealing} (\code{TkClusParameters}, algorithm
+\code{DA\_vect}, the class \code{DAClusterizerInZ\_vect}). Each track enters with its $z$ at the beam line and an error
+$\sigma_z$ (its own, plus the beam width projected on $z$, plus $0.006\cm$ in quadrature, \code{vertexSize}, for the
+size of a vertex), and with a weight that falls off for an impact parameter beyond 3 standard deviations
+(\code{d0CutOff}). The idea is borrowed from statistical physics. At a \emph{temperature} $T$, a track is shared among
+all the candidate vertices, with a probability that falls off as $\exp(-(z-z_k)^2/T\sigma_z^2)$ with its distance to
+vertex $k$; each vertex moves to the weighted mean of its tracks. At a high temperature every track belongs a little to
+everything, and there is one vertex. The temperature is then lowered step by step, by a factor 0.6
+(\code{coolingFactor}). Each vertex has a \emph{critical temperature}, set by the spread of its tracks: below it, one
+vertex no longer describes them and it splits in two. Vertices closer than $0.01\cm$ merge again (\code{zmerge}).
+The splitting stops at $T=2$ (\code{Tmin}); then the \emph{outlier rejection} is switched on: a track more than 3
+standard deviations from every vertex (\code{dzCutOff}) no longer pulls any of them. At $T=2$ (\code{Tpurge}) a vertex
+needs at least two tracks that belong to it with a probability above 0.8 to survive (\code{uniquetrkweight}); the
+annealing ends at $T=0.5$ (\code{Tstop}), where each track is given to the vertex of highest probability if that is above
+0.5.
+
+\begin{plainwords}
+Think of the tracks as people standing along a corridor, each with a blur in position. Seen from far away (high
+temperature) they form one crowd. Come closer (lower the temperature) and the crowd separates into groups, first the
+groups far apart, then those close together. You stop coming closer at the point where you can still trust the blur of
+the people: closer than that, you would start to split groups that are really one.
+\end{plainwords}
+
+\textbf{The numbers of the event.} The filter keeps 1156 of the 1957 tracks (table~\ref{tab:17_filter}): 78 of the
+signal, 984 of the pileup, 94 fakes. The largest losses are the impact parameter, 281 tracks (119 of particles made more
+than $1\mm$ from the beam line, in decays, conversions and interactions in the material; 89 fakes; 73 of particles made
+within $1\mm$ of it), and the cut at $\abseta<2.4$, 258. Of the 1156, 1108 end in a
+vertex with a weight above zero: 74 of the signal, 949 of the pileup, 85 fakes. The clusters themselves are not written
+out; they are seen through the vertices of step~3, one per cluster that survives the fit.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Step 2: the track filter of the vertex finding, cut after cut, on the 1957 tracks of \code{generalTracks}
+(\code{vertices\_17\_Vertex.txt}, section 2; the significance of $d_{xy}$ is computed with the beam width added in
+quadrature, as at the beam line).}
+\label{tab:17_filter}
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+cut & tracks left & cut & tracks left \\
+\midrule
+all & 1957 & $\abseta<2.4$ & 1389 \\
+$|d_{xy}|/\sigma<4$ & 1676 & $\chi^2/\mathrm{ndf}<10$ & 1378 \\
+$\sigma(d_{xy})<1\cm$ & 1671 & pixel layers $\geq2$ & 1336 \\
+$\sigma(d_z)<1\cm$ & 1647 & silicon layers $\geq5$ & 1156 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Step 3: the vertex fit}
 \label{sec:17_step3}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item The adaptive vertex fitter: track weights, positions and errors; with the beam-spot constraint
-\item The resolution against the true z of the collisions
-\end{itemize}
+
+\textbf{What the step does.} The tracks of each cluster are fitted to a common point in three dimensions by the
+\emph{adaptive vertex fitter} (\code{AdaptiveVertexFitter}). It is a Kalman fit in which each track carries a weight
+between 0 and 1 that depends on its distance to the vertex in units of its error: $w=1/(1+\exp((\chi^2-\chi^2_c)/2T))$,
+with $\chi_c=2.5$ (\code{chi2cutoff}), so that a track at 2.5 standard deviations counts half. The fit runs again and
+again, the weights recomputed each time from the new vertex and the temperature $T$ lowered from 256 to 1, so that an
+outlier is pushed out slowly instead of pulling the vertex away. The \emph{number of degrees of freedom} of a vertex is
+$2\sum_i w_i-3$: a measure of the number of tracks it really uses. The fit is done twice, without the beam spot
+(\code{unsortedOfflinePrimaryVertices}, any ndof) and with it as an extra measurement of $x$ and $y$
+(\code{unsortedOfflinePrimaryVertices:WithBS}, at least 2 ndof); a vertex more than $1\cm$ from the beam
+(\code{maxDistanceToBeam}) is dropped. Both are sorted by step~4, into \code{offlinePrimaryVertices} and
+\code{offlinePrimaryVerticesWithBS}. A first set of vertices, \code{firstStepPrimaryVertices} (41 in our event), was
+already made inside the tracking from the tracks of the first iteration, for the tracking regions and the classifiers of
+the later iterations (chapter~\ref{ch:16_Track}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{17_Vertex/out/vertex_17_Vertex_zview_run1_event1.png}
+\caption{Steps 2 and 3: the high-purity tracks above $0.3\GeV$ at their $z$ on the beam line, against their \pt{},
+coloured by origin; the 50 vertices (grey lines, the signal one red) and the true collisions (triangles). Each column of
+dots is a collision; the red column at $z=3.11\cm$ is the signal.}
+\label{fig:17_zview}
+\end{figure}
+
+\textbf{The numbers of the event.} 50 vertices, without and with the beam spot (figure~\ref{fig:17_zview}). Each is matched to the collision that
+gives most of the weight of its tracks (a fake track counts for no collision); table~\ref{tab:17_vertices} lists the first
+ones. Of the 50, 33 are \emph{matched}: one vertex for one collision. 12 are \emph{merged}: a second collision gives more
+than 30\,\% of the weight of the first. 4 are \emph{split}: a second vertex of a collision that already has one. 1 is
+\emph{fake}: most of its weight is from fake tracks. Of the 63 collisions, 57 have at least two high-purity tracks and 45
+have a vertex of their own. The 12 lost all lie within $0.53\mm$ of a vertex that a neighbour took (figure~\ref{fig:17_match}):
+for example collision 33 at $z=-1.837\cm$, with 25 high-purity tracks, is $50\um$ from the vertex of collision~26 and
+shares it. The $z$ of a matched vertex differs from the true one by a median of $-5\um$, by less than $54\um$ for 68\,\%
+of them. The miss shrinks as the tracks add up (figure~\ref{fig:17_resolution}): the error of the fit is more than
+$100\um$ for a vertex of a few tracks and $11\um$ for the vertex of 100 tracks (ndof 177). The error is honest: the miss
+divided by the error has an rms of 0.98 over the 45 vertices, and 64\,\% of them lie within one error of the truth, as
+for a Gaussian.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{17_Vertex/out/vertex_17_Vertex_resolution_run1_event1.png}
+\caption{Step 3: the $z$ of the vertex of each of the 45 collisions that have one, minus the true $z$, against the ndof of
+the vertex, with the error the fit gives (\code{vertex\_17\_Vertex.log}). Red star: the signal.}
+\label{fig:17_resolution}
+\end{figure}
+
+The vertex of the signal is the first one: $z=3.1140\pm0.0020\cm$, $21\um$ from the truth, with 69 tracks of weight above
+0.5 and an ndof of 122. In $x$ and $y$ it is at $0.0274$ and $-0.0168\cm$, $\pm11\um$; with the beam spot as a
+constraint the errors fall to $7\um$ and the vertex moves to $0.0282$ and $-0.0166\cm$, towards the centre of the beam
+(the truth: $0.0277$, $-0.0169$). Its weight is 80\,\% of the signal: the rest is fake tracks (a weight of 9.7 against
+49.1) and three pileup tracks. The two pileup collisions next to the signal have their own vertices, 4 and 19, at
+$0.65$ and $0.92\mm$ (table~\ref{tab:17_vertices}); each has taken six soft tracks of the signal, between 0.2 and
+$2\GeV$, measured in $z$ to 0.3 to $1\mm$, whose $z$ fell nearer to the pileup vertex than to ours.
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Step 3: the first vertices of \code{offlinePrimaryVertices} (\code{vertices\_17\_Vertex.txt}, section 3), in
+the order of step~4, with vertices 9 and 19. Tracks: weight above 0.5; the collision: the one of most of their weight
+(``PU $n$'': the pileup collision $n$ of the crossing); purity: its share of the weight.}
+\label{tab:17_vertices}
+\begin{tabular}{@{}rrrrrrlrrl@{}}
+\toprule
+rank & $z$ [cm] & $\sigma_z$ [$\mu$m] & ndof & tracks & score & collision & true $z$ & purity & class \\
+\midrule
+0 & 3.1140 & 20 & 122.2 & 69 & 1499.4 & signal & 3.1119 & 0.80 & matched \\
+1 & 2.5618 & 13 & 80.5 & 47 & 757.7 & PU 18 & 2.5609 & 0.92 & matched \\
+2 & 2.2465 & 11 & 176.9 & 100 & 397.8 & PU 14 & 2.2470 & 0.91 & matched \\
+3 & $-1.8323$ & 14 & 147.0 & 83 & 143.3 & PU 26 & $-1.8314$ & 0.72 & matched \\
+4 & 3.0486 & 38 & 27.0 & 17 & 88.2 & PU 34 & 3.0479 & 0.49 & merged \\
+5 & $-3.5385$ & 18 & 87.1 & 50 & 73.9 & PU 52 & $-3.5391$ & 0.78 & matched \\
+9 & $-3.3650$ & 140 & 13.3 & 10 & 35.4 & PU 52 & $-3.5391$ & 0.42 & split \\
+19 & 3.2057 & 39 & 38.9 & 23 & 9.6 & PU 4 & 3.2061 & 0.60 & merged \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Step 4: the leading vertex and the tracks it owns}
 \label{sec:17_step4}
-\textbf{Plan.} \emph{What the step does}, \emph{The parameters}, \emph{The numbers of the event},
-and a display of the event after the step:
-\begin{itemize}
-\item The ordering of the vertices (the figure of merit, read in the release): is vertex 0 our collision?
-\item The association of tracks and PF candidates to vertices: the flags CHS and PUPPI use in 22
-\end{itemize}
 
+\textbf{What the step does.} The module \code{offlinePrimaryVertices}, a\\
+\code{RecoChargedRefCandidatePrimaryVertexSorter}, does two things. First it gives each of a set of tracks (\code{trackRefsForJetsBeforeSorting}: the high-purity tracks above
+$0.3\GeV$ within $1\cm$ in $z$ and $2\mm$ in $d_{xy}$ of a vertex, 1445 in our event) to a vertex, by rules described
+below. Then it computes a \emph{score} for each
+vertex from the tracks it got (\path{CommonTools/RecoAlgos/src/PrimaryVertexSorting.cc}): the \pt{} of each track is
+reduced by its error, the tracks are clustered into anti-$k_T$ jets of $R=0.4$, and the score is the sum of
+$(0.8\,\pt^\mathrm{jet})^2$, plus the square of the missing \pt{} of the tracks above $2\sqrt{\sum E_T}$
+(\code{usePVMET}). A lepton would enter with its own $\pt^2$, not in a jet, but here every track is made a candidate
+with the identity of a pion (\code{particleType = 'pi+'} of \code{trackRefs\-ForJetsBeforeSorting}). The vertices are
+sorted by the score, and vertex~0 is \emph{the} primary vertex. A hard collision makes energetic jets, a soft one many
+soft tracks: the square of the jet \pt{} rewards the first.
+
+The rules (the class \code{PrimaryVertexAssignment}, applied in this order) give each track a vertex and a
+\emph{quality}: \code{UsedInFit} if the fit of step~3 used it (the vertex of its largest weight); \code{PrimaryDz} if it is
+within $1\mm$ and 5 standard deviations in $z$ of the closest vertex and well measured ($\sigma_{d_z}<0.5\mm$);
+\code{BTrack} if it lies in a calorimeter jet above $25\GeV$ (\code{ak4CaloJetsForTrk}, $\Delta R<0.5$) and passes within
+$0.7\mm$ of the jet axis drawn from a vertex within $1\mm$ of it in $z$ and in $d_{xy}$: of these vertices, the one whose
+axis it passes most closely. This is meant for the tracks of $b$ and $c$ decays, which miss the vertex but follow the jet.
+Then \code{NotReconstructedPrimary} for a track within $0.1\mm$ and 2 standard deviations of vertex~0 in $d_{xy}$ (it
+may come from a collision without a vertex of its own; the vertex is the closest in $z$ significance), and otherwise
+\code{OtherDz}, the closest vertex in $z$ significance.
+
+\textbf{The JME rules.} The jet and missing-\pt{} group uses the same class with different numbers,
+\code{primaryVertexAssociationJME} (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}): the vertices are
+\code{goodOfflinePrimaryVertices} (not fake, ndof $\geq4$, $|z|<24\cm$, $\rho<2\cm$: 48 of our 50), the jets are the
+particle-flow jets, and the $z$ rule is replaced: a track that a fit of vertex 1 or 2 took, but that is within $2\mm$ of
+vertex 0, is given to vertex 0; a track that no fit took is given to vertex 0 if it is above $20\GeV$, or, beyond
+$\abseta=2.4$ only, if it is within $3\mm$ of vertex~0. PUPPI applies these rules to the charged particles in
+chapter~22 with its own copy of the numbers, the charged-hadron subtraction (CHS) only the first of them; neither reads
+the association itself (\code{useVertexAssociation = False} in 2025). The job of this chapter applies them to the tracks
+(the particle-flow candidates are made in chapter~21).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{17_Vertex/out/vertex_17_Vertex_zoom_run1_event1.png}
+\caption{Step 4: the centimetre around the signal. Dots: high-purity tracks by origin; stars: the signal tracks of the
+$b$ jet; dashed: to the vertex the JME rules give them (red: vertex~0; violet: another one). The numbers are the ranks
+of the vertices. Vertex~4 at $z=3.049\cm$ and vertex~19 at $3.206\cm$ are the pileup collisions next to ours.}
+\label{fig:17_zoom}
+\end{figure}
+
+\textbf{The numbers of the event.} The signal is vertex~0 with a score of 1499, twice that of vertex~1 (758, the pileup
+collision at $z=2.562\cm$); the next are 398 and 143. The HLT also put the signal first, and the same two collisions
+next, in the other order. Of the 1445 tracks, the RECO
+rules give 73 to vertex~0 (60 from its fit, 9 by $z$, 1 by the jet axis, 1 \code{OtherDz}, 2
+\code{NotReconstructedPrimary}), the JME rules 85 (60, 17, 1, 6, 1). The JME rules use the fit and the jet axis more and
+the $z$ distance less: of the 136 tracks that the RECO rules give to another vertex by $z$, the JME rules leave 68 to
+the closest vertex (\code{OtherDz}), attach 38 by the jet axis and call 29 \code{NotReconstructedPrimary}; in all, 91
+tracks are attached by the jet axis instead of 4.
+
+Our $b$ jet shows the rules at work (figure~\ref{fig:17_zoom}). Inside $\Delta R<0.4$ the sorter sees 28 tracks: 8 of
+the signal, 19 of the pileup, 1 fake. The pions of the $B^-$ decay start $0.8\cm$ from the collision: extrapolated back
+to the beam line, the $\pi^+$ of $13.21\GeV$ misses vertex~0 by $0.26\mm$, six times its error, and the $\pi^-$ of
+$11.05\GeV$ by $0.31\mm$; neither is in a fit. The jet-axis rule of the JME rules gives the $\pi^+$ to vertex~0, but the
+$\pi^-$ to vertex~4, the pileup collision $0.65\mm$ away, whose axis it passes more closely (the RECO rules give it to
+vertex~4 too, by $z$). The same happens to the positron of
+the photon conversion ($3.64\GeV$, to vertex~4) and to the pion of the $K^0_S$ ($6.96\GeV$, to vertex~19). The electron
+of the conversion ($11.34\GeV$) and two prompt pions were fitted into vertex~0. A secondary electron of $1.28\GeV$, made
+in the material at $r=27\cm$, points $1.2\cm$ away and goes to vertex~28.
+
+\FloatBarrier
 \section{Ledger and display}
 \label{sec:17_ledger}
-\textbf{Plan.}
-\begin{itemize}
-\item Two parts: energy: nothing added or removed; the decision: true collisions against reconstructed vertices (found, merged, split), the z distance of vertex 0 to the true signal vertex, its margin over vertex 1
-\item Display: the vertices in z against the true collisions, the tracks coloured by vertex
-\end{itemize}
 
+\textbf{Energy.} Nothing added, nothing removed: the vertices are made of the tracks of chapter~\ref{ch:16_Track}, and
+the calorimeters keep the energy of chapter~\ref{ch:15_CaloHit}. What the chapter decides is which charged \pt{} of the jets
+is said to come from our collision (table~\ref{tab:17_ledger}): of the $50.0\GeV$ of signal tracks that the sorter sees
+in the $b$ jet, the JME rules give $27.1\GeV$ to vertex~0 and $22.9\GeV$ to other vertices; none of the $15.1\GeV$ of
+pileup goes to vertex~0. The $\bar b$ jet, beyond the tracker, has no track.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Ledger of chapter 17 (\code{ledger\_17\_Vertex.txt}): the tracks of the $b$ jet ($\Delta R<0.4$) that the
+sorter sees, by the vertex the JME rules give them and by truth: number and \pt{} in GeV.}
+\label{tab:17_ledger}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{signal} & \multicolumn{2}{c}{pileup} & \multicolumn{2}{c}{fake} \\
+\midrule
+vertex 0 & 4 & 27.1 & 0 & 0.0 & 0 & 0.0 \\
+another vertex & 4 & 22.9 & 19 & 15.1 & 1 & 0.7 \\
+no vertex & 0 & 0.0 & 0 & 0.0 & 0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The decision.} The leading vertex is ours: $21\um$ from the true signal vertex, with a score twice that of the
+next. 63 collisions with a tracking vertex, 57 with at least two high-purity tracks; 50 vertices: 33 matched, 12 merged,
+4 split, 1 fake; 45 collisions with a vertex of their own (figure~\ref{fig:17_match}). The vertices that are lost are
+those of collisions closer than about $0.5\mm$ to another: the same scale as the soft signal tracks that the pileup
+vertices 4 and 19 took. For a jet, a track given to another vertex is lost: chapter~22 (PUMit) finds 16 soft signal tracks,
+$13.2\GeV$, removed by CHS and PUPPI, 12 of them taken by vertices 4 and 19.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{17_Vertex/out/vertex_17_Vertex_match_run1_event1.png}
+\caption{The ledger display: the true collisions (top) and the vertices (bottom) along $z$, each vertex joined to the
+collision of most of its tracks. Green: matched or merged; violet: a second vertex of the same collision; orange
+crosses: collisions without a vertex of their own; red: the signal and vertex~0.}
+\label{fig:17_match}
+\end{figure}
+
+\FloatBarrier
 \section{Open problems for Phase-2}
 \label{sec:17_phase2}
-\textbf{Plan.}
-\begin{itemize}
-\item 4D vertexing with the timing of the MIP timing detector (MTD) in the Phase-2 configuration of the release
-\item The vertex density at PU 200: which Run-3 annealing parameters are kept
-\item Every statement after a detailed look into the release \code{CMSSW\_15\_0\_5} (Rule B5): the parameter, its value, where it is set, since when, why it matters at PU 200
-\end{itemize}
+
+This section describes CMSSW\_15\_0\_5, the release of the book, as it is in \path{$CMSSW_RELEASE_BASE/src}, not the
+development branch, which changes every day. As in section~\ref{sec:16_phase2}, two complete configurations written by
+\code{cmsDriver.py --no\_exec} were compared module by module, here with the PAT step where CHS and PUPPI are made: the
+job of our event (\code{Run3\_2025}, \code{150X\_mcRun3\_2025\_realistic\_v1}) and the default Phase-2 job
+(\code{Phase2C17I13M9}, \code{Run4D110}, \code{150X\_mcRun4\_realistic\_v1} of
+\path{Configuration/AlCa/python/autoCond.py}, line 111, with the tracker tags of \path{autoCondPhase2.py}), made for 200
+collisions per crossing (\path{relval_steps.py}, line 4617).
+
+\textbf{Two vertex collections, and CHS and PUPPI read the one without time.} Phase-2 makes the vertices twice.
+\code{offlinePrimaryVertices} comes, as in our job, from \code{DA\_vect}, the annealing in $z$ alone; its vertices get a
+time only after the fit, from their tracks (\code{vertexTimeParameters = fromTracksPID},
+\path{RecoVertex/Configuration/python/RecoVertex_cff.py}, lines 87--90). \code{offlinePrimaryVertices4D} comes from
+\code{DA2D\_vect}, an annealing in $z$ and $t$ with the track times measured by the timing layer MTD
+(\code{tofPID4DnoPID:t0safe}, \path{RecoVertex_phase2_timing_cff.py}, lines 4--19 and 39--42, put in place by
+\path{RecoVertex_cff.py}, lines 80--86), and is sorted with \code{useTiming = True} (line 33). In the RECO and PAT
+steps, \code{offlinePrimaryVertices} is the input of particle flow (\code{vertexCollection}), of
+\code{goodOfflinePrimaryVertices} (CHS), of \code{puppi} (\code{vertexName}), of \code{primaryVertexAssociation} (the
+\code{fromPV} of the packed candidates) and of the vertices of MiniAOD. The 4D collection is read only by
+\code{trackExtenderWithMTD} (which has \code{useVertex = False}), \code{ecalBarrelClusterFastTimer} and
+\code{offlineSlimmedPrimaryVertices4D}, a copy in MiniAOD.
+
+\textbf{The annealing of Run~3 at 200 collisions.} The Phase-2 \code{unsortedOfflinePrimaryVertices} differs from that
+of our job in two parameters only: \code{maxEta = 4.0} instead of 2.4 for the tracks (``\code{\# higher eta cut for the
+phase 2 tracker}'', \path{RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py}, lines 137--140) and
+the vertex time. Every parameter of the annealing is the Run-3 one, with its comment (lines 26--42): \code{Tmin = 2}
+``end of vertex splitting'', \code{Tpurge = 2} ``cleaning'', \code{Tstop = 0.5} ``end of annealing'', \code{vertexSize =
+0.006} (cm) ``added in quadrature to track-z resolutions'', \code{zmerge = 0.01} (cm), \code{d0CutOff = 3},
+\code{dzCutOff = 3}, \code{uniquetrkweight = 0.8} ``require at least two tracks with this weight at T=Tpurge'',
+\code{runInBlocks = False}. The Phase-2 reconstruction assumes a luminous region of $\sigma_z=4.26\cm$ (below): 200
+collisions spread over it give $200/(\sqrt{2\pi}\,\sigma_z)\approx19$ per cm at the centre, one every $0.5\mm$; the 64
+pileup collisions in time with our signal, with the $\sigma_z=3.6\cm$ of the simulated beam spot of our event (step~1),
+give 7 per cm, one every $1.4\mm$. The merging distance and the vertex size stay at 0.1 and $0.06\mm$. A mode that anneals the tracks
+in blocks of 512 for Phase-2 exists (lines 81--88), behind the process modifier \code{vertexInBlocks}, which only the
+side workflows \code{\_weightedVertex} on \code{TTbar\_14TeV} switch on (\path{upgradeWorkflowComponents.py}, lines
+693--710).
+
+\textbf{The 4D annealing: three numbers set, and FIXMEs in the code.} The 4D producer sets only \code{Tmin = 4},
+\code{Tpurge = 4}, \code{Tstop = 2} (\path{RecoVertex_phase2_timing_cff.py}, lines 7--9): it stops cooling at a
+temperature four times higher than the $z$-only annealing. The rest are defaults of the C++ code
+(\path{RecoVertex/PrimaryVertexProducer/src/DAClusterizerInZT_vect.cc}, lines 1564--1570): \code{tmerge = 0.1}~ns,
+\code{vertexSizeTime = 0.008}~ns, \code{dtCutOff = 4}, and \code{t0Max = 1.0}~ns, beyond which a track counts as having
+no time (line 241). In the update of the clusters the time is left out of the convergence test (``\code{//delta =
+max(std::abs(vertices.t[ ivertex ] - tnew), delta); // FIXME}'', line 504), and a cluster without timed tracks gets
+$t=0$ under ``// FIXME // apparently this cluster has not timing info attached // this should be taken into account
+somehow, otherwise we might fail to attach // new tracks that do have timing information'' (lines 510--514). The quality
+BDT of the MTD match (\code{mtdTrackQualityMVA}) does not remove bad times: \code{useMVACut = False}
+(\path{RecoVertex_phase2_timing_cff.py}, line 15; \path{PrimaryVertexProducer.cc}, lines 242--249) and \code{MVASel =
+False} in \code{tofPID4DnoPID} (\path{TOFPIDProducer.cc}, line 216); the modifier \code{vertex4DTrackSelMVA} that would
+switch it on (\path{RecoVertex_cff.py}, lines 92--94) appears in no workflow of
+\path{Configuration/PyReleaseValidation}.
+
+\textbf{The beam spot of Phase-2: one nominal payload inserted in 2016.} \code{BeamSpotObjectsRcd} of the Phase-2 global
+tag is \path{BeamSpotObjects_HLLHC_z4p3cm_t193ns_14TeV_nominal_mc}, one interval of validity inserted on 12 December
+2016 (\code{conddb list}): $\sigma_z=4.257\cm$, widths of $10.9\um$ in $x$ and $5.4\um$ in $y$, centred within $0.1\um$
+of $x=y=0$, $z=0.020\cm$, without tilt (\code{conddb dump}). Our 2025 job reads
+\path{BeamSpotObjects_Realistic25ns_13p6TeVCollisions_Winter25_mc_v1}, inserted on 10 December 2024:
+$\sigma_z=3.594\cm$, widths of 8.3 and $8.0\um$, a beam at $x=0.029\cm$, $y=-0.017\cm$, tilted by about $10^{-6}$. The
+payload class has no time (\path{CondFormats/BeamSpotObjects/interface/BeamSpotObjects.h}, lines 113--125): the beam
+constrains the 4D annealing in $x$, $y$, $z$, never in $t$, while the HL-LHC vertex generator draws the time of every
+simulated collision together with its $z$ (\path{IOMC/EventVertexGenerators/src/HLLHCEvtVtxGenerator.cc}, lines
+120--157), from the bunch length and crab-crossing parameters of
+\path{SimBeamSpotHLLHCObjects_z4p3cm_t193ns_14TeV_nominal_mc_v1} (inserted on 4 July 2024).
+
+\textbf{The leading vertex is chosen as in Run~3.} The sorter \code{offlinePrimaryVertices} is the same in both dumps,
+line by line: the score is that of step~4 (\path{CommonTools/RecoAlgos/src/PrimaryVertexSorting.cc}, lines 18--73),
+with \code{useTiming = False}. At the HLT our
+signal was the first of 27 pixel vertices; offline in Phase-2 the same score ranks the vertices of 200 collisions,
+without the time. The calorimeter jets with which the sorter attaches displaced tracks to a vertex
+(\code{ak4CaloJetsForTrk}, \code{minJetPt = 25}, \code{maxDistanceToJetAxis = 0.07}) are made of towers that read
+\code{EcalRecHitsEB}, \code{EcalRecHitsEE}, \code{hbhereco}, \code{hfreco} and \code{horeco} (\code{caloTowerForTrk}),
+the list of our 2025 job, and nothing of the HGCAL, which in the Phase-2 geometry replaces the ECAL endcap and the HE
+(``C18: HGCal \ldots{} + Phase2 HCAL and EB'', \path{Configuration/Geometry/README.md}, line 116).
+
+\textbf{The association for JME: two numbers changed, the rest of Run~3, no time.} \code{primaryVertexAssociationJME}
+``is not run by default to save computing time \ldots{} Instead its parameters are used as input to faster
+implementations in pfPileUpJME and pfCHS and puppi'' (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines
+8--10). For Phase-2, \code{phase2\_common} changes two of them (lines 20--25), and PUPPI the same two
+(\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 74--78): \code{maxDzForPrimaryAssignment} from 0.3 to
+$0.1\cm$, and \code{EtaMinUseDz} from 2.4 to 4.0, the edge of the new tracker: a charged particle that no vertex fit
+took is attached to vertex 0 by its $\Delta z$ only beyond $\abseta=4$, not in a jet like our $\bar{b}$ jet
+($\eta=-3.75$). Unchanged (lines 15--17): a track fitted into vertex 1 or 2 counts as from vertex 0 if it is within
+$0.2\cm$ of it (the \code{pfCHS} cut \code{fromPV(0)>0 || (vertexRef().key<=2 \&\& abs(dz(0))<0.2)} is identical in both
+dumps), and a track above $20\GeV$ that no vertex took goes to vertex 0. With the densities above, $\pm0.2\cm$ around
+the centre holds about 7.5 collisions at 200, about 3 in our crossing (2 around our signal, step~1). None uses the time: \code{useTiming = False} in both
+associations, and \code{puppi} has no time input.

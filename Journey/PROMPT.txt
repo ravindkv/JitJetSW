@@ -1,5 +1,51 @@
 
 --------------------------------------------
+2026-12-11| P82_AddingOtheChapters
+--------------------------------------------
+
+Let us complete the next 5 chapters: 15_CaloHit, 16_Track, 17_Vertex, 18_Lepton, 19_PFCluster. Feel free to adjust the size of these chapters. The idea is to keep the physics flow
+easy to follow and enough CMSSW details. Update the ConstitutionV1.txt as needed.
+
+Followups (12 Dec):
+
++ Please complete the next chapters: 20_PFBlock, 21_PFCand, 22_PUMit, 23_RecoJet, 24_JEC. 
+My idea is to have the full book in place and the start reviewing each chapter one by one. 
+For now finish these five then we can work on the rest later.
+
++ Please complete the rest of the chapters: 25_BTag, 26_BReg, 27_MET, 28_MiniAOD, 29_NanoAOD for now. The 30_Analysis will need some thought so I will get back to that later.
+
++ On the final chapter:
+++ Rename the 30_Analysis chapter as 30_TTbar
+++ create a test/TTbar directory under which we create all 29 stages of the ttbar journey i.e. test/TTbar/01_ME, test/TTbar/02_PS, etc. All the file namings can remain same as we
+have for the BBbar family.
+++ For TTbar, we do NOT have to write every chapter in the doc/chapter/ dir. Just one 
+chapter doc/chapter/chapter_30_TTbar.tex/.md should work. In this chapter where we 
+describe the journey of top quark, we can just show one figure which can have 3 canvas 
+in which we will show the b-mass, W-mass, top-mass in each pannel at every stop of the 
+journey. Basically one number for each particle for a given stop.
+++ The PU part can be overlaid from the BBbar journey so we do not have to make the premix
+library. 
+++ I would suggest runing the cmsRun commands for all stages first and in the end we can
+run EDAnalysers to get mass for each stop. I will leave the execution order on you though.
+++ For TTbar we can allow both tops decaying hadronically. In the 3 canvas plot we can show the mass of b and bar, W+/-, t/tbar. We can follow standared reconstruction procedure
+for these.
+++ The ConstitutionV1.txt does NOT fully apply on this chapter    
+++ Please let me know in case something is not clear for this chapter.
+
+
+--------------------------------------------
+2026-12-06| P82_FeasibilityOfNewConstitution
+--------------------------------------------
+After working for around 3 months on the JitJet book so far, I think it is good time to adopt
+more physics-wise robust constitution. The repo for the old Constitution is archived in a git tag
+https://github.com/ravindkv/JitJetSW/tree/JitJetSW_ConstitutionV1 and I am drafting the V2 of
+the ConstitutionV2.txt. Please have a look at it and let me know your thoughts and if you also
+have any point that we can include into the V2 before we start enforcing that in every chapter.
+
+Followups:
++ Let us stick to the old Constitution.txt (I moved ConstitutionV1.txt Constitution.txt). Once all chapters are completed, I will think more for a new constitution :-)
+
+--------------------------------------------
 2026-12-05| P81_RefactorCh12L1TAddedCh13FED
 --------------------------------------------
 

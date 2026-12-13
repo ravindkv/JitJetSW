@@ -128,9 +128,10 @@
   \large ONE \bbbar{} event, the SAME event, followed at every stage of the CMS simulation:\\
   matrix element, parton shower, matching and merging, multiparton interactions, hadronisation, decays,\\
   generator jets, pileup, the hand-over to Geant4, the detector simulation, the digitisation,\\
-  the Level-1 trigger, the readout and the High Level Trigger}
+  the Level-1 trigger, the readout, the High Level Trigger, the offline reconstruction,\\
+  the jets and their corrections, b tagging, the missing energy, MiniAOD and NanoAOD}
 \author{\code{JitJetSW/Journey}, \code{doc/JitJetSW.tex}}
-\date{CMSSW\_15\_0\_5, the CMS detector of Run 3 with the 2025 settings of the release (chapters 08--14),
+\date{CMSSW\_15\_0\_5, the CMS detector of Run 3 with the 2025 settings of the release (chapters 08--29),
   $pp$ at $13.6\TeV$; the event is run 1, lumi 1, event 1 of
   \code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root}}
 
@@ -155,8 +156,8 @@ it quotes in \code{test/<chapter>/out/}, and a technical companion, \code{doc/ch
 \code{cmsDriver.py} and \code{cmsRun} commands, the walk-through of the configurations, and every number in full.
 The output of each chapter is the input of the next: \code{test/runAll.sh} runs the whole journey in order.
 
-\begin{center}
-\begin{tabular}{@{}lllp{8.2cm}@{}}
+\begin{center}\small
+\begin{tabular}{@{}lllp{8.6cm}@{}}
 \toprule
 chapter & energy & stage & what the stage does to the event \\
 \midrule
@@ -174,25 +175,57 @@ chapter & energy & stage & what the stage does to the event \\
 \ref{ch:12_L1T} & \Ezero & L1T & checkpoint: the Level-1 trigger, from the trigger primitives to the decision of the menu \\
 \ref{ch:13_FED} & \Eminus & FED & the readout after the accept: selective readout, zero suppression, the raw event \\
 \ref{ch:14_HLT} & \Ezero & HLT & checkpoint: the High Level Trigger, from the raw event to the decision of the paths \\
+\ref{ch:15_CaloHit} & \Eminus & CaloHit & the offline reconstruction begins: the calorimeter rec-hits, the out-of-time pileup subtracted \\
+\ref{ch:16_Track} & \Ezero & Track & the charged particles found in the tracker, iteration by iteration \\
+\ref{ch:17_Vertex} & \Ezero & Vertex & the collisions of the crossing, and the one that is ours \\
+\ref{ch:18_Lepton} & \Ezero & Lepton & muons and electrons, the particles with their own reconstruction \\
+\ref{ch:19_PFCluster} & \Epm & PFCluster & the calorimeter energy in particle-flow clusters: thresholds and corrections \\
+\ref{ch:20_PFBlock} & \Ezero & PFBlock & tracks and clusters linked into blocks \\
+\ref{ch:21_PFCand} & \Epm & PFCand & particle flow: the event as a list of particles \\
+\ref{ch:22_PUMit} & \Emm & PUMit & the pileup taken out: charged-hadron subtraction and PUPPI \\
+\ref{ch:23_RecoJet} & \Ezero & RecoJet & the particles clustered into jets; areas and $\rho$ \\
+\ref{ch:24_JEC} & \Epm & JEC & the jet energy corrections: the pileup offset out, the response put back \\
+\ref{ch:25_BTag} & \Ezero & BTag & checkpoint: is it a b jet? The taggers judge the jet from its tracks and vertices \\
+\ref{ch:26_BReg} & \Eplus & BReg & the b-jet regression: the energy the neutrino took, put back \\
+\ref{ch:27_MET} & \Epm & MET & the missing transverse momentum: raw, PUPPI, Type-1; the filters \\
+\ref{ch:28_MiniAOD} & \Eminus & MiniAOD & the analysis format: packed candidates, slimmed jets, pruned truth \\
+\ref{ch:29_NanoAOD} & \Eminus & NanoAOD & the flat tables: the jets above $15\GeV$, the numbers rounded \\
+\ref{ch:30_TTbar} & \Epm & TTbar & a second event, all-hadronic $t\bar t$, through the 29 stops: the masses of the b, W and t \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \tableofcontents
 
-%\input{chapter/chapter_01_ME}
-%\input{chapter/chapter_02_PS}
-%\input{chapter/chapter_03_MnM}
-%\input{chapter/chapter_04_MPI}
-%\input{chapter/chapter_05_Had}
-%\input{chapter/chapter_06_Decay}
-%\input{chapter/chapter_07_GenJet}
-%\input{chapter/chapter_08_PU}
-%\input{chapter/chapter_09_G4}
+\input{chapter/chapter_01_ME}
+\input{chapter/chapter_02_PS}
+\input{chapter/chapter_03_MnM}
+\input{chapter/chapter_04_MPI}
+\input{chapter/chapter_05_Had}
+\input{chapter/chapter_06_Decay}
+\input{chapter/chapter_07_GenJet}
+\input{chapter/chapter_08_PU}
+\input{chapter/chapter_09_G4}
 \input{chapter/chapter_10_SIM}
 \input{chapter/chapter_11_DIGI}
 \input{chapter/chapter_12_L1T}
 \input{chapter/chapter_13_FED}
 \input{chapter/chapter_14_HLT}
+\input{chapter/chapter_15_CaloHit}
+\input{chapter/chapter_16_Track}
+\input{chapter/chapter_17_Vertex}
+\input{chapter/chapter_18_Lepton}
+\input{chapter/chapter_19_PFCluster}
+\input{chapter/chapter_20_PFBlock}
+\input{chapter/chapter_21_PFCand}
+\input{chapter/chapter_22_PUMit}
+\input{chapter/chapter_23_RecoJet}
+\input{chapter/chapter_24_JEC}
+\input{chapter/chapter_25_BTag}
+\input{chapter/chapter_26_BReg}
+\input{chapter/chapter_27_MET}
+\input{chapter/chapter_28_MiniAOD}
+\input{chapter/chapter_29_NanoAOD}
+\input{chapter/chapter_30_TTbar}
 
 \end{document}

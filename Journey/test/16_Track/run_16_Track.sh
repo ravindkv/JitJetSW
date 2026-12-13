@@ -1,36 +1,56 @@
 #!/usr/bin/env bash
-# Chapter 16, Track: the offline tracking: the pixel and strip hits, the iterative track finding and the track
-# selection (generalTracks).
-# SKELETON (2 December 2026): the plan of the chapter; nothing is run yet. The script checks the environment and its
-# input (Rule E) and stops; the job, the analyzers and the ledger are added when the chapter is written.
-# Kind of stage: a reconstruction step, the energy unchanged (E0). Layout of doc/chapter/chapter_16_Track.tex: B1, B2,
-# one section per step, B4, B5: the layout of a checkpoint chapter (Rule G) for a reconstruction step without a
-# keep-or-drop decision (proposed Rule L, not yet in the Constitution).
-# The steps:
-#   step 1  clusters and hits
-#   step 2  one iteration, from seed to track
-#   step 3  the iterations and the merged collection
-#   step 4  the tracks of our jets and the truth
-# Made by (CMSSW_15_0_5):
-#   siPixelClusters (RecoLocalTracker/SiPixelClusterizer/python/SiPixelClusterizer_cfi.py), siPixelRecHits
-#   siStripClusters (RecoLocalTracker/SiStripClusterizer/python/DefaultClusterizer_cff.py), siStripMatchedRecHits
-#   the iterations of RecoTracker/IterativeTracking/python/iterativeTkConfig.py (_iterations_trackingPhase1:
-#     InitialStep, LowPtQuadStep, HighPtTripletStep, LowPtTripletStep, DetachedQuadStep, DetachedTripletStep,
-#     PixelPairStep, MixedTripletStep, PixelLessStep, TobTecStep, JetCoreRegionalStep) and the muon-seeded steps
-#   generalTracks
-# ONE sample: the mixed event (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root
-# No job of its own: the offline reconstruction is ONE cmsRun job, RAW2DIGI,L1Reco,RECO,RECOSIM, run in chapter 15;
-# this chapter explains the part of it that makes its collections and analyses them on that file.
-# Output in test/16_Track/out/ (planned):
-#   reco_16_Track.log, reco_16_Track.pdf + PNG
-#   ledger_16_Track.txt
-# Analyzer (planned): plugins/RecoTrackAnalyzer.cc, with the TrackingParticle association
+# Chapter 16, Track: the offline tracking: the pixel and strip clusters, the iterative track finding and the track
+# selection (generalTracks). A reconstruction-step chapter (Rule L1: the layout of a checkpoint chapter, Rule G,
+# for a stage that neither changes the energy nor decides whether the event is kept). Kind of stage: E0.
+# The steps of doc/chapter/chapter_16_Track.tex:
+#   step 1  clusters and hits                         siPixelClustersPreSplitting, siPixelClusters, siStripClusters,
+#                                                     siPixelRecHits, siStripMatchedRecHits
+#   step 2  one iteration, from seed to track         initialStep: regions, CA quadruplets, seeds, mkFit, the Kalman fit,
+#                                                     the DNN classifier (TrackTfClassifier)
+#   step 3  the iterations and the merged collection  the eleven iterations of iterativeTkConfig.py (2025: with
+#                                                     displacedRegionalStep), the masks, earlyGeneralTracks,
+#                                                     the duplicate merging, generalTracks
+#   step 4  the tracks of our jets and the truth      quickTrackAssociatorByHits: efficiency, fakes, duplicates; the jets
+# ONE sample: the mixed event (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
+# No job of its own: the offline reconstruction is ONE cmsRun job (RAW2DIGI,L1Reco,RECO,RECOSIM), run in chapter 15;
+# this chapter explains the part of it that makes the tracks, on that file.
+# Output in test/16_Track/out/:
+#   dump_16_Track.root, .log        plugins/RecoDump.cc (test/common/recoDump_cfg.py, doTracker, doTracks): the clusters
+#                                   with their TrackingParticle (ClusterTPAssociation) and the iterations that mask them,
+#                                   the tracks of generalTracks with their TrackingParticle and hits, the charged in-time
+#                                   TrackingParticles with their track (quickTrackAssociatorByHits)
+#   params_16_Track.txt             the effective parameters of the modules of the steps (recoParams.py)
+#   tracks_16_Track.txt, ledger_16_Track.txt   the numbers of the steps and the ledger (tracks_16_Track.py, FWLite)
+#   track_16_Track.pdf, track_16_Track_<page>_run1_event1.png
+#                                   the pages (trackPages_16_Track.py): clusters, followed, iterations, bjet, etaphi
 set -euo pipefail
 CHAPTER=16_Track
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common/jitjet_common.sh"
 jitjet_init
+jitjet_build
+bx_min=${BUNCHES%,*}; bx_max=${BUNCHES#*,}
 input=$(jitjet_prev 15_CaloHit step7_RECO_15_CaloHit.root)
 echo "  input (Rule E): $input"
-# TODO the analyzer (run_cmsrun) and the ledger
-echo "Chapter $CHAPTER is a skeleton: nothing is run yet (the plan is in the header of run_$CHAPTER.sh)" >&2
-exit 1
+(( RUN && ANALYZE )) || exit 0
+cfg=$TEST/15_CaloHit/step7_RECO_15_CaloHit_cfg.py
+
+run_cmsrun "$COMMON/recoDump_cfg.py" "$OUT/dump_${CHAPTER}.log" inputFiles="file:$input" outputFile="dump_${CHAPTER}.root" \
+  globalTag="$CONDITIONS" era="$ERA" eventsToProcess="$EVENT" doTracker=1 doTracks=1
+python3 "$COMMON/recoParams.py" "$cfg" siPixelClustersPreSplitting siPixelClusters siPixelRecHits siStripClusters \
+  siStripMatchedRecHits trackerClusterCheck initialStepSeedLayers initialStepTrackingRegions initialStepHitDoublets \
+  initialStepHitQuadruplets initialStepSeeds initialStepTrackCandidatesMkFit initialStepTrackCandidates initialStepTracks \
+  initialStep lowPtQuadStepClusters lowPtQuadStepTrackingRegions highPtTripletStepTrackingRegions \
+  lowPtTripletStepTrackingRegions detachedQuadStepTrackingRegions detachedTripletStepTrackingRegions \
+  pixelPairStepTrackingRegions mixedTripletStepTrackingRegionsA pixelLessStepTrackingRegions tobTecStepTrackingRegionsPair \
+  jetsForCoreTracking displacedRegionalStepSeeds earlyGeneralTracks preDuplicateMergingGeneralTracks \
+  duplicateTrackCandidates duplicateTrackClassifier generalTracks > "$OUT/params_${CHAPTER}.txt" 2> "$OUT/params_${CHAPTER}.log" \
+  || { tail -20 "$OUT/params_${CHAPTER}.log" >&2; exit 1; }
+python3 "$CHDIR/tracks_${CHAPTER}.py" "$input" "$OUT/dump_${CHAPTER}.root" "$OUT/ledger_${CHAPTER}.txt" \
+  > "$OUT/tracks_${CHAPTER}.txt" 2> "$OUT/tracks_${CHAPTER}.log" || { tail -20 "$OUT/tracks_${CHAPTER}.log" >&2; exit 1; }
+find "${OUT:?}" -maxdepth 1 -name "track_${CHAPTER}_*.png" -delete
+python3 "$CHDIR/trackPages_${CHAPTER}.py" "$input" "$OUT/dump_${CHAPTER}.root" "$OUT/track_${CHAPTER}.pdf" \
+  "chapter 16: the tracks|bbbar, pTHat > $PTHATMIN GeV, 13.6 TeV|with PU = $PU per bx, bx $bx_min..$bx_max" \
+  > "$OUT/track_${CHAPTER}.log" 2>&1 || { tail -20 "$OUT/track_${CHAPTER}.log" >&2; exit 1; }
+cat "$OUT/track_${CHAPTER}.log"
+sed -n '/^-- 1/,/^$/p' "$OUT/ledger_${CHAPTER}.txt"
+echo "  Numbers: tracks_${CHAPTER}.txt; ledger: ledger_${CHAPTER}.txt; pages: track_${CHAPTER}.pdf"
