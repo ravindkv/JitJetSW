@@ -1,5 +1,75 @@
 
 --------------------------------------------
+2026-12-13| P83_AddedNewConstitutionV2
+--------------------------------------------
+Since now we have all the chapters covered, I think it is a good time to polish the
+documentation a bit further and have a new constitution which every chapter can follow.
+Below (also written in the ConstitutionV2.txt) I have the draft in mind, feel free to 
+let me know in case you prefer more tweaks ( I have also created git tag for the V1):
+
+JitJet: Journey is the Jet. ONE event and the SAME event followed at every STAGE in
+CMSSW_15_0_5. This is the constitution of the JitJet book, which every chapter has to
+follow:
+
+Rule A: Every chapter XYZ has
+    (A1) test/XYZ/prefix_XYZ.sh/.py
+    (A2) test/XYZ/out/prefix_XYZ.log/.root/.pdf/.png
+    (A3) doc/chapter/chapter_XYZ.tex the book chapter: physics
+    (A4) doc/chapter/chapter_XYZ.md  the technical companion, not compiled into the .tex
+
+Rule B: The doc/chapter/chapter_XYZ.tex has exactly these sections
+    (B1) The chapter will start with an overview of physics in 1-2 paragraph.
+    (B2) Then describe what inputs from the previous chapter is going to be used in this
+        chapter
+    (B3) Then a separate section on every major stage used in that chapter
+        (B3-1) The maths/physics of what the section covers
+        (B3-2) Major physics object/event production/selections for that section
+        (B3-3) A few intermediate plots to explain the physics whenever appropriate
+        (B3-4) Take away physics message in blue block in 1 paragraph
+        (B3-5) Any pitfalls/bugs for Run-3 (2025) in yellow block in 1 paragraph
+        (B3-6) Open problems for the Phase-2 LHC in red block in 1 paragraph
+    (B4) Ledger table and eta-phi plot for E+/E-/E+-/E-- chapters only
+
+Rule C: The doc/chapter/chapter_XYZ.md companion has similar to B1 and B3 but on technical
+        side:
+    (C1) The overview flowchart of the major packages/plugins used for that chapter
+    (C2) Separate section for each stage:
+        (C2-1) Flowchart of the mjaor plugins used
+        (C2-2) The cmsDriver commands with explaining NEW arguments (not explained before)
+        (C2-3) Our EDAnalyser commands (not explained before) and what it does in brief
+            details
+    (B3) The description of the NEW content in the output root file
+
+Rule D: General rules:
+    (D1) All chapters/*.tex are included in doc/JitJetSW.tex file which  produces the
+        final pdf
+    (D2) The output of previous chapter goes as input to the current chapter and so on
+    (D3) The test dir can hold common scripts to avoid duplications with test/XYZ
+
+Rule E: Size of the png/pdf:
+    (E1) use PDF for simple vector plots such as histograms, curves, axes, and diagrams,
+    (E2) use PNG or rasterized PDF for dense plots like TH2s, heatmaps, event displays,
+            and large scatter plots
+    (E3) For ROOT:
+        (E3-1) keep ordinary TH1-style plots as PDF
+        (E3-2) Use TH1-style binned plots not TTree style points for TH2/event-display
+            plots save as PDF and convert to png using pdftoppm.
+
+Rule F: Number of pages for each chapter:
+    (F1) =< 10 pages for the first 07 chapters (01_ME, ..., 07_GenJet)
+    (F2) =< 15 pages from 08-13 chapters (08_PU, ..., 13_FED)
+    (F3) =< 20 pages from 14-23 chapters (14_HLT, ..., 23_RecoJet)
+    (F4) =< 15 pages from 24-30 chapters (24_JEC, ..., 30_TTbar)
+
+Rule G: EXCEPTIONS
+    (G1) The chapter 30_TTbar does NOT fully follow all rules
+    (G2) For few chapters, we can illustrate in more details for a specfic examples e.g.
+        (G2-1) hltL1sSingleJet90 seed in 12_L1T chapter
+        (G2-2) HLT_PFJet110 in the 14_HLT chapter
+        (G3-3) and so on ... for other chapter whenever needed
+
+
+--------------------------------------------
 2026-12-11| P82_AddingOtheChapters
 --------------------------------------------
 

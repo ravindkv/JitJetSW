@@ -1,0 +1,139 @@
+JitJet: Journey is the Jet. ONE bbbar event and the SAME event followed at every STAGE in CMSSW_15_0_5.
+This is the constitution of the JitJet book, which every chapter has to follow. The book is a training book for
+students: every word is explained the first time it is used, every number is explained once, where it belongs, and
+referred to elsewhere. (The previous version is ConstitutionV1.txt, git tag ConstitutionV1.)
+
+Words: a STAGE is one chapter (01_ME ... 29_NanoAOD: the 29 stops of the journey); a STEP is one major part of a stage
+(a group of modules / plugins doing one job), one section of the chapter.
+
+Rule A: Every chapter XYZ has
+    (A1) test/XYZ/prefix_XYZ.sh/.py                      the scripts (run_XYZ.sh, cmsDriver *_cfg.py, FWLite)
+    (A2) test/XYZ/out/prefix_XYZ.log/.root/.pdf/.png/.txt every output of the chapter, and nothing outside out/
+    (A3) doc/chapter/chapter_XYZ.tex                      the book chapter: physics
+    (A4) doc/chapter/chapter_XYZ.md                       the technical companion, not compiled into the .tex
+
+Rule B: The doc/chapter/chapter_XYZ.tex has exactly these sections
+    (B0) The title starts with the ENERGY TAG of the stage, what it does to the energy of the event:
+           [E+]   adds energy                  [E-]   removes energy           [E+-]  adds and removes
+           [E++]  adds much (too much)         [E--]  removes much (too much)
+           [E0]   no gain and no loss: a reconstruction or a decision, which regroups, measures or judges the energy
+         In the .tex it is a macro of doc/JitJetSW.tex (\Eplus, \Eminus, \Epm, \Epp, \Emm, \Ezero:
+         "\chapter{\Ezero{} 12 -- L1T: ...}"); in the .md it is plain text in the first line ("# [E0] Chapter 12, L1T:
+         technical companion"). The tags are in the List of chapters below.
+    (B1) "What this chapter is about": an overview of the physics in 1-2 paragraphs (optionally a diagram of the
+         chain of steps).
+    (B2) "From the previous chapter": what this chapter takes from the earlier ones (Rule D2): the file, the products
+         and the numbers of our event it starts from.
+    (B3) One section per STEP, titled "Step N: ...", each with
+        (B3-1) the maths/physics of the step, in plain words; a key idea may get a grey "in plain words" box
+        (B3-2) the major physics objects the step produces or selects, the parameters that matter (the value and
+               where it is set: the _cfi.py, the geometry XML, the global-tag payload) and the numbers of our event;
+               a worked example (a number of our event computed step by step) is preferred to a bare statement
+        (B3-3) a few intermediate plots, whenever they explain the physics: a page of test/XYZ/out/, or a TikZ
+               drawing made from numbers of out/ or of the release (a schematic is labelled as such and carries no
+               invented number)
+        (B3-4) BLUE block: the take-away physics message, 1 paragraph. Every step has one.
+        (B3-5) YELLOW block: a pitfall or bug for Run-3 (2025), 1 paragraph, whenever applicable
+        (B3-6) RED block: an open problem for the Phase-2 LHC, 1 paragraph, whenever applicable
+        Every step is checked carefully for (B3-5) and (B3-6): most settings were tuned in Run-1, Run-2 or early
+        Run-3 and have not been updated since, so most steps are expected to have a red block, and many a yellow
+        one. They are not forced: a block is written only when there is something to say, with the evidence of
+        Rule D6.
+        The four blocks are environments of doc/JitJetSW.tex (no tcolorbox on lxplus: a framed minipage, one
+        paragraph, which does not break across pages): takeaway (blue), pitfall (yellow), phasetwo (red),
+        plainwords (grey).
+    (B4) "Ledger and display": ONLY for the chapters that change the energy ([E+], [E-], [E+-], [E++], [E--]): the
+         ledger table (how much energy the stage added or removed, and by what) and the eta-phi display of the event
+         after the stage. An [E0] chapter has no (B4): it does not change the energy; what it makes of it (e.g. the
+         decision of 12_L1T and 14_HLT, the share of our jets in tracks in 16_Track) is told in its steps.
+
+Rule C: The doc/chapter/chapter_XYZ.md companion follows (B1) and (B3) on the technical side
+    (C1) The overview: a flowchart (mermaid) of the major packages / plugins of the chapter, and how to run it
+         (run_XYZ.sh and its variables)
+    (C2) One section per step of the .tex, with the same title:
+        (C2-1) a flowchart (mermaid) of the major plugins of the step: module label, C++ type, package
+        (C2-2) the cmsDriver / cmsRun commands, explaining only the NEW arguments; an argument explained in an
+               earlier companion gets a pointer ("--era: see chapter_08_PU.md")
+        (C2-3) our analysis code that is NEW (EDAnalyzer plugins, FWLite scripts): what it does and what it writes
+    (C3) The NEW content of the output ROOT file: the products the job of the chapter adds or drops (label, type, size
+         for our event); a chapter without a job: the products it reads
+    (C4) The numbers: every number the .tex quotes, with the file, script, payload or release file it comes from
+
+Rule D: General rules
+    (D1) All doc/chapter/chapter_XYZ.tex are included in doc/JitJetSW.tex, which produces the final pdf
+    (D2) The output of an earlier chapter is the input of the current one; nothing is regenerated:
+           01-06  one Pythia 8 configuration, the same seeds; each chapter switches on one more stage
+           07     clusters the event of 06; 08 makes the minimum-bias library and overlays it at generator level
+           09-15  each job on the output of the job before (15_CaloHit runs the RECO job of the book, step7)
+           16-29  analyse the RECO file of 15; 24_JEC runs the PAT job (step8), the input of 25-29; 29_NanoAOD runs
+                  the NANO job (step9) on the MiniAOD of 24
+         A chapter runs a small job of its own only where the file does not keep a product it shows: the modules of
+         the release, cloned with a suffix, checked against the products of the file.
+    (D3) test/common holds the common scripts, to avoid duplication in test/XYZ
+    (D4) ONE event. From 08_PU on it is the mixed event: our bbbar collision with the pileup (PU = 60, bunch
+         crossings -12..3). Signal and pileup are followed apart only up to 11_DIGI, the last stage where they exist
+         apart (08-11 may show signal alone, one pileup collision alone, mixed); from 12_L1T on ONLY the mixed event
+         (one job, no <case> in the file names). What a later chapter needs about the signal alone is computed in
+         11_DIGI and quoted from there; who made an object is read from the truth in the file (genJets,
+         TrackingParticles).
+    (D5) The year. The CMS chapters (08 on) use the 2025 Run-3 settings of the release (auto:phase1_2025_realistic,
+         Run3_2025, 13.6 TeV, HLT:@relval2025); 01-07 keep 2024 (at generator level the conditions only give the beam
+         spot, the same payload in both global tags). Set by YEAR in test/common/jitjet_common.sh. The chapters moved
+         from 2024 keep their comparison (test/XYZ/run_XYZ_2024.sh -> out2024/) and say what the year changed.
+    (D6) The evidence. Every number of the .tex comes from test/XYZ/out/ or from the release, and is listed in (C4).
+         Every yellow and red block is checked in CMSSW_15_0_5 itself (its externals and its global tag), citing the
+         file and line or the payload, never master or a later release. The book follows the 2025 detector only: a
+         red block says what must change for Phase-2, it does not run Phase-2.
+
+Rule E: Size of the png/pdf
+    (E1) PDF for simple vector plots: histograms, curves, axes and diagrams
+    (E2) PNG (or rasterized PDF) for dense plots: TH2s, heatmaps, event displays and large scatter plots
+    (E3) For ROOT:
+        (E3-1) ordinary TH1-style pages stay PDF and are included by page (\includegraphics[page=N]{...pdf})
+        (E3-2) many points are drawn BINNED (a TH2 of counts, e.g. one per bunch-crossing class), not as TTree-style
+               markers; only the few followed objects are drawn as markers. Such a page is saved as PDF and converted
+               to PNG by pdftoppm -cropbox (pdf_pages_png of test/common/jitjet_common.sh, 110 dpi by default;
+               plugins/PdfPng.h), never by ROOT's SaveAs of a PNG
+
+Rule F: Number of pages of each chapter
+    The physics comes first: these are TARGETS, not limits. A chapter may go beyond its target for a new effect, a
+    number derived step by step, or a figure that shows what the text cannot; it never grows by repetition.
+    doc/chapter/checkChapter.sh reports the pages against the targets; going beyond them is not an error.
+    (F1) =< 10 pages for 01-07 (01_ME, ..., 07_GenJet)
+    (F2) =< 15 pages for 08-11 and 13 (08_PU, 09_G4, 10_SIM, 11_DIGI, 13_FED)
+    (F3) =< 20 pages for 12 and 14-23 (12_L1T, 14_HLT, ..., 23_RecoJet)
+    (F4) =< 15 pages for 24-30 (24_JEC, ..., 30_TTbar)
+
+Rule G: EXCEPTIONS
+    (G1) 30_TTbar does NOT fully follow all rules: a second event, the all-hadronic ttbar of Pythia 8, followed through
+         the same 29 stops in test/TTbar/<stop>/ (the pileup borrowed from the bbbar journey), ONE chapter around ONE
+         figure (the masses of the b jets, the W's and the tops at every stop, test/30_TTbar/run_30_TTbar.sh): no
+         ledger per stop (the figure is the ledger), its yellow and red blocks refer to the chapters of the stops
+    (G2) A chapter may follow a specific example in more detail, e.g.
+        (G2-1) L1_SingleJet90 in 12_L1T
+        (G2-2) HLT_PFJet110 (seeded through hltL1sSingleJet90) in 14_HLT
+        (G2-3) and so on for other chapters whenever needed (the electron of the B in 18_Lepton, the neutrino of the
+               B in 26_BReg and 27_MET, ...)
+    (G3) 03_MnM: our event is LO bbbar, so matching and merging do nothing; the chapter is short and says why
+
+List of chapters (with the energy tag of (B0)):
+    01 [E+]  ME              11 [E+-] DIGI            21 [E+-] PFCand
+    02 [E0]  PS              12 [E0]  L1T             22 [E--] PUMit
+    03 [E0]  MnM             13 [E-]  FED             23 [E0]  RecoJet
+    04 [E++] MPI             14 [E0]  HLT             24 [E+-] JEC (PAT job, step8)
+    05 [E0]  Had             15 [E-]  CaloHit (RECO)  25 [E0]  BTag
+    06 [E-]  Decay           16 [E0]  Track           26 [E+]  BReg
+    07 [E0]  GenJet          17 [E0]  Vertex          27 [E+-] MET
+    08 [E++] PU              18 [E0]  Lepton          28 [E-]  MiniAOD
+    09 [E--] G4              19 [E+-] PFCluster       29 [E-]  NanoAOD (NANO job, step9)
+    10 [E--] SIM             20 [E0]  PFBlock         30 [E+-] TTbar (Rule G1)
+
+Changes from V1:
+    - ONE layout for every chapter: the checkpoint (V1 G), detector (V1 J) and reconstruction (V1 L) layouts become
+      the steps of (B3); the V1 sections "The numbers of the event" and "Open problems for Phase-2" (V1 B5) become the
+      parts of each step and its blue, yellow and red blocks
+    - (B4) only for the chapters that change the energy; the hand-over section (V1 B6, used by no chapter) is dropped
+    - the companion: flowcharts, NEW arguments and NEW code only, NEW content of the output (C1-C3), numbers (C4)
+    - V1 rules H (signal and pileup apart), I (the year) and K (displays of many hits) are now D4, D5 and E3-2; the
+      step lists of each chapter live in its companion
+    - figures: simple plots as PDF (V1 included most analyzer pages as PNG), page targets per group of chapters
