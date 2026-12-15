@@ -1,75 +1,152 @@
 % chapter_01_ME.tex -- Chapter 01, ME: the matrix element q qbar -> b bbar of the ONE event, and nothing else.
-% Script: test/01_ME/run_01_ME.sh; numbers from test/01_ME/out/ (step1_GEN_01_ME.log, genPartAnalyzer_01_ME.log,
-% ledger_01_ME.txt); every number is listed in full in doc/chapter/chapter_01_ME.md.
+% Written under ConstitutionV2.txt: B1, B2, four steps (B3-1..6, one blue box each), B4 ([E+]).
+% Script: test/01_ME/run_01_ME.sh; numbers from test/01_ME/out/ (step1_GEN_01_ME.log, xsec_GEN_01_ME.log,
+% genPartAnalyzer_01_ME.log, ledger_01_ME.txt); every number and every release file is listed in
+% doc/chapter/chapter_01_ME.md ("The numbers").
 \chapter{\Eplus{} 01 -- ME: two partons in, a \bbbar{} pair out, and nothing else}
 \label{ch:01_ME}
 
 \section{What this chapter is about}
 
 Every chapter of this book follows the same proton--proton collision. This first chapter produces it in its
-barest form: Pythia8 is asked to pick two partons out of the two protons, to let them scatter into a
-$b$ quark and a $\bar b$ antiquark through the lowest-order matrix element of $\qqbar\to\bbbar$, and to stop
-there. The initial- and final-state parton showers, the multiparton interactions, the hadronisation and
-the hadron decays are all switched off (\code{PartonLevel:ISR/FSR/MPI = off}, \code{HadronLevel:all = off}),
-so that the output file holds the hard process, the two incoming partons after a small transverse kick,
-and the beam remnants: fourteen entries in \code{genParticles}, six of them final.\footnote{All numbers of
-this chapter are read from \path{test/01_ME/out/step1_GEN_01_ME.log} (the Pythia8 listing of the event),
-\path{genPartAnalyzer_01_ME.log} and \code{ledger\_01\_ME.txt}; the companion
-\path{doc/chapter/chapter_01_ME.md} lists them in full.}
+barest form: Pythia8 picks two partons out of the two protons, lets them scatter into a $b$ quark and a
+$\bar b$ antiquark through the lowest-order matrix element of $\qqbar\to\bbbar$, and stops there. The
+parton showers, the multiparton interactions, the hadronisation and the hadron decays are all switched off
+(\code{PartonLevel:ISR/FSR/MPI = off}, \code{HadronLevel:all = off}), so the file holds the hard process, the
+two incoming partons after a small transverse kick, and the beam remnants: fourteen entries in
+\code{genParticles}, six of them final. Energy enters the event here for the first time, hence the tag
+\Eplus: $2677\GeV$ of the $13.6\TeV$ are moved out of the beam pipe into the region a detector can see.
 
-The chapter explains what a matrix element is, how the two momentum fractions $x_1$ and $x_2$ are drawn
-from the parton distribution functions, why the event comes out so lopsided (a $b$ at $\eta=-1.44$ with
-$252\GeV$, a $\bar b$ at $\eta=-3.75$ with $2416\GeV$), how to read the Pythia8 status codes of the
-record, and what the \code{GEN} step of \code{cmsDriver.py} does around Pythia8: the vertex smearing, the
-conversion to \code{genParticles}, and the generator jets and missing momentum computed already here.
+The chapter has four steps (figure~\ref{fig:01_chain}): how the two partons are taken from the protons
+(step~1), the matrix element and its cross section, and why the event comes out so lopsided, a $b$ at
+$\eta=-1.44$ with $252\GeV$ and a $\bar b$ at $\eta=-3.75$ with $2416\GeV$ (step~2), the beam remnants and
+the Pythia8 record (step~3), and what the \code{GEN} step of \code{cmsDriver.py} does around Pythia8: the
+vertex smearing, the \code{genParticles}, and the generator jets and missing momentum computed already here
+(step~4).
 
-\begin{plainwords}[A matrix element]
-A matrix element is the quantum-mechanical amplitude for one definite process at the parton level, here
-$u\bar u\to b\bar b$ through a gluon, computed to a fixed order of perturbation theory (here the lowest
-one, $\alpha_s^2$). Its square, integrated over the phase space of the outgoing partons and folded with
-the probability of finding the incoming partons in the protons, is the cross section. The matrix element
-knows nothing about radiation, about the other partons of the protons or about hadrons: it is the one
-$2\to2$ scattering in the middle of the event, which the next chapters dress but do not change.
-\end{plainwords}
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=3.35cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the two partons\\from the PDFs};
+\node[box, right=0.45cm of s1] (s2) {\textbf{2} the matrix element\\$q\bar q\to b\bar b$, $\sigma$};
+\node[box, right=0.45cm of s2] (s3) {\textbf{3} beam remnants\\and the record};
+\node[box, right=0.45cm of s3] (s4) {\textbf{4} the GEN step:\\vertex, jets, MET};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+\node[mod, below=1mm of s1] {generator (Pythia8)\\+ LHAPDF6};
+\node[mod, below=1mm of s2] {generator (Pythia8)\\genXSecAnalyzer};
+\node[mod, below=1mm of s3] {generator (Pythia8)\\genParticles};
+\node[mod, below=1mm of s4] {VtxSmeared, ak4GenJets,\\genMetTrue, LHCTransport};
+\end{tikzpicture}
+\caption{The four steps of the chapter, with the CMSSW modules that make them (the companion draws the same chain
+module by module).}
+\label{fig:01_chain}
+\end{figure}
 
 \section{From the previous chapter}
 
 There is no previous chapter: this is the starting point of the journey, so this section describes the
-inputs. The physics is defined by one generator fragment,
-\path{Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py} of the package (a symlink is made where
-\code{cmsDriver.py} looks for it). A fragment is a small python file that configures the \code{generator}
-module (a \code{Pythia8ConcurrentGeneratorFilter}): it switches on the single process
-\code{HardQCD:qqbar2bbbar} and switches off its gluon-initiated partner \code{HardQCD:gg2bbbar}, loads the
-two parameter blocks that every CMS Pythia8 sample uses (\code{pythia8CommonSettings} from
-\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py} and the tune \code{pythia8CP5Settings}
-from \path{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py}, which also selects the
-PDF set \code{NNPDF31\_nnlo\_as\_0118}), and asks for a minimum transverse momentum of the hard scattering
-\code{PhaseSpace:pTHatMin = 30}. The script \path{test/01_ME/run_01_ME.sh} (through \code{gen\_stage} of
-\path{test/common/jitjet_common.sh}) overrides two things with \code{-{}-customise\_commands}: the
-centre-of-mass energy, $14\TeV$ in the fragment, becomes $13.6\TeV$ (the 2024 LHC), and \ptHat{} is
-raised to $100\GeV$, so that the two $b$ quarks make jets that the later chapters can follow.
+inputs. The physics is defined by one generator fragment, \path{Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py}
+of the package. A fragment is a small python file that configures the \code{generator} module (a
+\code{Pythia8ConcurrentGeneratorFilter}): it switches on the single process \code{HardQCD:qqbar2bbbar}, loads the
+two parameter blocks that every CMS Pythia8 sample uses (\code{pythia8CommonSettings} and the tune
+\code{pythia8CP5Settings}, which also selects the PDF set \code{NNPDF31\_nnlo\_as\_0118}), and asks for a minimum
+transverse momentum of the hard scattering. The script \path{test/01_ME/run_01_ME.sh} overrides two things: the
+centre-of-mass energy, $14\TeV$ in the fragment, becomes $13.6\TeV$, and \ptHat{} is raised from $30$ to
+$100\GeV$, so that the two $b$ quarks make jets that the later chapters can follow.
 
 Two more inputs make the event reproducible. The random seeds are the defaults of
-\path{IOMC/RandomEngine/python/IOMC_cff.py} (\code{generator} 123456789, \code{VtxSmeared} 98765432) and
-are never changed, and exactly one event is generated (\code{-n 1}: run 1, lumi 1, event 1). Pythia8
-draws the hard process before anything else, so chapters 02 to 06, which rerun the same fragment with the
-same seeds and one more step switched on, obtain the same $\qqbar\to\bbbar$ kinematics. The next
-chapter, 02\_PS, switches on the showers and dresses the four partons of this record with radiation.
+\path{IOMC/RandomEngine/python/IOMC_cff.py} (\code{generator} 123456789, \code{VtxSmeared} 98765432) and are never
+changed, and exactly one event is generated (\code{-n 1}: run 1, lumi 1, event 1). Pythia8 draws the hard process
+before anything else, so chapters 02 to 06, which rerun the same fragment with the same seeds and one more stage
+switched on, obtain the same $\qqbar\to\bbbar$ kinematics. The generator chapters use the 2024 settings of the
+release (Rule D5): at generator level the global tag only gives the luminous region, the same in 2024 and 2025.
 
-\section{The numbers of the event}
+\section{Step 1: the two partons taken from the protons}
+\label{sec:01_pdf}
 
-\paragraph{The hard process.} Pythia8 prints the event it generated in the \code{cmsRun} log
-(\code{step1\_GEN\_01\_ME.log}, "PYTHIA Info Listing" and "Event Listing (hard process)");
-table~\ref{tab:01_hard} collects it. The two protons of $6800\GeV$ come in along $\pm z$. Beam~A (the
-proton flying towards $+z$) supplies a $\bar u$ sea antiquark with the momentum fraction
-$x_1 = 2.17\times10^{-3}$, that is $14.8\GeV$; beam~B supplies a $u$ valence quark with $x_2 = 0.390$,
-that is $2653\GeV$. The parton distribution functions at the scale of the scattering,
-$Q^2 = 1.284\times10^4\GeV^2$ ($Q = 113.3\GeV$, the transverse mass of the $b$), are
-$x f_{\bar u}(x_1) = 1.145$ and $x f_u(x_2) = 0.211$: the sea is dense at small $x$, the valence $u$ is
-still sizeable at $x=0.39$. Their invariant mass is $\sqrt{\shat} = 396.1\GeV$, the strong coupling at $Q$ is
-$\alpha_s = 0.114$. Pythia8's estimate of the cross section after this single event, $157.7\pm157.7$ pb
-(\code{GenXsecAnalyzer} at the end of the log), is not a measurement; the note below the table explains why
-and gives $348.6\pm6.0$ pb from 1000 events.
+A proton is not a particle with a fixed content. The collision of two protons of momenta $P_1$, $P_2$ is
+computed as the collision of one parton of each, carrying the fractions $x_1$ and $x_2$ of their momenta; this
+is the factorisation theorem of QCD:
+\[
+  \sigma(pp\to b\bar b+X) = \sum_{i,j}\int_0^1\!\!dx_1\int_0^1\!\!dx_2\;
+  f_i(x_1,Q^2)\,f_j(x_2,Q^2)\;\hat\sigma_{ij\to b\bar b}(\hat s = x_1x_2s),
+\]
+where $f_i(x,Q^2)$, the parton distribution function (PDF), is the probability density to find the parton $i$ at
+the fraction $x$ when the proton is probed at the scale $Q$, and $\hat\sigma$ is the cross section of the two
+partons alone (step~2). The PDFs cannot be computed from first principles; they are fitted to data and tabulated.
+Here they are the set \code{NNPDF31\_nnlo\_as\_0118}, read through LHAPDF (the \code{LHAPDF 6.4.0 loading} lines of
+the log).
+
+\begin{plainwords}[Sampling the protons]
+Pythia8 draws $x_1$ and $x_2$ from the PDFs and the scattering angle from the matrix element, keeps the event if
+$\ptHat > 100\GeV$, and tries again otherwise. Most draws pair a small $x$ with a large one, because the small-$x$
+sea of quark--antiquark pairs and gluons is so much denser than the three valence quarks: lopsided events like
+ours are the rule, not the exception.
+\end{plainwords}
+
+\paragraph{The numbers of the event.} Pythia8 prints what it drew in its "PYTHIA Info Listing", in the log
+\code{step1\_GEN\_01\_ME.log}. The two protons of $6800\GeV$ come in along $\pm z$.
+Beam~A (towards $+z$) supplies a $\bar u$ sea antiquark with $x_1 = 2.17\times10^{-3}$, that is $14.8\GeV$; beam~B
+supplies a $u$ valence quark with $x_2 = 0.390$, that is $2653\GeV$. At the scale of the scattering,
+$Q^2 = \ptHat^2+m_b^2 = 1.284\times10^4\GeV^2$ (the squared transverse mass of the outgoing quarks, $Q = 113.3\GeV$),
+the PDFs are $x f_{\bar u}(x_1) = 1.145$ and $x f_u(x_2) = 0.211$: the sea is dense at small $x$, the valence $u$
+is still sizeable at $x = 0.39$. The worked example of the factorisation formula is the mass of the parton pair:
+$\hat s = x_1x_2s = 2.174\times10^{-3}\times0.3901\times(13600\GeV)^2 = 1.569\times10^5\GeV^2$, so
+$\sqrt{\hat s} = 396.1\GeV$, the invariant mass of the two outgoing quarks in the listing.
+
+\begin{takeaway}
+Two random numbers drawn from the PDFs, $x_1$ and $x_2$, fix the energy of the hard scattering
+($\sqrt{\hat s} = \sqrt{x_1x_2}\,\sqrt s = 396\GeV$ of the $13.6\TeV$) and, through their ratio, how fast the
+scattering system moves along the beam. The protons bring $13.6\TeV$, the matrix element sees $3\%$ of it.
+\end{takeaway}
+
+\begin{pitfall}[a 13 TeV tune at 13.6 TeV]
+The fragment, like the release fragments it is modelled on, imports the CP5 tune from the directory
+\code{MCTunes2017}, with the fixed total and elastic cross sections \code{SigmaTotal:sigmaTot = 100.309} and
+\code{sigmaEl = 21.89} mb (\code{SigmaTotal:mode = 0}). The release holds a Run-3 copy,
+\path{MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py}, identical except for the $13.6\TeV$ values $101.037$ and
+$22.08$ mb, which the six release fragments named \code{13p6TeV} import. For the matrix element (PDF, $\alpha_s$,
+the process) it makes no difference; it matters from chapter~04 on, where the multiparton interactions are tied to
+the non-diffractive part of that cross section, and for the minimum-bias library of chapter~08.
+\end{pitfall}
+
+\begin{phasetwo}[no tune for 14 TeV]
+The release has no tune directory for $14\TeV$ or Phase-2 (\code{MCTunes2017} and \code{MCTunesRun3ECM13p6TeV} are
+the only ones). Of the 152 fragments of the Phase-2 workflows (\code{upgradeFragments} of
+\path{upgradeWorkflowComponents.py}), 52 carry \code{14TeV} in their name: 37 import the 2017 CP5 file, 12 the block
+\path{Pythia8CUEP8M1Settings_cfi.py}, which sets three MPI numbers and no PDF, so they run with the Pythia8 default
+\code{PDF:pSet = 13} (NNPDF2.3 QCD+QED LO) and $\alpha_s = 0.130$ instead of NNPDF3.1 NNLO and $0.118$; 2 use a
+Pythia6 tune and 1 is Exhume. The one energy-dependent CP5 parameter,
+$p_{\mathrm T0} = 1.41\,(\sqrt s/7\TeV)^{0.03344}\GeV$, only moves from $1.442$ to $1.443\GeV$.
+\end{phasetwo}
+
+\section{Step 2: the matrix element and the cross section}
+\label{sec:01_me}
+
+\begin{plainwords}[A matrix element]
+A matrix element is the quantum-mechanical amplitude for one definite process at the parton level, here
+$u\bar u\to b\bar b$ through a gluon, computed to a fixed order of perturbation theory (here the lowest one,
+$\alpha_s^2$). Its square, integrated over the phase space of the outgoing partons and folded with the PDFs of
+step~1, is the cross section. The matrix element knows nothing about radiation, the other partons of the protons
+or hadrons: it is the one $2\to2$ scattering in the middle of the event, which the next chapters dress but do not
+change.
+\end{plainwords}
+
+For a quark--antiquark pair annihilating into a gluon that makes a new quark pair, the textbook result (massless
+quarks; the $b$ mass adds corrections of order $m_b^2/\hat s \approx 10^{-4}$ here) is
+\[
+  \frac{d\hat\sigma}{d\hat t}(q\bar q\to b\bar b) = \frac{\pi\alpha_s^2}{\hat s^2}\cdot\frac49\cdot
+  \frac{\hat t^2+\hat u^2}{\hat s^2},\qquad
+  \hat t = -\tfrac{\hat s}{2}(1-\cos\hat\theta),\quad \hat u = -\tfrac{\hat s}{2}(1+\cos\hat\theta),
+\]
+with $\hat\theta$ the scattering angle in the rest frame of the two partons, and $\ptHat^2 = \hat t\hat u/\hat s -
+m_b^2$. The angular factor $(\hat t^2+\hat u^2)/\hat s^2$ goes from $1/2$ at $90^\circ$ to $1$ along the beam, so
+the matrix element mildly prefers small angles; the cut $\ptHat > 100\GeV$ removes them. For our event Pythia8 lists
+$\hat t = -1.428\times10^5$, $\hat u = -1.409\times10^4\GeV^2$ and $\hat\theta = 145^\circ$: the angular factor is
+$0.84$, the coupling at $Q$ is $\alpha_s = 0.114$, and the two quarks leave with $\ptHat = 113.2\GeV$
+(table~\ref{tab:01_hard}).
 
 \begin{table}[htb]
 \centering\small
@@ -90,63 +167,94 @@ out & $b$ & 23 & & $-62.071$ & $-94.690$ & $-225.148$ & 252.059 & 113.22 & $-1.4
 \end{tabular}
 \end{table}
 
-\paragraph{Note: a cross section needs many events, not one.} Pythia8 computes the cross section by Monte
-Carlo integration. It throws trial points in the phase space of $\qqbar\to\bbbar$ with $\ptHat>100\GeV$, gives
-each the weight matrix element $\times$ the two PDFs, keeps the point as an event with the probability weight /
-maximum (the maximum, $1.004\times10^{-6}\mb = 1004$ pb, is found at initialisation), and quotes the average weight
-of all trials as $\sigma$. After the single event of the book there was one trial: the estimate is the weight
-of that one point, $157.7$ pb (it was kept with the probability $157.7/1004 = 16\%$), and with one value there
-is no spread to take an error from, so Pythia8 quotes $\pm157.7$ pb, a 100\% uncertainty. The error of an average
-falls like $1/\sqrt{N}$, so \path{run_01_ME.sh} runs a second GEN job with the same fragment, settings and seeds and
-1000 events, written to no file (\code{gen\_xsec} of \path{jitjet_common.sh}, log \path{xsec_GEN_01_ME.log}).
-Its first event is the event of the book, and the 1000 events came from 2913 trials:
+\paragraph{Why the event is so asymmetric.} The two quarks have the same \pt{} and are back to back in $\phi$
+($\Delta\phi = 3.14$), as they must be for a $2\to2$ process with no radiation; everything else about them differs.
+Two rapidities add up (figure~\ref{fig:01_rapidity}). The parton pair is not at rest in the laboratory: it moves
+with $y = \tfrac12\ln(x_1/x_2) = -2.595$, towards $-z$, the direction of the valence $u$ that brought almost all the
+energy. In its rest frame the angle $\hat\theta = 145^\circ$ gives the $\bar b$ the rapidity $-1.157$ and the $b$
+$+1.157$. Adding them, $-2.595 - 1.157 = -3.752$ and $-2.595 + 1.157 = -1.438$ are the pseudorapidities of the table
+(the $b$ mass makes them differ from the rapidities by $0.001$), and $E \simeq \pt\cosh\eta$ gives $252$ and
+$2415\GeV$. The $b$ points at the barrel--endcap transition of the calorimeters, the $\bar b$ at the forward hadron
+calorimeter, outside the tracker: two identical quarks that the detector will see in two very different ways.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=1.22cm, y=1cm, lab/.style={font=\footnotesize, align=center}]
+\fill[blue!7] (-2.5,0) rectangle (2.5,2.1);
+\fill[gray!15] (-3.0,0) rectangle (-2.5,2.1); \fill[gray!15] (2.5,0) rectangle (3.0,2.1);
+\fill[orange!16] (-5.2,0) rectangle (-3.0,2.1); \fill[orange!16] (3.0,0) rectangle (5.2,2.1);
+\node[lab] at (0,1.85) {tracker, $|\eta| < 2.5$};
+\node[lab] at (-4.1,1.85) {HF, $3.0 < |\eta| < 5.2$}; \node[lab] at (4.1,1.85) {HF};
+\draw[->] (-6,0) -- (6.2,0) node[right, font=\footnotesize] {$y \simeq \eta$};
+\foreach \t in {-6,-4,-2,0,2,4,6} \draw (\t,0) -- (\t,-0.08) node[below, font=\scriptsize] {$\t$};
+\draw[-{Stealth[length=2mm]}, thick, black!70] (0,0.45) -- (-2.595,0.45);
+\node[lab, right] at (0.05,0.45) {the parton pair moves by $\tfrac12\ln(x_1/x_2) = -2.595$};
+\draw[densely dashed, black!50] (-2.595,0) -- (-2.595,1.35);
+\draw[-{Stealth[length=2mm]}, thick, blue!70!black] (-2.595,1.2) -- (-3.752,1.2);
+\draw[-{Stealth[length=2mm]}, thick, red!75!black] (-2.595,1.2) -- (-1.438,1.2);
+\node[lab, above, blue!70!black] at (-3.17,1.2) {$-1.157$};
+\node[lab, above, red!75!black] at (-2.02,1.2) {$+1.157$};
+\fill[blue!70!black] (-3.752,0) circle (0.11); \fill[red!75!black] (-1.438,0) circle (0.11);
+\node[lab, below, blue!70!black] at (-3.752,-0.42) {$\bar b$: $\eta = -3.75$\\$2416\GeV$};
+\node[lab, below, red!75!black] at (-1.438,-0.42) {$b$: $\eta = -1.44$\\$252\GeV$};
+\end{tikzpicture}
+\caption{Where the two quarks land: the rapidity of the parton pair (from $x_1$, $x_2$) plus their rapidities
+$\pm1.157$ in its rest frame (from $\hat\theta = 145^\circ$). Drawn from the numbers of \code{step1\_GEN\_01\_ME.log};
+the bands are the detector regions of the ledger (grey: calorimeter endcaps beyond the tracker).}
+\label{fig:01_rapidity}
+\end{figure}
+
+\paragraph{A cross section needs many events, not one.} Pythia8 computes the cross section by Monte Carlo
+integration: it throws trial points in the phase space with $\ptHat > 100\GeV$, gives each the weight matrix
+element $\times$ PDFs, keeps a point with the probability weight/maximum (the maximum, $1004$ pb, is found at
+initialisation), and quotes the average weight of all trials. After our single event there was one trial, kept
+with the probability $157.7/1004 = 16\%$: the estimate is that one weight, $157.7\pm157.7$ pb, with no spread to
+take an error from. The error of an average falls like $1/\sqrt N$, so the script runs a second GEN job with the same
+settings and seeds and 1000 events, written to no file (\code{xsec\_GEN\_01\_ME.log}). Its first event is ours, and
+the 1000 events came from 2913 trials:
 \[
-  \sigma(\qqbar\to\bbbar,\ \ptHat>100\GeV,\ \sqrt{s}=13.6\TeV) = 348.6\pm6.0~\mathrm{pb}\quad(1.7\%).
+  \sigma(\qqbar\to\bbbar,\ \ptHat>100\GeV,\ \sqrt{s}=13.6\TeV) = 348.6\pm6.0~\mathrm{pb}\quad(1.7\%),
 \]
-A quick check: the fraction of trials kept times the maximum, $1000/2913\times1004 = 345$ pb, agrees within the
-error. The single-event value is 2.2 times too small: one weight says where the event sits on the matrix element,
-not what the total is. This is the cross section of the one subprocess the fragment switches on, not of all \bbbar{}
-production. It is the number to quote; \code{XSEC\_EVENTS} changes the number of events.
+consistent with the fraction of trials kept times the maximum, $1000/2913\times1004 = 345$ pb. The single-event
+value is 2.2 times too small: one weight says where the event sits on the matrix element, not what the total is.
 
-\paragraph{Why the event is so asymmetric.} The two $b$ quarks have the same \pt{} of $113.2\GeV$ and
-are back to back in $\phi$ ($\Delta\phi = 3.14$, \path{genPartAnalyzer_01_ME.log}), as they must be for a
-$2\to2$ process with no radiation. Everything else about them is different: the $b$ carries $252\GeV$
-at $\eta = -1.44$, the $\bar b$ carries $2416\GeV$ at $\eta = -3.75$. Two things add up. First, the
-parton--parton system is not at rest in the laboratory: its rapidity is
-$y = \tfrac12\ln(x_1/x_2) = -2.595$, so the whole \bbbar{} pair is boosted towards $-z$, the direction of
-the valence $u$ quark that brought almost all the energy. Second, in the rest frame of the two partons the
-scattering angle is $\hat\theta = 145^\circ$ (Pythia8 quotes it for the $\bar b$), which gives the $\bar b$
-a rapidity of $-1.157$ in that frame and the $b$ one of $+1.157$. Adding the two,
-$-2.595 - 1.157 = -3.752$ and $-2.595 + 1.157 = -1.438$, reproduces the two pseudorapidities of the table (the
-$b$ mass makes rapidity and pseudorapidity differ by only $0.001$). The energies follow from $E \simeq \pt\cosh\eta$:
-$113.2\cosh(1.44) = 252\GeV$ and $113.2\cosh(3.753) = 2415\GeV$. In the 2024 detector the $b$ points at the barrel--endcap transition of the calorimeters and the
-$\bar b$ at the forward hadron calorimeter, outside the tracker: two identical quarks that the detector
-will see in two very different ways.
+\begin{takeaway}
+The matrix element fixes the transverse momentum and the angle of the scattering in the frame of the two partons;
+the boost of that frame, set by the PDFs, decides where the quarks land in the detector. Our two quarks have the
+same $113\GeV$ of \pt{} but energies of $252$ and $2416\GeV$, one in the barrel, one in the forward calorimeter.
+A cross section is an average over many events: $348.6\pm6.0$ pb, not the $157.7$ pb of one event.
+\end{takeaway}
 
-\begin{plainwords}[Sampling the protons]
-A proton is not a particle with a fixed content: each time it is probed at a scale $Q$, the probability
-to find a parton of type $i$ with a fraction $x$ of its momentum is $f_i(x, Q^2)$, the parton distribution
-function, measured in other experiments and tabulated (here NNPDF3.1 through LHAPDF, see the
-\code{LHAPDF 6.4.0 loading} lines of the log). Pythia8 draws $x_1$ and $x_2$ from these functions and the
-scattering angle from the matrix element, keeps the event if $\ptHat > 100\GeV$, and tries again
-otherwise. Most draws pair a small $x$ with a large one, because the small-$x$ sea is so much denser:
-lopsided events like this one are the rule, not the exception.
-\end{plainwords}
+\begin{pitfall}[the beam energy comes from the fragment alone]
+The energy of the collision is the \code{comEnergy} of the generator fragment: no era, no global tag and no option
+of \code{cmsDriver.py} sets it (the python directories of \path{Configuration/Eras},
+\path{Configuration/StandardSequences} and \path{Configuration/Applications} never mention \code{comEnergy}). Our fragment, named and written for $14\TeV$, is run at
+$13.6\TeV$ only because the script appends \code{process.generator.comEnergy = 13600.0}; a 2025 sample made from a
+\code{14TeV} fragment without that line is generated at $14\TeV$ inside a $13.6\TeV$ luminous region: the energy
+of the fragment wins.
+\end{pitfall}
 
-\paragraph{The record and its status codes.} Table~\ref{tab:01_record} lists the fourteen entries that
-\code{genParticles} holds after this stage, in the order of the file. CMSSW keeps the Pythia8 status
-code of each entry (Pythia8 manual, "Particle Properties"): 4 is a beam proton, 21 and 23 are the
-incoming and outgoing partons of the hardest subprocess, 61 is an incoming parton with its primordial
-$k_{\mathrm T}$ included, 1 is a final-state particle. Codes 31--39 (multiparton interactions), 41--59
-(showers) and 71--89 (hadronisation) appear in the later chapters; 63, the outgoing beam remnant, is
-written as status 1 because nothing else happens to it here. The record is a history: a particle appears
-once per copy, linked to its mothers and daughters. The two incoming partons (status 21, $\pt = 0$) are
-copied with status 61 and a small transverse momentum, $1.37$ and $0.97\GeV$, the primordial
-$k_{\mathrm T}$ (\code{BeamRemnants:primordialKThard}, default width $1.8\GeV$, not touched by the tune);
-the same kick, $1.93\GeV$ in total, is passed to the \bbbar{} pair, so the final $b$ and $\bar b$
-(status 1, $\pt = 113.56$ and $112.33\GeV$) no longer balance exactly. The rest of the protons goes into
-the beam remnants: a $ud_1$ diquark with $6643\GeV$ and two $u$ quarks ($133$ and $9\GeV$) from beam~A, a
-$ud_0$ diquark with $4147\GeV$ from beam~B, all close to the beam axis ($|\eta| > 3.3$).
+\section{Step 3: the beam remnants and the event record}
+\label{sec:01_record}
+
+After the hard scattering Pythia8 has to account for the rest of the two protons. Each incoming parton is given a
+small transverse momentum, the \emph{primordial} $k_{\mathrm T}$ (a Gaussian of width $1.8\GeV$,
+\code{BeamRemnants:primordialKThard}, not touched by the tune), which stands for the motion of the parton inside the
+proton; the outgoing pair takes the opposite kick, so momentum stays conserved. What is left of each proton, the
+beam remnant, is a set of partons (a diquark, a quark) that carry the remaining energy along the beam axis and,
+with the hadronisation switched off, stay as they are.
+
+\paragraph{The record and its status codes.} Table~\ref{tab:01_record} lists the fourteen entries of
+\code{genParticles} in the order of the file. CMSSW keeps the Pythia8 status code of each entry: 4 is a beam
+proton, 21 and 23 the incoming and outgoing partons of the hardest subprocess, 61 an incoming parton with its
+primordial $k_{\mathrm T}$ included, 1 a final-state particle. Codes 31--39 (multiparton interactions), 41--59
+(showers) and 71--89 (hadronisation) appear in the later chapters; 63, the outgoing beam remnant, is written as
+status 1 because nothing else happens to it here. The record is a history: a particle appears once per copy,
+linked to its mothers and daughters. The two incoming partons are copied with status 61 and $1.37$ and $0.97\GeV$
+of primordial $k_{\mathrm T}$; the same kick, $1.93\GeV$ in total, is passed to the \bbbar{} pair, so the final $b$
+and $\bar b$ (status 1, $\pt = 113.56$ and $112.33\GeV$) no longer balance exactly. The rest of the protons is in
+the remnants: a $ud_1$ diquark with $6643\GeV$ and two $u$ quarks ($133$ and $9\GeV$) from beam~A, a $ud_0$ diquark
+with $4147\GeV$ from beam~B, all close to the beam axis ($|\eta| > 3.3$).
 
 \begin{table}[htb]
 \centering\footnotesize
@@ -176,49 +284,103 @@ The six status-1 entries are the final state of this stage; their energies add u
 \end{tabular}
 \end{table}
 
-\paragraph{What the GEN step does besides Pythia8.} The configuration written by \code{cmsDriver.py}
-(\path{test/01_ME/step1_GEN_01_ME_cfg.py}) runs the path \code{generation\_step}: the generator, then the
-sequence \code{pgen} of \path{Configuration/StandardSequences/python/Generator_cff.py}, which holds much
-more than Pythia8:
+\begin{takeaway}
+The event record is a history, not a list of particles: every particle appears once per copy, with its mothers,
+daughters and a status code that says what made it. The final state is the status-1 entries, here the two quarks
+and four remnant partons, whose energies add up exactly to the $13.6\TeV$ of the beams; $80\%$ of that energy stays
+in the remnants along the beam pipe, out of reach of any detector.
+\end{takeaway}
+
+\section{Step 4: the GEN step around Pythia8}
+\label{sec:01_gen}
+
+The configuration written by \code{cmsDriver.py} (\path{test/01_ME/step1_GEN_01_ME_cfg.py}) runs the path
+\code{generation\_step}: the generator, then the sequence \code{pgen} of
+\path{Configuration/StandardSequences/python/Generator_cff.py}, which does four things that Pythia8 does not.
 \begin{itemize}
-\item \code{VtxSmeared}: Pythia8 puts the collision at the origin; this module moves it to a point drawn
-  from the 2024 luminous region. It is chosen by the option \code{-{}-beamspot DBrealistic}: the
-  \code{BetafuncEvtVtxGenerator} configured in the file
-  \path{IOMC/EventVertexGenerators/python/VtxSmearedRealistic_cfi.py} with \code{readDB = True}, which
-  reads the beam parameters from the global tag \code{150X\_mcRun3\_2024\_realistic\_v2} (payload
+\item \textbf{The vertex.} Pythia8 puts the collision at the origin; \code{VtxSmeared} moves it to a point drawn from
+  the luminous region, the volume where the two bunches overlap. The option \code{-{}-beamspot DBrealistic} chooses
+  the \code{BetafuncEvtVtxGenerator}, which reads the beam parameters from the global tag (payload
   \code{SimBeamSpot\_Realistic25ns13p6TeV\allowbreak Early2024Collision\allowbreak VtxSmearing\allowbreak Parameters\_v1\_mc}):
-  the centre $(0.0285, -0.0166, 0.416)\cm$, $\sigma_z = 3.6\cm$, $\beta^* = 30\cm$ and the emittance
-  $5.725\times10^{-8}\cm$, that is $\sigma_{x,y} = 13\um$. This event lands at
-  $(0.0277, -0.0169, 3.112)\cm$ and at $t = 0.121\ns$ (the \code{genParticles:t0} product); the time is a
-  Gaussian of width $\sigma_z/c = 120\ps$ drawn independently of $z$. Only the vertex moves, no momentum
-  changes. \code{generatorSmeared} is a copy of the result under the label everything downstream reads.
-\item \code{genParticles} (\code{GenParticleProducer}): the HepMC record as the \code{reco::GenParticle}
-  collection of table~\ref{tab:01_record}, with mother and daughter links.
-\item the generator jets and missing momentum of \code{genJetMET}: \code{genParticlesForJets} selects the
-  status-1 particles, and \code{ak4GenJets}, \code{ak8GenJets} (anti-$k_{\mathrm T}$, $R = 0.4$ and $0.8$,
-  \code{jetPtMin = 3}, \path{RecoJets/JetProducers/python/GenJetParameters_cfi.py}) and their \code{NoNu}
-  variants are already run here. Here each collection holds two jets of one constituent each, the $b$ ($\pt = 113.56\GeV$) and the
-  $\bar b$ ($112.33\GeV$); the remnants are below threshold. \code{genMetTrue} is $5\times10^{-14}\GeV$
-  (no neutrinos, momentum conserved); \code{genMetCalo}, which only counts $|\eta| < 5$, is $1.40\GeV$.
-\item \code{LHCTransport} (\code{PPSSimTrackProducer}, Run-3 era): the transport of intact protons to
-  the PPS Roman pots; this event has none.
+  the centre $(0.0285, -0.0166, 0.416)\cm$, $\sigma_z = 3.6\cm$, and transverse sizes from the $\beta$ function: one
+  beam is $\sqrt{\epsilon\beta^*} = \sqrt{5.725\times10^{-8}\cm\times30\cm} = 13\um$ wide, and the overlap of the two
+  is narrower by $\sqrt2$, $\sigma_{x,y} = 9.3\um$ (\path{BetafuncEvtVtxGenerator.cc}, lines 86--88). Our event lands at
+  $(0.0277, -0.0169, 3.112)\cm$ and at $t = 0.121\ns$ (the \code{genParticles:t0} product); the time is a Gaussian of
+  width $\sigma_z/c = 120\ps$, drawn independently of $z$. Only the vertex moves, no momentum changes;
+  \code{generatorSmeared} is a copy of the result under the label everything downstream reads.
+\item \textbf{The particles.} \code{genParticles} (\code{GenParticleProducer}) turns the HepMC record into the
+  \code{reco::GenParticle} collection of table~\ref{tab:01_record}, with mother and daughter links.
+\item \textbf{The generator jets and missing momentum.} \code{genParticlesForJets} selects the status-1 particles,
+  and \code{ak4GenJets}, \code{ak8GenJets} (anti-$k_{\mathrm T}$, $R = 0.4$ and $0.8$, \code{jetPtMin = 3}) and their
+  \code{NoNu} variants are run already here: each holds two jets of one constituent, the $b$ ($113.56\GeV$) and the
+  $\bar b$ ($112.33\GeV$); the remnants are below threshold. \code{genMetTrue} is $5\times10^{-14}\GeV$ (no neutrinos,
+  momentum conserved); \code{genMetCalo}, which only counts $|\eta| < 5$, is $1.40\GeV$.
+\item \textbf{The forward protons.} \code{LHCTransport} (\code{PPSSimTrackProducer}) carries intact protons to the
+  PPS Roman pots, $203$\,m from CMS; this event has none.
 \end{itemize}
 
+\begin{takeaway}
+Pythia8 generates the event at the origin; the GEN step places it in the luminous region of the LHC, $3.1\cm$ from
+the centre of CMS along the beam and $0.121\ns$ after the nominal crossing, and computes from the record the
+generator jets and missing momentum that every later chapter uses as its yardstick.
+\end{takeaway}
+
+\begin{pitfall}[the 2025 simulation uses the luminous region of 2024]
+In the release, the 2025 Monte Carlo global tag (\code{auto:phase1\_2025\_realistic}, that is
+\code{150X\_mcRun3\_2025\_realistic\_v1}) holds the same \code{SimBeamSpotObjectsRcd} tag as the 2024 one,
+\code{SimBeamSpot\_Realistic25ns13p6TeV\allowbreak Early2024Collision\ldots}: a 2025 sample made with \code{-{}-beamspot
+DBrealistic} and the 2025 global tag of CMSSW\_15\_0\_5 is generated in the luminous region of early 2024
+($\sigma_z = 3.6\cm$, $\beta^* = 30\cm$, centre $(0.0285, -0.0166, 0.416)\cm$). This is why chapters 01--07 can stay
+on the 2024 settings, and what a comparison with the vertices of 2025 data has to keep in mind.
+\end{pitfall}
+
+\begin{phasetwo}[the time of the vertex is drawn here]
+\code{cmsDriver.py} loads the vertex smearing only at the GEN step (\path{ConfigBuilder.py}, line 1069: "GEN step
+always requires to have a VtxSmearing scenario"), so a Phase-2 chain cannot reuse this file, it has to regenerate.
+The Phase-2 model, \code{-{}-beamspot DBrealisticHLLHC}, is a different program, \code{HLLHCEvtVtxGenerator}: it draws
+$(x, y, z, t)$ together from the overlap of two crabbed bunches (payload
+\path{SimBeamSpotHLLHCObjects_z4p3cm_t193ns_14TeV_nominal_mc_v1}: crossing angle $510\,\mu$rad, crab angle
+$380\,\mu$rad, $\beta^* = 0.20$\,m, bunches of $9\cm$), giving $\sigma_z = 4.3\cm$ and $\sigma_t = 193\ps$ (the
+``ns'' of the name is ps: $193\,$ns would be $58\,$m). In Phase-2 that time is measured: the endcap timing layer of
+the MTD has a simulated hit resolution of $37\ps$ (\path{mtdUncalibratedRecHits_cfi.py}), so the time drawn here is
+what separates pileup vertices that overlap in $z$. The payload is also \emph{nominal}: centred on the origin, where
+the 2024 one sits at $(0.0285, -0.0166, 0.416)\cm$.
+\end{phasetwo}
+
+\begin{phasetwo}[the beam energy of the luminous region is chosen by a file name]
+Every Phase-2 workflow of the release (the \code{Run4} keys of \path{upgradeWorkflowComponents.py}) starts with the
+step \code{GenSimHLBeamSpot}, which (\path{relval_steps.py}, line 4665) uses the conditions \code{gt + '\_13TeV'}:
+\code{autoCondBSHLLHC13TeV} (\path{autoCondModifiers.py}, line 128) adds the payload
+\path{..._13TeV_nominal_mc_v1}, with protons of $6500\GeV$. Only a fragment whose file name contains the string
+\code{14TeV} is switched to the $7000\GeV$ payload (\path{relval_upgrade.py}, lines 40--42); every other Phase-2
+generator (particle guns, $13$ and $13.6\TeV$ fragments) runs in a luminous region of $6500\GeV$ beams, $4\%$ wider
+vertically ($\propto1/\sqrt{\beta\gamma}$). The non-database block \code{HLLHCVtxSmearingParameters} is still
+labelled "for HL-LHC operation at 13TeV".
+\end{phasetwo}
+
+\begin{phasetwo}[no forward-proton transport]
+\code{LHCTransport} runs in our GEN job because the \code{ctpps\_2022} modifier of the Run-3 eras adds it
+(\path{SimPPS/Configuration/python/GenPPS_cff.py}, line 19). The Phase-2 era excludes that modifier
+(\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23) and no other one adds a proton transport: a Phase-2 GEN
+step carries no forward proton towards the Roman pots. What this changes at the hand-over to Geant4 is in
+chapter~09.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Ledger and display}
 
-The ledger of this stage (table~\ref{tab:01_ledger}) compares the two protons that enter with the six
-final-state entries that leave. Nothing is lost: the generator conserves four-momentum exactly. What the
-matrix element did is to move $2677\GeV$ out of the beam direction into the region a detector can see
-($|\eta| < 5.2$), almost all of it carried by the $\bar b$ in the forward calorimeter region; the
-$10923\GeV$ of the diquarks and of the $u$ quark at $\eta = 6.47$ leave along the beam pipe and will be
-dropped at the hand-over to Geant4 (chapter 09). The scalar \pt{} of the final state, $228.6\GeV$, is the
-\pt{} of the two $b$ quarks plus the $2.7\GeV$ of the remnants.
+The ledger of this stage (table~\ref{tab:01_ledger}) compares the two protons that enter with the six final-state
+entries that leave. Nothing is lost: the generator conserves four-momentum exactly. What the matrix element did is to
+move $2677\GeV$ out of the beam direction into the region a detector can see ($|\eta| < 5.2$), almost all of it carried
+by the $\bar b$ in the forward calorimeter region; the $10923\GeV$ of the diquarks and of the $u$ quark at
+$\eta = 6.47$ leave along the beam pipe and will be dropped at the hand-over to Geant4 (chapter 09). The scalar \pt{}
+of the final state, $228.6\GeV$, is the \pt{} of the two $b$ quarks plus the $2.7\GeV$ of the remnants.
 
 \begin{table}[htb]
 \centering\small
 \caption{Ledger of the matrix-element stage: the two protons before, the six final-state entries
 (status 1) after, from \code{ledger\_01\_ME.txt} ("by region" and "visible" lines). The regions are those of
-the 2024 detector: tracker $|\eta| < 2.5$, forward calorimeter $3.0 < |\eta| < 5.2$, beyond $5.5$ nothing
+the detector: tracker $|\eta| < 2.5$, forward calorimeter $3.0 < |\eta| < 5.2$, beyond $5.5$ nothing
 is simulated; nothing sits at $2.5 < |\eta| < 3.0$ and there are no neutrinos.}
 \label{tab:01_ledger}
 \begin{tabular}{lrrr}
@@ -240,11 +402,11 @@ hard process: $x_1$, $x_2$ & & 0.0022, 0.390 & \\
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:01_display} is the $\eta$--$\phi$ display of the event at this stage, the first page of
-the \code{GenPartAnalyzer} output: the two outgoing quarks of the matrix element, the $b$ in red and the
-$\bar b$ in blue, the marker size growing with \pt{}; the incoming partons and the beam remnants are
-along the beam axis and are not drawn. The two markers sit at the same $\pt$, opposite in $\phi$, $2.3$
-units of $\eta$ apart. The following chapters redraw this page with more and more particles around them.
+Figure~\ref{fig:01_display} is the $\eta$--$\phi$ display of the event at this stage, the page of the
+\code{GenPartAnalyzer}: the two outgoing quarks of the matrix element, the $b$ in red and the $\bar b$ in blue, the
+marker size growing with \pt{}; the incoming partons and the beam remnants are along the beam axis and are not drawn.
+The two markers sit at the same $\pt$, opposite in $\phi$, $2.3$ units of $\eta$ apart. The following chapters redraw
+this page with more and more particles around them.
 
 \begin{figure}[htb]
 \centering
@@ -254,93 +416,3 @@ process in the $\eta$--$\phi$ plane, with their \pt{} (\code{test/01\_ME/out/gen
 The right panel lists the Pythia8 switches of the stage; stages 2 to 5 do not exist in this file.}
 \label{fig:01_display}
 \end{figure}
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-
-The generator stage does not know which detector follows it, which is exactly why its settings are the
-easiest to leave untouched. The list below is the state of CMSSW\_15\_0\_5, the release of this book, as read
-in \code{\$CMSSW\_RELEASE\_BASE/src} and in its externals (Pythia8 8.311), not in the development branch of CMSSW.
-
-\paragraph{The beam energy: 14 TeV in the fragment, 13.6 TeV here, and a Phase-2 luminous region chosen by a
-file name.} The fragment is modelled on \path{Configuration/Generator/python/TTbar_14TeV_TuneCP5_cfi.py}
-and carries \code{comEnergy = 14000}; the script overrides it to $13600$ (\code{Beams:eCM} in the log). The
-Phase-2 release-validation (relval) workflows are the \code{Run4} keys of
-\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}; the key \code{Run4D110}, for
-instance, sets the geometry \code{ExtendedRun4D110}, the global tag \code{auto:phase2\_realistic\_T33} and the
-era \code{Phase2C17I13M9}. Their first step is the scenario \code{GenSimHLBeamSpot}, which \path{relval_steps.py}
-(line 4665) runs with \code{-{}-beamspot DBrealisticHLLHC} and the conditions \code{gt + '\_13TeV'}: the
-function \code{autoCondBSHLLHC13TeV} of \path{Configuration/AlCa/python/autoCondModifiers.py} resolves the
-suffix by appending the payload \path{SimBeamSpotHLLHCObjects_z4p3cm_t193ns_13TeV_nominal_mc_v1}, whose proton energy
-is $6500\GeV$. Only \path{relval_upgrade.py} (lines 40--42) swaps it for \code{GenSimHLBeamSpot14}, the plain
-global tag with the payload \path{..._14TeV_nominal_mc_v1} ($E_p = 7000\GeV$), and it does so when the name of
-the fragment contains the string \code{14TeV}. A 14 TeV fragment thus gets the right luminous region from its
-file name; every other generator of the Phase-2 workflows (the particle guns, the 13 and 13.6 TeV fragments)
-runs with $6500\GeV$ beams, whose vertical size, $\propto 1/\sqrt{\beta\gamma}$
-(\code{HLLHCEvtVtxGenerator::sigma}), is 4\% larger.
-
-\paragraph{The tune and its PDF are those of the directory \code{MCTunes2017}.} \code{pythia8CP5Settings}
-(\path{MCTunes2017/PythiaCP5Settings_cfi.py}) is the CP5 tune on \code{NNPDF31\_nnlo\_as\_0118},
-$\alpha_s = 0.118$ at second order, with fixed total and elastic cross sections
-\code{SigmaTotal:sigmaTot = 100.309}, \code{sigmaEl = 21.89} (\code{SigmaTotal:mode = 0}). The release
-holds a Run-3 copy of the file in the directory \code{MCTunesRun3ECM13p6TeV}, which differs in exactly two
-numbers, \code{sigmaTot = 101.037} and \code{sigmaEl = 22.08}, the 13.6 TeV values; the fragment imports
-the 2017 file, and there is no 14 TeV directory at all. For the matrix element (PDF, $\alpha_s$, process
-switches) it makes no difference; it matters from chapter 04 on (the multiparton interactions are tied to the
-non-diffractive part of the cross section, \path{MultipartonInteractions.xml} of Pythia8) and for the
-minimum-bias library of chapter 08. The one energy-dependent tune parameter,
-$p_{\mathrm T0} = 1.41\,(\sqrt s/7\TeV)^{0.03344}\GeV$, moves from $1.442$ to $1.443\GeV$ between 13.6 and
-14 TeV. Not every 14 TeV sample of the upgrade workflows uses CP5: of the 152 fragments of
-\code{upgradeFragments} (\path{upgradeWorkflowComponents.py}), 52 carry \code{14TeV} in their name; 37 import
-this file, 12 the block \path{Pythia8CUEP8M1Settings_cfi.py} (tune CUETP8M1: three MPI numbers on top of
-Monash 2013, the default tune of Pythia8, and no PDF), 2 a Pythia6 tune and 1 is Exhume. Those twelve run with the Pythia8 defaults that the
-settings table of our log lists next to the CP5 values, \code{PDF:pSet = 13} (NNPDF2.3 QCD+QED LO,
-\path{PDFSelection.xml}) and \code{SigmaProcess:alphaSvalue = 0.130}. The PDF sets named through LHAPDF6 in
-\path{Configuration/Generator/python} are NNPDF3.0 and NNPDF3.1 ones only.
-
-\paragraph{The vertex smearing is a GEN-step decision, and the time of the vertex is where 2024 and
-HL-LHC differ most.} \code{cmsDriver.py} requires \code{-{}-beamspot} at the GEN step
-(\path{Configuration/Applications/python/ConfigBuilder.py}, line 1069: "GEN step always requires to have a
-VtxSmearing scenario") and loads the smearing only in \code{prepare\_GEN}, so a SIM step cannot change it: a
-Phase-2 chain cannot re-use this chapter's file, it has to regenerate. The two models are different programs:
-\begin{itemize}
-\item 2024, \code{DBrealistic}: \code{BetafuncEvtVtxGenerator} with the 2024 payload quoted in the
-  numbers section; in \path{IOMC/EventVertexGenerators/src/BetafuncEvtVtxGenerator.cc}
-  (lines 84--98) $z$ is a Gaussian of $\sigma_z = 3.6\cm$, $x$ and $y$ follow the $\beta$ function around
-  $\beta^* = 30\cm$, and the time is a second, independent Gaussian of the same width,
-  $\sigma_t = 3.6\cm/c = 120\ps$, around \code{TimeOffset = 0}.
-\item HL-LHC, \code{DBrealisticHLLHC}: \code{HLLHCEvtVtxGenerator}
-  (\path{VtxSmearedRealisticHLLHC_cfi.py}, record \code{SimBeamSpotHLLHCObjectsRcd}, payload
-  \path{SimBeamSpotHLLHCObjects_z4p3cm_t193ns_14TeV_nominal_mc_v1}: $E_p = 7000\GeV$, crossing angle
-  $510\,\mu$rad, crab angle $380\,\mu$rad at 400 MHz, $\beta^* = 0.20\,$m, bunch length $9\cm$)
-  draws $(x, y, z, t)$ together from the overlap density of two crabbed bunches (\code{integrandCC} in
-  \path{HLLHCEvtVtxGenerator.cc}): $\sigma_z = 4.3\cm$ and $\sigma_t = 193\ps$, the numbers of the payload
-  name (which writes ``ns'', but $193\,$ns would be $58\,$m for bunches of $9\cm$).
-\end{itemize}
-In Phase-2 this time is measured: the endcap layer of the MTD (MIP Timing Detector) is simulated with a hit resolution of
-$37\ps$ (\code{timeResolutionInNs = "0.0370"} in
-\path{RecoLocalFastTime/FTLRecProducers/python/mtdUncalibratedRecHits_cfi.py}), well below the spread of
-$193\ps$, so that two of the 200 pileup vertices that overlap in $z$ can be told apart in $t$; the generator
-stage is where that time is drawn. The HL-LHC payload is also \emph{nominal}, as its name says:
-\code{MeanX = MeanY = MeanZ = 0} and \code{TimeOffset = 0}, a luminous region centred on the detector, where
-the 2024 one sits at $(0.0285, -0.0166, 0.416)\cm$. The non-database block \code{HLLHCVtxSmearingParameters}
-of \path{VtxSmearedParameters_cfi.py} is still labelled "for HL-LHC operation at 13TeV"
-(\code{EprotonInGeV = 6500}); \code{HLLHC14TeV} clones it with $7000$.
-
-\paragraph{Two GEN-step settings with no Phase-2 version.}
-\begin{itemize}
-\item \code{pythia8CommonSettings} (\path{Pythia8CommonSettings_cfi.py}, imported by 262 files of the
-  same directory) switches \code{ParticleDecays:limitTau0} on with
-  \code{tau0Max = 10} (in mm/c, the Pythia8 default): every particle with $c\tau > 10\mm$ is left for Geant4
-  to decay. This defines the ``stable particle'' of all later chapters; the release has one copy of the file
-  for Run 2, Run 3 and Phase-2, and no era modifier touches it.
-\item \code{LHCTransport} (\code{PPSSimTrackProducer}) carries the forward protons to PPS, the proton
-  spectrometer whose stations start $203\,$m from CMS (\code{PPSRegionStart\_45}); it runs in our 2024 GEN job
-  (\path{SimPPS/Configuration/python/GenPPS_cff.py} adds it through the \code{ctpps\_2022} modifier, and its
-  \code{HepMCProduct} is in our file). The Phase-2 era excludes that modifier
-  (\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23) and no other one adds a proton transport: a
-  Phase-2 GEN step transports no forward proton.
-\end{itemize}
-What the release does not contain: a tune directory for 14 TeV or Phase-2 (\code{MCTunes2017} and
-\code{MCTunesRun3ECM13p6TeV} are the only ones), and a Phase-2 luminous region other than the two
-\code{nominal} payloads above.

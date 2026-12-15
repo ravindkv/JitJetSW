@@ -21,7 +21,7 @@
 #   params_24_JEC.txt                   the effective parameters of the PAT modules (recoParams.py)
 #   jec_24_JEC.txt, ledger_24_JEC.txt, jets_24_JEC.txt    the numbers of the subsections, the ledger, the jet table
 #                                       (jec_24_JEC.py, FWLite)
-#   jec_24_JEC.pdf, jec_24_JEC_<page>_run1_event1.png     the pages (jecPages_24_JEC.py): l1, l2pt, l2eta, steps, etaphi
+#   jec_24_JEC.pdf, jec_24_JEC_<page>_run1_event1.png     the pages (jecPages_24_JEC.py): l1, l2pt, l2eta, steps, jets
 # Variables: REUSE=1 (keep an existing MiniAOD file; REUSE=0 runs the PAT job again, ~2 min)
 set -euo pipefail
 CHAPTER=24_JEC
@@ -64,7 +64,7 @@ gt=$(python3 -c "from Configuration.AlCa.autoCond import autoCond; print(autoCon
 } > "$OUT/gt_${CHAPTER}.txt"
 rm -f "$OUT/gt_${CHAPTER}.full"
 python3 "$COMMON/recoParams.py" "$cfg" patJetCorrFactors patJetCorrFactorsPuppi patJets patJetsPuppi selectedPatJets \
-  selectedPatJetsPuppi slimmedJets slimmedJetsPuppi updatedPatJetCorrFactorsTransientCorrectedSlimmedDeepFlavour \
+  selectedPatJetsPuppi slimmedJets slimmedJetsPuppi patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour \
   > "$OUT/params_${CHAPTER}.txt" 2> "$OUT/params_${CHAPTER}.log" || { tail -20 "$OUT/params_${CHAPTER}.log" >&2; exit 1; }
 python3 "$CHDIR/jec_${CHAPTER}.py" "$OUT/$out" "$input" "$OUT/jec_${CHAPTER}" "$OUT/ledger_${CHAPTER}.txt" \
   > "$OUT/jec_${CHAPTER}.txt" 2> "$OUT/jec_${CHAPTER}.err" || { tail -20 "$OUT/jec_${CHAPTER}.err" >&2; exit 1; }

@@ -1,93 +1,133 @@
-% chapter_06_Decay.tex -- Chapter 06, Decay: the hadron decays, the full generator event.
-% Every number comes from test/06_Decay/out/ (ledger_06_Decay.txt, genPartAnalyzer_06_Decay.log,
-% step1_GEN_06_Decay.log) and from FWLite reads of step1_GEN_06_Decay.root listed in chapter_06_Decay.md.
+% chapter_06_Decay.tex -- Chapter 06, Decay: the primary hadrons decay and the generator event is complete.
+% Written under ConstitutionV2.txt: B1, B2, three steps (B3-1..6, one blue box each), B4 ([E-]).
+% Script: test/06_Decay/run_06_Decay.sh; numbers from test/06_Decay/out/ (step1_GEN_06_Decay.log, ledger_06_Decay.txt,
+% genPartAnalyzer_06_Decay.log/.pdf) and FWLite reads of step1_GEN_06_Decay.root; every number and every release file
+% is listed in doc/chapter/chapter_06_Decay.md ("The numbers").
 \chapter{\Eminus{} 06 -- Decay: the primary hadrons decay and the generator event is complete}
 \label{ch:06_Decay}
 
 \section{What this chapter is about}
-Chapter~\ref{ch:05_Had} left the event as 320 primary hadrons: the mesons and baryons that the strings of
-the hadronisation produced, among them the $B^-$ that carries the $b$ quark and the $B^{*+}$ that carries the
-$\bar{b}$. Most of these hadrons do not live long enough to reach the detector. This chapter switches on the
-last step of Pythia8, \code{HadronLevel:Decay = on}, and lets them decay: the $\pi^0$ into two photons, the
-$\rho$ into pions, the $D$ and $B$ mesons through their weak decay chains, down to the particles that Pythia8
-calls stable. The file written here, \code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root}, is the complete
-generator event: its 634 stable particles are what the jet clustering of chapter~\ref{ch:07_GenJet} reads, what
-the pileup of chapter~\ref{ch:08_PU} is added to, and what chapter~\ref{ch:09_G4} hands to Geant4. The book
-follows this file from here on; every later chapter starts from it.
 
-The chapter answers three questions. Which hadrons decay in Pythia8 and which are left, still undecayed, to
-Geant4? What does the decay of the two $b$ hadrons of the event look like, and where does the energy go,
-in particular the neutrino that the detector will never see? And what is the final state made of, by kind and
-by region, once everything that can decay has decayed? The ``Open problems'' section then looks at what the
-release uses for the decay tables and the lifetime boundary, and at the age of the common Pythia8 settings.
+Chapter~05 left the event as 320 primary hadrons, the mesons and baryons made by the strings of the
+hadronisation, among them the $B^-$ that carries the $b$ quark and the $B^{*+}$ that carries the $\bar b$. Most of
+them live far too short to reach a detector. This chapter switches on the last step of Pythia8,
+\code{HadronLevel:Decay = on}, and lets them decay, and the products of their decays too, down to the particles that
+Pythia8 calls stable: the $\pi^0$ into two photons, the $\rho$ into pions, the charm and bottom hadrons through their
+weak decay chains. Decays conserve energy, but one of them sends energy where no detector can follow: the $B^-$
+decays semileptonically and its antineutrino carries $95.5\GeV$ out of sight, the first invisible energy of the
+journey, hence the tag \Eminus. The file written here, \path{test/06_Decay/out/step1_GEN_06_Decay.root}, is the
+complete generator event: its 634 stable particles are what the jet clustering of chapter~07 reads, what the pileup of
+chapter~08 is added to, and what chapter~09 hands to Geant4.
 
-\begin{plainwords}[Stable is a decision, not a fact]
-A particle that lives $10^{-10}$~s before decaying travels centimetres in the detector; a particle that lives
-$10^{-16}$~s decays before it has moved a micron. The generator and the detector simulation share the work: Pythia8
-decays the short-lived ones, Geant4 decays the long-lived ones on their way through the material, because
-for those it matters where they decay. The boundary is a number in the configuration, a proper lifetime
-$c\tau_0$ of $10\mm$. ``Status~1'' (stable) in the generator record means ``left for Geant4'', not
-``lives forever''.
-\end{plainwords}
+The chapter has three steps (figure~\ref{fig:06_chain}): which hadrons Pythia8 decays and which it leaves to Geant4,
+a choice made by one number, a proper lifetime of $10\mm$ (step~1); the decay chains of the two $b$ hadrons, where the
+neutrino comes from and how far a $B$ flies before it decays (step~2); and what the final state is made of once
+everything that may decay has decayed (step~3).
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=4.4cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} who decays here, who in\\Geant4: $c\tau_0 < 10\mm$};
+\node[box, right=0.5cm of s1] (s2) {\textbf{2} the two $b$ hadrons:\\decay chains, neutrino, flight};
+\node[box, right=0.5cm of s2] (s3) {\textbf{3} the complete event:\\634 stable particles};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3);
+\node[mod, below=1mm of s1] {generator (Pythia8 ParticleDecays)\\pythia8CommonSettings};
+\node[mod, below=1mm of s2] {generator (Pythia8 ParticleData)\\genMetTrue};
+\node[mod, below=1mm of s3] {genParticles, generatorSmeared\\read by chapters 07, 08, 09};
+\end{tikzpicture}
+\caption{The three steps of the chapter, with the parts of Pythia8 and the CMSSW products that make them (the
+companion draws them plugin by plugin).}
+\label{fig:06_chain}
+\end{figure}
 
 \section{From the previous chapter}
-The parton level and the hadronisation are identical to chapter~\ref{ch:05_Had}: same fragment, same seeds,
-and Pythia8 does the same 32 MPI, 28 ISR and 64 FSR emissions and the same string fragmentation
-before the new switch acts.\footnote{\path{test/06_Decay/out/step1_GEN_06_Decay.log}, the Info listing; the
-record by status group in \path{ledger_06_Decay.txt} (4, 124, 190, 192, 233, 165 entries for the hard process,
-MPI, ISR, FSR, beam remnants and strings) is the same as in \path{test/05_Had/out/ledger_05_Had.txt}.} The
-analyzer log confirms it stage by stage: the $B^-$ at $\pt = 94.28\GeV$, $\eta = -1.57$ and the $B^{*+}$ at
-$\pt = 114.17\GeV$, $\eta = -3.75$ are the same primary hadrons, at the same place, as in
-chapter~\ref{ch:05_Had}, and the 320 particles of stage~4 of this chapter are the 320 status-1 particles of the
-previous one.\footnote{\path{test/06_Decay/out/genPartAnalyzer_06_Decay.log}, the lines \code{stage 4} and
-\code{stage 5}.}
 
-What changes is the end of the record. In chapter~\ref{ch:05_Had} all 320 primary hadrons had status~1. Here
-188 of them decay and receive status~2 (``decayed''), their decay products are appended to the record, and
-those products that are themselves unstable decay in turn (114 further decays), until only status-1 particles
-are left. The record grows from 1230 to 1846 entries: 616 new particles, of which 502 are stable and 114 decayed
-again, so the event ends with 634 stable particles and 302 decayed ones, and 132 of the primary hadrons survive
-untouched because their lifetime is above the boundary (table~\ref{tab:06_ledger}, and the legend of
-figure~\ref{fig:06_display}: 9 + 16 + 132 + 477 = 634). The two $b$ hadrons are followed through their decays:
-the 9 stable products of the $B^-$ and the 16 of the $B^{*+}$ still carry exactly the \pt{} of their parents,
-94.28 and $114.17\GeV$, and the net $\pt$ of $b + \bar{b}$ stays $20.30\GeV$.
+The parton level and the hadronisation are those of chapter~05: the same fragment, the same seeds, the same 2024
+settings (Rule D5); the configuration differs only by \code{HadronLevel:Decay = on} instead of \code{off} (and the
+name of the output file). Pythia8 therefore repeats the same history before the new switch acts: 32 interactions (the hard one and 31
+MPI), 28 ISR and 64 FSR emissions (the Info listing of \path{step1_GEN_06_Decay.log}), and the same record up to the
+strings (4, 124, 190, 192, 233 and 165 entries for the hard process, MPI, ISR, FSR, beam remnants and strings in both
+ledgers). The analyzer finds the same primary $b$ hadrons at the same place, the $B^-$ with $\pt = 94.28\GeV$ at
+$\eta = -1.57$ and the $B^{*+}$ with $114.17\GeV$ at $\eta = -3.75$, and its stage~4 is the 320 status-1 particles of
+chapter~05.
 
-\section{The numbers of the event}
-\paragraph{Who decays in Pythia8 and who is left to Geant4.}
-Two lines of the CMS common settings decide it:\footnote{\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py}
-of the release, copied into \path{test/06_Decay/step1_GEN_06_Decay_cfg.py} as the block \code{pythia8CommonSettings}.}
-\code{ParticleDecays:limitTau0 = on} and \code{ParticleDecays:tau0Max = 10}: a particle species is decayed by
-Pythia8 only if its proper lifetime $c\tau_0$, as listed in Pythia8's particle data, is below $10\mm$. The
-particle table of Pythia 8.311\footnote{\path{share/Pythia8/xmldoc/ParticleData.xml} of the Pythia8 of the release,
-\code{tau0} in mm; the GEN log prints ``no particle data has been changed from its default value''.} then sorts the
-hadrons of the event into the two groups of table~\ref{tab:06_who}. The $\pi^0$ ($c\tau_0 = 2.6 \times 10^{-5}\mm$),
-the $\eta$, the strong resonances ($\rho$, $\omega$, $K^*$, $\Delta$, which have a width and no lifetime at all) and
-the weakly decaying charm and bottom hadrons ($D^0$: $0.123\mm$, $B^+$: $0.491\mm$) decay here. The $K^0_S$
-($26.8\mm$), the $\Lambda$ ($78.9\mm$), the $\Sigma^\pm$, $\Xi$, $\Omega$ (24 to 87~mm), the charged pions
-and kaons (7.8 and 3.7~m), the $K^0_L$ (15.3~m), the neutron and the muon are left with status~1: Geant4 will
-decay them, if they decay at all before being absorbed.
+What changes is the end of the record. In chapter~05 all 320 primary hadrons had status~1. Here 188 of them decay and
+receive status~2 (``decayed''), their products are appended to the record, and those that are unstable decay in turn
+(114 further decays), until only status-1 particles are left. The record grows from 1230 to 1846 entries: 616 new
+particles, of which 502 are stable and 114 decayed again. The event ends with 634 stable particles, 302 decayed ones,
+and 132 primary hadrons that never decayed (the legend of figure~\ref{fig:06_display}: $9 + 16 + 132 + 477 = 634$).
 
-\begin{table}[htbp]
+\section{Step 1: who decays in Pythia8, who is left to Geant4}
+\label{sec:06_who}
+
+An unstable particle decays at a random moment: the probability that it survives a proper time $t$ is $e^{-t/\tau}$,
+with $\tau$ its mean lifetime; Pythia8 lists $c\tau_0$, the mean proper decay length, in mm. In the laboratory its
+clock runs slow by $\gamma$ and it moves at $\beta c$, so the mean distance it flies before it decays is
+\[
+  \langle L\rangle = \gamma\beta\,c\tau_0 = \frac{p}{m}\,c\tau_0 .
+\]
+The hadrons of the event fall into four groups. The strong resonances ($\rho$, $\omega$, $K^*$, $\Delta$) have a
+width $\Gamma$ instead of a lifetime, and $c\tau = \hbar c/\Gamma = 0.1973\GeV\,\mathrm{fm}/0.1491\GeV = 1.3$~fm for
+the $\rho$: they decay where they are made. The electromagnetic decays are almost as fast ($\pi^0\to\gamma\gamma$,
+$c\tau_0 = 2.6\times10^{-5}\mm$; the $\eta$; $\Sigma^0\to\Lambda\gamma$). The weak decays of the charm and bottom
+hadrons have $c\tau_0$ between $0.02$ and $0.5\mm$ ($D^0$: $0.123\mm$, $B^\pm$: $0.491\mm$), the weak decays of the
+strange hadrons are a hundred times slower ($K^0_S$: $26.8\mm$, $\Lambda$: $78.9\mm$), and the charged pions and kaons,
+the $K^0_L$, the muon and the neutron live for metres or longer.
+
+\begin{plainwords}[Stable is a decision, not a fact]
+A particle that lives $10^{-10}$~s travels centimetres in the detector; a particle that lives $10^{-16}$~s decays
+before it has moved a micron. The generator and the detector simulation share the work: Pythia8 decays the
+short-lived ones, Geant4 decays the long-lived ones on their way through the material, because for those it matters
+where they decay and what they cross before. The boundary is a number in the configuration, a proper lifetime
+$c\tau_0$ of $10\mm$. ``Status~1'' (stable) in the generator record means ``left for Geant4'', not ``lives forever''.
+\end{plainwords}
+
+\paragraph{The parameters.} Of the checks Pythia8 makes before it decays a particle (\path{ParticleDecays.xml} of
+the Pythia8 of the release), three matter here. Its species must have decay channels. It must be allowed to decay, the flag
+\code{mayDecay}, which Pythia8 sets for every species with $c\tau_0 < 1000\mm$, so that $\mu^\pm$, $\pi^\pm$, $K^\pm$,
+$K^0_L$ and $n$ are never decayed unless a configuration asks for it. And, because \code{pythia8CommonSettings}
+(\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py}, lines 10--11, in every configuration since
+chapter~01) sets \code{ParticleDecays:limitTau0 = on} (default off) with \code{ParticleDecays:tau0Max = 10} (in mm,
+the Pythia8 default), its $c\tau_0$ must be below $10\mm$. The light long-lived particles are left to Geant4 by the
+second check anyway; what the boundary of $10\mm$ adds is the seven strange species between 24 and $87\mm$, $K^0_S$,
+$\Lambda$, $\Sigma^+$, $\Sigma^-$, $\Xi^-$, $\Xi^0$, $\Omega^-$ and their antiparticles, which Pythia8 would otherwise
+decay itself.
+
+\paragraph{The numbers of the event.} The particle table of Pythia~8.311 (\path{ParticleData.xml}) has a gap exactly
+where the boundary sits: no species has $c\tau_0$ between the $0.491\mm$ of the $B^\pm$, the longest-lived heavy-flavour
+hadron, and the $24.04\mm$ of the $\Sigma^+$, the shortest-lived strange one. Any value from $0.5$ to $24\mm$ gives
+the same split; $10\mm$ is twenty times the $B^\pm$ value and 2.4 times below the $\Sigma^+$, not a fine-tuned number.
+Table~\ref{tab:06_who} counts the result in our event: 302 decays by Pythia8, of $\pi^0$, resonances, $K^0$ flavour
+states (listed with $c\tau_0 = 10^{-6}\mm$, a bookkeeping step that turns them into a $K^0_S$ or a $K^0_L$), $D$ and
+$B$ hadrons; and 634 particles left with status~1, among them 13 $K^0_S$, 8 $\Lambda$ and $\bar\Lambda$ and 2
+$\bar\Sigma^+$ that Geant4 will decay if they do not interact first. In \code{genParticles} the two codes of this
+stage are 2, decayed (the particle existed, its daughters follow, linked by mother and daughter references), and 1,
+stable (no daughters); the codes 21--79 of chapters 01--05 stay on the partons, so the history of every stable
+particle can be walked back through the file to the hard process.
+
+\begin{table}[htb]
 \centering\small
 \caption{The hadron decays of the event: what Pythia8 decayed (status 2, 302 decays) and what it left stable
-(status 1, 634 particles), by species, with the proper lifetime $c\tau_0$ of Pythia8's particle data that decides
-the group. From an FWLite read of \code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root} (listed in the companion) and
-\code{ParticleData.xml} of Pythia~8.311.}
+(status 1, 634 particles), by species, with the proper decay length $c\tau_0$ of Pythia8's particle data that decides
+the group. FWLite counts of \code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root} and \code{ParticleData.xml} of
+Pythia~8.311 (companion).}
 \label{tab:06_who}
 \begin{tabular}{@{}llrl@{}}
 \toprule
  & species & $n$ & $c\tau_0$ (Pythia8) \\
 \midrule
-\multirow{8}{*}{\shortstack[l]{decayed by Pythia8\\(status 2)}}
+\multirow{7}{*}{\shortstack[l]{decayed by Pythia8\\(status 2)}}
  & $\pi^0$ & 131 & $2.6\times10^{-5}\mm$ \\
- & $\rho^0$, $\rho^\pm$ & 60 & resonance, $\Gamma = 149\MeV$ \\
- & $K^0$, $\bar{K}^0$ (to $K^0_S$ / $K^0_L$) & 33 & $10^{-6}\mm$ (flavour eigenstate) \\
- & $K^{*}$, $\omega$, $\eta$, $\eta'$, $\phi$ & 58 & resonances; $\eta$: $1.5\times10^{-7}\mm$ \\
- & $\Delta$, $\Sigma^*$, $\Sigma^0$ & 10 & resonances; $\Sigma^0$: $2.2\times10^{-8}\mm$ \\
+ & $\rho^0$, $\rho^\pm$ & 60 & width $\Gamma = 149\MeV$ \\
+ & $K^0$, $\bar{K}^0$ (to $K^0_S$ / $K^0_L$) & 33 & $10^{-6}\mm$ (flavour state) \\
+ & $K^{*}$, $\omega$, $\eta$, $\eta'$, $\phi$ & 58 & widths; $\eta$: $1.5\times10^{-7}\mm$ \\
+ & $\Delta$, $\Sigma^*$, $\Sigma^0$ & 10 & widths; $\Sigma^0$: $2.2\times10^{-8}\mm$ \\
  & $D^0$, $\bar{D}^0$, $D^{*}$, $D^*_0$ & 7 & $D^0$: $0.123\mm$ \\
  & $B^-$, $B^+$, $B^{*+}$ & 3 & $B^\pm$: $0.491\mm$ \\
 \midrule
-\multirow{9}{*}{\shortstack[l]{left stable for Geant4\\(status 1)}}
+\multirow{8}{*}{\shortstack[l]{left stable for Geant4\\(status 1)}}
  & $\gamma$ & 273 & stable \\
  & $\pi^+$, $\pi^-$ & 261 & $7805\mm$ \\
  & $K^+$, $K^-$ & 29 & $3713\mm$ \\
@@ -100,89 +140,183 @@ the group. From an FWLite read of \code{test/06\_Decay/out/step1\_GEN\_06\_Decay
 \end{tabular}
 \end{table}
 
-\paragraph{The status codes.}
-In the \code{genParticles} collection every entry carries the Pythia8 status: the codes 21 to 79 of the earlier
-chapters tell in which step a parton was produced, and the two codes of this chapter are 2 (``decayed'': the
-particle existed, its daughters follow) and 1 (``stable'': no daughters, the end of the generator's work). The
-decay tree is stored as mother and daughter links, so the full history of every stable particle, from the
-hard process through strings and decays, can be walked back in the file. The analyzer of the book draws stage~5 as
-the set of status-1 particles, coloured by origin, and the $b$ and $\bar{b}$ systems as the stable descendants of
-the two primary $b$ hadrons.
+\begin{takeaway}
+Whether a particle decays in the generator or in the detector simulation is decided by its species, through one
+number: Pythia8 decays every species with $c\tau_0 < 10\mm$ and leaves the others to Geant4. The boundary sits in a
+gap of the particle table, between the $B$ hadrons ($0.49\mm$) and the strange hadrons ($24$ to $87\mm$): every charm
+and bottom hadron decays here, every $K^0_S$, $\Lambda$, $\Sigma^\pm$, $\Xi$ and $\Omega$ in Geant4. Status~1 means
+``left for Geant4'', not ``lives forever''.
+\end{takeaway}
 
-\paragraph{The decay of the $b$ hadrons.}
-The $B^-$ (index 829 in \code{genParticles}) decays semileptonically: $B^- \to e^-\,\bar{\nu}_e\,D^{*0}_0(2300)$,
-followed by $D^{*0}_0 \to D^0\pi^0$, $D^0 \to K^{*-}\rho^+$, $K^{*-} \to \bar{K}^0\pi^-$ with $\bar{K}^0 \to K^0_S$,
-$\rho^+ \to \pi^+\pi^0$ and two $\pi^0 \to \gamma\gamma$. Its 9 stable products are the antineutrino
-($E = 95.5\GeV$, $\pt = 37.5\GeV$, $\eta = -1.59$), the electron ($10.9\GeV$), a $K^0_S$ ($20.6\GeV$), a $\pi^-$
-($26.6\GeV$), a $\pi^+$ ($32.6\GeV$) and four photons ($44.3$, $4.1$, $0.8$ and $0.4\GeV$), and they sum to the
-$235.9\GeV$ of the $B^-$. The neutrino alone takes 40\% of the $B^-$ energy and 40\% of its \pt. It is the
-only neutrino of the event, and it is exactly the generator missing transverse momentum stored in the file:
-\code{genMetTrue} has $\pt = 37.46\GeV$ at $\phi = -2.10$, the neutrino's direction. This is the energy that
-chapter~\ref{ch:09_G4} loses at the hand-over: Geant4 is not given neutrinos, and the $b$ jet of
-chapter~\ref{ch:07_GenJet} will be measured without it.
+\begin{phasetwo}[the stable particle is set by the fragment, not by the era]
+\code{limitTau0 = on} and \code{tau0Max = 10} are written once, in \path{Pythia8CommonSettings_cfi.py}, which 262
+fragments of \path{Configuration/Generator/python} import at 13, 13.6 and 14~TeV alike (63 with \code{14TeV} in the
+name), and no era modifier touches them: Run~2, Run~3 and Phase-2 share one definition of ``stable'', the one all
+later chapters rely on. The value is safe, but a fragment can switch it off. The Phase-2 relval
+\path{QCD_Pt20toInf_MuEnrichedPt15_14TeV_TuneCP5_cff.py} (\code{upgradeFragments}, line 3305) sets \code{limitTau0 =
+off}, \code{limitCylinder = on} ($r < 2$\,m, $|z| < 4$\,m) and \code{mayDecay = on} for $\pi^\pm$, $K^\pm$ and $K^0_L$,
+so that its muon filter sees the decays in flight; the block is that of the 13~TeV CUETP8M1 fragment, whose
+annotation it still carries (``13 TeV, TuneCUETP8M1''). In that sample a pion, kaon, $K^0_S$ or $\Lambda$ that decays
+inside the cylinder is replaced by its products, muons and neutrinos among them: its generator jets and missing
+momentum are not made of the same particles as those of the \code{TTbar} or \code{MinBias} relvals, and
+\code{genParticles} does not record which definition was used. A Phase-2 study that compares the muon jets of this
+relval with the $b$ jets of the others compares two definitions of a stable particle.
+\end{phasetwo}
 
-The $B^{*+}$ (index 968) first radiates a $33.2\GeV$ photon, $B^{*+} \to B^+\gamma$ (an electromagnetic decay, at the
-production vertex), and the $B^+$ decays hadronically into five bodies, $B^+ \to \bar{D}^{*0}\,\pi^+\,\pi^0\,K^0\,\bar{K}^{*0}$,
-with $\bar{D}^{*0} \to \bar{D}^0\gamma$ and $\bar{D}^0 \to \bar{K}^0\pi^-\pi^+\pi^0\pi^0$. Its 16 stable products
-are 10 photons, two $K^0_S$, one $K^0_L$, two $\pi^+$ and one $\pi^-$, with the full $2421.4\GeV$ of the
-$B^{*+}$ and no neutrino: everything of the $\bar{b}$ system is in principle visible, but at $\eta = -3.75$ it is
-all in the forward calorimeter.
+\section{Step 2: the decays of the two \texorpdfstring{$b$}{b} hadrons}
+\label{sec:06_b}
 
-\paragraph{The two cones after the decays.}
-Figure~\ref{fig:06_display} draws the cones $\Delta R<0.4$ of the previous chapters around the two $b$ systems,
-with one inset per cone, since each is now a cloud of decay products. The $\bar b$ cone holds 18 stable particles
-with $115.9\GeV$: all 16 products of the $B^{*+}$, within $\Delta R=0.20$ of the axis and 14 of them within
-$0.075$, the $K^-$ of $1.6\GeV$ into which the $K^{*-}$ of chapter~\ref{ch:05_Had} decayed, and a photon of
-$0.15\GeV$. A hadron of $2.4\TeV$ decays into a pencil, and the cone keeps the $116.0\GeV$ of
-chapter~\ref{ch:05_Had} to $0.04\GeV$. The $b$ cone holds 21 particles but only $79.1\GeV$, $35.3\GeV$ less than
-before the decays. Eight of the nine products of the $B^-$ are inside it, within $\Delta R=0.20$; the ninth, the
-antineutrino, is inside too ($\Delta R=0.02$, the label in parentheses in the inset), but a neutrino is not
-counted, as a jet made of visible particles cannot count it. The other 13 particles of the cone are 8 photons, 4
-charged pions and a $K^0_S$ from the light hadrons around the $B^-$; the decays move particles across the circle
-too, a $\pi^+$ of $2.1\GeV$ inside it comes from the $\Delta^{++}$ that sat just outside it in
-chapter~\ref{ch:05_Had}.\footnote{\code{genPartAnalyzer\_06\_Decay.log} (the ``cone'' line of stage 5),
-\code{ledger\_06\_Decay.txt}; membership and mothers from FWLite (companion, section 4).}
+A $b$ hadron decays through the weak interaction of its $b$ quark, $b\to c\,W^{*-}$, where the virtual $W$ gives
+either a charged lepton and its antineutrino (a semileptonic decay, $e^-\bar\nu_e$, $\mu^-\bar\nu_\mu$,
+$\tau^-\bar\nu_\tau$) or a quark pair (a hadronic decay). The $c$ quark decays in turn, $c\to s\,W^{*+}$, so a $B$
+decay is a cascade $b\to c\to s$ that ends in kaons, pions and photons, with a neutrino at every semileptonic step.
+Pythia8 decays the $b$ hadrons with its own table: the log prints ``no particle data has been changed from its default
+value'' and the configuration has no \code{ExternalDecays} block, so no external decay program runs. In that table
+(\path{ParticleData.xml}, from line 2335 for the $B^\pm$) 16 channels of the $B^-$ contain $e^-\bar\nu_e$, $11.3\%$
+together, the largest $D^{*0}e^-\bar\nu_e$ with $6.2\%$.
 
-\begin{figure}[!tb]
+\paragraph{The $B^-$: a semileptonic decay.} Figure~\ref{fig:06_bminus} shows the decay chain of the $B^-$ (index 829
+in \code{genParticles}). It decays into $e^-\,\bar\nu_e\,D^{*0}_0(2300)$, an excited charm meson with a width of
+$270\MeV$ that decays at once into $D^0\pi^0$; the $D^0$ gives $K^{*-}\rho^+$, and the cascade ends in 9 stable
+particles whose energies add up exactly to the $235.9\GeV$ of the $B^-$, and their \pt{} to its $94.28\GeV$. The
+antineutrino alone takes $95.5\GeV$, $40\%$ of the energy and of the \pt{} of the $B^-$. It is the only neutrino of the
+event, and the generator missing transverse momentum of the file is exactly it: \code{genMetTrue}, the vector sum of
+all visible stable particles reversed, has $\pt = 37.46\GeV$ at $\phi = -2.10$, the \pt{} and the direction of the
+$\bar\nu_e$ (in chapter~05 it was $3\times10^{-9}\GeV$). Geant4 is not given neutrinos (chapter~09), and chapter~07
+clusters the generator jets once with it and once without it.
+
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{06_Decay/out/genPartAnalyzer_06_Decay.pdf}
-\caption{The $\eta$--$\phi$ display of the complete generator event, stage 5 of
-\code{test/06\_Decay/out/genPartAnalyzer\_06\_Decay.pdf} (its only page): the 634 stable particles, marker size growing with
-\pt, coloured by origin. Red: the 9 stable decay products of the $B^-$; blue: the 16 of the $B^{*+}$; violet: the
-primary hadrons left undecayed; grey: the decay products of the other hadrons. The magenta star is the vector sum
-of the $b$ and $\bar{b}$ systems, $\pt = 20.3\GeV$. Dashed: the cones $\Delta R<0.4$, $79.1\GeV$ around the $b$
-system (21 particles, neutrinos not counted) and $115.9\GeV$ around the $\bar b$ system (18); the two insets
-magnify them, with the name and \pt{} of the 12 hardest particles within $1.25\times0.4$ of each axis (``+N
-more'': the softer ones) and the antineutrino of the $B^-$ in parentheses.}
-\label{fig:06_display}
+\begin{tikzpicture}[x=1cm, y=1cm, n/.style={font=\footnotesize, inner sep=1.5pt, anchor=west},
+    st/.style={n, draw=histline, fill=histfill!12, rounded corners=1pt},
+    nu/.style={n, draw=red!70!black, dashed, rounded corners=1pt},
+    e/.style={-{Stealth[length=1.5mm]}, black!60}]
+\node[n] (B) at (0,-1.36) {$B^-$ 235.9};
+\node[nu] (nu) at (2.3,0.00) {$\bar\nu_e$ 95.5 (invisible)};
+\node[st] (el) at (2.3,-0.62) {$e^-$ 10.9};
+\node[n] (Ds) at (2.3,-3.45) {$D^{*0}_0(2300)$ 129.4};
+\node[n] (D0) at (5.2,-2.25) {$D^0$ 84.7};
+\node[n] (p1) at (5.2,-4.65) {$\pi^0$ 44.7};
+\node[n] (Ks) at (7.6,-1.55) {$K^{*-}$ 47.3};
+\node[n] (rho) at (7.6,-2.95) {$\rho^+$ 37.5};
+\node[st] (g1) at (7.6,-4.34) {$\gamma$ 44.3};
+\node[st] (g2) at (7.6,-4.96) {$\gamma$ 0.4};
+\node[n] (K0) at (10.0,-1.24) {$\bar K^0$ 20.6};
+\node[st] (pim) at (10.0,-1.86) {$\pi^-$ 26.6};
+\node[st] (pip) at (10.0,-2.48) {$\pi^+$ 32.6};
+\node[n] (p2) at (10.0,-3.41) {$\pi^0$ 4.85};
+\node[st] (KS) at (12.2,-1.24) {$K^0_S$ 20.6};
+\node[st] (g3) at (12.2,-3.10) {$\gamma$ 4.1};
+\node[st] (g4) at (12.2,-3.72) {$\gamma$ 0.8};
+\foreach \a/\b in {B/nu, B/el, B/Ds, Ds/D0, Ds/p1, D0/Ks, D0/rho, p1/g1, p1/g2, Ks/K0, Ks/pim, rho/pip, rho/p2, K0/KS, p2/g3, p2/g4}
+  \draw[e] (\a.east) -- (\b.west);
+\end{tikzpicture}
+\caption{The decay chain of the $B^-$ of the event, energies in GeV (FWLite read of \code{genParticles} in
+\code{step1\_GEN\_06\_Decay.root}, companion). Framed: the 9 stable particles, $235.9\GeV$ together; dashed: the
+antineutrino. The $B^-$ decays $7.8\mm$ from the collision, the $D^0$ $0.10\mm$ further; all the other decays happen
+where their parent was made.}
+\label{fig:06_bminus}
 \end{figure}
 
-\paragraph{Where the decays happen.}
-The $10\mm$ boundary is on the lifetime of the species, not on the distance a given particle travels. With
-$\gamma\beta = p/m = 44.7$ the $B^-$ flies $7.8\mm$ before it decays; the forward $B^+$, with $p = 2388\GeV$
-and $\gamma\beta = 452$, flies $117.3\mm$, and its $\bar{D}^0$ another $140.7\mm$, so that the $\bar{D}^0$ decay
-vertex sits $258\mm$ from the primary vertex, at $r = 12.1\mm$ and $z = -227\mm$.\footnote{FWLite, the production
-vertices of the daughters; the primary vertex of the event is at $x = 0.28$, $y = -0.17$, $z = 31.1\mm$ after the
-beam-spot smearing of \code{VtxSmearedRealistic}. Of the 302 decays, 17 have a flight path above $0.01\mm$,
-4 above $1\mm$ and 2 above $10\mm$.} These displaced vertices are the signature by which $b$ jets are tagged;
-they are in the file, and chapter~\ref{ch:09_G4} shows which of them Geant4 accepts as production points.
+\paragraph{The $B^{*+}$: a photon, then a hadronic decay.} The $B^{*+}$ (index 968) is an excited $B^+$, $46\MeV$
+heavier ($5.3252$ against $5.27925\GeV$ in \path{ParticleData.xml}), and decays electromagnetically, at the point where
+it is made: $B^{*+}\to B^+\gamma$. In its rest frame the photon has $E^* = (m_{B^*}^2-m_B^2)/2m_{B^*} = 45.8\MeV$;
+the $B^{*+}$ of $2421.4\GeV$ has $\gamma = 455$, which stretches this up to $2\gamma E^* = 41.6\GeV$ in the
+laboratory, and the photon of the event has $33.2\GeV$. The $B^+$ then decays hadronically into five bodies,
+$\bar D^{*0}\pi^+\pi^0K^0\bar K^{*0}$, with $\bar D^{*0}\to\bar D^0\gamma$ and $\bar D^0\to\bar K^0\pi^-\pi^+\pi^0\pi^0$:
+16 stable particles (10 photons, two $K^0_S$, one $K^0_L$, two $\pi^+$, one $\pi^-$) with the full $2421.4\GeV$ and
+no neutrino. Everything of the $\bar b$ system is visible in principle, but at $\eta = -3.75$ only to the forward
+calorimeter.
 
-\paragraph{The composition of the final state.}
-Photons are the largest group by number, 273 of the 634 stable particles, and 262 of them come from the 131
-$\pi^0$ (8 more from $\eta$ decays, one each from the $B^{*+}$, a $\bar{D}^{*0}$ and a $\bar{\Sigma}^0$); they
-carry $2876\GeV$, of which $2703\GeV$ from the $\pi^0$. Charged hadrons are 303 (261 charged pions, 29
-charged kaons, 11 protons and antiprotons, two $\bar{\Sigma}^+$) with $7168\GeV$; neutral hadrons are only 56
-(22 $K^0_L$, 13 $K^0_S$, 13 neutrons, 8 $\Lambda$) with $3450\GeV$; and there is one electron and one
-neutrino.\footnote{\path{test/06_Decay/out/ledger_06_Decay.txt}, ``by kind'', and the FWLite species counts of the
-companion.} In chapter~\ref{ch:05_Had} the 320 primary hadrons were 169 charged and 151 neutral: the decays turn
-most of the neutral hadrons (all the $\pi^0$, $\eta$, $\omega$, $K^*$) into photons and charged pions, which is why
-a jet is, by number, mostly photons and charged pions, and why the electromagnetic calorimeter sees a sizeable
-part of the energy even of a hadronic jet (here the photons carry 21\% of the energy of the stable particles).
-Figure~\ref{fig:06_species} shows the stable species.
+\paragraph{How far they fly.} A worked example of $\langle L\rangle = (p/m)\,c\tau_0$, with the momenta and the decay
+vertices of the file. The $B^-$ has $p/m = 235.8/5.279 = 44.7$, so $\langle L\rangle = 44.7\times0.491\mm = 21.9\mm$;
+it flew $7.8\mm$ and decayed at $r = 3.2\mm$, $z = 23.9\mm$ (the collision is at $z = 31.1\mm$). The forward $B^+$ has
+$p/m = 452$, $\langle L\rangle = 222\mm$, and flew $117.3\mm$; its $\bar D^0$ ($p/m = 489$, $c\tau_0 = 0.123\mm$,
+$\langle L\rangle = 60.1\mm$) flew another $140.7\mm$, 2.3 times its mean, which happens with the probability
+$e^{-2.34} = 10\%$. The $\bar D^0$ decay vertex sits $258\mm$ from the collision, at $r = 12.1\mm$ and $z = -226.6\mm$.
+Of the 302 decays, 17 have a flight path above $0.01\mm$, 4 above $1\mm$ and 2 above $10\mm$ (figure~\ref{fig:06_flight}).
+These displaced vertices are what $b$ tagging looks for (chapter~25); chapter~09 decides which of them Geant4 takes as
+production points.
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
 \centering
-\begin{tikzpicture}[x=1.05cm, y=0.0115cm]
+\begin{tikzpicture}[x=0.045cm, y=0.1cm, lab/.style={font=\scriptsize, align=center}]
+\draw[densely dashed, black!50] (-262,29) -- (45,29);
+\node[lab, anchor=south west, black!60] at (-260,29) {$r = 29\mm$: the cylinder of the hand-over to Geant4 (chapter~09)};
+\draw[->] (-262,0) -- (52,0) node[right, font=\scriptsize] {$z$ [mm]};
+\draw[->] (-262,0) -- (-262,34) node[above, font=\scriptsize] {$r$ [mm]};
+\foreach \z in {-200,-150,-100,-50,0} \draw (\z,0) -- (\z,-1) node[below, font=\tiny] {\z};
+\foreach \r in {10,20} \draw (-262,\r) -- (-266,\r) node[left, font=\tiny] {\r};
+\draw[thick, blue!70!black] (31.119,0.324) -- (-86.041,5.544);
+\draw[thick, blue!70!black, densely dashed] (-86.041,5.544) -- (-226.582,12.077);
+\draw[thick, red!75!black] (31.119,0.324) -- (23.944,3.155);
+\fill (31.119,0.324) circle (1.3pt);
+\fill[red!75!black] (23.944,3.155) circle (1.3pt);
+\fill[blue!70!black] (-86.041,5.544) circle (1.3pt); \fill[blue!70!black] (-226.582,12.077) circle (1.3pt);
+\node[lab, below right] at (31.119,0.324) {collision\\$z = 31.1$};
+\node[lab, above, red!75!black] at (23.944,3.155) {$B^-$ decay\\$7.8\mm$};
+\node[lab, above, blue!70!black] at (-86.041,5.544) {$B^+$ decay\\$117.3\mm$};
+\node[lab, above, blue!70!black] at (-226.582,12.077) {$\bar D^0$ decay\\$+140.7\mm$};
+\end{tikzpicture}
+\caption{Where the $b$ hadrons and the $\bar D^0$ of the event decay: the vertices of \code{genParticles} in the
+$r$--$z$ plane ($r$, the distance from the beam axis, drawn about twice as large as $z$), with the flight paths. The forward
+$B^+$ and its $\bar D^0$ (dashed) travel $258\mm$ along the beam and stay within $r = 12.1\mm$; the $D^0$ of the $B^-$
+decays $0.10\mm$ after it, on the same point of the drawing.}
+\label{fig:06_flight}
+\end{figure}
+
+\begin{takeaway}
+A $b$ hadron decays in a cascade $b\to c\to s$ into a handful of kaons, pions and photons, millimetres from the
+collision, centimetres when it is as forward and energetic as our $B^+$. In a semileptonic decay a neutrino takes a
+large share: here $95.5\GeV$, $40\%$ of the $B^-$, which no later stage recovers and which is the whole generator
+missing momentum of the event. The hadronic decay of the $B^+$ keeps all its energy visible.
+\end{takeaway}
+
+\begin{pitfall}[the $B$ decay table depends on the fragment]
+Our event, like \path{TTbar_14TeV_TuneCP5_cfi.py} and \path{MinBias_14TeV_pythia8_TuneCP5_cfi.py}, is decayed with
+Pythia8's table. A fragment with an \code{ExternalDecays} block hands the $B$ and $D$ hadrons and the $\tau$ (191
+species unless it names others: \code{SetDefault\_m\_PDGs}, \path{EvtGenInterface.cc}, line 60) to EvtGen~2.0.0 with
+a table of its choice: the four Run-3 EvtGen fragments of the release (named \code{13p6TeV}) take
+\path{DECAY_2014_NOLONGLIFE.DEC}, while 23 of the 39 EvtGen fragments of \path{Configuration/Generator/python}, the
+TuneCP5 aMC@NLO FxFx hadronizer among them
+(\path{Hadronizer_TuneCP5_13TeV_aMCatNLO_FXFX_5f_max2j_max1p_LHE_pythia8_evtgen_cff.py}, line 15), take
+\path{DECAY_2010.DEC}. The fraction $B^-\to e^-\bar\nu_eX$ is $11.3\%$ in Pythia8, $10.7\%$ in the 2014 table and
+$9.8\%$ in the 2010 one, and EvtGen adds PHOTOS radiation to the electron (\code{use\_internal\_photos}, default
+true, line 299), which Pythia8 does only in two-body decays to a lepton pair (\path{ParticleDecays.xml}, lines
+262--270). Two samples made with the same release do not give their $b$ jets the same neutrinos, and the $b$-jet
+response and the missing momentum of chapters 26 and 27 differ with them.
+\end{pitfall}
+
+\begin{phasetwo}[decay tables of PDG 2011 and 2014]
+The EvtGen tables of the release (data package \code{GeneratorInterface/EvtGenInterface} V02-11-00) are two
+generations: \path{DECAY_2010.DEC}, whose branching fractions are marked PDG2011 at the latest, and
+\path{DECAY_2014.DEC}; \path{DECAY_2020.DEC} is the latter with a 20-line licence header, byte for byte the
+\path{DECAY.DEC} of EvtGen~2.0.0, and no table names a PDG edition later than 2015 (the $B^-$ block of
+\path{DECAY_2020.DEC}, line 2620, still opens with ``Updated to PDG 2008''). The Phase-2 workflows inherit them: of the
+52 fragments at 14~TeV in \code{upgradeFragments} (\path{upgradeWorkflowComponents.py}, line 3255), 11 call EvtGen,
+7 with \path{DECAY_2010.DEC} and 4 with \path{DECAY_2014_NOLONGLIFE.DEC}, and the others, \code{TTbar} and
+\code{MinBias} among them, use Pythia8's table. A Phase-2 $b$-jet energy scale, $b$-jet regression or $b$-tagging
+calibration needs one current table, the same for every sample; the release has none with a branching fraction newer
+than PDG 2015.
+\end{phasetwo}
+
+\section{Step 3: the complete generator event}
+\label{sec:06_final}
+
+Once every particle that may decay has decayed, the event is a list of 634 stable particles, and its composition is
+set by the decays more than by the strings (figure~\ref{fig:06_species}). Photons are the largest group by number,
+273, and 262 of them come from the 131 $\pi^0$ (8 more from $\eta$ decays, one each from the $B^{*+}$, a $\bar D^{*0}$
+and a $\bar\Sigma^0$); they carry $2876\GeV$, of which $2703\GeV$ from the $\pi^0$. The charged hadrons are 303 (261
+charged pions, 29 charged kaons, 11 protons and antiprotons, two $\bar\Sigma^+$) with $7168\GeV$, the neutral hadrons
+only 56 (22 $K^0_L$, 13 $K^0_S$, 13 neutrons and antineutrons, 8 $\Lambda$ and $\bar\Lambda$) with $3450\GeV$, and
+there is one electron and one neutrino. The 320 primary hadrons of chapter~05 were 169 charged and 151 neutral: the
+decays turn most of the neutral hadrons (every $\pi^0$, $\eta$, $\omega$, neutral $K^*$) into photons and charged
+pions. Photons and charged pions make $84\%$ of the final state by number, and the photons carry $21\%$ of the energy
+of the stable particles.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=1.05cm, y=0.0095cm]
 \draw[->] (0,0) -- (11.4,0);
 \draw[->] (0,0) -- (0,300);
 \foreach \y in {0,100,200,300} {\draw (0.1,\y) -- (-0.1,\y) node[left,font=\tiny] {\y};}
@@ -193,24 +327,50 @@ Figure~\ref{fig:06_species} shows the stable species.
 \node[font=\scriptsize, anchor=north east] at (11.3,290) {634 stable particles of the event, by species};
 \end{tikzpicture}
 \caption{The stable (status 1) particles of the event by species, from the FWLite count of
-\code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root} (companion, section 4). Photons, almost all from $\pi^0$
-decays, and charged pions make 84\% of the final state by number.}
+\code{test/06\_Decay/out/step1\_GEN\_06\_Decay.root} (companion). Photons, almost all from $\pi^0$ decays, and charged
+pions make 84\% of the final state by number.}
 \label{fig:06_species}
 \end{figure}
 
 \begin{plainwords}[Why a jet is mostly photons and charged pions]
-Strings fragment into pions in roughly equal numbers of $\pi^+$, $\pi^-$ and $\pi^0$ (here 261 charged pions
-against 131 $\pi^0$, with a few from decays of heavier hadrons), plus a minority of kaons and baryons. The $\pi^0$
-decays at once into two photons. So by the time Geant4 starts, a jet is a bundle of charged pions, which leave
-tracks and then shower in the hadron calorimeter, and photons, which shower in the electromagnetic calorimeter.
-That is the basis of particle-flow reconstruction and the reason the two calorimeters share the jet energy.
+Strings fragment into pions in roughly equal numbers of $\pi^+$, $\pi^-$ and $\pi^0$ (here 261 charged pions against
+131 $\pi^0$, a few of them from decays of heavier hadrons), plus a minority of kaons and baryons. The $\pi^0$ decays at
+once into two photons. So by the time Geant4 starts, a jet is a bundle of charged pions, which leave tracks and then
+shower in the hadron calorimeter, and photons, which shower in the electromagnetic calorimeter: the basis of
+particle-flow reconstruction, and the reason the two calorimeters share the jet energy.
 \end{plainwords}
 
+\paragraph{The check of the complete event.} Once the event is complete, Pythia8 compares it with the beams: the
+summed deviation of $E$, $p_x$, $p_y$ and $p_z$ of the final state from those of the two protons, as a fraction of the
+initial energy, must stay below \code{Check:epTolErr}, or the event is counted as aborted (\path{ErrorChecks.xml},
+default $10^{-4}$, with the remark that round-off errors at LHC energies have a long tail). \code{pythia8CommonSettings}
+sets \code{Check:epTolErr = 0.01} (line~7 of \path{Pythia8CommonSettings_cfi.py}): at $13.6\TeV$ an event passes with up
+to $136\GeV$ missing or extra, where the default allows $1.36\GeV$. Our event is far from both: the 634 stable particles
+of \code{genParticles} differ from the beams by $0.7\MeV$ in all, $5\times10^{-8}$ of the energy, below even the warning
+level of $10^{-6}$ (\code{Check:epTolWarn}). This is why the ledger shows $13600.0\GeV$ both before and after the decays.
+
+\paragraph{What the file holds for the next chapters.} The status-1 entries of \code{genParticles} are the generator
+truth of every later chapter: \code{genParticlesForJets} selects them for the generator jets of chapter~07 (computed
+already in this GEN step, as in chapter~01); the vertex smearing has moved the whole decay tree, displaced vertices
+included, to the luminous region (step~4 of chapter~01); and the HepMC record \code{generatorSmeared}, 1846 particles
+and 1037 vertices (735 in chapter~05: one more per decay), is what chapter~09 hands to Geant4 and what chapter~08 adds
+the pileup to. No product is new: the event content is the list of chapter~01, only longer (the file grows from 211
+to 267~kB).
+
+\begin{takeaway}
+After the decays a hadronic event is, by number, mostly photons from $\pi^0$ decays (273 of 634) and charged pions
+(261): $84\%$ of the stable particles. The photons carry $21\%$ of the energy, which is why the electromagnetic
+calorimeter sees a sizeable part even of a hadronic jet. These 634 stable particles, whose energies still add up to the
+$13.6\TeV$ of the beams, are the generator truth that every later chapter compares with.
+\end{takeaway}
+
+\FloatBarrier
 \section{Ledger and display}
+
 \begin{table}[htbp]
 \centering\small
-\caption{Ledger of the decay stage: the stable (status 1) particles before (chapter~\ref{ch:05_Had},
-\code{test/05\_Had/out/ledger\_05\_Had.txt}) and after the hadron decays (\code{test/06\_Decay/out/ledger\_06\_Decay.txt}).
+\caption[Ledger of the decay stage]{Ledger of the decay stage: the stable (status 1) particles before (chapter~05,
+\path{test/05_Had/out/ledger_05_Had.txt}) and after the hadron decays (\path{test/06_Decay/out/ledger_06_Decay.txt}).
 $n$ is the number of particles, $E$ the energy and \pt{} the scalar sum of transverse momenta, in GeV.
 The rows by region count every stable particle, the neutrino (at $\eta=-1.59$) included. The cone rows: the
 stable particles except neutrinos within $\Delta R<0.4$ of the last copy of the $b$ and $\bar b$ quark
@@ -247,104 +407,37 @@ $\bar b$ cone $\Delta R<0.4$             &   2 & 2465.3 & 116.0 &  18 & 2457.4 &
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:06_ledger} closes the ledger of the stage. Decays conserve energy and momentum, so the total energy
-of the stable particles stays $13\,600.0\GeV$, the two proton energies. The scalar sum of \pt{} rises from
-$505.7$ to $528.9\GeV$, because a decay shares the momentum of one particle among several that are not
-collinear, and for the same reason energy migrates between the $\eta$ regions: the tracker region
-$\abseta < 2.5$ gains $49\GeV$ and the region beyond $\abseta = 5.5$ loses $193\GeV$ as forward hadrons decay
-into products spread over a wider range of $\eta$. The visible energy within $\abseta < 5.2$ grows from $5779$
-to $5851\GeV$, while $95.5\GeV$ become invisible in the one neutrino: at this stage the only hole in the event
-is the semileptonic $B^-$ decay.
+Table~\ref{tab:06_ledger} closes the ledger of the stage. Decays conserve energy and momentum, so the total energy of
+the stable particles stays $13\,600.0\GeV$. The scalar sum of \pt{} rises from $505.7$ to $528.9\GeV$, because a
+decay shares the momentum of one particle among several that are not collinear, and for the same reason energy
+migrates between the $\eta$ regions: the region beyond $\abseta = 5.5$ loses $193\GeV$ as forward hadrons decay into
+products spread over a wider range of $\eta$. What the stage removes is visible energy: the $95.5\GeV$ of the
+neutrino, the only invisible energy so far, which makes the tracker region, $+49.2\GeV$ in all, lose $46.3\GeV$ of
+what a detector can see there. Over the whole range $\abseta < 5.2$ the visible energy still grows, from $5779$ to
+$5851\GeV$: the migration out of the forward region brings in more than the neutrino takes away.
 
-Figure~\ref{fig:06_display} is the $\eta$--$\phi$ display of the complete event. Compared with the stage-4
-display of chapter~\ref{ch:05_Had}, where the $B^-$ and the $B^{*+}$ were two single large markers, the two
-$b$ systems are now clusters of 9 (red) and 16 (blue) small markers around the same positions, $(\eta, \phi) =
-(-1.57, -2.09)$ and $(-3.75, 1.01)$: the decay products of a $236\GeV$ and a $2421\GeV$ hadron stay within a
-few tenths of a unit of their parent, inside the dashed cones, and the two insets magnify them. The two cone rows
-of table~\ref{tab:06_ledger} give the balance: the $\bar b$ cone loses nothing, the $b$ cone loses $35.3\GeV$,
-the antineutrino. This is the picture a jet algorithm will see in the next chapter. The
-grey points are the 477 other decay products, the violet ones the 132 primary hadrons that did not decay; 38
-particles beyond $\abseta = 6$ are drawn on the border.
+Figure~\ref{fig:06_display} is the $\eta$--$\phi$ display of the complete event. Where chapter~05 showed the $B^-$ and
+the $B^{*+}$ as two single markers, the two $b$ systems are now clusters of 9 (red) and 16 (blue) small markers around
+the same positions, $(\eta, \phi) = (-1.57, -2.09)$ and $(-3.75, 1.01)$, with the same vector sum, $\pt = 20.3\GeV$
+(magenta star): a decay changes neither the \pt{} nor the direction of a system. The cones give the last two rows of the ledger. The $\bar b$ cone holds 18 stable particles with $115.9\GeV$: the 16
+products of the $B^{*+}$, all within $\Delta R = 0.20$ of the axis and 14 within $0.075$ (a hadron of $2.4\TeV$
+decays into a pencil), a $K^-$ of $1.6\GeV$ from the $K^{*-}$ of chapter~05 and a photon of $0.15\GeV$; it keeps the
+$116.0\GeV$ of chapter~05 to $0.04\GeV$. The $b$ cone holds 21 particles but only $79.1\GeV$, $35.3\GeV$ less than
+before, close to the $37.5\GeV$ of the antineutrino: eight of the nine products of the $B^-$ are inside, within
+$\Delta R = 0.20$, and the ninth, the antineutrino ($\Delta R = 0.02$, in parentheses in the inset), is not counted,
+as in a jet of visible particles. The other 13 (8 photons, 4 charged pions, a $K^0_S$) come from the
+light hadrons around the $B^-$, one of them, a $\pi^+$ of $2.1\GeV$, from a $\Delta^{++}$ that sat outside the cone
+in chapter~05: decays also move particles across the circle.
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-This list is the state of CMSSW\_15\_0\_5, the release of the book, read in \path{$CMSSW_RELEASE_BASE/src} and in its
-externals (Pythia~8.311, EvtGen~2.0.0 and its decay tables), not of the development branch, which changes every day.
-
-\paragraph{Which decay tables.}
-This event is decayed with Pythia8's own tables: the GEN log prints ``no particle data has been changed from its
-default value'', and the configuration has no \code{ExternalDecays} block. So are the signal and pileup fragments of
-the Phase-2 relvals, \path{Configuration/Generator/python/TTbar_14TeV_TuneCP5_cfi.py} and
-\path{MinBias_14TeV_pythia8_TuneCP5_cfi.py}, but not all 52 fragments at 14~TeV of their list (\code{upgradeFragments}
-in \path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}): 11 hand the heavy hadrons to EvtGen
-through the \code{ExternalDecays} parameter set of the Pythia8 module, 7 with the table \path{DECAY_2010.DEC} (e.g.
-\path{BsToMuMu_14TeV_TuneCP5_cfi.py}) and 4 with \path{DECAY_2014_NOLONGLIFE.DEC}. Their label \code{EvtGen130} runs
-EvtGen~2.0.0 (\path{evtgen.xml} of the toolbox); with an empty \code{operates\_on\_particles} it takes over a built-in
-list of 191 species, the $B$ and $D$ hadrons and the $\tau$ among them (\code{SetDefault\_m\_PDGs}, line 60 of
-\path{GeneratorInterface/EvtGenInterface/plugins/EvtGen/EvtGenInterface.cc}), and it has no default table: each
-fragment names one. Of the 39 EvtGen fragments of \path{Configuration/Generator/python}, 23 name
-\path{DECAY_2010.DEC}, the TuneCP5 hadronizer
-\path{Hadronizer_TuneCP5_13TeV_aMCatNLO_FXFX_5f_max2j_max1p_LHE_pythia8_evtgen_cff.py} among them, 8
-\path{DECAY_2014_NOLONGLIFE.DEC}, 8 \path{DECAY_NOLONGLIFE.DEC}, none \path{DECAY_2020.DEC}. The tables are in the
-data package \code{GeneratorInterface/EvtGenInterface} V02-11-00 (\path{cmsswdata.xml} of the toolbox), and they are
-two generations, not three: \path{DECAY_2020.DEC} is \path{DECAY_2014.DEC} with a 20-line licence header in front,
-byte for byte the \path{DECAY.DEC} that EvtGen~2.0.0 ships, and \path{DECAY_NOLONGLIFE.DEC} is its copy without the
-long-lived decays. The $B^-$ block of \path{DECAY_2020.DEC} (line 2620) still opens with ``Updated to PDG 2008'' over
-branching fractions marked PDG2014; no \code{DECAY*.DEC} names a PDG edition later than 2015, and
-\path{DECAY_2010.DEC} none later than 2011. The choice matters for $b$ jets: $B^-\to e^-\bar\nu_e X$ is 11.3\% in the
-Pythia8 table of this event (\path{ParticleData.xml}), 9.8\% in \path{DECAY_2010.DEC} and 10.7\% in
-\path{DECAY_2014.DEC}, and the semileptonic decays set the neutrino energy that no detector sees, $95.5\GeV$ here.
-
-\paragraph{The lifetime boundary and the displaced vertices.}
-\code{ParticleDecays:tau0Max = 10} (mm) in \path{Pythia8CommonSettings_cfi.py} is Pythia8's own default
-(\code{ParticleDecays.xml}: \code{default="10."}); CMS only switches \code{limitTau0} on, in the one block that 262
-fragments of \path{Configuration/Generator/python} import, at 13, 13.6 and 14~TeV alike. It is a cut on the species,
-not on the vertex. Where Geant4 takes over is set by \code{RDecLenCut = 2.9} (cm) in
-\path{SimG4Core/Application/python/g4SimHits_cfi.py} (line 282): from a generator decay inside that radius Geant4
-receives the daughters; a particle decaying further out is given to Geant4 with its generator daughters attached, a
-``predefined decay channel'' (\path{SimG4Core/Generators/src/Generator.cc}, lines 186 and 366). In this event the
-forward $B^+$ decays at $r = 5.5\mm$ and its $\bar{D}^0$ at $12.1\mm$, both inside. \code{LDecLenCut = 30.0}, the
-``decay volume length'' of the same block, is read into a local variable and only printed (\path{Generator.cc}, line
-56; ``no requirement on the Z of the vertex'', line 187). The radius 2.9~cm is that of the Phase-1 pixels (``BPIX1 is
-at 2.9'', \path{Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py}, line 29) and no Phase-2
-modifier changes it, while the first inner-tracker layer of the default Phase-2 geometry D110 has its rods at 27.5 and
-32.5~mm (\path{Geometry/TrackerCommonData/data/PhaseII/Tracker_DD4hep_compatible_IT711_2023_05/pixel.xml}, lines 12381
-and 12392): a $B$ or $D$ hadron that decays between 27.5 and 29~mm crosses the radius of the inner rods in reality but
-is never given to Geant4. Everything above the lifetime boundary ($K^0_S$, $\Lambda$, $\Sigma$, $\Xi$, $\Omega$)
-decays in Geant4 with Geant4's own branching fractions and kinematics, not Pythia8's; the generator-level $V^0$
-content of a jet is therefore split between two programs. The Phase-2 vertex smearing is \code{DBrealisticHLLHC}, the
-beam spot of the step \code{GenSimHLBeamSpot} of the default workflow \code{Run4D110} (\path{relval_steps.py}, lines
-4665--4677; \code{prefixDet = 29600}, \path{relval_Run4.py}, line 14):
-\path{IOMC/EventVertexGenerators/python/VtxSmearedRealisticHLLHC_cfi.py}, an \code{HLLHCEvtVtxGenerator} with
-\code{readDB = True} that takes its crab-cavity parameters from the \code{SimBeamSpotHLLHCObjectsRcd} of the global
-tag. The python block \code{HLLHCVtxSmearingParameters} (\path{VtxSmearedParameters_cfi.py}, line 1101, ``Parameters
-for HL-LHC operation at 13TeV'', \code{EprotonInGeV = 6500}) serves only the scenarios \code{HLLHC} and
-\code{HLLHC14TeV} that read no database.
-
-\paragraph{The age of the common settings.}
-\path{Pythia8CommonSettings_cfi.py} has eight lines and none of them is tune-specific: \code{Tune:preferLHAPDF = 2}
-and \code{Beams:setProductionScalesFromLHEF = off} are the Pythia8 defaults (\path{Tunes.xml},
-\path{BeamParameters.xml}) and do nothing; nor does \code{Main:timesAllowErrors = 10000} in CMSSW: it is a setting for
-the user's own main program (\path{MainProgramSettings.xml}: ``It is up to you to decide which ones, if any, you
-actually want to use''), and no C++ file of the release reads it; \code{Check:epTolErr = 0.01} loosens the
-energy-momentum conservation check from the default $10^{-4}$ to 1\% of the collision energy (\path{ErrorChecks.xml}),
-$136\GeV$ at 13.6~TeV and $140\GeV$ at 14~TeV; \code{SLHA:minMassSM = 1000} concerns SUSY input;
-\code{ParticleDecays:allowPhotonRadiation = on} adds QED radiation in decays to lepton pairs, which Pythia8 leaves off
-by default ``to avoid double-counting of emissions if you link to an external QED-radiation program''
-(\path{ParticleDecays.xml}), such as the PHOTOS that EvtGen runs (\code{use\_internal\_photos}, default true,
-\path{EvtGenInterface.cc}, line 299). Nor is the tune re-derived for the beam energy: the fragment of the book imports
-\path{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py}, whose \code{SigmaTotal:mode = 0} takes the
-total and elastic cross sections ``as fixed values'' (\path{TotalCrossSections.xml}), \code{sigmaTot = 100.309} and
-\code{sigmaEl = 21.89} (mb), while the release also holds \path{MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py} with
-101.037 and 22.08~mb for 13.6~TeV; the 37 CP5 fragments at 14~TeV of the Phase-2 relvals, \code{TTbar} and
-\code{MinBias} among them, import the 2017 block, so their cross sections are those of this event. They feed the MPI
-machinery (the log of this chapter computes $\sigma_{\mathrm{ND}} = 55.42\mb$ from them) and, through the minimum-bias
-events of chapter~\ref{ch:08_PU}, the number of particles per pileup collision at PU~200.
-
-\begin{plainwords}[What to take away]
-The decays are the last step of the generator and the first place where the detector enters the physics choices:
-a lifetime boundary of $10\mm$ decides who decays in Pythia8 and who in Geant4, the decay tables decide how often
-a $b$ hadron produces a neutrino, and this event has one, $95.5\GeV$, 40\% of the $B^-$, which no later
-stage will recover. Everything downstream, jets, pileup, Geant4, digitisation, reads the 634 stable particles of
-this file.
-\end{plainwords}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{06_Decay/out/genPartAnalyzer_06_Decay.pdf}
+\caption[The display of the complete generator event]{The $\eta$--$\phi$ display of the complete generator
+event, stage 5, the only page of \path{test/06_Decay/out/genPartAnalyzer_06_Decay.pdf}: the 634 stable particles,
+marker size growing with \pt. Red: the 9 stable products of the $B^-$; blue: the 16 of the $B^{*+}$; violet: the
+primary hadrons left undecayed; grey: the other decay products; magenta star: the vector sum of the two systems.
+Dashed: the cones $\Delta R<0.4$ (neutrinos not counted), magnified in the insets with the 12 hardest particles of
+each (``+N more: the softer ones; the antineutrino in parentheses); 38 particles beyond $\abseta = 6$ are drawn on
+the border.}
+\label{fig:06_display}
+\end{figure}

@@ -12,8 +12,8 @@
 #                                                score of each vertex) and the association of the tracks to the vertices
 #                                                with the rules of primaryVertexAssociationJME (CHS and PUPPI, chapter 22)
 # ONE sample: the mixed event (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-# The vertices are made in the offline reconstruction, ONE cmsRun job run in chapter 15. The score and the association
-# are not kept in the RECO file: a small job of this chapter (vertexAssoc_17_Vertex_cfg.py) runs the sorter again on
+# The vertices are made in the offline reconstruction, ONE cmsRun job run in chapter 15. The RECO file keeps the score and the
+# association, not the track list the sorter starts from (trackRefsForJetsBeforeSorting): a small job of this chapter (vertexAssoc_17_Vertex_cfg.py) runs the sorter again on
 # the products of the RECO job (pinned to ::RECO), and checks that it gives the same sorted collection.
 # Output in test/17_Vertex/out/:
 #   dump_17_Vertex.root, .log       plugins/RecoDump.cc (test/common/recoDump_cfg.py, doTracks): the tracks of

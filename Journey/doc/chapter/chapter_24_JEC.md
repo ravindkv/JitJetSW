@@ -1,483 +1,837 @@
 # [E+-] Chapter 24, JEC: technical companion
 
-The factorised jet energy corrections of the global tag applied to the jets by PAT: L1FastJet (the pileup offset, CHS
-jets), L2Relative and L3Absolute (the response), for the CHS and the PUPPI jets. ONE sample, the mixed event (Rule H of
-the Constitution). A step that adds and removes energy (Rule L2): the five sections of Rule B, B3 in one subsection per
-ingredient. Script: `test/24_JEC/run_24_JEC.sh`; everything it produces goes to `test/24_JEC/out/`. Every number of
-`doc/chapter/chapter_24_JEC.tex` is listed in section 4. All commands are run from `test/` of an initialized
-CMSSW_15_0_5 (`cmsenv`), with `J=$CMSSW_BASE/src/JitJetSW/Journey`. Input (Rule E):
-`test/15_CaloHit/out/step7_RECO_15_CaloHit.root`. The MiniAOD file of this chapter is the input of chapters 25 to 29.
+The technical companion of `doc/chapter/chapter_24_JEC.tex` (Rule C of `ConstitutionV2.txt`): the overview of the
+chapter and how to run it, then one section per step of the .tex with the modules, the commands and our analysis
+code, the content of the output file, and every number the chapter quotes with its source. All commands are run from
+`test/` of an initialized CMSSW_15_0_5 (`cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test`); the release
+files are under `$CMSSW_RELEASE_BASE/src` (CMSSW_15_0_5, never the development branch, Rule D6). `conddb` needs the
+same environment (its output carries colour codes: the scripts strip them).
 
-## 1. The cmsDriver.py commands
+What is new here and explained here: the PAT job of the book (step8: `-s PAT`, `--datatier MINIAODSIM`,
+`--eventcontent MINIAODSIM`, and a customisation that keeps the PAT jets before the MiniAOD cuts), the small job
+`24_JEC/jecPayloads_24_JEC_cfg.py` (`JetCorrectorDBReader`: the payloads of the global tag to text), and the scripts
+`24_JEC/jec_24_JEC.py` and `24_JEC/jecPages_24_JEC.py`. Explained elsewhere and only pointed to: `--era`, `--conditions`,
+`--geometry` in `chapter_08_PU.md`; `--filein`, `--fileout`, `-n -1`, `--python_filename`, `--no_exec`,
+`--customise_commands` in the earlier companions (`chapter_08_PU.md`, `chapter_13_FED.md`, `chapter_15_CaloHit.md`); the
+RECO job (step7) that made the input, and the FWLite helpers `common/recoCommon.py`, `common/recoParams.py`,
+`common/recoDisplay.py`, in `chapter_15_CaloHit.md`; the jets, their areas and $\rho$ in `chapter_23_RecoJet.md`; CHS
+and PUPPI in `chapter_22_PUMit.md`.
 
-The PAT job (the PAT part of step 3 of the 2025 RelVals, `upgradeStepDict['RecoNano']` in
-`Configuration/PyReleaseValidation/python/relval_steps.py`), on the RECO file of chapter 15 (REUSE=1 keeps an existing
-output):
+One sample, the mixed event. The MiniAOD file was made on 12 December 2026 (log `out/step8_MINIAOD_24_JEC.log`,
+10:43:35 to 10:44:12). It is the input of chapters 25 to 29: do not rerun the job (`REUSE=0`) without rerunning them.
 
+## Overview
+
+```mermaid
+flowchart LR
+  in["15_CaloHit/out/step7_RECO_15_CaloHit.root<br/>ak4PFJetsCHS (127), ak4PFJetsPuppi (11),<br/>fixedGridRho*, offlinePrimaryVertices, ak4GenJetsNoNu"] --> drv
+  drv["cmsDriver.py step8 -s PAT<br/>MINIAODSIM + keep patJets, patJetsPuppi"] --> cfg["24_JEC/step8_MINIAOD_24_JEC_cfg.py"]
+  cfg --> run["cmsRun: patJetCorrFactors(Puppi), patJets(Puppi),<br/>selectedPatJets(Puppi), slimmedJets(Puppi), ..."]
+  gt["global tag 150X_mcRun3_2025_realistic_v1<br/>JetCorrectionsRecord AK4PFchs, AK4PFPuppi"] --> run
+  run --> out["out/step8_MINIAOD_24_JEC.root<br/>(the MiniAOD file of the book)"]
+  gt --> pay["jecPayloads_24_JEC_cfg.py<br/>JetCorrectorDBReader"] --> payt["jec_24_JEC_&lt;level&gt;_&lt;label&gt;.txt"]
+  gt --> cdb["conddb list"] --> gtt["gt_24_JEC.txt"]
+  cfg --> par["common/recoParams.py"] --> part["params_24_JEC.txt"]
+  out --> ana["24_JEC/jec_24_JEC.py (FWLite)"]
+  in --> ana
+  payt --> ana --> anat["jec_24_JEC.txt, ledger_24_JEC.txt,<br/>jets_24_JEC.txt"]
+  anat --> pages["24_JEC/jecPages_24_JEC.py"] --> pdf["jec_24_JEC.pdf + 5 PNG pages"]
+  out --> next["chapters 25-29"]
 ```
+
+One `cmsDriver.py` command writes the configuration of the PAT job and one `cmsRun` job runs it on the RECO file of
+chapter 15. A second, small `cmsRun` job writes the payloads of the global tag to text, `conddb` lists the tags behind
+them, `recoParams.py` prints the effective parameters of the PAT modules, and two scripts compute the numbers
+(`jec_24_JEC.py`: the PAT factors against the payloads evaluated by hand) and draw the pages (`jecPages_24_JEC.py`).
+
+### How to run
+
+    ./24_JEC/run_24_JEC.sh            # the chapter: the PAT job (kept if it exists), the payloads, the analysis
+
+`run_24_JEC.sh` takes `YEAR=2025` (and from it `CONDITIONS`, `ERA`), `GEOMETRY`, `EVENT=1:1:1`, `PU=60`,
+`BUNCHES=-12,3` and `PTHATMIN` (the last three only in the labels of the pages) from `common/jitjet_common.sh`; its own
+variable is `REUSE=1` (keep an existing MiniAOD file; `REUSE=0` runs the PAT job again, under a minute); the common ones
+are `RUN=0` (only write the configuration) and `ANALYZE=0` (skip the analysis). `conddb` needs the conditions database:
+if it is not reachable, `gt_24_JEC.txt` holds a note instead of the tags.
+
+### The cmsDriver.py command
+
+Copied from the header of the generated configuration (`$J` is `$CMSSW_BASE/src/JitJetSW/Journey`):
+
+```bash
 cd $J/test/24_JEC/out
-cmsDriver.py step8 --filein file:../../15_CaloHit/out/step7_RECO_15_CaloHit.root \
+cmsDriver.py step8 --filein file:$J/test/15_CaloHit/out/step7_RECO_15_CaloHit.root \
   --conditions auto:phase1_2025_realistic --era Run3_2025 --geometry DB:Extended -n -1 -s PAT \
   --datatier MINIAODSIM --eventcontent MINIAODSIM --fileout file:step8_MINIAOD_24_JEC.root \
   --customise_commands "process.MINIAODSIMoutput.outputCommands.extend(['keep *_patJets_*_PAT', 'keep *_patJetsPuppi_*_PAT'])" \
-  --python_filename ../step8_MINIAOD_24_JEC_cfg.py --no_exec
-cmsRun ../step8_MINIAOD_24_JEC_cfg.py > step8_MINIAOD_24_JEC.log 2>&1
+  --python_filename $J/test/24_JEC/step8_MINIAOD_24_JEC_cfg.py --no_exec
 ```
 
-The customisation keeps the PAT jets before the selection of MiniAOD (`patJets`: all 127 CHS jets, `patJetsPuppi`: all
-11 PUPPI jets, with their factors), besides `slimmedJets` (corrected pT > 15 GeV) and `slimmedJetsPuppi` (> 10 GeV).
-The job takes about one minute.
+| argument | what it does |
+|---|---|
+| `-s PAT` | NEW: the step `PAT` of `Configuration/StandardSequences/python/PAT_cff.py`: the PAT objects and the MiniAOD collections (the process is called `PAT`). It is the PAT part of step 3 of the 2025 RelVals (`upgradeStepDict['RecoNano']` in `Configuration/PyReleaseValidation/python/relval_steps.py`), which runs `RECO` and `PAT` in one job; the book splits it, the RECO part ran in chapter 15. |
+| `--datatier MINIAODSIM` | NEW: the data tier written in the output file. |
+| `--eventcontent MINIAODSIM` | NEW: the output module `MINIAODSIMoutput` with the keep list of MiniAOD (`PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py`): `slimmedJets`, `slimmedJetsPuppi`, `packedPFCandidates`, ... and none of the RECO collections (no `offlinePrimaryVertices`). |
+| `--customise_commands "...extend([...patJets..., ...patJetsPuppi...])"` | NEW in its content: the PAT jets before the cuts of MiniAOD (`patJets`: all 127 CHS jets, `patJetsPuppi`: all 11 PUPPI jets, with their factors) are kept too, for the ledger. |
+| every other argument | as in `chapter_15_CaloHit.md` (step7) and `chapter_08_PU.md`. |
 
-## 2. The cmsRun on the python config
+### The cmsRun jobs
 
-`test/24_JEC/jecPayloads_24_JEC_cfg.py` writes the payloads of the global tag to text with the release's
-`JetCorrectorDBReader` (`CondTools/JetMET/plugins/JetCorrectorDBReader.cc`), one file per level, the files that
-`FactorizedJetCorrector` reads:
-
-```
+```bash
 cd $J/test/24_JEC/out
+cmsRun ../step8_MINIAOD_24_JEC_cfg.py > step8_MINIAOD_24_JEC.log 2>&1
 cmsRun ../jecPayloads_24_JEC_cfg.py gt=auto:phase1_2025_realistic prefix=jec_24_JEC labels=AK4PFchs,AK4PFPuppi \
   > jecPayloads_24_JEC.log 2>&1
 ```
 
-Output: `jec_24_JEC_<level>_<label>.txt` for the levels L1FastJet, L1RC (AK4PFchs only), L2Relative, L3Absolute,
-L2L3Residual and Uncertainty. The tags behind the labels (`gt_24_JEC.txt`): `conddb list 150X_mcRun3_2025_realistic_v1`
-and `conddb list <tag>` (needs the conditions database; the script writes a note if it is not reachable).
+`jecPayloads_24_JEC_cfg.py` is an `EmptySource` job (run 1, one event) with the `GlobalTag` of `gt` and one
+`JetCorrectorDBReader` per label (`payloadName`, `globalTag` = the file prefix, `printScreen=False`,
+`createTextFile=True`). It writes `jec_24_JEC_<level>_<label>.txt` for the levels `L1FastJet`, `L1RC` (AK4PFchs only),
+`L2Relative`, `L3Absolute`, `L2L3Residual` and `Uncertainty`; its log prints other file names (Step 1, yellow 3).
 
-## 3. The analyzer configs
+### The analysis of the chapter: the numbers, the display and the ledger (B4)
 
-```
+```bash
 cd $J/test/24_JEC/out
 python3 ../../common/recoParams.py ../step8_MINIAOD_24_JEC_cfg.py patJetCorrFactors patJetCorrFactorsPuppi patJets \
   patJetsPuppi selectedPatJets selectedPatJetsPuppi slimmedJets slimmedJetsPuppi \
-  updatedPatJetCorrFactorsTransientCorrectedSlimmedDeepFlavour > params_24_JEC.txt
+  patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour > params_24_JEC.txt
 python3 ../jec_24_JEC.py step8_MINIAOD_24_JEC.root ../../15_CaloHit/out/step7_RECO_15_CaloHit.root $PWD/jec_24_JEC \
   ledger_24_JEC.txt > jec_24_JEC.txt
 python3 ../jecPages_24_JEC.py jets_24_JEC.txt $PWD/jec_24_JEC jec_24_JEC.pdf "<label>" > jecpages_24_JEC.log
 ```
 
-- `jec_24_JEC.py` (FWLite):
-  - section 1: the PAT jets and their levels; the raw PAT jets against the RECO jets; the slimmed jets; every payload
-    file (formula, bins, variables and their ranges); the closure: the cumulative factors of PAT against
-    `FactorizedJetCorrector` on the text payloads, for every jet (setJetEta, setJetPt, setJetA, setRho, as
-    `JetCorrFactorsProducer` sets them).
-  - section 2: L1FastJet of our two CHS jets by hand: the bin, p0, p1, p2, the offset and the factor, and the offset as a
-    function of rho; all CHS jets: the offset in pT and energy, the jets at the floor 0.0001, the jets above 10, 15, 20,
-    30 GeV after each level.
-  - section 3: L2Relative of our two CHS jets: the bin, its pT range and low-pT constant, the pT after L1 at which it is
-    evaluated, the factors, the response to `ak4GenJetsNoNu`; the range over the jets above 20 GeV.
-  - section 4: the PUPPI jets: L2Relative, the response; the PUPPI L2 at the CHS raw pT and the other way round; all
-    11 PUPPI jets.
-  - section 5: the leading corrected jets with their generator jets; the Uncertainty payload for our jets
-    (`JetCorrectionUncertainty`); the HLT jets of chapter 14 (`hltAK4PFJets`, `hltAK4PFJetsCorrected`).
-  - writes `ledger_24_JEC.txt` and `jets_24_JEC.txt` (rho; every PAT jet with raw pT, eta, phi, area, the cumulative
-    factors, the corrected pT and its generator jet; the generator jets; the HLT jets).
-- `jecPages_24_JEC.py` (`test/common/recoDisplay.py`; the curves with `FactorizedJetCorrector` on the text payloads)
-  draws `jec_24_JEC.pdf` and the PNGs `jec_24_JEC_<page>_run1_event1.png`, pages `l1`, `l2pt`, `l2eta`, `steps`,
-  `jets`.
+(Until 13 December 2026 `run_24_JEC.sh` asked `recoParams.py` for `updatedPatJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`,
+a label that is not in the configuration; the script now asks for `patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`,
+the module that corrects the slimmed CHS jets, and `params_24_JEC.txt` was remade with this command alone: only its last
+block changed.)
 
-## 4. The tables
+- `jec_24_JEC.py` (FWLite) reads the PAT jets of the MiniAOD file and, from the RECO file, the RECO jets, the vertices
+  (MiniAOD has no `offlinePrimaryVertices`), the generator jets and the HLT jets of chapter 14. It writes, in
+  `jec_24_JEC.txt`: section 1, the PAT jets, their levels and the payload files, and the closure (the cumulative factors
+  of PAT against `FactorizedJetCorrector` on the text payloads, for every jet); section 2, `L1FastJet` by hand for our
+  two CHS jets and over all CHS jets; section 3, `L2Relative` of our two CHS jets; section 4, the PUPPI jets; section 5,
+  the leading corrected jets with their generator jets, the `Uncertainty` level, the HLT jets. The cumulative factor of a
+  level is `jecFactor(level)/jecFactor('Uncorrected')` (Step 1, yellow 2). It also writes `ledger_24_JEC.txt` and
+  `jets_24_JEC.txt` (rho; every PAT jet with raw pT, eta, phi, area, the cumulative factors, the corrected pT and its
+  generator jet; the generator jets; the HLT jets of our two jets).
+- `jecPages_24_JEC.py` (`common/recoDisplay.py`; the curves with `FactorizedJetCorrector` on the text payloads) draws
+  `jec_24_JEC.pdf`, pages 1 `l1`, 2 `l2pt`, 3 `l2eta`, 4 `steps`, 5 `jets`, and the same pages as
+  `jec_24_JEC_<page>_run1_event1.png`. The chapter includes the PDF pages.
 
-### 4.1 The ledger (`ledger_24_JEC.txt`, in full)
+## Step 1: the PAT job and the payloads
 
-```
-== ledger_24_JEC: the jet energy corrections of the event 1:1:1 (PAT, global tag payloads)
-
--- 1. Energy: what the corrections remove and add, all jets of patJets / patJetsPuppi [GeV]
-   jets       n |      E raw       E L1   E L1L2L3 |         L1       L2L3
-   CHS      127 |    40058.6    10455.4    12908.0 |   -29603.2    +2452.5
-   PUPPI     11 |     3484.1          -     3999.0 |          -     +514.9
-
--- 2. Found: our two jets, raw -> L1 -> L2 -> L3 [GeV pT] and the response to ak4GenJetsNoNu
-   b    gen 79.82 | CHS 73.62 -> 69.99 -> 79.03 -> 79.03 (0.922 -> 0.990) | PUPPI 69.65 -> 78.79 -> 78.79 (0.873 -> 0.987)
-   bbar gen 115.94 | CHS 146.56 -> 124.36 -> 121.94 -> 121.94 (1.264 -> 1.052) | PUPPI 124.47 -> 126.74 -> 126.74 (1.074 -> 1.093)
-## ledger rho=39.565 chs_b=79.03 chs_bbar=121.94 puppi_b=78.79 puppi_bbar=126.74
+```mermaid
+flowchart LR
+  chs["ak4PFJetsCHS (127)"] --> cf["patJetCorrFactors<br/>JetCorrFactorsProducer<br/>AK4PFchs: L1FastJet L2Relative L3Absolute"]
+  rho["fixedGridRhoFastjetAll"] --> cf
+  pv["offlinePrimaryVertices (NPV)"] --> cf
+  pup["ak4PFJetsPuppi (11)"] --> cfp["patJetCorrFactorsPuppi<br/>AK4PFPuppi: L2Relative L3Absolute"]
+  gt["global tag: JetCorrectionsRecord<br/>Winter23_AK4PFchs/AK4PFPuppi_offline_v1"] --> cf
+  gt --> cfp
+  cf --> pj["patJets (127)"] --> sel["selectedPatJets<br/>pt &gt; 15"] --> slim["... patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour<br/>(offlineSlimmedPrimaryVertices) ... slimmedJets (9)"]
+  cfp --> pjp["patJetsPuppi (11)"] --> selp["selectedPatJetsPuppi<br/>pt &gt; 10"] --> slimp["... slimmedJetsPuppi (9)"]
+  gt --> rd["JetCorrectorDBReader"] --> txt["jec_24_JEC_&lt;level&gt;_&lt;label&gt;.txt"]
 ```
 
-### 4.2 The numbers of the subsections (`jec_24_JEC.txt`, in full, and `jecpages_24_JEC.log`)
+### The commands
 
-```
-== jec_24_JEC: the jet energy corrections of the event 1:1:1, the mixed event
-rho (fixedGridRhoFastjetAll) 39.565 GeV; 50 offline vertices (offlinePrimaryVertices)
-b    generator jet: ak4GenJetsNoNu pT 79.82 eta -1.586 (the reference of the response)
-bbar generator jet: ak4GenJetsNoNu pT 115.94 eta -3.746 (the reference of the response)
+The cmsDriver command and the two cmsRun jobs of the Overview. Release lines (relative to `$CMSSW_RELEASE_BASE/src`):
+`PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py` (9 `src`, 11 `payload`, 13-17 `levels`, 31-33 the
+comment "This parameter will ONLY be read out if the correction level L1Offset or L1FastJet is found in levels", 34-35
+`useNPV = True`, `primaryVertices = 'offlinePrimaryVertices'`, 36-40 the comment "typically taken from kt6PFJets", 41
+`useRho`, 42 `rho = 'fixedGridRhoFastjetAll'`); `PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` (104
+`selectedPatJets.cut = "pt > 15"`, 411 `AK4PFPuppi` with `['L2Relative', 'L3Absolute']`, 424
+`selectedPatJetsPuppi.cut = "pt > 10"`); `PhysicsTools/PatAlgos/python/slimming/applyDeepBtagging_cff.py` (34
+`AK4PFchs` L1FastJet L2Relative L3Absolute, 71 `AK4PFPuppi` L2Relative L3Absolute, 102 `AK8PFPuppi`);
+`PhysicsTools/PatAlgos/plugins/JetCorrFactorsProducer.cc` (261-266 `correctedP4(0)` for PAT jets: the correction is
+redone from the raw jet; 354-359 `setRho`, `setJetA`); `CondFormats/JetMETObjects/src/FactorizedJetCorrectorCalculator.cc`
+(279-305 `getSubCorrections`: `factor *= scale`, cumulative; each level is evaluated on the jet as the levels before it
+left it); `DataFormats/PatCandidates/src/Jet.cc` (290-302 `jecFactor(string)`, 306-316 `return
+jec_.at(set).correction(level, flavor) / jec_.at(currentJECSet_).correction(currentJECLevel_, currentJECFlavor_);`);
+`CondTools/JetMET/plugins/JetCorrectorDBReader.cc` (78-79 print "Creating txt file: " `<gt>_<payload>_<level>.txt`, 80
+writes `<gt>_<level>_<payload>.txt`); `CondFormats/JetMETObjects/src/JetCorrectorParameters.cc` (67 `mLevel =
+tokens[npar + nvar + 4]`, the level read from the header; 316-331 `printFile`, 331 writes `definitions().level()` at the
+end of the header); `CondFormats/JetMETObjects/interface/JetCorrectorParameters.h` (the keys of the collection,
+`enum Level_t`: `L2Relative = 1`, `L3Absolute = 2`, `L2L3Residual = 8`, `Uncertainty = 9`, `L1FastJet = 10`,
+`L1RC = 34`).
 
--- 1. The PAT job and the payloads
-   AK4PFchs   patJets: 127 jets (all ak4PFJetsCHS jets of the RECO file, 127), levels Uncorrected, L1FastJet, L2Relative, L3Absolute, set patJetCorrFactors
-      raw jets of PAT = the RECO jets, in the same order of raw pT: True
-      slimmedJets: 9 jets, corrected pT 15.05 to 121.94 GeV (selectedPatJets: pt > 15); levels Uncorrected, L1FastJet, L2Relative, L3Absolute, set patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour
-   AK4PFPuppi patJetsPuppi: 11 jets (all ak4PFJetsPuppi jets of the RECO file, 11), levels Uncorrected, L2Relative, L3Absolute, set patJetCorrFactorsPuppi
-      raw jets of PAT = the RECO jets, in the same order of raw pT: True
-      slimmedJetsPuppi: 9 jets, corrected pT 10.03 to 126.74 GeV (selectedPatJetsPuppi: pt > 10); levels Uncorrected, L2Relative, L3Absolute, set patJetCorrFactorsTransientCorrectedSlimmedPuppiWithDeepTags
-   the payloads of AK4PFchs in the global tag (jec_24_JEC_<level>_AK4PFchs.txt):
-     L1FastJet: bins in JetEta: 82 (-5.191 to 5.191); variables Rho, JetPt, JetA; formula max(0.0001,1-(z/y)*([1]*(x-[0])*(1.+[2]*log(y/15.))))
-           range of Rho: lower edge 0 to 0, upper edge 120 to 120 over the bins
-           range of JetPt: lower edge 8 to 8, upper edge 6800 to 6800 over the bins
-           range of JetA: lower edge 0 to 0, upper edge 10 to 10 over the bins
-     L1RC: bins in JetEta: 82 (-5.191 to 5.191); variables JetPt, JetA, Rho; formula max(0.0001,1-(y/x)*([0]+[1]*(z-2.00)+[2]*pow(z-2.00,2)))
-           range of JetPt: lower edge 1 to 1, upper edge 3500 to 3500 over the bins
-           range of JetA: lower edge 0 to 0, upper edge 10 to 10 over the bins
-           range of Rho: lower edge 0 to 0, upper edge 200 to 200 over the bins
-     L2Relative: bins in JetEta: 82 (-5.191 to 5.191); variables JetPt; formula max(0.0001,((x<[10])*([9]))+((x>=[10])*([0]+([1]/(pow(log10(x),2)+[2]))+([3]*exp(-([4]*((log10(x)-[5])*(log10(x)-[5])))))+([6]*exp(-([7]*((log10(x)-[8])*(log10(x)-[8]))))))))
-           range of JetPt: lower edge 3.21282 to 4.76853, upper edge 47.0675 to 3670.53 over the bins
-     L3Absolute: bins in JetEta: 1 (-5.191 to 5.191); variables JetPt; formula 1
-           range of JetPt: lower edge 1 to 1, upper edge 10000 to 10000 over the bins
-     L2L3Residual: bins in JetEta: 1 (-5.191 to 5.191); variables JetPt; formula 1
-           range of JetPt: lower edge 4 to 4, upper edge 5000 to 5000 over the bins
-     Uncertainty: bins in JetEta: 40; per bin a table in JetPt
-   the payloads of AK4PFPuppi in the global tag (jec_24_JEC_<level>_AK4PFPuppi.txt):
-     L1FastJet: bins in JetEta: 1 (-5.191 to 5.191); variables Rho, JetPt, JetA; formula 1
-           range of Rho: lower edge 0 to 0, upper edge 200 to 200 over the bins
-           range of JetPt: lower edge 10 to 10, upper edge 3000 to 3000 over the bins
-           range of JetA: lower edge 0 to 0, upper edge 10 to 10 over the bins
-     L1RC: not in the collection
-     L2Relative: bins in JetEta: 82 (-5.191 to 5.191); variables JetPt; formula max(0.0001,((x<[10])*([9]))+((x>=[10])*([0]+([1]/(pow(log10(x),2)+[2]))+([3]*exp(-([4]*((log10(x)-[5])*(log10(x)-[5])))))+([6]*exp(-([7]*((log10(x)-[8])*(log10(x)-[8]))))))))
-           range of JetPt: lower edge 1.73781 to 12.1215, upper edge 45.0962 to 5532.27 over the bins
-     L3Absolute: bins in JetEta: 1 (-5.191 to 5.191); variables JetPt; formula 1
-           range of JetPt: lower edge 1 to 1, upper edge 10000 to 10000 over the bins
-     L2L3Residual: bins in JetEta: 1 (-5.191 to 5.191); variables JetPt; formula 1
-           range of JetPt: lower edge 4 to 4, upper edge 5000 to 5000 over the bins
-     Uncertainty: bins in JetEta: 40; per bin a table in JetPt
-   PAT against FactorizedJetCorrector on the text payloads (rho 39.565, the area of each jet):
-     AK4PFchs   127 jets, largest difference of a cumulative factor 5.2e-06
-     AK4PFPuppi 11 jets, largest difference of a cumulative factor 6.6e-06
+### Our analysis code
 
--- 2. L1FastJet: the pileup offset (AK4PFchs)
-   formula max(0.0001,1-(z/y)*([1]*(x-[0])*(1.+[2]*log(y/15.)))); x = Rho, y = JetPt (raw), z = JetA; each clamped to its range
-   b    CHS jet: raw pT 73.62 eta -1.575 area 0.4987; bin 22 (-1.653 to -1.566): p0 4.0456 p1 0.3935 p2 -0.3006; ranges Rho 0-120, JetPt 8-6800, JetA 0-10
-        offset = A p1 (rho - p0) (1 + p2 ln(pT/15)) = 0.4987 x 0.3935 x (39.565 - 4.0456) x (1 + -0.3006 x 1.5909) = 3.64 GeV; rho A = 19.73 GeV; factor 1 - offset/pT = 0.9506 (by hand) 0.9506 (PAT); pT after L1 69.99
-        at rho   0.00: offset -0.41 GeV
-        at rho  20.00: offset 1.63 GeV
-        at rho  39.56: offset 3.64 GeV
-        at rho  70.00: offset 6.75 GeV
-        at rho 120.00: offset 11.87 GeV
-        at rho 150.00: offset 11.87 GeV
-   bbar CHS jet: raw pT 146.56 eta -3.762 area 0.4987; bin 7 (-3.839 to -3.664): p0 1.3964 p1 1.1022 p2 0.0256; ranges Rho 0-120, JetPt 8-6800, JetA 0-10
-        offset = A p1 (rho - p0) (1 + p2 ln(pT/15)) = 0.4987 x 1.1022 x (39.565 - 1.3964) x (1 + 0.0256 x 2.2794) = 22.20 GeV; rho A = 19.73 GeV; factor 1 - offset/pT = 0.8485 (by hand) 0.8485 (PAT); pT after L1 124.36
-        at rho   0.00: offset -0.81 GeV
-        at rho  20.00: offset 10.82 GeV
-        at rho  39.56: offset 22.20 GeV
-        at rho  70.00: offset 39.90 GeV
-        at rho 120.00: offset 68.99 GeV
-        at rho 150.00: offset 68.99 GeV
-   all 127 CHS jets: raw sum pT 1963.5, after L1 635.9 (offset 1327.6 GeV); energy 40058.6 -> 10455.4 (29603.2 GeV removed)
-      of the energy removed, 27380.0 GeV in the 64 jets beyond abs(eta) = 3 (16667.5 GeV in those below 20 GeV raw)
-      sum of rho A over the jets 2013.2 GeV; 22 jets at the floor 0.0001 (offset larger than the jet), 312.3 GeV raw
-      jets above 10 GeV: raw  78, after L1  11, after L1L2L3  19
-      jets above 15 GeV: raw  50, after L1   6, after L1L2L3   9
-      jets above 20 GeV: raw  29, after L1   3, after L1L2L3   5
-      jets above 30 GeV: raw   6, after L1   2, after L1L2L3   2
-      L1 factor of the 29 jets above 20 GeV raw: 0.000 to 0.951
-   L1FastJet of AK4PFPuppi in the global tag: formula "1", 1 bin; not asked by patJetCorrFactorsPuppi
-   L1RC of AK4PFchs (random cones): formula max(0.0001,1-(y/x)*([0]+[1]*(z-2.00)+[2]*pow(z-2.00,2))); not asked by PAT
+What `pat::Jet::jecFactor` returns (yellow 2), on the MiniAOD file:
 
--- 3. L2Relative and L3Absolute: the response (AK4PFchs)
-   formula max(0.0001,((x<[10])*([9]))+((x>=[10])*([0]+([1]/(pow(log10(x),2)+[2]))+([3]*exp(-([4]*((log10(x)-[5])*(log10(x)-[5])))))+([6]*exp(-([7]*((log10(x)-[8])*(log10(x)-[8])))))))); x = JetPt after the previous levels, clamped to its range
-   L3Absolute: formula "1" (= 1), L2L3Residual: formula "1" (data only; not asked by PAT for simulation)
-   b    CHS jet: bin 22 (-1.653 to -1.566), JetPt range 4.54 to 1624.44, constant 1.2665 below 8.0 GeV; evaluated at 69.99 GeV (after L1): L2 alone 1.1292, L3 alone 1.0000
-        raw 73.62 -> L1 69.99 -> L2 79.03 -> L3 79.03 GeV; total factor 1.0734; response to ak4GenJetsNoNu (79.82): raw 0.922, after L1 0.877, corrected 0.990
-   bbar CHS jet: bin 7 (-3.839 to -3.664), JetPt range 4.11 to 235.06, constant 1.1985 below 12.0 GeV; evaluated at 124.36 GeV (after L1): L2 alone 0.9805, L3 alone 1.0000
-        raw 146.56 -> L1 124.36 -> L2 121.94 -> L3 121.94 GeV; total factor 0.8320; response to ak4GenJetsNoNu (115.94): raw 1.264, after L1 1.073, corrected 1.052
-   L2 alone of the 29 CHS jets above 20 GeV raw: 0.980 to 1.835
-      the largest: raw 21.90 eta 2.686, 2.73 GeV after L1 (the constant of its bin below its threshold), corrected 5.00
-   all CHS jets: energy after L1 10455.4 -> after L2L3 12908.0 (2452.5 GeV added); sum pT 635.9 -> 773.3
-
--- 4. PUPPI jets (AK4PFPuppi): L2Relative and L3Absolute only
-   b    PUPPI jet: raw pT 69.65 eta -1.575 area 0.5086; bin 22 (-1.653 to -1.566), JetPt range 3.66 to 2039.70: L2 1.1312, L3 1.0000 -> 78.79 GeV; response raw 0.873, corrected 0.987
-        the PUPPI L2 at the raw pT of the CHS jet (73.62 GeV): 1.1305; the CHS L2 alone at the PUPPI raw pT: 1.1293
-   bbar PUPPI jet: raw pT 124.47 eta -3.753 area 0.5086; bin 7 (-3.839 to -3.664), JetPt range 11.02 to 223.13: L2 1.0182, L3 1.0000 -> 126.74 GeV; response raw 1.074, corrected 1.093
-        the PUPPI L2 at the raw pT of the CHS jet (146.56 GeV): 1.0012; the CHS L2 alone at the PUPPI raw pT: 0.9804
-   all 11 PUPPI jets: raw sum pT 278.2 -> 324.6; energy 3484.1 -> 3999.0 (514.9 GeV added)
-      PUPPI jet raw 124.47 eta -3.753 -> 126.74 (L2 1.018)  ak4GenJetsNoNu 115.94
-      PUPPI jet raw  69.65 eta -1.575 ->  78.79 (L2 1.131)  ak4GenJetsNoNu 79.82
-      PUPPI jet raw  20.88 eta  1.165 ->  23.38 (L2 1.120)  ak4GenJetsNoNu 13.76
-      PUPPI jet raw   7.45 eta -2.664 ->  17.19 (L2 2.308)  no generator jet
-      PUPPI jet raw   7.23 eta -2.711 ->  16.68 (L2 2.308)  ak4GenJetsNoNu 3.70
-      PUPPI jet raw  11.01 eta -2.025 ->  13.76 (L2 1.250)  ak4GenJetsNoNu 12.40
-      PUPPI jet raw   9.50 eta  0.644 ->  10.28 (L2 1.081)  no generator jet
-      PUPPI jet raw   8.73 eta  1.829 ->  10.27 (L2 1.176)  ak4GenJetsNoNu 13.33
-      PUPPI jet raw   5.95 eta  4.835 ->  10.03 (L2 1.685)  no generator jet
-      PUPPI jet raw   5.42 eta  2.510 ->   9.21 (L2 1.700)  no generator jet
-      PUPPI jet raw   7.96 eta -1.306 ->   8.28 (L2 1.040)  ak4GenJetsNoNu 6.18
-
--- 5. The jets after the corrections; the uncertainty; the HLT corrections of chapter 14
-   CHS jets above 30 GeV: raw 6, corrected 2; of the corrected, without a generator jet within 0.4: 0
-      CHS   raw 146.56 eta -3.762 area 0.499  L1 0.849  L2L3 0.980  -> 121.94   ak4GenJetsNoNu 115.94 (corrected/gen 1.052)
-      CHS   raw  73.62 eta -1.575 area 0.499  L1 0.951  L2L3 1.129  ->  79.03   ak4GenJetsNoNu 79.82 (corrected/gen 0.990)
-      CHS   raw  32.08 eta  0.417 area 0.519  L1 0.793  L2L3 1.121  ->  28.51   no generator jet
-      CHS   raw  36.69 eta -2.633 area 0.658  L1 0.487  L2L3 1.425  ->  25.45   ak4GenJetsNoNu 3.70 (corrected/gen 6.885)
-      CHS   raw  38.26 eta -3.569 area 0.479  L1 0.476  L2L3 1.220  ->  22.23   ak4GenJetsNoNu 4.59 (corrected/gen 4.842)
-      CHS   raw  28.20 eta -2.620 area 0.519  L1 0.485  L2L3 1.436  ->  19.64   no generator jet
-      CHS   raw  23.06 eta  0.698 area 0.489  L1 0.716  L2L3 1.156  ->  19.09   no generator jet
-      CHS   raw  19.70 eta  1.200 area 0.449  L1 0.661  L2L3 1.234  ->  16.07   ak4GenJetsNoNu 13.76 (corrected/gen 1.168)
-   PUPPI jets above 30 GeV: raw 2, corrected 2; of the corrected, without a generator jet within 0.4: 0
-      PUPPI raw 124.47 eta -3.753 area 0.509  L1 1.000  L2L3 1.018  -> 126.74   ak4GenJetsNoNu 115.94 (corrected/gen 1.093)
-      PUPPI raw  69.65 eta -1.575 area 0.509  L1 1.000  L2L3 1.131  ->  78.79   ak4GenJetsNoNu 79.82 (corrected/gen 0.987)
-      PUPPI raw  20.88 eta  1.165 area 0.539  L1 1.000  L2L3 1.120  ->  23.38   ak4GenJetsNoNu 13.76 (corrected/gen 1.699)
-      PUPPI raw   7.45 eta -2.664 area 0.489  L1 1.000  L2L3 2.308  ->  17.19   no generator jet
-      PUPPI raw   7.23 eta -2.711 area 0.519  L1 1.000  L2L3 2.308  ->  16.68   ak4GenJetsNoNu 3.70 (corrected/gen 4.512)
-      PUPPI raw  11.01 eta -2.025 area 0.409  L1 1.000  L2L3 1.250  ->  13.76   ak4GenJetsNoNu 12.40 (corrected/gen 1.110)
-      PUPPI raw   9.50 eta  0.644 area 0.499  L1 1.000  L2L3 1.081  ->  10.28   no generator jet
-      PUPPI raw   8.73 eta  1.829 area 0.499  L1 1.000  L2L3 1.176  ->  10.27   ak4GenJetsNoNu 13.33 (corrected/gen 0.770)
-   uncertainty of the CHS   b    jet (Uncertainty payload, at the corrected pT 79.03, eta -1.575): +-0.0270 (2.13 GeV)
-   uncertainty of the CHS   bbar jet (Uncertainty payload, at the corrected pT 121.94, eta -3.762): +-0.0288 (3.51 GeV)
-   uncertainty of the PUPPI b    jet (Uncertainty payload, at the corrected pT 78.79, eta -1.575): +-0.0270 (2.13 GeV)
-   uncertainty of the PUPPI bbar jet (Uncertainty payload, at the corrected pT 126.74, eta -3.753): +-0.0286 (3.63 GeV)
-   HLT (chapter 14) b    jet: raw 79.52 -> corrected 83.76 (factor 1.0533; AK4PFHLT); offline CHS 73.62 -> 79.03, PUPPI 69.65 -> 78.79
-   HLT (chapter 14) bbar jet: raw 146.52 -> corrected 120.94 (factor 0.8254; AK4PFHLT); offline CHS 146.56 -> 121.94, PUPPI 124.47 -> 126.74
-   slimmedGenJets (ak4GenJetsNoNu above 8 GeV): 27 jets; b 79.82, bbar 115.94
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root <<'EOF'
+import sys
+sys.path.insert(0, 'common')
+from recoCommon import Event
+# what pat::Jet::jecFactor(level) returns for our b jet, and the cumulative factor from the raw jet
+ev = Event(sys.argv[1])
+for lab in ('patJets', 'slimmedJets', 'patJetsPuppi'):
+    j = [j for j in ev.get('vector<pat::Jet>', lab) if abs(j.eta() + 1.575) < 0.01][0]
+    levs = [str(l) for l in j.availableJECLevels()]
+    print('%-12s b jet pt %.2f, stored at %s (set %s)' % (lab, j.pt(), j.currentJECLevel(), j.currentJECSet()))
+    print('   jecFactor(level):                      %s' % '  '.join('%s %.4f' % (l, j.jecFactor(l)) for l in levs))
+    print('   jecFactor(level)/jecFactor("Uncorrected"): %s' % '  '.join('%s %.4f' % (l, j.jecFactor(l) / j.jecFactor('Uncorrected')) for l in levs))
+EOF
 ```
 
-```
-l1 page: offset at rho 39.565 / at rho >= 120: b 3.64 / 11.87, bbar 22.20 / 68.99
-steps page: CHS b 73.62 -> 69.99 -> 79.03 -> 79.03; CHS bbar 146.56 -> 124.36 -> 121.94 -> 121.94; PUPPI b 69.65 -> 69.65 -> 78.79 -> 78.79; PUPPI bbar 124.47 -> 124.47 -> 126.74 -> 126.74
-  page jec_24_JEC_l1_run1_event1.png
-  page jec_24_JEC_l2pt_run1_event1.png
-  page jec_24_JEC_l2eta_run1_event1.png
-  page jec_24_JEC_steps_run1_event1.png
-  page jec_24_JEC_jets_run1_event1.png
-```
-
-The tags of the global tag (`gt_24_JEC.txt`):
+prints
 
 ```
-== global tag auto:phase1_2025_realistic = 150X_mcRun3_2025_realistic_v1: the jet corrections of the offline jets (conddb list; record, label, tag)
-JetCorrectionsRecord AK4Calo JetCorrectorParametersCollection_Autumn18_V8_MC_AK4Calo
-JetCorrectionsRecord AK4PF JetCorrectorParametersCollection_Summer19UL17_V5_MC_AK4PF
-JetCorrectionsRecord AK4PFPuppi JetCorrectorParametersCollection_Winter23_AK4PFPuppi_offline_v1
-JetCorrectionsRecord AK4PFchs JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1
-JetCorrectionsRecord AK8PFPuppi JetCorrectorParametersCollection_Winter23_AK8PFPuppi_offline_v1
-== JetCorrectorParametersCollection_Winter23_AK4PFPuppi_offline_v1
-Since: Run   Insertion Time       Payload                                   Object Type                        
------------  -------------------  ----------------------------------------  --------------------------------   
-1            2023-07-07 17:10:54  699efe7f82844068125844dc066a2aee2a275de4  JetCorrectorParametersCollection   
- 
-== JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1
-Since: Run   Insertion Time       Payload                                   Object Type                        
------------  -------------------  ----------------------------------------  --------------------------------   
-1            2023-07-07 17:10:50  41d607201f07338a06b5c5a76edc13bd991cabb3  JetCorrectorParametersCollection   
- 
+patJets      b jet pt 79.03, stored at L3Absolute (set patJetCorrFactors)
+   jecFactor(level):                      Uncorrected 0.9316  L1FastJet 0.8856  L2Relative 1.0000  L3Absolute 1.0000
+   jecFactor(level)/jecFactor("Uncorrected"): Uncorrected 1.0000  L1FastJet 0.9506  L2Relative 1.0734  L3Absolute 1.0734
+slimmedJets  b jet pt 79.03, stored at L3Absolute (set patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour)
+   jecFactor(level):                      Uncorrected 0.9316  L1FastJet 0.8856  L2Relative 1.0000  L3Absolute 1.0000
+   jecFactor(level)/jecFactor("Uncorrected"): Uncorrected 1.0000  L1FastJet 0.9506  L2Relative 1.0734  L3Absolute 1.0734
+patJetsPuppi b jet pt 78.79, stored at L3Absolute (set patJetCorrFactorsPuppi)
+   jecFactor(level):                      Uncorrected 0.8840  L2Relative 1.0000  L3Absolute 1.0000
+   jecFactor(level)/jecFactor("Uncorrected"): Uncorrected 1.0000  L2Relative 1.1312  L3Absolute 1.1312
 ```
 
-### 4.3 The parameters (`params_24_JEC.txt`)
+The level each payload stores against its key, and the reader's log against the files on disk (yellow 3):
 
-| module | parameter | value |
-|---|---|---|
-| `patJetCorrFactors` | `src`, `payload`, `levels` | `ak4PFJetsCHS`, `AK4PFchs`, L1FastJet L2Relative L3Absolute |
-| | `rho`, `useRho`, `primaryVertices`, `useNPV`, `flavorType`, `emf` | `fixedGridRhoFastjetAll`, True, `offlinePrimaryVertices`, True, J, False |
-| `patJetCorrFactorsPuppi` | `src`, `payload`, `levels` | `ak4PFJetsPuppi`, `AK4PFPuppi`, L2Relative L3Absolute |
-| `selectedPatJets`, `selectedPatJetsPuppi` | `cut` | `pt > 15`, `pt > 10` (corrected pT) |
-| `slimmedJets`, `slimmedJetsPuppi` | `src` | `updatedPatJetsTransientCorrectedSlimmedDeepFlavour`, `...SlimmedPuppiWithDeepTags` (the jets corrected a second time with the same levels, `applyDeepBtagging_cff.py`) |
-| payloads | `AK4PFchs`, `AK4PFPuppi` of `150X_mcRun3_2025_realistic_v1` | `JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1`, `..._AK4PFPuppi_offline_v1` (inserted 2023-07-07) |
+```bash
+python3 - 150X_mcRun3_2025_realistic_v1 <<'EOF'
+import sys, re, subprocess, xml.etree.ElementTree as ET
+# the level name stored in each payload of the collection (it ends the header of the text file) against its key
+def sh(*a): return re.sub(r'\x1b\[[0-9;]*m', '', subprocess.run(a, capture_output=True, text=True).stdout)
+KEY = {'1': 'L2Relative', '2': 'L3Absolute', '8': 'L2L3Residual', '9': 'Uncertainty', '10': 'L1FastJet', '34': 'L1RC'}
+tags = dict(l.split()[1:3] for l in sh('conddb', 'list', sys.argv[1]).splitlines() if l.startswith('JetCorrectionsRecord'))
+for lab in ('AK4PFchs', 'AK4PFPuppi'):
+    h = re.findall(r'\b[0-9a-f]{40}\b', sh('conddb', 'list', tags[lab]))[-1]
+    items = ET.fromstring(sh('conddb', 'dump', h)).find('cmsCondPayload/corrections-').findall('item')
+    print('%s (%s %s):' % (lab, tags[lab], h[:8]))
+    for it in items:
+        k = it.find('first').text; lev = it.find('second/mDefinitions/mLevel').text
+        print('   key %-2s %-12s stores the level %-12s %s' % (k, KEY[k], lev, '' if lev == KEY[k] else '<- not its key'))
+EOF
+grep -m2 'Creating txt file' 24_JEC/out/jecPayloads_24_JEC.log
+ls 24_JEC/out/ | grep -c 'jec_24_JEC_AK4PF'
+ls 24_JEC/out/ | grep 'jec_24_JEC_L2Relative_AK4PF'
+```
 
-The full effective configuration of the modules, as the job ran them, is in `test/24_JEC/out/params_24_JEC.txt`.
-The C++ behind the parameters (`R` = `$CMSSW_RELEASE_BASE/src`): `R/PhysicsTools/PatAlgos/plugins/JetCorrFactorsProducer.cc`
-(the levels evaluated on the raw jet, `correctedP4(0)` for PAT jets, lines 260-266; rho, area and NPV set, lines
-349-353); `R/CondFormats/JetMETObjects/src/FactorizedJetCorrector.cc` (the levels one after the other, each on the jet
-corrected by the previous ones); `R/CondFormats/JetMETObjects/src/SimpleJetCorrector.cc` (the variables clamped to
-their range, line 92).
-
-### 4.4 The pages
-
-| figure | file | what |
-|---|---|---|
-| 24.2 | `jec_24_JEC_l1_run1_event1.png` | L1FastJet: the offset of our two CHS jets against rho, and rho A |
-| 24.3 | `jec_24_JEC_l2pt_run1_event1.png` | L2Relative against pT in the eta bins of our jets, CHS and PUPPI |
-| 24.4 | `jec_24_JEC_l2eta_run1_event1.png` | L2Relative against eta at 30 and 100 GeV, CHS and PUPPI |
-| 24.5 | `jec_24_JEC_steps_run1_event1.png` | our two jets level by level against the generator jets |
-| 24.6 | `jec_24_JEC_jets_run1_event1.png` | all CHS and PUPPI jets: corrected against raw pT |
-
-### 4.5 The open problems (relative to `$CMSSW_RELEASE_BASE/src`)
-
-The numbers of the event in section 24.5 come from `jec_24_JEC.txt` (sections 2-4: the factors and corrected pT of our
-CHS and PUPPI jets, the offsets at rho 39.565, 70 and 120 GeV, rho A) and from the Phase-2 payloads evaluated as
-described below.
-
-The configurations compared (no cmsRun job on the event; `process.dumpPython()` of every module of each, 2918 in
-Phase-2, 2894 in 2025, compared module by module; the scheduled part checked with the dependency closure of
-`slimmedJets` and `slimmedJetsPuppi`, the PAT modules run unscheduled from `patTask`):
+prints
 
 ```
+AK4PFchs (JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1 41d60720):
+   key 1  L2Relative   stores the level L2Relative
+   key 2  L3Absolute   stores the level L3Absolute
+   key 8  L2L3Residual stores the level L2Relative   <- not its key
+   key 9  Uncertainty  stores the level Uncertainty
+   key 10 L1FastJet    stores the level L1FastJet
+   key 34 L1RC         stores the level L1FastJet    <- not its key
+AK4PFPuppi (JetCorrectorParametersCollection_Winter23_AK4PFPuppi_offline_v1 699efe7f):
+   key 1  L2Relative   stores the level L2Relative
+   key 2  L3Absolute   stores the level L3Absolute
+   key 8  L2L3Residual stores the level L2Relative   <- not its key
+   key 9  Uncertainty  stores the level Uncertainty
+   key 10 L1FastJet    stores the level L1FastJet
+Creating txt file: jec_24_JEC_AK4PFchs_L2Relative.txt
+Creating txt file: jec_24_JEC_AK4PFchs_L3Absolute.txt
+0
+jec_24_JEC_L2Relative_AK4PFPuppi.txt
+jec_24_JEC_L2Relative_AK4PFchs.txt
+```
+
+The jet corrections of the 2025 global tag and the calibrations that made our jets (yellow 1):
+
+```bash
+python3 - 150X_mcRun3_2025_realistic_v1 <<'EOF'
+import sys, re, subprocess
+# the jet corrections of the 2025 global tag and the calorimeter and PF calibrations that made our jets: tag, last IOV inserted
+def sh(*a): return re.sub(r'\x1b\[[0-9;]*m', '', subprocess.run(a, capture_output=True, text=True).stdout)
+gt = [l.split() for l in sh('conddb', 'list', sys.argv[1]).splitlines() if len(l.split()) >= 3]
+want = [('JetCorrectionsRecord', 'AK4PFchs'), ('JetCorrectionsRecord', 'AK4PFPuppi'), ('JetCorrectionsRecord', 'AK8PFPuppi'),
+        ('JetCorrectionsRecord', 'AK4PFHLT'), ('PFCalibrationRcd', None), ('HcalRespCorrsRcd', None), ('HcalPFCutsRcd', None),
+        ('EcalLaserAPDPNRatiosRcd', None), ('EcalIntercalibConstantsRcd', None)]
+for rec, lab in want:
+    for r in gt:
+        if r[0] == rec and (lab is None or r[1] == lab):
+            iov = [l.split() for l in sh('conddb', 'list', r[2]).splitlines() if re.search(r'\b[0-9a-f]{40}\b', l)][-1]
+            print('%-28s %-11s %-72s inserted %s' % (rec, r[1], r[2], iov[1]))
+EOF
+```
+
+prints
+
+```
+JetCorrectionsRecord         AK4PFchs    JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1            inserted 2023-07-07
+JetCorrectionsRecord         AK4PFPuppi  JetCorrectorParametersCollection_Winter23_AK4PFPuppi_offline_v1          inserted 2023-07-07
+JetCorrectionsRecord         AK8PFPuppi  JetCorrectorParametersCollection_Winter23_AK8PFPuppi_offline_v1          inserted 2023-07-07
+JetCorrectionsRecord         AK4PFHLT    JetCorrectorParametersCollection_Run3Winter24Digi_AK4PFHLT               inserted 2024-04-10
+PFCalibrationRcd             -           PFCalibration_Run3_2024_offline_v1                                       inserted 2024-03-07
+PFCalibrationRcd             HLT         PFCalibration_Run3_2024_online_v1                                        inserted 2024-03-07
+HcalRespCorrsRcd             -           HcalRespCorrs_2025_MOY_v3_mc                                             inserted 2025-01-31
+HcalPFCutsRcd                -           HcalPFCuts_2025_mc                                                       inserted 2024-11-13
+EcalLaserAPDPNRatiosRcd      -           EcalLaserAPDPNRatios_TL470fb_moy_2025_outliers_cleaned_3sigma_mc         inserted 2024-11-19
+EcalIntercalibConstantsRcd   -           EcalIntercalibConstants_MC_Reco_2018                                     inserted 2019-02-01
+```
+
+The two global tags compared (the red box), in two parts. The modules: the effective configurations of the default
+2025 and Phase-2 RECO+PAT jobs, written by `cmsDriver.py --no_exec` into a scratch directory (nothing runs), and the
+md5 of `dumpPython()` of each jet-correction module and its inputs (one Python process per configuration: a second
+`cms.Process` with other modifiers cannot be made in the same process):
+
+```bash
+S=/tmp/$USER/jec24; mkdir -p $S
 cmsDriver.py step3 -s RAW2DIGI,RECO,RECOSIM,PAT --conditions auto:phase2_realistic_T33 --era Phase2C17I13M9 \
   --geometry ExtendedRun4D110 --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
-  --filein file:dummy.root --python_filename p2_recopat_cfg.py --no_exec
+  --filein file:dummy.root --python_filename $S/p2_cfg.py --no_exec > $S/p2_driver.log 2>&1
 cmsDriver.py step3 -s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT --conditions auto:phase1_2025_realistic --era Run3_2025 \
   --geometry DB:Extended --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
-  --filein file:dummy.root --python_filename r3_recopat_cfg.py --no_exec
-python3 dumpmods.py p2_recopat_cfg.py p2mods ; python3 dumpmods.py r3_recopat_cfg.py r3mods
-python3 closure.py p2_recopat_cfg.py slimmedJets,slimmedJetsPuppi   # 598 modules (Phase-2), 679 (2025)
-conddb list 150X_mcRun4_realistic_v1 ; conddb list 150X_mcRun3_2025_realistic_v1      # grep JetCorrectionsRecord
-conddb list JetCorrectorParametersCollection_<tag>                                     # IOVs, insertion, hashes below
-cmsRun jecDump_cfg.py gt=auto:phase2_realistic_T33 tag=p2      # JetCorrectorDBReader, createTextFile=True,
-cmsRun jecDump_cfg.py gt=auto:phase1_2025_realistic tag=r3     #   labels AK4PFchs AK4PFPuppi AK8PFPuppi AK4PFPuppiHLT AK4PF
-python3 parsePayload.py payloads/*.txt                         # bins, formula, variable ranges
-python3 evalJEC.py                                             # FactorizedJetCorrector on the raw jets of our event
+  --filein file:dummy.root --python_filename $S/r3_cfg.py --no_exec > $S/r3_driver.log 2>&1
+for c in p2 r3; do echo "== $c"; python3 - $S/${c}_cfg.py <<'EOF'
+import sys, hashlib, importlib.util
+# the jet-correction modules of one effective configuration (cmsDriver --no_exec; nothing runs): md5 of dumpPython()
+spec = importlib.util.spec_from_file_location('cfg', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); p = m.process
+def mod(l):
+    x = getattr(p, l, None)
+    return getattr(x, 'cpu', x) if x is not None and type(x).__name__.startswith('SwitchProducer') else x
+for l in ['patJetCorrFactors', 'patJetCorrFactorsPuppi', 'patJets', 'patJetsPuppi', 'selectedPatJets', 'selectedPatJetsPuppi',
+          'patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour', 'patJetCorrFactorsTransientCorrectedSlimmedPuppiWithDeepTags',
+          'slimmedJets', 'slimmedJetsPuppi', 'fixedGridRhoFastjetAll', 'ak4PFJetsCHS', 'ak4PFJetsPuppi', 'pfPileUpJME', 'puppi',
+          'unsortedOfflinePrimaryVertices', 'particleFlowBlock']:
+    x = mod(l); print('%-58s %s' % (l, hashlib.md5(x.dumpPython().encode()).hexdigest()[:8] if x is not None else 'absent'))
+print('JetCorrFactorsProducer payloads/levels:', '; '.join(sorted(set('%s %s' % (x.payload.value(), '/'.join(x.levels.value())) for x in p.producers_().values() if x.type_() == 'JetCorrFactorsProducer'))))
+print('puppi DeltaZCut %s EtaMinUseDeltaZ %s; vertices maxEta %s' % (mod('puppi').DeltaZCut.value(), mod('puppi').EtaMinUseDeltaZ.value(), mod('unsortedOfflinePrimaryVertices').TkFilterParameters.maxEta.value()))
+print('PF block HF links:', ' '.join(x.linkType.value() for x in mod('particleFlowBlock').linkDefinitions if 'HF' in x.linkType.value()) or 'none')
+EOF
+done
 ```
 
-`jecDump_cfg.py` is an `EmptySource` (run 1, one event) with the `GlobalTag` of the key and one
-`JetCorrectorDBReader` per label (`payloadName`, `globalTag` = file prefix, `printScreen=False`, `createTextFile=True`);
-the reader writes `<prefix>_<level>_<label>.txt` (`R/CondTools/JetMET/plugins/JetCorrectorDBReader.cc`, lines 77-81).
-The release has no `CondTools/JetMET/test/` directory, so the config was written for this section. `evalJEC.py` loads
-`libCondFormatsJetMETObjects`, builds a `FactorizedJetCorrector` from the text files and calls `setJetEta`, `setJetPt`,
-`setJetA`, `setRho`, `getSubCorrections()` (cumulative factors), as `JetCorrFactorsProducer` does
-(`R/PhysicsTools/PatAlgos/plugins/JetCorrFactorsProducer.cc`, lines 260-276 and 349-360). Scripts, logs and payload
-texts: `` (`jecDump_cfg.py`, `jecDump_p2.log`, `jecDump_r3.log`, `payloads/`, `parsePayload.py`,
-`evalJEC.py`, `evalJEC.txt`, `closure.py`, `p2_closure.txt`, `r3_closure.txt`, `gt_p2.txt`, `gt_r3.txt`, `tags_iov.txt`).
-
-The result of the comparison:
+prints (the two outputs side by side; SAME: the same md5 in both)
 
 ```
-200 modules whose label matches CorrFactor|updatedPat|fixedGridRho|slimmedJet|patJet|Corrector|selectedPatJet: 200 SAME, 0 DIFF
-  among them (run, in the closure of slimmedJets/slimmedJetsPuppi):
-  patJetCorrFactors SAME (L1FastJet L2Relative L3Absolute, AK4PFchs, src ak4PFJetsCHS, rho fixedGridRhoFastjetAll,
-                          primaryVertices offlinePrimaryVertices, useNPV True, useRho True)
-  patJetCorrFactorsPuppi SAME (L2Relative L3Absolute, AK4PFPuppi, src ak4PFJetsPuppi, same rho / vertices)
-  patJets SAME; patJetsPuppi SAME; selectedPatJets SAME (pt > 15); selectedPatJetsPuppi SAME (pt > 10)
-  slimmedJetsNoDeepFlavour SAME; slimmedJetsPuppiNoDeepTags SAME
-  patJetCorrFactorsSlimmedDeepFlavour SAME, patJetCorrFactorsSlimmedPuppiWithDeepTags SAME (levels empty: uncorrect)
-  patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour SAME (L1FastJet L2Relative L3Absolute, AK4PFchs,
-                          offlineSlimmedPrimaryVertices); patJetCorrFactorsTransientCorrectedSlimmedPuppiWithDeepTags SAME
-                          (L2Relative L3Absolute, AK4PFPuppi)
-  updatedPatJetsSlimmedDeepFlavour, updatedPatJetsTransientCorrectedSlimmedDeepFlavour,
-  updatedPatJetsSlimmedPuppiWithDeepTags, updatedPatJetsTransientCorrectedSlimmedPuppiWithDeepTags SAME
-  slimmedJets SAME; slimmedJetsPuppi SAME; fixedGridRhoFastjetAll SAME (gridSpacing 0.55, maxRapidity 5, particleFlow)
-  ak4PFCHSL1FastjetCorrector, ak4PFCHSL2RelativeCorrector, ak4PFCHSL3AbsoluteCorrector, ak4PFCHSL1FastL2L3Corrector SAME
-                          (read by patMuons)
-  also SAME: patJetCorrFactorsAK8Puppi, patJetCorrFactorsAK8PFPuppiSoftDrop(Subjets), patJetsAK8Puppi, slimmedJetsAK8
-inputs: ak4PFJetsCHS SAME (src pfNoPileUpJME); ak4PFJetsPuppi SAME (srcWeights puppi); ak8PFJetsPuppi SAME;
-  pfPileUpJME SAME; pfNoPileUpJME SAME; goodOfflinePrimaryVertices SAME; offlinePrimaryVertices SAME
-DIFF that matter here:
-  puppi DIFF (DeltaZCut 0.1 vs 0.3; EtaMinUseDeltaZ 4.0 vs 2.4; algos: Phase-2 {0-2.5, 2.5-3.5 central; 3.5-10 forward
-       MinNeutralPt 2.0, slope 0.08, RMSEtaSF 1.0, MedEtaSF 0.75} vs 2025 {0-2.5 central; 2.5-3.0, 3.0-10 forward,
-       MinNeutralPt 1.7/2.0, slope 0.08/0.08, RMSEtaSF 1.2/0.95, MedEtaSF 0.9/0.75}); packedpuppi DIFF likewise
-  primaryVertexAssociationJME DIFF (maxDzForPrimaryAssignment 0.1 vs 0.3, EtaMinUseDz 4.0 vs 2.4; not in the closure:
-       "not run by default", its parameters copied into puppi)
-  unsortedOfflinePrimaryVertices DIFF (TkFilterParameters.maxEta 4.0 vs 2.4, plus the vertex time)
-  particleFlowBlock DIFF (Phase-2 has the links TRACK:HFEM and TRACK:HFHAD, lines 200 and 208 of the dump)
-GlobalTag toGet: no JetCorrectionsRecord override in either config; es_prefer: none for jets
+module                                                     Phase-2   2025
+patJetCorrFactors                                          31ddfcb0  SAME
+patJetCorrFactorsPuppi                                     03854f88  SAME
+patJets                                                    93cc0cda  SAME
+patJetsPuppi                                               23c3f58a  SAME
+selectedPatJets                                            7a8309ff  SAME
+selectedPatJetsPuppi                                       c573d046  SAME
+patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour      a5485cfa  SAME
+patJetCorrFactorsTransientCorrectedSlimmedPuppiWithDeepTags e83ebc20  SAME
+slimmedJets                                                4505c16b  SAME
+slimmedJetsPuppi                                           d1a127a4  SAME
+fixedGridRhoFastjetAll                                     6bc31704  SAME
+ak4PFJetsCHS                                               49802235  SAME
+ak4PFJetsPuppi                                             71b3d368  SAME
+pfPileUpJME                                                9e484b30  SAME
+puppi                                                      66a7736c  0ba0f619
+unsortedOfflinePrimaryVertices                             99a9fd8f  188a2ea0
+particleFlowBlock                                          047e5aca  f362e7ea
+JetCorrFactorsProducer payloads/levels: AK4PFPuppi L2Relative/L3Absolute; AK4PFchs ; AK4PFchs L1FastJet/L2Relative/L3Absolute; AK8PFPuppi L2Relative/L3Absolute   (both)
+Phase-2: puppi DeltaZCut 0.1 EtaMinUseDeltaZ 4.0; vertices maxEta 4.0
+2025:    puppi DeltaZCut 0.3 EtaMinUseDeltaZ 2.4; vertices maxEta 2.4
+Phase-2: PF block HF links: HFEM:HFHAD TRACK:HFEM TRACK:HFHAD
+2025:    PF block HF links: HFEM:HFHAD
 ```
 
-The jet energy correction tags (`JetCorrectionsRecord`, `conddb list` of the two global tags, then of each tag; one
-IOV from run 1 in every tag):
+(`AK4PFchs` with no levels: the modules that undo the correction before the slimmed jets are corrected again.) The
+payloads: the conddb dump of the offline jet corrections of both global tags, written to text in the format of
+`JetCorrectorDBReader` and evaluated with `FactorizedJetCorrector` on the raw jets of our event (`jets_24_JEC.txt`); the
+same script gives the numbers of the red boxes of Steps 2, 3 and 4:
+
+```bash
+python3 - 24_JEC/out/jets_24_JEC.txt <<'EOF'
+import sys, re, os, subprocess, tempfile, xml.etree.ElementTree as ET
+import ROOT
+ROOT.gROOT.SetBatch(True); ROOT.gSystem.Load('libCondFormatsJetMETObjects')
+# the offline jet corrections of the 2025 and the Phase-2 global tags (conddb dump of the payloads, written to text as
+# JetCorrectorDBReader writes them), evaluated with FactorizedJetCorrector on the raw jets of our event (jets_24_JEC.txt)
+GT = {'2025': '150X_mcRun3_2025_realistic_v1', 'Phase-2': '150X_mcRun4_realistic_v1'}
+LEVELS = {'AK4PFchs': ['L1FastJet', 'L2Relative', 'L3Absolute'], 'AK4PFPuppi': ['L2Relative', 'L3Absolute']}
+KEY = {'1': 'L2Relative', '2': 'L3Absolute', '10': 'L1FastJet'}   # JetCorrectorParameters.h, enum Level_t
+def sh(*a): return re.sub(r'\x1b\[[0-9;]*m', '', subprocess.run(a, capture_output=True, text=True).stdout)
+rho, jets = None, {}
+for l in open(sys.argv[1]):
+    w = l.split()
+    if w and w[0] == 'R': rho = float(w[1])
+    if w and w[0] == 'J' and w[-1] in ('b', 'bbar'):
+        jets[(w[1], w[-1])] = dict(pt=float(w[3]), eta=float(w[4]), area=float(w[6]), fpat=float(w[9]))
+tmp = tempfile.mkdtemp()
+edges = {}
+def text(lab, level, it):   # one JetCorrectorParameters of the collection, in the text format of printFile
+    d = it.find('second/mDefinitions'); f = os.path.join(tmp, '%s_%s.txt' % (lab, level))
+    bv = [x.text for x in d.findall('mBinVar/item')]; pv = [x.text for x in d.findall('mParVar/item')]
+    with open(f, 'w') as o:
+        o.write('{%d %s %d %s %s Correction %s}\n' % (len(bv), ' '.join(bv), len(pv), ' '.join(pv), d.find('mFormula').text, d.find('mLevel').text))
+        rows = []
+        for r in it.findall('second/mRecords/item'):
+            lo, hi = [float(x.text) for x in r.findall('mMin/item')], [float(x.text) for x in r.findall('mMax/item')]
+            par = [float(x.text) for x in r.findall('mParameters/item')]
+            rows.append((lo[0], hi[0], par)); o.write('%g %g %d %s\n' % (lo[0], hi[0], len(par), ' '.join('%.9g' % p for p in par)))
+    return f, rows
+for name, gt in GT.items():
+    tags = dict(l.split()[1:3] for l in sh('conddb', 'list', gt).splitlines() if l.startswith('JetCorrectionsRecord'))
+    print('== %s %s' % (name, gt))
+    cor = {}
+    for lab in LEVELS:
+        iov = [l.split() for l in sh('conddb', 'list', tags[lab]).splitlines() if re.search(r'\b[0-9a-f]{40}\b', l)][-1]
+        print('   %-10s %s inserted %s %s' % (lab, tags[lab], iov[1], iov[3][:8]))
+        root = ET.fromstring(sh('conddb', 'dump', iov[3]))
+        files, rows = {}, {}
+        for it in root.find('cmsCondPayload/corrections-').findall('item'):
+            k = it.find('first').text
+            if k in KEY: files[KEY[k]], rows[KEY[k]] = text(lab, KEY[k], it)
+        if lab == 'AK4PFchs':
+            rr = [(p[0], p[1]) for lo, hi, p in rows['L1FastJet']]
+            print('      L1FastJet: %d bins, Rho range %g-%g to %g-%g over the bins' % (len(rr), min(a for a, b in rr), max(a for a, b in rr), min(b for a, b in rr), max(b for a, b in rr)))
+            for s in ('b', 'bbar'):
+                j = jets[(lab, s)]; lo, hi, p = [r for r in rows['L1FastJet'] if r[0] <= j['eta'] < r[1]][0]
+                print('      %-4s bin %.3f..%.3f: p0 %.4f p1 %.4f p2 %.4f' % (s, lo, hi, p[6], p[7], p[8]))
+        edges.setdefault(lab, {})[name] = [(r[0], r[1]) for r in rows['L2Relative']]
+        v = ROOT.vector('JetCorrectorParameters')()
+        for lev in LEVELS[lab]: v.push_back(ROOT.JetCorrectorParameters(files[lev]))
+        cor[lab] = ROOT.FactorizedJetCorrector(v)
+    def factors(lab, j, r):
+        c = cor[lab]; c.setJetEta(j['eta']); c.setJetPt(j['pt']); c.setJetA(j['area']); c.setRho(r)
+        return list(c.getSubCorrections())
+    for lab in LEVELS:
+        for s in ('b', 'bbar'):
+            j = jets[(lab, s)]; f = factors(lab, j, rho)
+            print('   %-10s %-4s raw %.2f: cumulative %s -> %.2f GeV (PAT, 2025: %.4f)' % (lab, s, j['pt'], ' '.join('%.4f' % x for x in f), j['pt'] * f[-1], j['fpat']))
+    for s in ('b', 'bbar'):
+        j = jets[('AK4PFchs', s)]
+        f = factors('AK4PFchs', j, rho)
+        print('   CHS %-4s L2Relative alone %.4f; offset pT(1 - L1) at rho %s' % (s, f[1] / f[0], ' '.join('%.3f: %.2f' % (r, j['pt'] * (1 - factors('AK4PFchs', j, r)[0])) for r in (rho, 70., 120., 200. / 64 * rho))))
+    print('   rho A of the CHS jets: %.2f GeV' % (rho * jets[('AK4PFchs', 'b')]['area']))
+for lab in LEVELS:
+    print('L2Relative %s: %d bins in 2025, %d in Phase-2, edges identical: %s' % (lab, len(edges[lab]['2025']), len(edges[lab]['Phase-2']), all(abs(a[0] - b[0]) < 1e-4 and abs(a[1] - b[1]) < 1e-4 for a, b in zip(edges[lab]['2025'], edges[lab]['Phase-2']))))
+EOF
+```
+
+prints
 
 ```
-label        150X_mcRun4_realistic_v1 (Phase-2)                         150X_mcRun3_2025_realistic_v1 (2025)
-AK4PFchs     ..._Winter22Run3_V1_MC_AK4PFchs   2022-06-30 09:18:59 a8c084ec..  ..._Winter23_AK4PFchs_offline_v1   2023-07-07 17:10:50 41d60720..
-AK4PFPuppi   ..._Winter22Run3_V1_MC_AK4PFPuppi 2022-06-30 09:19:02 e03e9aba..  ..._Winter23_AK4PFPuppi_offline_v1 2023-07-07 17:10:54 699efe7f..
-AK8PFPuppi   ..._Winter22Run3_V1_MC_AK8PFPuppi 2022-06-30 09:19:17 28c2e487..  ..._Winter23_AK8PFPuppi_offline_v1 2023-07-07 17:10:58 a5944470..
-AK4PF        ..._PhaseIIFall17_V5_MC_AK4PF     2017-11-23 19:51:51 376d0033..  ..._Summer19UL17_V5_MC_AK4PF       2020-06-25 08:07:45 3f670015..
-AK8PF        ..._PhaseIIFall17_V5_MC_AK8PF     2017-11-23 19:52:20 06510536..  ..._Summer19UL17_V5_MC_AK8PF
-AK8PFchs     ..._PhaseIIFall17_V5_MC_AK8PFchs  2017-11-23 19:52:30 e7535437..  ..._Summer19UL18_V5_MC_AK8PFchs
-AK4PFPuppiHLT ..._Phase2Spring23ticlv4_MC_AK4PFPuppiHLT_v1 2023-09-21 08:50:47 15810217..  ..._Run3Summer21_MC_AK4PFPuppiHLT
-(full hashes in tags_iov.txt; 48 labels in the record of each tag; the other labels carry older Run-1/Run-2 or Run-3 HLT
- names: CSA14, Fall12, Jec11, Summer16, Autumn18, Run3Summer21, Run3Winter24Digi, ...)
-The only names with Phase2/PhaseII in the record of the Phase-2 tag: PhaseIIFall17_V5_MC (AK4PF, AK8PF, AK8PFchs) and
-Phase2Spring23ticlv4 (AK4PFPuppiHLT).
+== 2025 150X_mcRun3_2025_realistic_v1
+   AK4PFchs   JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1 inserted 2023-07-07 41d60720
+      L1FastJet: 82 bins, Rho range 0-0 to 120-120 over the bins
+      b    bin -1.653..-1.566: p0 4.0456 p1 0.3935 p2 -0.3006
+      bbar bin -3.839..-3.664: p0 1.3964 p1 1.1022 p2 0.0256
+   AK4PFPuppi JetCorrectorParametersCollection_Winter23_AK4PFPuppi_offline_v1 inserted 2023-07-07 699efe7f
+   AK4PFchs   b    raw 73.62: cumulative 0.9506 1.0734 1.0734 -> 79.03 GeV (PAT, 2025: 1.0734)
+   AK4PFchs   bbar raw 146.56: cumulative 0.8485 0.8320 0.8320 -> 121.93 GeV (PAT, 2025: 0.8320)
+   AK4PFPuppi b    raw 69.65: cumulative 1.1312 1.1312 -> 78.79 GeV (PAT, 2025: 1.1312)
+   AK4PFPuppi bbar raw 124.47: cumulative 1.0182 1.0182 -> 126.74 GeV (PAT, 2025: 1.0182)
+   CHS b    L2Relative alone 1.1292; offset pT(1 - L1) at rho 39.565: 3.64 70.000: 6.75 120.000: 11.87 123.640: 11.87
+   CHS bbar L2Relative alone 0.9805; offset pT(1 - L1) at rho 39.565: 22.20 70.000: 39.91 120.000: 68.99 123.640: 68.99
+   rho A of the CHS jets: 19.73 GeV
+== Phase-2 150X_mcRun4_realistic_v1
+   AK4PFchs   JetCorrectorParametersCollection_Winter22Run3_V1_MC_AK4PFchs inserted 2022-06-30 a8c084ec
+      L1FastJet: 82 bins, Rho range 0-0 to 70-70 over the bins
+      b    bin -1.653..-1.566: p0 3.2415 p1 0.3200 p2 -0.3957
+      bbar bin -3.839..-3.664: p0 1.5460 p1 1.0834 p2 0.0382
+   AK4PFPuppi JetCorrectorParametersCollection_Winter22Run3_V1_MC_AK4PFPuppi inserted 2022-06-30 e03e9aba
+   AK4PFchs   b    raw 73.62: cumulative 0.9708 1.0773 1.0773 -> 79.32 GeV (PAT, 2025: 1.0734)
+   AK4PFchs   bbar raw 146.56: cumulative 0.8476 0.8285 0.8285 -> 121.42 GeV (PAT, 2025: 0.8320)
+   AK4PFPuppi b    raw 69.65: cumulative 1.1316 1.1316 -> 78.82 GeV (PAT, 2025: 1.1312)
+   AK4PFPuppi bbar raw 124.47: cumulative 1.0154 1.0154 -> 126.39 GeV (PAT, 2025: 1.0182)
+   CHS b    L2Relative alone 1.1097; offset pT(1 - L1) at rho 39.565: 2.15 70.000: 3.95 120.000: 3.95 123.640: 3.95
+   CHS bbar L2Relative alone 0.9774; offset pT(1 - L1) at rho 39.565: 22.33 70.000: 40.21 120.000: 40.21 123.640: 40.21
+   rho A of the CHS jets: 19.73 GeV
+L2Relative AK4PFchs: 82 bins in 2025, 82 in Phase-2, edges identical: True
+L2Relative AK4PFPuppi: 82 bins in 2025, 82 in Phase-2, edges identical: True
 ```
 
-What the payloads contain (`jecDump_*.log`, `parsePayload.py`):
+The other labels of the Phase-2 record (`conddb list 150X_mcRun4_realistic_v1`, 48 `JetCorrectionsRecord` labels, as
+in 2025): `AK8PFPuppi` `..._Winter22Run3_V1_MC_AK8PFPuppi` (2022-06-30); `AK4PF`, `AK8PF`, `AK8PFchs`
+`..._PhaseIIFall17_V5_MC_...` (2017-11-23); `AK4PFPuppiHLT` `..._Phase2Spring23ticlv4_MC_AK4PFPuppiHLT_v1`
+(2023-09-21); these are the only names with `Phase2`/`PhaseII` in the record.
 
-```
-levels stored: AK4PFchs, AK4PF: L2Relative L3Absolute L2L3Residual Uncertainty L1FastJet (+ L1RC in 2025 only);
-               AK4PFPuppi, AK8PFPuppi: L2Relative L3Absolute L2L3Residual Uncertainty L1FastJet
-text identical in the two tags: L1FastJet AK4PFPuppi and AK8PFPuppi (formula "1", one bin, Rho 0-200, JetPt 10-3000,
-               JetA 0-10, no parameter); L3Absolute of all labels (formula "1", JetPt 1-10000, no parameter);
-               L2L3Residual of all labels (formula "1", JetPt 4-5000, no parameter); L2Relative AK8PFPuppi (82 bins)
-different: L1FastJet AK4PFchs, L2Relative AK4PFchs, L2Relative AK4PFPuppi, Uncertainty of every label
-L1FastJet AK4PFchs: formula max(0.0001,1-(z/y)*([1]*(x-[0])*(1.+[2]*log(y/15.)))), x=Rho, y=JetPt, z=JetA, 82 bins
-               -5.191..5.191; Phase-2: Rho 0-70, JetPt 8-6500 in every bin; 2025: Rho 0-120, JetPt 8-6800 in every bin
-  bin -3.839..-3.664: Phase-2 p0 1.54596 p1 1.08343 p2 0.0382203; 2025 p0 1.39641 p1 1.10217 p2 0.0255809
-  bin -1.653..-1.566: Phase-2 p0 3.24145 p1 0.319957 p2 -0.395708; 2025 p0 4.04557 p1 0.393515 p2 -0.300594
-L2Relative AK4PFchs/AK4PFPuppi: 82 bins, same edges in both tags (-5.191 -4.889 ... -1.653 -1.566 -1.479 ... 5.191);
-  formula of the same form: Phase-2 constant [9] below a fixed 10 GeV (CHS) / 14 GeV (PUPPI), 2025 below [10] per bin
-  JetPt range of the bin -3.839..-3.664: CHS 4.84-231.1 (Phase-2), 4.11-235.1 (2025); bin -1.653..-1.566: 5.35-2081.6,
-  4.54-1624.4; most forward bin -5.191..-4.889: 4.53-47.4, 3.65-48.0
-AK4PFPuppiHLT (Phase-2): 19 bins -5.2..5.2, L1FastJet and L3Absolute formula "1" (chapter 14)
+## Step 2: L1FastJet, the pileup offset
+
+```mermaid
+flowchart LR
+  rho["fixedGridRhoFastjetAll<br/>39.565 GeV<br/>(FixedGridRhoProducerFastjet)"] --> l1["L1FastJet of AK4PFchs<br/>1 - A p1 (rho - p0)(1 + p2 ln(pT/15)) / pT<br/>at least 1e-4"]
+  jet["raw CHS jet: pT, eta, area"] --> l1
+  npv["offlinePrimaryVertices<br/>NPV = 48 (ndof &gt;= 4)"] -. "set, not used" .-> l1
+  l1 --> f["factor 0.9506 (b), 0.8485 (bbar)<br/>pT after L1: 69.99, 124.36"]
+  f --> s3["Step 3"]
 ```
 
-The evaluation on the raw jets of our 2025 event (`evalJEC.txt`; inputs from the brief: rho 39.6 GeV; b jet eta
--1.59, raw CHS 73.6 GeV area 0.499, raw PUPPI 69.7 GeV area 0.509; bbar jet eta -3.75, raw CHS 146.6 GeV area 0.499,
-raw PUPPI 124.5 GeV):
+### The commands
+
+The PAT job of Step 1. Release lines: `RecoJets/JetProducers/python/fixedGridRhoProducerFastjet_cfi.py` (4-6
+`pfCandidatesTag = "particleFlow"`, `maxRapidity = 5.0`, `gridSpacing = 0.55`);
+`RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc` (22 `fastjet::GridMedianBackgroundEstimator`, 48-54);
+`PhysicsTools/PatAlgos/plugins/JetCorrFactorsProducer.cc` (134-140 `numberOf`: the vertices with `ndof >= 4`, 136
+dereferences `*primaryVertices`; 183-186 `if (useNPV_)` reads the vertices whatever the levels; 190-200 rho read only if
+`L1FastJet` is a level; 285-287 `getByToken` of the vertices; 335-338 and 349-352 `setNPV`; 354-359 `setRho`, `setJetA`);
+`CondFormats/JetMETObjects/src/SimpleJetCorrector.cc` (92: each variable set to the edge of its range when outside it).
+The red boxes: `CommonTools/ParticleFlow/src/PFPileUpAlgo.cc` (23-36: a track in no vertex, or in vertex 0, is kept;
+from 40 `chargedHadronVertex`, the vertex with the highest track weight); `CommonTools/ParticleFlow/python/
+pfNoPileUpJME_cff.py` (8-10 comment, 20-25 the `phase2_common` change of `primaryVertexAssociationJME`, 29
+`checkClosestZVertex = False`); `RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py` (19
+`maxEta = cms.double(2.4)`, 137-140 `# higher eta cut for the phase 2 tracker`, `phase2_tracker`, `maxEta = 4.0`);
+`RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py` (41-64: `TRACK:HFEM`, `TRACK:HFHAD` under
+`phase2_tracker`).
+
+### Our analysis code
+
+Section 2 of `jec_24_JEC.txt` (the offset by hand, all CHS jets). The vertices and the eight values of rho (yellow 1 and
+2), with the CHS $\bar b$ jet corrected at each rho from the text payloads:
+
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root 15_CaloHit/out/step7_RECO_15_CaloHit.root <<'EOF'
+import sys, ROOT
+sys.path.insert(0, 'common')
+from recoCommon import Event
+ROOT.gSystem.Load('libCondFormatsJetMETObjects')
+mini, reco = Event(sys.argv[1]), Event(sys.argv[2])
+# the vertices patJetCorrFactors counts (useNPV: ndof >= 4, JetCorrFactorsProducer.cc numberOf) and where they are
+v = reco.get('vector<reco::Vertex>', 'offlinePrimaryVertices')
+print('offlinePrimaryVertices in the RECO file: %d vertices, %d with ndof >= 4' % (v.size(), sum(1 for x in v if x.ndof() >= 4)))
+for lab in ('offlinePrimaryVertices', 'offlineSlimmedPrimaryVertices'):
+    m = mini.get('vector<reco::Vertex>', lab)
+    print('%s in the MiniAOD file: %s' % (lab, 'absent' if m is None else '%d vertices, %d with ndof >= 4' % (m.size(), sum(1 for x in m if x.ndof() >= 4))))
+# the eight rho of the MiniAOD file, and our CHS bbar jet corrected with each (the text payloads, FactorizedJetCorrector)
+pars = ROOT.vector('JetCorrectorParameters')()
+for lev in ('L1FastJet', 'L2Relative', 'L3Absolute'):
+    pars.push_back(ROOT.JetCorrectorParameters('24_JEC/out/jec_24_JEC_%s_AK4PFchs.txt' % lev))
+corr = ROOT.FactorizedJetCorrector(pars)
+j = [j for j in mini.get('vector<pat::Jet>', 'patJets') if abs(j.eta() + 3.762) < 0.01][0]
+raw = j.correctedP4('Uncorrected')
+for r in ('fixedGridRhoFastjetAll', 'fixedGridRhoFastjetAllTmp', 'fixedGridRhoFastjetCentral', 'fixedGridRhoAll',
+          'fixedGridRhoFastjetCentralChargedPileUp', 'fixedGridRhoFastjetAllCalo', 'fixedGridRhoFastjetCentralCalo',
+          'fixedGridRhoFastjetCentralNeutral'):
+    rho = mini.get('double', r)[0]
+    corr.setJetEta(raw.eta()); corr.setJetPt(raw.pt()); corr.setJetA(j.jetArea()); corr.setRho(rho)
+    f = list(corr.getSubCorrections())
+    print('rho %-40s %6.3f GeV: CHS bbar jet (raw %.2f) offset %5.2f, corrected %6.2f GeV' % (r, rho, raw.pt(), raw.pt() * (1 - f[0]), raw.pt() * f[-1]))
+EOF
+```
+
+prints
 
 ```
-rho 39.6       cumulative factors (L1, L1L2, L1L2L3)        corrected
-b CHS      2025 0.9505 1.0733 1.0733   79.0 GeV   Phase-2 0.9708 1.0773 1.0773   79.3 GeV
-bbar CHS   2025 0.8483 0.8318 0.8318  121.9 GeV   Phase-2 0.8474 0.8283 0.8283  121.4 GeV
-b PUPPI    2025 1.1312 1.1312          78.8 GeV   Phase-2 1.1316 1.1316          78.9 GeV
-bbar PUPPI 2025 1.0182 1.0182         126.8 GeV   Phase-2 1.0154 1.0154         126.4 GeV
-L2Relative alone: b CHS 1.1292 (2025), 1.1097 (Phase-2); bbar CHS 0.9805, 0.9774
-offset pT_raw*(1-L1) [GeV] at rho = 39.6 / 70 / 100 / 120 / 123.75:
-  b CHS    2025  3.64  6.76  9.83 11.88 11.88     Phase-2 2.15 3.95 3.95 3.95 3.95
-  bbar CHS 2025 22.24 39.93 57.39 69.03 69.03     Phase-2 22.37 40.23 40.23 40.23 40.23
-rho*A = 39.6*0.499 = 19.76 GeV; 200/64*39.6 = 123.75 GeV
-PUPPI factors identical at rho 39.6, 70, 120 (no rho in L2Relative)
+offlinePrimaryVertices in the RECO file: 50 vertices, 48 with ndof >= 4
+offlinePrimaryVertices in the MiniAOD file: absent
+offlineSlimmedPrimaryVertices in the MiniAOD file: 50 vertices, 48 with ndof >= 4
+rho fixedGridRhoFastjetAll                   39.565 GeV: CHS bbar jet (raw 146.56) offset 22.20, corrected 121.94 GeV
+rho fixedGridRhoFastjetAllTmp                39.565 GeV: CHS bbar jet (raw 146.56) offset 22.20, corrected 121.94 GeV
+rho fixedGridRhoFastjetCentral               39.886 GeV: CHS bbar jet (raw 146.56) offset 22.39, corrected 121.76 GeV
+rho fixedGridRhoAll                          37.673 GeV: CHS bbar jet (raw 146.56) offset 21.10, corrected 122.94 GeV
+rho fixedGridRhoFastjetCentralChargedPileUp  30.436 GeV: CHS bbar jet (raw 146.56) offset 16.89, corrected 126.79 GeV
+rho fixedGridRhoFastjetAllCalo               26.545 GeV: CHS bbar jet (raw 146.56) offset 14.63, corrected 128.86 GeV
+rho fixedGridRhoFastjetCentralCalo           17.101 GeV: CHS bbar jet (raw 146.56) offset  9.13, corrected 133.87 GeV
+rho fixedGridRhoFastjetCentralNeutral         6.404 GeV: CHS bbar jet (raw 146.56) offset  2.91, corrected 139.54 GeV
 ```
 
-The 2025 numbers were computed from the payload text before the PAT job of this chapter ran; the PAT job reproduces
-them (`jec_24_JEC.txt`, sections 3-4): total factors 1.0734, 0.8320, 1.1312, 1.0182 and corrected pT 79.03, 121.94,
-78.79 and 126.74 GeV for the CHS b, CHS bbar, PUPPI b and PUPPI bbar jets, the same in `slimmedJets` /
-`slimmedJetsPuppi` as in `patJets` / `patJetsPuppi` (for `slimmedJets` the correction is redone from `correctedP4(0)`,
-the raw jet, `JetCorrFactorsProducer.cc` lines 260-266). With the exact raw pT, eta and area of the jets the 2025 offsets
-are 3.64 and 22.20 GeV at rho 39.565 (the table above used the rounded 73.6 / 146.6 GeV, eta -1.59 / -3.75, area 0.499);
-rho A = 19.73 GeV.
+The variables of the payloads (the header of each text file): `L1FastJet` `Rho JetPt JetA`; `L2Relative`,
+`L3Absolute` `JetPt`: no level takes the number of vertices.
 
-The claims of section 24.5 and where they were checked (`R` = `$CMSSW_RELEASE_BASE/src`):
-- The default Phase-2 version and its global tag: as in chapter 15 (`doc/chapter/chapter_15_CaloHit.md`, section 4.5).
-- The modules the same: the comparison above; `R/PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py`
-  lines 9-17 (src, payload, levels), 34-35 (useNPV, primaryVertices), 41-42 (useRho, rho);
-  `R/PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` lines 410-411 (`addJetCollection ... jetCorrections =
-  ('AK4PFPuppi', ['L2Relative', 'L3Absolute'], '')`); `R/PhysicsTools/PatAlgos/python/slimming/applyDeepBtagging_cff.py`
-  lines 34 (AK4PFchs L1FastJet L2Relative L3Absolute), 71 (AK4PFPuppi L2Relative L3Absolute), 102 (AK8PFPuppi);
-  no `phase2` modifier on jets in `miniAOD_tools.py` (its phase2 lines: 107-108 muons, 353-355 taus, 491-493 HGCAL e/gamma)
-  nor any file of `R/JetMETCorrections/Configuration/python` naming phase2 (grep of that package); the effective check is
-  the dump comparison.
-- The tags, campaigns and dates: the tables above (`conddb list`). "A year older": insertion 2022-06-30 vs 2023-07-07.
-- AK4PF, AK8PF, AK8PFchs not read by the MiniAOD jets: in the closure of `slimmedJets`, `slimmedJetsPuppi` and
-  `slimmedJetsAK8` in the Phase-2 config (672 modules, `p2_closure_all3.txt`) the payload labels are only AK4PFchs (9
-  modules), AK4PFPuppi (4) and AK8PFPuppi (3); the only corrector producers there are the `ak4PFCHS*` ones, read by
-  `patMuons`. The Phase-2 HLT payloads: chapter 14, section "Open problems" (no label in that chapter).
-- 82 bins, formulas of the same form, L3Absolute = 1, AK8 L2Relative identical: `parsePayload.py` and `cmp` of the text
-  files; `R/CondFormats/JetMETObjects/src/SimpleJetCorrector.cc` lines 84-99 (`nParams = par.size() - 2 * N`; no
-  parameter -> `return 1.0`).
-- The factors of our jets with both payloads and "less than half a per cent" (largest: bbar CHS 0.8283/0.8318 = -0.42 %):
-  `evalJEC.txt`.
-- The b jet on the border of the barrel: chapter 15, line 250 of `chapter_15_CaloHit.tex` (`|eta|<1.479`); HGCAL and
-  TICL: chapter 19, section 19.5 (`pfTICL`, `RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py` lines 47-56).
-  Relative correction 1.110 = L2Relative alone in the Phase-2 tag (1.0773/0.9708).
-- The L1FastJet formula and ranges: the payload texts; the clamping: `SimpleJetCorrector.cc` line 92 (quoted verbatim);
-  a bin outside the eta range returns 1 (lines 38-40, not used in the text). rho: `fixedGridRhoFastjetAll` SAME;
-  `R/RecoJets/JetProducers/python/fixedGridRhoProducerFastjet_cfi.py` lines 4-6 (`pfCandidatesTag = "particleFlow"`);
-  `R/RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc` lines 22 (`fastjet::GridMedianBackgroundEstimator`),
-  48-54 (`maxRapidity` 5.0, `gridSpacing` 0.55). The offsets 22.4, 40.2, 69.0, 2.1, 4.0, 3.6, 6.8, 11.9 GeV:
-  `evalJEC.txt`. The NPV: `JetCorrFactorsProducer.cc` lines 349-353 (`setNPV`), 354-359 (`setRho`, `setJetA`); the
-  variables of the L1FastJet payloads (header: `Rho JetPt JetA`), L2Relative/L3Absolute (`JetPt`).
-- CHS: `R/CommonTools/ParticleFlow/src/PFPileUpAlgo.cc` lines 23-36 (no vertex or vertex 0 -> kept; else pileup),
-  40-61 (vertex with the highest track weight), 62-83 (closest-z fallback only if `checkClosestZVertex`, else -1);
-  `R/CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py` lines 8-10 (comment), 20-25 (the phase2_common change of
-  `primaryVertexAssociationJME`), 27-32 (`pfPileUpJME`: `checkClosestZVertex = False`, line 29, takes only
-  `NumOfPUVtxsForCharged` and `DzCutForChargedFromPUVtxs`, unchanged); `pfPileUpJME` SAME in the dumps. The vertices:
-  `R/RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py` line 19 (`maxEta = cms.double(2.4)`),
-  lines 137-140 (`# higher eta cut for the phase 2 tracker`, `phase2_tracker`, `maxEta = 4.0`); effective:
-  `unsortedOfflinePrimaryVertices` maxEta 4.0 vs 2.4 in the dumps; chapter 17, section 17.5. The track-HF links:
-  `R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py` lines 41-64 (`TRACK:HFEM`, `TRACK:HFHAD`,
-  `phase2_tracker`); effective: present only in the Phase-2 dump of `particleFlowBlock`. The bin parameters and the
-  offsets: the payload texts and `evalJEC.txt`; "about a ninth": 2.15/19.76 = 0.109.
-- PUPPI: levels as above plus `R/PhysicsTools/PatAlgos/python/slimming/applySubstructure_cff.py` lines 54
-  (AK8PFPuppiSoftDrop), 65 (its subjets, AK4PFPuppi), 105 (AK8PFPuppi); the L1FastJet "1" of AK4PFPuppi/AK8PFPuppi:
-  payload texts; `R/CommonTools/PileupAlgos/python/Puppi_cff.py` lines 27-39 (DeltaZCut, EtaMinUseDeltaZ taken from
-  `primaryVertexAssociationJME`), 48-59 (the 2025 forward regions 2.5-3.0 and 3.0-10), 74-100 (`phase2_common`:
-  EtaMinUseDeltaZ 4.0, DeltaZCut 0.1, regions 0-2.5/2.5-3.5 central and 3.5-10 forward); `puppi` DIFF in the dumps.
-  L2L3Residual "1" in every label dumped, in no levels list of any `JetCorrFactorsProducer` of either dump (grep of
-  `patJetCorrFactors*.py` in both dump directories).
+## Step 3: L2Relative and L3Absolute, the response
 
-Not verified, and not claimed: how and on which samples or pileup the Winter22Run3, Winter23 and PhaseIIFall17
-corrections were derived (only their names and insertion dates are read; the text says "the name says"); that rho
-grows in proportion to the number of collisions (stated in the text as an assumption, for the 200-collision estimate of
-about 124 GeV); what the Phase-2 CHS and PUPPI would make of our jets, and how much charged pileup a Phase-2 CHS would
-remove at eta -3.75 (no Phase-2 job was run: the text says "would"/"could"); the Uncertainty level, which differs between the tags and is not
-used by the correction factors; the jet resolutions of the two tags (`JetResolutionRcd` / `JetResolutionScaleFactorRcd`:
-`JR_Spring16_25nsV6_MC_*` inserted 2016-07-05 in Phase-2, `JR_Summer19UL18_JRV2_MC_*` inserted 2020-11-05 in 2025, the
-PtResolution of AK4PFchs and AK4PFPuppi with the same payload hash 4256c808... in 2025; read by `patMETs`/`patMETsPuppi`,
-`computeMETSignificance = True`), left to 27_MET; the Phase-2 HLT corrections, chapter 14.
+```mermaid
+flowchart LR
+  in["CHS jet after L1FastJet<br/>69.99 GeV (b), 124.36 GeV (bbar)"] --> l2["L2Relative of AK4PFchs<br/>constant [9] below pT [10];<br/>above: [0] + [1]/(log10^2 pT + [2]) + 2 Gaussians"]
+  l2 --> l3["L3Absolute = 1"]
+  l3 --> out["79.03 GeV (0.990), 121.94 GeV (1.052)"]
+  unc["Uncertainty of AK4PFchs<br/>JetCorrectionUncertainty"] --> u["+-2.70 %, +-2.88 %"]
+  res["L2L3Residual = 1<br/>(not asked in simulation)"]
+```
 
-The per-module dumps (`p2mods/`, `r3mods/`: one file per module label) and the helper scripts named above were made in a scratch directory and are not kept: `python3 test/common/recoParams.py <cfg> <module>...` on the two configurations of the cmsDriver.py commands gives the same dumps.
+### The commands
+
+The PAT job of Step 1. Release lines: `CondFormats/JetMETObjects/src/SimpleJetCorrector.cc` (84-99 `nParams`; a level
+without parameters returns 1.0; 92 the clamp); the formula is in the header of
+`24_JEC/out/jec_24_JEC_L2Relative_AK4PFchs.txt`.
+
+### Our analysis code
+
+Sections 3 and 5 of `jec_24_JEC.txt` (L2Relative by hand, the jets after the corrections, the uncertainty). The red box
+uses the two-tag script of Step 1.
+
+## Step 4: PUPPI jets
+
+```mermaid
+flowchart LR
+  pup["ak4PFJetsPuppi (11)<br/>weights of puppi (chapter 22)"] --> cf["patJetCorrFactorsPuppi<br/>AK4PFPuppi: L2Relative, L3Absolute"]
+  cf --> pj["patJetsPuppi (11)"] --> sel["selectedPatJetsPuppi<br/>corrected pt &gt; 10"] --> slim["slimmedJetsPuppi (9)"]
+  l1["L1FastJet of AK4PFPuppi = '1'<br/>(not asked)"]
+  unc["Uncertainty of AK4PFPuppi<br/>= that of AK4PFchs"]
+```
+
+### The commands
+
+The PAT job of Step 1. Release lines: `PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` (411, 424);
+`PhysicsTools/PatAlgos/python/slimming/applySubstructure_cff.py` (54 `AK8PFPuppiSoftDrop`, 65 its subjets with
+`AK4PFPuppi`, 105 `AK8PFPuppi`, all L2Relative L3Absolute); `CommonTools/PileupAlgos/python/Puppi_cff.py` (27-39
+`DeltaZCut` and `EtaMinUseDeltaZ` taken from `primaryVertexAssociationJME`; 48-59 the 2025 forward regions 2.5-3.0 and
+3.0-10, `MinNeutralPt` 1.7 and 2.0; 74-100 `phase2_common`: `EtaMinUseDeltaZ` 4.0, `DeltaZCut` 0.1, regions 0-2.5 and
+2.5-3.5 central, 3.5-10 forward).
+
+### Our analysis code
+
+Section 4 of `jec_24_JEC.txt`. The constants of `L2Relative` below its switch, and the soft PUPPI jets of MiniAOD
+(yellow 1); the `Uncertainty` files of the two labels (yellow 2):
+
+```bash
+python3 - 24_JEC/out <<'EOF'
+import sys
+# L2Relative below its switch: the constant [9] below the pT [10] of each bin, for both labels; the PUPPI jets of MiniAOD
+for lab in ('AK4PFchs', 'AK4PFPuppi'):
+    rows = [l.split() for l in open('%s/jec_24_JEC_L2Relative_%s.txt' % (sys.argv[1], lab)).readlines()[1:] if l.split()]
+    sw = {}
+    for r in rows: sw.setdefault(r[15], []).append(float(r[0]))
+    print('%s: switch pT %s; constants above 2: %s; largest %.3f' % (lab, ', '.join('%s GeV in %d bins' % (k, len(v)) for k, v in sorted(sw.items())),
+          ' '.join('%s..%s %.3f' % (r[0], r[1], float(r[14])) for r in rows if float(r[14]) > 2) or 'none', max(float(r[14]) for r in rows)))
+    print('   bins with the larger switch: |eta| > %.3f' % min(abs(float(r[0])) if float(r[0]) > 0 else abs(float(r[1])) for r in rows if r[15] != '8'))
+jets = [l.split() for l in open('%s/jets_24_JEC.txt' % sys.argv[1]) if l.startswith('J AK4PFPuppi')]
+slim = [j for j in jets if float(j[10]) > 10]
+low = [j for j in slim if float(j[3]) < 10]
+print('slimmedJetsPuppi (corrected pT > 10): %d jets; %d with raw pT < 10 GeV, %d of them without a generator jet' % (len(slim), len(low), sum(1 for j in low if float(j[11]) < 0)))
+for j in low: print('   raw %5.2f eta %6.3f  L2Relative %.3f -> %5.2f GeV  generator %s' % (float(j[3]), float(j[4]), float(j[8]), float(j[10]), j[11] if float(j[11]) > 0 else 'none'))
+EOF
+cmp 24_JEC/out/jec_24_JEC_Uncertainty_AK4PFchs.txt 24_JEC/out/jec_24_JEC_Uncertainty_AK4PFPuppi.txt && echo "Uncertainty: AK4PFchs and AK4PFPuppi identical"
+md5sum 24_JEC/out/jec_24_JEC_Uncertainty_AK4PF*.txt 24_JEC/out/jec_24_JEC_L2Relative_AK4PF*.txt
+```
+
+prints
+
+```
+AK4PFchs: switch pT 12 GeV in 24 bins, 8 GeV in 58 bins; constants above 2: none; largest 1.896
+   bins with the larger switch: |eta| > 2.964
+AK4PFPuppi: switch pT 14 GeV in 24 bins, 8 GeV in 58 bins; constants above 2: -2.964..-2.853 3.849 -2.853..-2.65 2.308 2.65..2.853 2.203 2.853..2.964 2.114; largest 3.849
+   bins with the larger switch: |eta| > 2.964
+slimmedJetsPuppi (corrected pT > 10): 9 jets; 5 with raw pT < 10 GeV, 3 of them without a generator jet
+   raw  7.45 eta -2.664  L2Relative 2.308 -> 17.19 GeV  generator none
+   raw  7.23 eta -2.711  L2Relative 2.308 -> 16.68 GeV  generator 3.6965
+   raw  9.50 eta  0.644  L2Relative 1.081 -> 10.28 GeV  generator none
+   raw  8.73 eta  1.829  L2Relative 1.176 -> 10.27 GeV  generator 13.3261
+   raw  5.95 eta  4.835  L2Relative 1.685 -> 10.03 GeV  generator none
+Uncertainty: AK4PFchs and AK4PFPuppi identical
+dc07b563aa64912731c996abf9310f13  24_JEC/out/jec_24_JEC_Uncertainty_AK4PFPuppi.txt
+dc07b563aa64912731c996abf9310f13  24_JEC/out/jec_24_JEC_Uncertainty_AK4PFchs.txt
+154035e0f62e890110456e3edcbff3b7  24_JEC/out/jec_24_JEC_L2Relative_AK4PFPuppi.txt
+accb37e1ce5cb9861f503cb714e97acd  24_JEC/out/jec_24_JEC_L2Relative_AK4PFchs.txt
+```
+
+(In the text files of `L2Relative` the columns are: eta low, eta high, the number of values, pT low, pT high, then the
+parameters [0] ... [10]: column 14 is [9], the constant, column 15 is [10], the switch. A generator jet of -1 in
+`jets_24_JEC.txt` means none within 0.4.) The red box uses the two-tag script and the module comparison of Step 1.
+
+## The output file
+
+`step8_MINIAOD_24_JEC.root`, 2 575 293 bytes for one event. Its products per process and the compressed size of the
+jet products (with one event the sizes include the fixed overhead of each branch):
+
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root <<'EOF'
+import sys, os, subprocess, collections
+# the products of the PAT file per process, and their compressed size (edmEventSize -v: <type_label_instance_process.>
+# <uncompressed> <compressed>, bytes per event); with one event the sizes include the fixed overhead of each branch
+out = subprocess.run(['edmEventSize', '-v', sys.argv[1]], capture_output=True, text=True)
+rows = [l.split() for l in (out.stdout + out.stderr).splitlines() if len(l.split()) == 3 and l.split()[0].endswith('.')]
+name = lambda r: r[0].rstrip('.').split('_')          # type, label, instance, process
+proc = collections.Counter(name(r)[3] for r in rows)
+kb = collections.defaultdict(float)
+for r in rows: kb[name(r)[3]] += float(r[2]) / 1024
+print('file %d bytes; %d products: %s' % (os.path.getsize(sys.argv[1]), len(rows), ', '.join('%s %d' % kv for kv in proc.most_common())))
+print('compressed per event: %.1f kB in all, PAT %.1f kB' % (sum(kb.values()), kb['PAT']))
+for want in ('slimmedJetsPuppi', 'slimmedJets', 'patJets', 'patJetsPuppi', 'slimmedJetsAK8', 'slimmedGenJets', 'packedPFCandidates'):
+    for r in rows:
+        if name(r)[1] == want and name(r)[2] == '': print('   %-20s %-24s %6.1f kB' % (want, name(r)[0], float(r[2]) / 1024))
+EOF
+```
+
+prints
+
+```
+file 2575293 bytes; 146 products: PAT 90, RECO 29, HLT 15, DIGI 5, GEN 2, DIGI2RAW 1, SIMFULL 1, GENJET 1, MIX 1, L1 1
+compressed per event: 836.2 kB in all, PAT 679.4 kB
+   slimmedJetsPuppi     patJets                    91.7 kB
+   slimmedJets          patJets                    87.3 kB
+   patJets              patJets                    17.2 kB
+   patJetsPuppi         patJets                     4.1 kB
+   slimmedJetsAK8       patJets                     4.2 kB
+   slimmedGenJets       recoGenJets                30.6 kB
+   packedPFCandidates   patPackedCandidates        76.2 kB
+```
+
+The products of this chapter:
+
+| product (type, label) | what it is |
+|---|---|
+| `patJets patJets` | the 127 CHS jets with their factors (`patJetCorrFactors`), set to `L3Absolute`; kept by the customisation |
+| `patJets patJetsPuppi` | the 11 PUPPI jets with their factors (`patJetCorrFactorsPuppi`); kept by the customisation |
+| `patJets slimmedJets` | the 9 CHS jets above 15 GeV corrected, with $b$ tagging (chapter 25), corrected a second time with the same result |
+| `patJets slimmedJetsPuppi` | the 9 PUPPI jets above 10 GeV corrected |
+| `double fixedGridRho*` (8, process RECO) | rho, copied from the RECO file (Step 2, yellow 2) |
+| `reco::Vertex offlineSlimmedPrimaryVertices` | the 50 vertices (no `offlinePrimaryVertices` in MiniAOD) |
+
+The full list: `edmDumpEventContent 24_JEC/out/step8_MINIAOD_24_JEC.root`. Chapter 28 describes the MiniAOD content.
+
+## The numbers
+
+The files: `24_JEC/out/jec_24_JEC.txt` (N, with its section number), `24_JEC/out/ledger_24_JEC.txt` (L),
+`24_JEC/out/jets_24_JEC.txt` (the jet table), `24_JEC/out/gt_24_JEC.txt` (G), `24_JEC/out/params_24_JEC.txt` (P), the
+payload text files `24_JEC/out/jec_24_JEC_<level>_<label>.txt`; the blocks of the steps above (the jecFactor block, the
+level block, the dates block, the module comparison and the two-tag block of Step 1; the vertex and rho block of Step 2;
+the constants block of Step 4); the earlier chapters where named.
+
+### What this chapter is about, From the previous chapter
+
+- Raw responses 0.922 and 0.873 ($b$, CHS and PUPPI), 1.264 and 1.074 ($\bar b$); corrected 0.990, 0.987, 1.052, 1.093:
+  L section 2. $-29\,603$, $+2452$, $+515$ GeV: L section 1.
+- 127 CHS and 11 PUPPI jets above 5 GeV raw: N section 1 (the RECO jets of chapter 23). Areas 0.4987 and 0.5086, rho
+  39.565: N sections 2 and 4, header. 995 collisions, 64 in bx 0: chapters 10 and 11. Generator jets 79.82 and 115.94:
+  N header (80.3 for the `ak4GenJets` jet minus its neutrino: `chapter_15_CaloHit.md`). The HLT jets: N section 5
+  (`AK4PFHLT`, factors 1.0533 and 0.8254).
+
+### Step 1: the PAT job and the payloads
+
+- Under a minute: the log, 10:43:35 to 10:44:12. 90 `PAT` products: the output-file block. 127 and 11 PAT jets, the
+  RECO jets one for one; 9 and 9 slimmed jets; the second correction of the slimmed jets with the same result: N section
+  1 and the jecFactor block (`slimmedJets` set `patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`, the same factors).
+- The cfi lines: Step 1 commands. 48 labels: `conddb list 150X_mcRun3_2025_realistic_v1 | grep -c JetCorrectionsRecord`
+  (ANSI-stripped). Winter23 tags and 7 July 2023: G and the dates block.
+- Table 24.1 (`tab:24_payloads`): N section 1 (bins, formulas, ranges); the AK4PFchs L2Relative ranges 3.21-4.77 to
+  47.07-3670.53, AK4PFPuppi 1.74-12.12 to 45.10-5532.27; the switches 8 and 12 (CHS), 8 and 14 (PUPPI) GeV, the larger
+  beyond $|\eta| = 2.964$: the constants block. The closure 5.2e-6 (CHS) and 6.6e-6 (PUPPI): N section 1.
+- The grey box: 0.9506, 1.1292, 1.0734, 73.62, 69.99, 79.03: N sections 2-3 and the jecFactor block.
+
+### Step 1, yellow: 2025 jets, a 2024 particle flow, corrections of 2023 (release CMSSW_15_0_5, conddb)
+
+- The tags and their insertion dates: the dates block (`EcalIntercalibConstants_MC_Reco_2018`, 2019, is listed to
+  show that not every condition is newer: the box says "several"). `PFCalibration` is used by particle flow:
+  chapter 21; the HCAL response corrections and the ECAL laser corrections by the rec-hits: chapter 15.
+- Not verified, and not claimed: on which samples and with which conditions the Winter23 corrections were derived
+  (only the name and the insertion date are read: a payload inserted in July 2023 cannot have been fitted on jets made
+  with conditions inserted in 2024 and 2025); whether they close on 2025 jets (it would need many simulated 2025 jets).
+
+### Step 1, yellow: jecFactor() is not the factor of a level (release CMSSW_15_0_5)
+
+- `Jet.cc` 306-316; the numbers: the jecFactor block. 5 % and 13 %: 1 - 0.9506 and 1.1292 - 1.
+
+### Step 1, yellow: the payload files, one name in the log, another on disk, and a wrong level inside (release CMSSW_15_0_5, conddb)
+
+- `JetCorrectorDBReader.cc` 78-80; `JetCorrectorParameters.cc` 67, 331; `FactorizedJetCorrectorCalculator.cc` 35-55
+  (the names it knows: `L1Offset`, `L1JPTOffset`, `L2Relative`, `L3Absolute`, `L2L3Residual`, `L4EMF`, `L5Flavor`,
+  `L6SLB`, `L7Parton`, `L1FastJet`; any other is an error, so a header `L1RC` would not load); the keys:
+  `JetCorrectorParameters.h`, `enum Level_t`. The stored levels, the log lines and the files on disk: the level block
+  (0 files named `jec_24_JEC_AK4PF...`). "The numbers do not change": in `getSubCorrections` (279-305) the level matters
+  only for JPT jets (`kL1`, `kL1fj` with a JPT raw momentum) and `kL6` (leptons in the jet).
+
+### Step 1, red: the Phase-2 global tag corrects its offline jets with Run-3 functions of 2022 (release CMSSW_15_0_5, conddb)
+
+- The default Phase-2 version (`Run4D110`, `Phase2C17I13M9`, `auto:phase2_realistic_T33` = `150X_mcRun4_realistic_v1`):
+  as in `chapter_15_CaloHit.md`. The modules SAME: the module comparison block. The tags, `Winter22Run3_V1_MC`,
+  30 June 2022, `PhaseIIFall17_V5_MC`, 23 November 2017, `Phase2Spring23ticlv4`: the two-tag block and the list below it.
+- 1.0773, 0.8285, 1.1316, 1.0154 against 1.0734, 0.8320, 1.1312, 1.0182: the two-tag block; the largest difference,
+  0.8285 / 0.8320 - 1 = -0.42 %: "less than half a per cent".
+
+### Step 2: L1FastJet, the pileup offset
+
+- The formula, $p_0$, $p_1$, $p_2$ of the two bins, the ranges 0-120 and 8-6800: N section 2 and the two-tag block.
+- 3.64 and 22.20 GeV, 0.9506 and 0.8485, 69.99 and 124.36 GeV: N section 2 (by hand and PAT). $\ln(73.62/15) = 1.5909$.
+- 1327.6 of 1963.5 GeV of pT; 22 jets, 312.3 GeV at the floor; above 20 GeV 29 -> 3, above 30 GeV 6 -> 2: N section 2.
+- Figure 24.2 (`fig:24_l1`): `jec_24_JEC.pdf` page 1 (`jecpages_24_JEC.log`: offsets at 39.565 and >= 120 GeV).
+- The grey box: rho A 19.73 GeV, $p_1$ 0.39 and 1.10: N section 2. "Less than a fifth": 3.64 / 19.73 = 0.18.
+
+### Step 2, yellow: the vertices are counted, and nothing uses them (release CMSSW_15_0_5)
+
+- `jetCorrFactors_cfi.py` 31-35; `JetCorrFactorsProducer.cc` 134-140, 183-186, 349-352 (and 335-338); P (the
+  effective `useNPV = True`, `primaryVertices = offlinePrimaryVertices` of both modules). 48 of 50, absent in MiniAOD,
+  `offlineSlimmedPrimaryVertices` 50: the vertex and rho block. The variables of the payloads: Step 2 analysis code.
+- "Stops for a product it does not need": line 136 dereferences the handle, which throws when the product is missing
+  (the usual behaviour of an `edm::Handle`; not run here).
+
+### Step 2, yellow: eight values of rho in the file, and the payload names none (release CMSSW_15_0_5)
+
+- `jetCorrFactors_cfi.py` 36-42; the eight values and the corrected $\bar b$ jet: the vertex and rho block (the
+  products listed by `edmDumpEventContent` of the MiniAOD file, process RECO). `kt6PFJets` does not run: it is not in
+  `step8_MINIAOD_24_JEC_cfg.py` nor in the RECO configuration of chapter 15 (`grep -c kt6PFJets` of both: 0).
+
+### Step 2, red: the pileup offset of Phase-2 stops growing at rho = 70 GeV (release CMSSW_15_0_5, conddb)
+
+- The ranges 0-70 and 0-120: the two-tag block. `SimpleJetCorrector.cc` 92. `fixedGridRhoFastjetAll` SAME: the module
+  comparison. 124 GeV = 39.565 x 200 / 64 (an assumption, said so in the text). The offsets 22.3 (22.33), 40.2, 69.0
+  (68.99), 2.2 (2.15), 4.0 (3.95), 3.6, 6.8 (6.75), 11.9 GeV: the two-tag block.
+
+### Step 2, red: beyond |eta| = 2.4 the offset subtracts charged pileup that a Phase-2 CHS would already remove (release CMSSW_15_0_5, conddb)
+
+- `PFPileUpAlgo.cc` 23-36; `pfNoPileUpJME_cff.py` 29; `OfflinePrimaryVertices_cfi.py` 19, 137-140; vertices maxEta 4.0
+  and 2.4: the module comparison (`unsortedOfflinePrimaryVertices`); chapter 17 (`sec:17_clustering`). The Phase-2 bin
+  parameters 1.55, 1.083, 0.038 and 0.320, the offsets 22.3 and 2.2 GeV: the two-tag block; "about a ninth": 2.15 /
+  19.73 = 0.109. `particleFlowBlock_cfi.py` 41-64 and the HF links: the module comparison.
+- Not verified, and not claimed: how much charged pileup a Phase-2 CHS would remove at $\eta = -3.75$ (no Phase-2 job:
+  the text says "would").
+
+### Step 3: L2Relative and L3Absolute, the response
+
+- The bin ranges 4.54-1624.44 and 4.11-235.06, the constants 1.2665 below 8 GeV and 1.1985 below 12 GeV, the factors
+  1.1292 and 0.9805, totals 1.0734 and 0.8320, 79.03 and 121.94 GeV, responses 0.877, 0.990, 1.073, 1.052: N section 3.
+  $235 \times \cosh 3.75 = 5.0$ TeV.
+- 0.980 to 1.835 over the 29 jets; the jet of 21.90 GeV raw at $\eta = 2.686$, 2.73 GeV after L1: N section 3; the
+  constant of its bin, 1.8346 (bin 2.65-2.853 of `jec_24_JEC_L2Relative_AK4PFchs.txt`).
+- The uncertainty, $\pm$2.70 % (2.13 GeV) and $\pm$2.88 % (3.51 GeV): N section 5. 0 jets above 30 GeV without a
+  generator jet; 5 of 29 above 20 GeV: N sections 2 and 5.
+- Figures 24.3 and 24.4 (`fig:24_l2pt`, `fig:24_l2eta`): `jec_24_JEC.pdf` pages 2 and 3.
+
+### Step 3, red: a relative correction for a calorimeter that Phase-2 no longer has (release CMSSW_15_0_5, conddb)
+
+- 82 bins with the same edges: the two-tag block. 1.1097 against 1.1292: the two-tag block. The $b$ jet at the border
+  of the barrel ($|\eta| < 1.479$): chapter 15; HGCAL and TICL: chapter 19 (`chapter~\ref{ch:19_PFCluster}`; V1 cited
+  `sec:19_phase2`).
+
+### Step 4: PUPPI jets
+
+- `miniAOD_tools.py` 411; L1FastJet of `AK4PFPuppi` = "1": N section 2 and the payload file; the bin ranges 3.66-2039.70
+  and 11.02-223.13; 1.1312 -> 78.79 (0.987), 1.0182 -> 126.74 (1.093); 278.2 -> 324.6 GeV: N section 4. "Within 0.3 %":
+  79.03 / 78.79 = 1.003. Raw values 73.62 and 69.65: "4 GeV apart".
+- Figure 24.5 (`fig:24_steps`): `jec_24_JEC.pdf` page 4.
+
+### Step 4, yellow: soft PUPPI jets, multiplied by 2.3, enter MiniAOD (release CMSSW_15_0_5)
+
+- The constants, the switches, the two jets and the 9 / 5 / 3 count: the constants block; `miniAOD_tools.py` 424.
+
+### Step 4, yellow: the uncertainty of a PUPPI jet is that of a CHS jet (release CMSSW_15_0_5, conddb)
+
+- `cmp` and md5 of the two `Uncertainty` files: the constants block; 40 bins from -5.4 to 5.4: N section 1 and the
+  file. $\pm$2.70 %, $\pm$2.86 %, $\pm$2.88 %: N section 5. The `L2Relative` files differ (md5 above), and so do the
+  `L1FastJet` files (CHS: 82 bins, PUPPI: "1").
+
+### Step 4, red: PUPPI jets, no pileup level, and a factor that does not know the pileup (release CMSSW_15_0_5, conddb)
+
+- `miniAOD_tools.py` 411; `applyDeepBtagging_cff.py` 71, 102; `applySubstructure_cff.py` 54, 65, 105; the
+  `JetCorrFactorsProducer` levels of both configurations: the module comparison. L1FastJet "1" for `AK4PFPuppi` and
+  `AK8PFPuppi` in both tags: the payload text of both tags (V1 companion, `cmp` of the files). 1.1316: the two-tag block
+  (the PUPPI factor has no rho: the same at any pileup). `Puppi_cff.py` 74-100 and the `puppi` DIFF: the module
+  comparison.
+
+### Ledger and display
+
+- Table 24.2 (`tab:24_ledger`): L sections 1 and 2. 27 380.0 GeV in the 64 jets beyond $|\eta| = 3$: N section 2.
+- Figure 24.6 (`fig:24_jets`): `jec_24_JEC.pdf` page 5.
+
+### Moved, condensed or dropped from the V1 chapter
+
+- The V1 section "The corrections, level by level" (24.3.1-24.3.4) became the four steps, with the same labels:
+  `sec:24_pat` (Step 1), `sec:24_l1` (Step 2), `sec:24_l2l3` (Step 3), `sec:24_puppi` (Step 4). The V1 table "at a glance"
+  (`tab:24_glance`) was dropped (the same numbers as the ledger and the steps); the chain figure `fig:24_chain` is
+  replaced by the four-step figure under the same label. The figures are now pages of `jec_24_JEC.pdf` (Rule E), not
+  the PNGs.
+- Labels kept: `ch:24_JEC`, `fig:24_chain`, `sec:24_pat`, `tab:24_payloads`, `sec:24_l1`, `fig:24_l1`, `sec:24_l2l3`,
+  `fig:24_l2pt`, `fig:24_l2eta`, `sec:24_puppi`, `fig:24_steps`, `tab:24_ledger`, `fig:24_jets`. Removed:
+  `sec:24_numbers` (the V1 section; its content is in the steps), `sec:24_ledger` (B4 has no label), `sec:24_phase2` (the
+  section is gone, its problems are the red boxes), `tab:24_glance`. New: none.
+- "Open problems for Phase-2" went into the red boxes: P1 split, the Winter22Run3 payloads and the modules SAME into
+  Step 1 red, the relative correction of a Run-3 endcap (HGCAL) into Step 3 red; P2 (rho range 70 GeV) into Step 2 red;
+  P3 (CHS beyond 2.4, tracks in the HF) into Step 2, second red box; P4 (PUPPI) into Step 4 red. The opening sentence of
+  V1 24.5 ("this section describes CMSSW_15_0_5 ...") is Rule D6 and the first paragraph of this companion. V1 cited
+  `section~\ref{sec:19_phase2}` for HGCAL and TICL: now `chapter~\ref{ch:19_PFCluster}`.
+- New boxes (not in V1): Step 1 grey (factorised, cumulative), Step 1 yellow 1 (Winter23 against the 2024-2025
+  conditions), yellow 2 (`jecFactor`), yellow 3 (the payload files); Step 2 grey (why the offset is not rho A), yellow
+  1 (the vertices), yellow 2 (eight rho); Step 4 yellow 1 (soft PUPPI jets), yellow 2 (the PUPPI uncertainty).
+- Corrected against V1: the Phase-2 $\bar b$ offset at our rho is 22.33 GeV (V1: 22.4, from rounded jet values); the
+  V1 companion named the recoParams label `updatedPatJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`, which is not
+  in the configuration (Overview).
+- Found wrong elsewhere (not edited here): `test/24_JEC/run_24_JEC.sh` header lines 3-8 (the V1 layout "24.3.1 ...",
+  "Rule L2"), 12 and 33 ("Rule H", "Rule E" in their V1 meaning), 24 (pages "l1, l2pt, l2eta, steps, etaphi": the last
+  page is `jets`); lines 66-67 asked recoParams for `updatedPatJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`, not in the
+  configuration (fixed on 13 December 2026: the label is `patJetCorrFactorsTransientCorrectedSlimmedDeepFlavour`,
+  `params_24_JEC.txt` remade).

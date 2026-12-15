@@ -1,331 +1,384 @@
-% chapter_13_FED.tex -- chapter 13 of the JitJet book: the readout after the Level-1 accept, the front-end drivers (FEDs)
-% and the raw event. A detector chapter in form (Rule J: B1 with the chain and the table at a glance, B2, B3 split into
-% one subsection per ingredient, B4, B5): what the back-end boards keep of the accepted crossing, subdetector by
-% subdetector, how they pack it into bytes (DIGI2RAW), and whether the bytes give the digis back (RAW2DIGI). The one
-% stage after the digitisation at which the event loses energy. ONE sample: the mixed event (Rule H).
-% Every number comes from test/13_FED/out/ (ledger_13_FED.txt, readout_13_FED.txt, raw_13_FED.txt,
-% thresholds_13_FED.txt, the PNG pages) and, for 2024, test/13_FED/out2024/ (compare_13_FED.txt); the companion
-% doc/chapter/chapter_13_FED.md lists them.
-
+% chapter_13_FED.tex -- Chapter 13, FED: the readout after the Level-1 accept, the front-end drivers (FEDs), the raw event.
+% Written under ConstitutionV2.txt: B1, B2, six steps (B3-1..6, one blue box each), B4 ([E-]). ONE sample: the mixed
+% event (Rule D4). What the back-end boards keep of the accepted crossing, subdetector by subdetector, how the packers
+% write it into one raw event (DIGI2RAW), and whether the unpackers give the digis back (RAW2DIGI).
+% Script: test/13_FED/run_13_FED.sh (2024: run_13_FED_2024.sh); numbers from test/13_FED/out/ (ledger_13_FED.txt,
+% readout_13_FED.txt, raw_13_FED.txt, thresholds_13_FED.txt), out2024/compare_13_FED.txt, the chapter-11 outputs and the
+% release; every number, script and release line is in doc/chapter/chapter_13_FED.md.
 \chapter{\Eminus{} 13 -- FED: the detector reads the accepted event out, and drops what carries nothing}
 \label{ch:13_FED}
 
 \section{What this chapter is about}
 
-The Level-1 trigger of chapter~\ref{ch:12_L1T} said yes: FinalOR~=~1. The answer, the \emph{Level-1 accept}, goes back
-to every front-end of the detector, which takes the samples of the accepted crossing out of its pipeline and sends them
-to the back-end boards in the counting room. Those boards are the \emph{front-end drivers}, FEDs: one per slice of a
-subdetector, 678 of them with data in our event. A FED does two things. It drops what carries nothing, because the
-links to the data acquisition cannot carry 600 thousand channels a hundred thousand times per second; and it packs what
-is left into one block of bytes, with a header that says where the block comes from and which crossing it belongs to.
-The \emph{event builder} then joins the 678 blocks into one raw event, the form in which the High Level Trigger of
-chapter~\ref{ch:14_HLT} receives it, and the form in which every event of CMS is stored.
+The Level-1 trigger of chapter~\ref{ch:12_L1T} said yes to our bunch crossing: its FinalOR is 1. That answer, the
+\emph{Level-1 accept}, goes back to every front-end of the detector, which takes the samples of the accepted crossing
+out of the pipeline where they waited (chapter~\ref{ch:11_DIGI}) and sends them to the back-end boards in the counting
+room. These boards are the \emph{front-end drivers}, FEDs: each reads one slice of one subdetector, and 678 of them have
+data in our event. A FED does two things. It drops the channels that carry nothing but noise, the \emph{zero
+suppression}, because the links to the data acquisition cannot carry every channel of the detector at the rate of the
+accepts, some hundred thousand per second (chapter~\ref{ch:12_L1T}); and it \emph{packs} what is left into one block of
+bytes, with a header that says which FED and which crossing the block belongs to. The \emph{event builder} joins the
+blocks into one \emph{raw event}: all that the High Level Trigger of chapter~\ref{ch:14_HLT} receives, and the form in
+which every event of CMS is stored.
 
-This is the one stage after the digitisation at which the event loses energy, and the only one at which it loses it
-for good: a crystal that the ECAL readout does not write is not in the raw event, and no later stage, the HLT or the
-offline reconstruction, can see the energy it held. The title carries the tag \Eminus{} for that reason, where the two
-triggers around it carry \Ezero: they decide, they do not change the event. How much does the readout drop? Of the
-$629\,133$ digis of chapter~\ref{ch:11_DIGI} it writes $472\,483$; of the $355.7\GeV$ that the signal deposited in the
-ECAL crystals in its own crossing, the crystals it writes hold $123.0\GeV$. Every subdetector has its own rule, and
-the chapter takes them one at a time (figure~\ref{fig:13_chain}, table~\ref{tab:13_glance}). Then the packing: the
-blocks of bytes, what they cost, and whether the unpackers of the HLT get the digis back from them.
+This is the one stage after the digitisation at which the event loses energy for good: a crystal that the ECAL readout
+does not write is not in the raw event, and no later stage can see what it held; hence the tag \Eminus. Of the
+$629\,133$ digis that the front-ends of chapter~\ref{ch:11_DIGI} hold, the readout writes $472\,483$, $75.1\,\%$; of the
+$355.7\GeV$ that the signal deposited in the ECAL crystals in its own crossing, the crystals it writes hold $123.0\GeV$.
+Each subdetector has its own rule, and the six steps (figure~\ref{fig:13_chain}) take them in turn, then pack the event
+and unpack it again as the HLT will. The book explains the FEDs, the selective readout, the raw-data format and the
+packers and unpackers here; the later chapters point to this one.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
-  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2.5pt},
-  trk/.style={box, fill=black!8, text width=4.3cm}, cal/.style={box, fill=green!12, text width=4.3cm},
-  mu/.style={box, fill=blue!10, text width=4.3cm}, pk/.style={box, fill=orange!15, text width=3.0cm}]
-\node[box, fill=red!12, text width=2.3cm, minimum height=14mm] (acc) at (0,0) {Level-1 accept\\FinalOR (ch.~\ref{ch:12_L1T})\\{\tiny\ttfamily l1tAccept}};
-\node[trk] (trk) at (4.7,2.85) {pixels, strips:\\suppressed in ch.~\ref{ch:11_DIGI} (13.3.2)};
-\node[cal] (ecal) at (4.7,1.45) {ECAL selective readout (13.3.3)\\{\tiny\ttfamily simEcalDigis}};
-\node[cal] (esh) at (4.7,0.0) {preshower, HCAL zero suppression (13.3.4)\\{\tiny\ttfamily simEcalPreshowerDigis, simHcalDigis}};
-\node[mu] (mu) at (4.7,-1.45) {muon chambers: read out by their trigger (13.3.5)\\{\tiny\ttfamily cscpacker, gemPacker}};
-\node[pk] (pack) at (9.2,0.7) {the packers: one block of bytes per FED (13.3.6)\\{\tiny\ttfamily DIGI2RAW}};
-\node[pk] (evb) at (9.2,-1.25) {event builder: the raw event\\{\tiny\ttfamily rawDataCollector}};
-\node[box, fill=red!12, text width=2.2cm] (hlt) at (12.75,-1.25) {HLT (ch.~\ref{ch:14_HLT}):\\unpacks (13.3.7)};
-\draw[->] (acc.east) -- ++(0.45,0) |- (trk.west); \draw[->] (acc.east) -- ++(0.45,0) |- (ecal.west);
-\draw[->] (acc.east) -- (esh.west); \draw[->] (acc.east) -- ++(0.45,0) |- (mu.west);
-\draw[->] (trk.east) -- (pack.west); \draw[->] (ecal.east) -- (pack.west); \draw[->] (esh.east) -- (pack.west);
-\draw[->] (mu.east) -- (pack.west);
-\draw[->] (pack) -- (evb); \draw[->] (evb) -- (hlt);
-\draw[->, dashed] (0,2.85) node[above, font=\scriptsize, align=center] {trigger-tower flags\\(ch.~\ref{ch:12_L1T}, step 1)} |- (ecal.west);
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=2.15cm, minimum height=1.1cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\tiny\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the accept\\and the tracker};
+\node[box, right=0.3cm of s1] (s2) {\textbf{2} ECAL\\selective readout};
+\node[box, right=0.3cm of s2] (s3) {\textbf{3} preshower\\and HCAL ZS};
+\node[box, right=0.3cm of s3] (s4) {\textbf{4} muon chambers:\\their trigger decides};
+\node[box, right=0.3cm of s4] (s5) {\textbf{5} DIGI2RAW:\\the raw event};
+\node[box, right=0.3cm of s5] (s6) {\textbf{6} the round trip:\\bytes to digis};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
+\node[mod, below=1mm of s1] {l1tAccept\\(TriggerResultsFilter)};
+\node[mod, below=1mm of s2] {simEcalDigis};
+\node[mod, below=1mm of s3] {simEcalPreshowerDigis\\simHcalDigis};
+\node[mod, below=1mm of s4] {cscpacker, gemPacker,\\dtpacker, rpcpacker};
+\node[mod, below=1mm of s5] {DigiToRaw packers\\rawDataCollector};
+\node[mod, below=1mm of s6] {RawToDigi unpackers\\(-s RAW2DIGI)};
 \end{tikzpicture}
-\caption{The readout of the accepted crossing, and the subsections that explain each part. The tracker arrives
-suppressed (grey); the calorimeters are suppressed by their back-end boards (green), the ECAL with the help of the
-trigger-tower flags of chapter~\ref{ch:12_L1T} (dashed); three of the four muon packers write only what their trigger
-saw (blue). The packers and the event builder make the raw event (orange).}
+\caption{The six steps of the chapter (schematic), with the modules of each. Steps 1--3 are the path
+\code{readout\_step}, steps 4--5 the path \code{digi2raw\_step} (the muon rule is applied by the packers), step 6 a second
+job. The companion draws each step module by module.}
 \label{fig:13_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The readout at a glance, for our event (\code{ledger\_13\_FED.txt}): what each part does and how much of the
-event it keeps.}
-\label{tab:13_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
-\toprule
- & ingredient & what it does & in our event \\
-\midrule
-13.3.1 & the accept & lets the readout run on an accepted crossing only & FinalOR 1, 54 algorithms \\
-13.3.2 & pixels, strips & nothing more: suppressed before the accept (pixels) or by the digitiser (strips) & $66\,773$ and $373\,891$ digis, all written \\
-13.3.3 & ECAL selective readout & reads in full around the flagged towers, elsewhere a crystal above $0.33\GeV$ & $766$ of $61\,200$ barrel and 623 of $14\,648$ endcap frames; $123.0$ of the $355.7\GeV$ of the signal \\
-13.3.4 & preshower, HCAL & a threshold per strip, per HCAL channel & ES $18\,287$ of $83\,554$; HCAL $10\,542$ of $21\,456$ \\
-13.3.5 & muon chambers & a CSC chamber is read only if its trigger saw something; GEM and RPC keep a few crossings & 1601 of 7611 digis \\
-13.3.6 & DIGI2RAW & packs everything into 678 blocks of bytes, joined into one raw event & $1734.1\,$kB, half of it the strips \\
-13.3.7 & the round trip & the unpackers of the HLT turn the bytes back into digis & every digi written comes back \\
-13.3.8 & the year & 2025 against 2024 & barrel threshold $0.2275\to0.3325\GeV$: 1489 $\to$ 766 frames; $159.6\to123.0\GeV$ of the signal written \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/13_FED/run_13_FED.sh}), the event of chapters~\ref{ch:11_DIGI}
-and~\ref{ch:12_L1T}: the signal with the 995 collisions of the 16 bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:13_ingredients} has one subsection per ingredient of the readout, each with what
-it does, its parameters, the numbers of our event and a figure; the ledger section counts what was kept, the last
-section what is not ready for Phase-2.
-
 \section{From the previous chapter}
 
-One file of chapter~\ref{ch:12_L1T} enters (Rule E), \path{test/12_L1T/out/step4_L1_12_L1T.root}: the digis of
-chapter~\ref{ch:11_DIGI} as the front-ends hold them (the tracker suppressed, every calorimeter channel with all its
-samples, the muon digis), the trigger primitives and the products of the Level-1 emulator, among them the accept. Its
-decision: 54 of the 465 algorithms fired, FinalOR~=~1. This chapter does not decide anything; it acts on that decision.
+One file of chapter~\ref{ch:12_L1T} enters, \path{test/12_L1T/out/step4_L1_12_L1T.root}: the mixed event of
+chapters~\ref{ch:11_DIGI} and~\ref{ch:12_L1T}, the signal with the 995 collisions of the bunch crossings $-12$ to $+3$,
+64 of them in its own. It holds the digis as the front-ends hold them (pixels and strips already suppressed, every
+calorimeter channel with all its samples, the muon digis), the trigger primitives and the products of the Level-1
+emulator: 54 algorithms fired, FinalOR~=~1. This chapter decides nothing; it acts on that decision.
 
-The job is \code{cmsDriver.py -s DIGI2RAW} on that file. In the production chain the readout of the calorimeters runs at
-the end of the \code{DIGI} step, on every event, and \code{DIGI2RAW} is the last part of the same job (step 2 of a
-RelVal); the book runs the readout here, behind the accept, with the same modules and the same parameters
-(\path{python/digiReadout_cff.py}, function \code{readout}: the front-ends in chapter~\ref{ch:11_DIGI}, the trigger
-primitives in chapter~\ref{ch:12_L1T}, the readout here). None of these modules draws a random number, so their
-products are those the \code{DIGI} job would have made; the chapter checked it against the earlier layout of the
-book, in which the readout ran in the L1 job and the packers in the HLT job: the frames written, the 678 blocks and
-their $1\,775\,760$ bytes are the same. The same function remakes, at the head of the packing, the three products of
-the Level-1 job that the packers read and that the L1 file does not keep (the companion, section~1), and writes the
-event only if it was accepted. A second job, \code{-s RAW2DIGI}, unpacks the raw event again, for the round trip of
-subsection~\ref{sec:13_roundtrip}.\footnote{All numbers of this chapter are in \path{test/13_FED/out/}:
-\path{ledger_13_FED.txt}, \path{readout_13_FED.txt} (the suppression, read with FWLite from the DIGI2RAW file, which
-keeps the frames held next to the frames written), \path{raw_13_FED.txt} (the blocks of bytes and the round trip),
-\path{thresholds_13_FED.txt} (the parameters of the modules); the companion lists them.}
+The job is \code{cmsDriver.py -s DIGI2RAW} on that file. In production the readout of the calorimeters runs at the end
+of the \code{DIGI} step, on every simulated event, and \code{DIGI2RAW} is the last part of the same job; the book runs the
+readout here, behind the accept, with the same modules and parameters (\path{python/digiReadout_cff.py}, function
+\code{readout}). None of these modules draws a random number, so their products are those of the \code{DIGI} job. The
+function also remakes, at the head of the packing, three Level-1 products that the packers read and the L1 file does
+not keep (the companion). A second job, \code{-s RAW2DIGI}, unpacks the raw event for step~6. The settings are those of
+2025; the same event read out with the 2024 settings (\path{test/13_FED/run_13_FED_2024.sh};
+\path{out2024/compare_13_FED.txt}: 88 of 191 numbers differ) gives the sentences on what 2025 changed in the steps.
 
-The job runs with the 2025 settings (Rule I): the thresholds of the ECAL selective readout and of the HCAL zero
-suppression are payloads of the 2025 global tag. \path{test/13_FED/run_13_FED_2024.sh} makes the same event with the
-2024 settings next to it (\path{test/13_FED/out2024/}); subsection~\ref{sec:13_year} compares the two.
-
-\section{The readout, subdetector by subdetector}
-\label{sec:13_ingredients}
-
-\subsection{The accept}
+\section{Step 1: the accept and the tracker}
 \label{sec:13_accept}
 
-\textbf{What it does.} In the detector, every front-end keeps the samples of the last few microseconds in a pipeline,
-waiting for the answer of the Level-1 trigger; when the accept arrives it sends the samples of the accepted crossing
-out, and only then can the back-end boards suppress and pack them. In CMSSW the readout of this chapter is the path
-\code{readout\_step}: first the filter \code{l1tAccept}, a \code{TriggerResultsFilter} that reads the final decision of
-every algorithm \code{L1\_*} in \code{simGtStage2Digis} and lets the event through if one of them fired (that is the
-FinalOR), then the three calorimeter modules of subsections~\ref{sec:13_ecal} and~\ref{sec:13_esh}. The packers follow
-in the path \code{digi2raw\_step}, and the output module writes the event only if \code{readout\_step} accepted it
-(\code{SelectEvents}). In production the calorimeter readout runs on every simulated event, accepted or not, since the
-trigger decision is taken in a later job; here it runs where it happens in the detector, after the accept.
+In the detector every front-end keeps the samples of the last few microseconds in a pipeline, waiting for the answer
+of the Level-1 trigger; when the accept arrives it sends the samples of the accepted crossing out, and only then can
+the back-end boards suppress and pack them. In CMSSW the readout of this chapter is the path \code{readout\_step}. Its
+first module is the filter \code{l1tAccept}, a \code{TriggerResultsFilter} that reads the final decision of every
+algorithm \code{L1\_*} in \code{simGtStage2Digis} and lets the event through if one of them fired: that is the FinalOR.
+Then come the three calorimeter modules of steps~2 and~3. The packers follow in the path \code{digi2raw\_step}
+(step~5), and the output module writes the event only if \code{readout\_step} accepted it (\code{SelectEvents}). For
+our event the path accepted and the packers ran.
 
-\textbf{The numbers of the event.} \code{readout\_step} accepted, \code{digi2raw\_step} ran
-(\path{readout_13_FED.txt}, section~1). For our event, which passes, the order changes nothing.
+The tracker has nothing left to lose here. The pixels compare every pixel with a threshold in their readout chip,
+before the trigger decides (chapter~\ref{ch:11_DIGI}, table~\ref{tab:11_where}); their $66\,773$ digis are what they
+send. The strips are suppressed in their FED, after the accept: the APV25 chips send all 128 values, and the FED
+subtracts the pedestals and the common mode and then applies its zero-suppression algorithm (box,
+figure~\ref{fig:13_stripzs}). The simulation applies that algorithm already in the digitiser of
+chapter~\ref{ch:11_DIGI} (step~3, box), so the $373\,891$ strip digis that arrive are what the FEDs would keep, and the
+packer \code{SiStripDigiToRaw} writes them as they are (\code{FedReadoutMode = 'ZERO\_SUPPRESSED'},
+\path{SiStripDigiToRaw_cfi.py}, line~6).
 
-\subsection{The tracker: suppressed before this chapter}
-\label{sec:13_tracker}
-
-\textbf{What it does.} The pixels compare every pixel with a threshold in their readout chip, before the trigger has
-decided (chapter~\ref{ch:11_DIGI}); their $66\,773$ digis are what they send. The strips are suppressed in their FED,
-after the accept, from the full set of 128 values of each readout chip; the simulation takes a shortcut and applies
-the algorithm of the FED in the digitiser of chapter~\ref{ch:11_DIGI} (box). The $373\,891$ strip digis that arrive
-here are therefore already what the FEDs would keep, and \code{DIGI2RAW} packs them as they are
-(\code{SiStripDigiToRaw}, \code{FedReadoutMode = ZERO\_SUPPRESSED}).
-
-\begin{plainwords}[The front-end driver of the strips, and why it lets noise through]
-For every accepted crossing the FED of the strip tracker receives the 128 values of each APV25 chip. It subtracts the
-pedestal of each strip and the common shift of the whole chip (the common mode), then keeps a strip whose charge is
-above 5 times its noise, or above 2 times if a neighbour is too, and a few rarer patterns of neighbours: the algorithm
-\code{FedAlgorithm = 4}, with the factors 5 and 2 of the payload \code{SiStripThreshold\_Ideal\_31X\_v2} and the noise
-of each strip of \code{SiStripNoises}. The digitiser of chapter~\ref{ch:11_DIGI} applied the last part itself. A
-particle crossing a TIB sensor at right angles frees $93.5\times290\approx27\,000$ electrons, 110 ADC counts at 247
-electrons per count, shared by three strips on average: the signal digis have a median of 64 counts. The thresholds
-sit at only 5 and 2 times the noise of a strip, because the strips are long and their noise large. A Gaussian
-fluctuation passes 2 times the noise in 2.3\,\% of the strips; that two neighbours do so together happens about once
-per thousand strips, and the strip tracker has some ten million. Hence the $12\,184$ strips without a link in the
-signal sample of chapter~\ref{ch:11_DIGI}, with a median of 18 counts and none above 85: noise that passed the zero
-suppression, the same in every event whatever the collision ($12\,158$ for library event 747). The pixels, with a
-threshold at nine times their noise, have almost none. Our event sends $373\,891$ strip digis, 9298 of them without a
-link.
+\begin{plainwords}[The front-end driver of the strips: algorithm 4]
+After the pedestal and the common mode are subtracted, the FED compares the charge $s$ of every strip with two
+thresholds made from the noise $\sigma$ of that strip (payload \code{SiStripNoises}): high $=5\sigma$ and low $=2\sigma$,
+the factors of \code{SiStripThreshold\_Ideal\_31X\_v2} (chapter~\ref{ch:11_DIGI}, step~3), each rounded to whole counts
+(\path{SiStripFedZeroSuppression.cc}, lines 108--109). With \code{FedAlgorithm = 4} (lines 49--64) a strip is kept if
+$s\geq$ high; or if $s\geq$ low and a neighbour is $\geq$ low too; or, when $s$ is below low, if both neighbours are
+above high, or one neighbour is above high and the two strips on the other side are above low, or the two strips on
+each side are above low. The last three cases fill a hole: a cluster is not cut in two by one strip whose charge
+fluctuated down. A kept strip is written on 8 bits; a count above 253 becomes 254, and a saturated one (1023) 255
+(\path{SiStripFedZeroSuppression.h}, lines 46--50). The rule lets noise through: a strip and a neighbour both above
+$2\sigma$ by chance give the $12\,184$ noise strips of the signal alone in chapter~\ref{ch:11_DIGI}, and our event sends
+9298 strip digis without a link to any particle.
 \end{plainwords}
 
-\textbf{The numbers of the event.} All $440\,664$ tracker digis are written; they are $93\,\%$ of what the readout sends
-and $67\,\%$ of the bytes of the raw event (subsection~\ref{sec:13_raw}). Nothing of the tracker is lost here: what the
-strips and the pixels lose, they lost in chapter~\ref{ch:11_DIGI}.
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.45cm, y=0.5cm, font=\scriptsize]
+\foreach \px/\ttl/\hs/\ks in {0/{one strip\\$\geq$ high}/{0.3,0.5,2.9,0.4,0.2}/{0,0,1,0,0},
+                              7.5/{two neighbours\\$\geq$ low}/{0.3,1.4,1.3,0.4,0.2}/{0,1,1,0,0},
+                              15/{a hole between\\two $\geq$ high}/{0.2,2.7,0.8,2.6,0.3}/{0,1,1,1,0},
+                              22.5/{alone $\geq$ low:\\dropped}/{0.3,0.5,1.4,0.4,0.3}/{0,0,0,0,0}} {
+  \begin{scope}[xshift=\px*0.45cm]
+  \node[above, align=center] at (3,3.1) {\ttl};
+  \foreach \h [count=\i] in \hs { \pgfmathsetmacro{\k}{{\ks}[\i-1]}
+    \ifdim\k pt>0.5pt \fill[histline] (\i-0.35,0) rectangle (\i+0.35,\h); \else \fill[black!20] (\i-0.35,0) rectangle (\i+0.35,\h); \fi }
+  \draw (0.4,0) -- (5.6,0);
+  \draw[dashed, red!70!black] (0.4,1) -- (5.6,1); \draw[dashed, red!70!black] (0.4,2.5) -- (5.6,2.5);
+  \end{scope} }
+\node[left, red!70!black] at (0.4,1) {low $2\sigma$}; \node[left, red!70!black] at (0.4,2.5) {high $5\sigma$};
+\end{tikzpicture}
+\caption{Schematic of the zero suppression of the strip FED (\code{FedAlgorithm = 4}): five neighbouring strips, their
+charge after pedestal and common-mode subtraction, the two thresholds of each strip. Dark: kept, grey: dropped.}
+\label{fig:13_stripzs}
+\end{figure}
 
-\subsection{The ECAL selective readout}
+So all $440\,664$ tracker digis are written. They are $93\,\%$ of the digis the readout sends and two thirds of the bytes
+of the raw event (step~5): what the tracker loses, it lost in chapter~\ref{ch:11_DIGI}. \emph{What 2025 changed:}
+nothing here; the digis arrive as chapter~\ref{ch:11_DIGI} made them, $69\,592$ pixel and $376\,971$ strip digis in
+2024 against $66\,773$ and $373\,891$ in 2025.
+
+\begin{takeaway}
+The accept lets the readout run on the accepted crossing only. The tracker arrives suppressed, the pixels by their chip
+before the accept, the strips by the algorithm of their FED, which the simulation applies in the digitiser: nothing of
+the tracker is lost here, and the noise strips that the algorithm lets through are part of every event.
+\end{takeaway}
+
+\begin{pitfall}[the strip readout of the simulation is cabled as in 2009]
+The strip packer distributes the strips over the FEDs with the cabling of the global tag (\code{SiStripFedCablingRcd}).
+The 2025 Monte Carlo tag reads \code{SiStripFedCabling\_Ideal\_31X\_v2}, one payload inserted on 9 June 2009: 381 FEDs,
+numbers 50 to 430, the 381 strip blocks of our raw event. The data global tag of the release
+(\code{150X\_dataRun3\_v4}, the \code{run3\_data} key of \code{autoCond}) reads \code{SiStripFedCabling\_v1\_prompt},
+whose payload for 2025 (since run 390057, inserted on 27 March 2025) has 436 FEDs, numbers 50 to 489, the whole range of
+\path{FEDNumbering.h} (lines 29--30). The simulated tracker is read through another map than the real one: which FED a
+module sits on, how full a given FED is and which modules a FED out of the run takes with it are those of an ideal
+map of 2009. Chapter~\ref{ch:11_DIGI} found the strip thresholds in a payload of the same day.
+\end{pitfall}
+
+\section{Step 2: the ECAL selective readout}
 \label{sec:13_ecal}
 
-\textbf{What it does.} The ECAL has $75\,848$ crystals, each sending ten samples per accepted crossing, and most of them
-see nothing but noise and pileup. Its data concentrator cards (DCC) therefore read the crystals \emph{selectively}.
-The trigger primitives of chapter~\ref{ch:12_L1T} (step 1) classify every trigger tower, a block of $5\times5$
-crystals in the barrel, as of low, mid or high interest by its transverse energy. The selective-readout processor
-turns the classes into a flag per readout unit: a mid-interest tower is read in full, a high-interest one in full
-together with its eight neighbours; in the endcaps, where the readout unit is the supercrystal (a block of up to
-$5\times5$ crystals that does not follow the towers), the supercrystals that overlap such regions are read in full.
-Everywhere else a crystal is written only if it passes a zero suppression made in the DCC itself: a finite-impulse
-filter, the weighted sum of six of its samples, compared with a threshold. In CMSSW the selective-readout processor
-and the DCC are one module, \code{simEcalDigis} (\code{EcalSelectiveReadoutProducer}).
+The ECAL has $75\,848$ crystals, each sending ten samples per accept, and most of them see nothing but noise and pileup.
+Its back-end boards, the data concentrator cards (DCC), therefore read the crystals \emph{selectively}. The trigger
+primitives of chapter~\ref{ch:12_L1T} have classified every trigger tower, a block of $5\times5$ crystals in the barrel,
+by its transverse energy: low interest, mid interest from $2\GeV$, high interest from $4\GeV$ (payload
+\path{EcalTPGPhysicsConst_2025_mc_EB_4.0_2.0_EE_4.0_2.0}). The \emph{selective-readout processor} turns the classes into
+a flag for every \emph{readout unit}: in the barrel the unit is the trigger tower, in the endcaps the
+\emph{supercrystal}, a block of up to $5\times5$ crystals that does not follow the towers. A mid-interest tower is read
+in full, a high-interest one in full together with its eight neighbours (\code{deltaEta = deltaPhi = 1}); in the
+endcaps the supercrystals that overlap such regions are read in full. Everywhere else a crystal is written only if it
+passes the zero suppression of the DCC, a filter on its samples (box). In CMSSW the processor and the DCC are one
+module, \code{simEcalDigis} (\code{EcalSelectiveReadoutProducer}), whose settings come from the payload
+\path{EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc} of the global tag, because the python says
+\code{configFromCondDB = True} (\path{ecalDigis_cfi.py}, line 26). The flag it writes for each unit is 1 for ``zero
+suppression'' and 3 for ``read in full''.
 
-\begin{plainwords}[The filter of the DCC, sample by sample]
-The weights of the filter are $(-0.374, -0.374, -0.363, 0.272, 0.468, 0.371)$ on the samples 2 to 7 of the ten: three
+\begin{plainwords}[The filter of the DCC, on two crystals of our event]
+Its six weights, on the samples 2 to 7 of the ten, are $-0.374$, $-0.374$, $-0.363$, $0.272$, $0.468$ and $0.371$: three
 negative weights before the pulse, three positive ones on it. They sum to zero, so a constant pedestal gives zero, and
-they make an estimate of the amplitude in units of the ADC count. The DCC computes it in integers: each weight is
-multiplied by 1024 and rounded ($-383, -383, -372, 279, 479, 380$), the sum of the products is shifted by 8 bits, which
-leaves the amplitude in quarters of an ADC count, and a frame is written if that number reaches the threshold, also in
-quarters: $0.3325\GeV$ in the barrel, at $35\MeV$ per count of the filter, is 9.5 counts, 38 quarters
-(\code{EcalSelectiveReadoutSuppressor::accept}). A frame whose samples left the highest gain is always written. Because
-the weights subtract the samples before the pulse, the energy of an early crossing that is still in them is
-subtracted too: the filter of a quiet crystal is as often negative as positive.
+the sum estimates the amplitude in ADC counts. The DCC works in integers: each weight is multiplied by 1024 and rounded
+($-383, -383, -372, 279, 479, 380$; \path{EcalSelectiveReadoutSuppressor.cc}, line 427), the sum of the products is
+shifted by 8 bits (line 245), which leaves the amplitude in quarters of a count, and a frame is written if that number
+reaches the threshold, also in quarters, or if a sample left the highest gain (line 251). The barrel threshold,
+$0.3325\GeV$ at $35\MeV$ per count, is 9.5 counts, 38 quarters. The crystal $(i\eta,i\phi)=(-82,239)$ of the
+worked example of chapter~\ref{ch:11_DIGI}, with $3.72\GeV$ of the signal, reads in our mixed event
+\code{197 198 199 209 252 269 263 249 234 221}: the products sum to $69\,300$, the shift leaves 270 quarters, 67.5 counts,
+far above 38 (its tower, $(-17,46)$, is read in full anyway). Two towers away the crystal $(-74,240)$ received
+$0.669\GeV$ of the signal and reads \code{211 208 206 204 214 208 210 208 204 202}: its first samples still carry the
+tail of earlier crossings, the negative weights subtract it, and the filter gives 18 quarters. It is dropped
+(figure~\ref{fig:13_fir}).
 \end{plainwords}
 
-\textbf{The parameters.} A tower is of mid interest from $2\GeV$ of primitive, of high interest from $4\GeV$
-(\path{EcalTPGPhysicsConst_2025_mc_EB_4.0_2.0_EE_4.0_2.0}, chapter~\ref{ch:12_L1T}). The region around a high tower is
-$\pm1$ tower in $\eta$ and in $\phi$ (\code{deltaEta}, \code{deltaPhi}). The weights, the thresholds ($0.3325\GeV$ in
-the barrel, $0.36\GeV$ in the endcaps, 6 counts of $60\MeV$) and the actions per class are the payload
-\path{EcalSRSettings_2024_EBZS9.5_EEZS6.0_DCC2_mc} of the global tag, read because the python says
-\code{configFromCondDB = True}; \path{readout_13_FED.txt} prints it from \code{conddb dump}.
-
-\textbf{The numbers of the event.} In the barrel 10 towers are of mid interest and one of high,
-$(i\eta,i\phi)=(5,40)$ with $4.5\GeV$. A mid tower is read in full alone, the high one with its eight neighbours:
-$10+9-1=18$ towers (the mid tower $(6,41)$ is one of the eight), 450 crystals. Elsewhere 316 crystals pass the filter:
-766 frames are written of $61\,200$, one in eighty (table~\ref{tab:13_readout}). Only one of the 18 towers, $(-17,46)$,
-lies on the $b$ jet; the $3\times3$ block around $(5,40)$ is the pileup tower that seeds the $28.0\GeV$ Level-1 jet of
-chapter~\ref{ch:12_L1T}. In the endcaps 6 mid and 3 high towers open 18 supercrystals, 401 crystals, and 222 more pass
-the filter: 623 frames of $14\,648$. The book replays the filter on every frame held, with the weights and the
-threshold of the payload, and finds the same decisions: no frame at or above the threshold is dropped, and in the
-endcaps the one written frame below it lies in a supercrystal read in full (\path{readout_13_FED.txt}, section~2).
-
-What does the readout keep of the signal? The truth of the file says it crystal by crystal. In the barrel the signal
-left an in-time deposit in 5218 crystals, $67.08\GeV$, and 123 of them are written, with $20.58\GeV$; all 6 crystals
-with more than $1\GeV$ are written (3 of them in a tower read in full), 12 of the 17 above $0.5\GeV$, 22 of the 113
-above $0.1\GeV$. The other 643 written barrel frames have no deposit of the signal behind them: pileup and noise. In
-the endcaps the signal deposited $288.62\GeV$ in 6117 crystals, and the 445 written ones hold $102.45\GeV$. 21 of the 34
-crystals in which it left more than $1\GeV$ are written, at $\abseta=1.55$--2.53 (17 of them in a supercrystal read in
-full); the other 13, at $\abseta=2.47$--2.88 and with up to $5.8\GeV$ each, $24.86\GeV$ together, are not: their pulses
-of 1 to 6 counts are the darkened crystals of chapter~\ref{ch:11_DIGI}, under the threshold, and their towers send
-primitives too small to be flagged (figure~\ref{fig:13_ecal}).
-
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\begin{tikzpicture}[x=0.028cm, y=0.55cm, font=\footnotesize]
-% the in-time deposits of the signal in the ECAL crystals, GeV (readout_13_FED.txt, section 2): written (green) and not
+\begin{tikzpicture}[x=0.6cm, y=0.035cm, font=\scriptsize]
+\node[above, align=center] at (5.5,277) {EB $(-82,239)$: $3.72\GeV$ of the signal\\filter 270 quarters $\geq38$: written};
+\fill[histfill!15] (1.6,190) rectangle (7.4,276);
+\draw[->] (0.3,190) -- (10.8,190); \draw[->] (0.3,190) -- (0.3,276);
+\foreach \y in {200,225,250} { \draw (0.3,\y) -- (0.15,\y) node[left] {\y}; \draw[black!12] (0.3,\y) -- (10.5,\y); }
+\foreach \x/\w in {1/,2/$-383$,3/$-383$,4/$-372$,5/$279$,6/$479$,7/$380$,8/,9/,10/} { \draw (\x,190) -- (\x,188) node[below, font=\tiny] {\x}; \node[font=\tiny, histline] at (\x,171) {\w}; }
+\foreach \x/\y in {1/197,2/198,3/199,4/209,5/252,6/269,7/263,8/249,9/234,10/221} \fill[black] (\x,\y) circle (1.6pt);
+\node at (5.5,160) {sample (weight $\times1024$)};
+\end{tikzpicture}\hfill
+\begin{tikzpicture}[x=0.6cm, y=0.165cm, font=\scriptsize]
+\node[above, align=center] at (5.5,216.2) {EB $(-74,240)$: $0.669\GeV$ of the signal\\filter 18 quarters $<38$: dropped};
+\fill[histfill!15] (1.6,198) rectangle (7.4,216);
+\draw[->] (0.3,198) -- (10.8,198); \draw[->] (0.3,198) -- (0.3,216);
+\foreach \y in {200,205,210,215} { \draw (0.3,\y) -- (0.15,\y) node[left] {\y}; \draw[black!12] (0.3,\y) -- (10.5,\y); }
+\foreach \x/\w in {1/,2/$-383$,3/$-383$,4/$-372$,5/$279$,6/$479$,7/$380$,8/,9/,10/} { \draw (\x,198) -- (\x,197.6) node[below, font=\tiny] {\x}; \node[font=\tiny, histline] at (\x,194.4) {\w}; }
+\foreach \x/\y in {1/211,2/208,3/206,4/204,5/214,6/208,7/210,8/208,9/204,10/202} \fill[black] (\x,\y) circle (1.6pt);
+\node at (5.5,192.2) {sample (weight $\times1024$)};
+\end{tikzpicture}
+\caption{The zero suppression of the DCC on two barrel crystals of the mixed event (ADC counts at gain 12; shaded: the
+six samples the filter weighs, with their integer weights). Left: a large pulse on a flat pedestal. Right: a small
+pulse on the falling tail of earlier crossings, which the negative weights subtract (\code{chapter\_13\_FED.md}, step~2).}
+\label{fig:13_fir}
+\end{figure}
+
+The parameters, all from the payload (\path{readout_13_FED.txt} prints them from \code{conddb dump}): the weights above,
+$35\MeV$ per count of the filter in the barrel and $60\MeV$ in the endcaps, a threshold of $0.3325\GeV$ (9.5 counts) in
+the barrel and $0.36\GeV$ (6 counts) in the endcaps, and the readout action of each class: zero suppression for low
+interest, full readout for the others.
+
+In the barrel 10 towers are of mid interest and one of high, $(i\eta,i\phi)=(5,40)$ with $4.5\GeV$. Each mid tower is
+read in full, the high one with its eight neighbours: $10+9-1=18$ towers, since the mid tower $(6,41)$ is one of the
+eight, and 450 crystals. Elsewhere 316 crystals pass the filter: 766 frames are written out of $61\,200$, one in
+eighty. Only one of the 18 towers, $(-17,46)$, lies on the $b$ jet; the block around $(5,40)$ is the seed of the
+$28.0\GeV$ Level-1 jet of chapter~\ref{ch:12_L1T} that matches no generator jet. In the endcaps 6 mid and 3 high
+towers open 18 supercrystals, 401 crystals, and 222 more pass the filter: 623 frames out of $14\,648$. The book replays
+the filter on every frame held, with the weights and the thresholds of the payload, and finds the same decisions: no
+frame at or above the threshold is dropped, and the one endcap frame written below it lies in a supercrystal read in
+full through the electronics mapping.
+
+What does the readout keep of the signal? In the barrel the signal left an in-time deposit in 5218 crystals,
+$67.08\GeV$, and 123 of them are written, with $20.58\GeV$: all 6 crystals with more than $1\GeV$ (3 of them in a tower
+read in full), 12 of the 17 above $0.5\GeV$, 22 of the 113 above $0.1\GeV$. The other 643 written barrel frames have no
+deposit of the signal behind them: pileup and noise. In the endcaps the signal deposited $288.62\GeV$ in 6117 crystals,
+and the 445 written ones hold $102.45\GeV$. Of the 34 crystals with more than $1\GeV$, 21 are written, at
+$\abseta=1.55$--2.53 (17 in a supercrystal read in full); the other 13, at $\abseta=2.47$--2.88 with 1.02 to $5.81\GeV$
+each, $24.86\GeV$ together, are not: their pulses of 1 to 6 counts are those of the darkened crystals of
+chapter~\ref{ch:11_DIGI}, under the threshold, and their towers are not flagged (figure~\ref{fig:13_ecal}).
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.028cm, y=0.5cm, font=\footnotesize]
 \foreach \y/\lab/\all/\wr in {5/{EB, all deposits}/67.08/20.58, 4/{EB, crystals $>1\GeV$}/12.11/12.11,
                              2/{EE, all deposits}/288.62/102.45, 1/{EE, crystals $>1\GeV$}/88.70/63.84}
-{ \fill[black!15] (0,\y-0.35) rectangle (\all,\y+0.35); \fill[green!55!black!60] (0,\y-0.35) rectangle (\wr,\y+0.35);
+{ \fill[black!15] (0,\y-0.35) rectangle (\all,\y+0.35); \fill[histline] (0,\y-0.35) rectangle (\wr,\y+0.35);
   \node[anchor=east] at (-2,\y) {\lab}; \node[anchor=west] at (\all+2,\y) {\wr{} of \all\,GeV written}; }
 \draw (0,0.4) -- (0,5.6);
 \foreach \x in {0,100,200} { \draw (\x,0.4) -- (\x,0.25) node[below, font=\scriptsize] {\x}; }
-\node[font=\scriptsize] at (150,-0.5) {GeV};
+\node[font=\scriptsize] at (150,-0.4) {GeV};
 \end{tikzpicture}
-\caption{The ECAL selective readout and the signal: the energy the signal deposited in the crystals in its own
-crossing (grey) and the part of it in the crystals that are written (green), in the barrel and in the endcaps, for all
-crystals and for those with more than $1\GeV$ (\code{readout\_13\_FED.txt}, section~2). What is not written is not in
-the raw event.}
+\caption{The selective readout and the signal: the energy the signal deposited in the ECAL crystals in its own crossing
+(grey) and the part in the crystals that are written (dark), for all crystals and for those with more than $1\GeV$
+(\code{readout\_13\_FED.txt}, section~2).}
 \label{fig:13_ecal}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small
-\caption{What the readout keeps, subdetector by subdetector (\code{ledger\_13\_FED.txt}, part 1). Held: what the
-front-ends of chapter~\ref{ch:11_DIGI} hold; written: what the readout sends; the tracker comes suppressed from
-chapter~\ref{ch:11_DIGI}.}
-\label{tab:13_readout}
-\begin{tabular}{@{}l r r >{\raggedright\arraybackslash}p{7.6cm}@{}}
-\toprule
- & held & written & how \\
-\midrule
-pixels & $66\,773$ & $66\,773$ & threshold of the readout chip (chapter~\ref{ch:11_DIGI}) \\
-strips & $373\,891$ & $373\,891$ & the FED algorithm, applied by the digitiser (chapter~\ref{ch:11_DIGI}) \\
-ECAL barrel (EB) & $61\,200$ & 766 & 18 towers read in full (450), the filter elsewhere (316) \\
-ECAL endcaps (EE) & $14\,648$ & 623 & 18 supercrystals read in full (401), the filter elsewhere (222) \\
-preshower (ES) & $83\,554$ & $18\,287$ & 6 counts on the second sample \\
-HCAL barrel, endcap (HB, HE) & $15\,840$ & 7075 & sample of interest above the level of the channel (HB 2518, HE 4557) \\
-HCAL outer (HO) & 2160 & 11 & the same \\
-HCAL forward (HF) & 3456 & 3456 & no threshold \\
-CSC strips, wires & 7479 & 1535 & chambers with a trigger object (8 of 44, 9 of 36) \\
-DT, RPC, GEM & 132 & 66 & DT all; RPC and GEM a window of crossings \\
-\midrule
-all & $629\,133$ & $472\,483$ & $75.1\,\%$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\emph{What 2025 changed:} the barrel threshold. The 2024 payload, \path{EcalSRSettings_2023_EBZS6.5_EEZS6.0_DCC2_mc},
+has the same weights, the same endcap threshold and the same actions, but $0.2275\GeV$ (6.5 counts, 26 quarters) in the
+barrel; 2025 raised it to $0.3325\GeV$. The thresholds of the flags are the same in both years (the 2024 payload is
+\path{EcalTPGPhysicsConst_2018_mc_EB_4.0_2.0_EE_4.0_2.0}), the flags are not, because the primitives changed
+(chapter~\ref{ch:12_L1T}): 6 mid towers in the barrel in 2024, 17 mid and 5 high in the endcaps. In 2024 the barrel
+wrote 1489 frames: 325 in 13 towers read in full (the high tower then was $(6,41)$ with $4.0\GeV$) and 1164 by the
+filter, against 316 in 2025; the threshold of 2025 halves the barrel frames. The endcaps read 30 supercrystals in full
+and wrote 1005 frames. Of the signal the readout of 2024 wrote $159.6\GeV$, that of 2025 $123.0\GeV$: in the barrel
+27.1 against $20.6\GeV$, in the endcaps 132.4 against $102.4\GeV$, where 28 of the 34 crystals above $1\GeV$ were
+written.
 
-\subsection{The preshower and the HCAL}
+\begin{takeaway}
+The ECAL is read in full only around the towers the trigger flagged; elsewhere a crystal is written if the filter of
+the DCC, an amplitude with the pedestal and the tail of earlier crossings subtracted, reaches 9.5 counts in the barrel
+or 6 in the endcaps. Of $75\,848$ frames 1389 are written, and of the $355.7\GeV$ the signal left in the crystals,
+$123.0\GeV$.
+\end{takeaway}
+
+\begin{pitfall}[the threshold in GeV is a threshold in ADC counts]
+The payload gives the thresholds in GeV, $0.3325$ and $0.36$, but the DCC converts them with one constant per
+subdetector, $0.035\GeV$ per count in the barrel and $0.060$ in the endcaps (\code{ebDccAdcToGeV},
+\code{eeDccAdcToGeV}; \path{EcalSelectiveReadoutSuppressor.cc}, lines 83--87 and 189--202), and compares counts: the
+name of the payload, \code{EBZS9.5\_EEZS6.0}, says so. A count is not the same energy in every crystal. With the 2025
+transparencies the barrel crystals of the signal give a median of 17.7 counts per GeV (chapter~\ref{ch:11_DIGI}, step~4),
+so 9.5 counts are about $0.54\GeV$ deposited, not $0.33$; beyond $\abseta=2$ in the endcaps, at 1.5 counts per GeV,
+6 counts are $4\GeV$, and our 13 endcap crystals with 1.02 to $5.81\GeV$ are not written. The threshold in energy rises
+as the crystals darken, year after year and most in the outer rings, while the payload still reads $0.3325$ and
+$0.36\GeV$.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 barrel is read out by the selective readout of Run 3]
+In the Phase-2 era \code{Phase2C17I13M9} the \code{DIGI} step keeps \code{simEcalDigis}, the selective readout of this
+step, and adds the Phase-2 barrel primitive next to it (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py},
+lines 12 and 20--27, \code{phase2\_common}), on a barrel digitised with the Run-3 electronics (chapter~\ref{ch:11_DIGI},
+step~4). Its settings are the payload of the Phase-2 global tag \code{150X\_mcRun4\_realistic\_v1},
+\code{EcalSRSettings\_TL1000\_upgrade\_8deg\_mc}, inserted on 29 April 2019: the weights and the regions of 2025, and
+$0.245\GeV$ (7 counts) in the barrel and $0.42\GeV$ (7 counts) in the endcaps, against 9.5 counts in the 2025 payload
+for 60 collisions per crossing, where Phase-2 mixes 200 in crossings $-3$ to $+3$ (chapter~\ref{ch:11_DIGI}, step~1).
+With the development modifier of the new barrel electronics, \code{phase2\_ecal\_devel}, the release has no ECAL
+readout at all: it empties the ECAL task (lines 29--31) and removes the ECAL packer, together with the preshower, CSC and
+Level-1 packers (\path{DigiToRaw_cff.py}, line 62). Either way the readout of the Phase-2 barrel is not simulated.
+\end{phasetwo}
+
+\section{Step 3: the preshower and the HCAL}
 \label{sec:13_esh}
 
-\textbf{What they do.} The preshower in front of the endcaps has $137\,216$ silicon strips with three samples each; its
-FED writes a strip if its second sample, the one on the pulse, is far enough above the pedestal of the strip
-(\code{simEcalPreshowerDigis}, \code{ESZeroSuppressionProducer}). The HCAL is read by its uHTR boards, which keep a
-channel if the code of its sample of interest (\code{use1ts}) reaches a level set channel by channel
-(\code{simHcalDigis}, \code{HcalRealisticZS}). The forward calorimeter, HF, is read in full.
+The preshower in front of the endcaps has $137\,216$ silicon strips with three samples each. Its FED writes a strip if
+the second sample, the one on the pulse, is more than 6 counts above the pedestal of the strip
+(\code{simEcalPreshowerDigis}, \code{ESZeroSuppressionProducer}, line~40; threshold \code{ts2} of the payload
+\path{ESThresholds_LG_V03_mc}, inserted in 2015, pedestals of \path{ESPedestals_LG_UL_2018_mc}). The HCAL barrel, endcap
+and forward calorimeter (HB, HE, HF) are read by \emph{uHTR} boards; the outer calorimeter (HO) is packed in the format
+of the older VME boards (step~5). In Run~3 a HB or HE channel is kept if the QIE11 code of its sample of interest, the sixth of the ten time
+slices, reaches the level of the channel (\code{use1ts} and the region $[5,6]$ set by \code{run3\_common},
+\path{hcalDigisRealistic_cfi.py}, lines 43--48; \path{HcalZSAlgoRealistic.cc}, lines 86--91); a HO or HF channel if the
+sum of two consecutive slices does. The module is \code{simHcalDigis} (\code{HcalRealisticZS}); the levels are the
+payload \path{HcalZSThresholds_2025_MOY_mc}: 23 in the first two depths of the HB and 28 in the two deeper ones
+(25.4 on average over the 9072 channels), 9 in every HE channel, 24 in the HO, and $-9999$ in the HF, which every
+frame passes.
 
-\textbf{The parameters.} A preshower strip is written from 6 ADC counts above its pedestal on the second sample
-(\path{ESThresholds_LG_V03_mc}). The HCAL levels are the payload \path{HcalZSThresholds_2025_MOY_mc}: 25.4 on average in
-the HB, 9.0 in the HE, 24 in the HO; the HF has no threshold. The levels of the python, \code{HBlevel = 8},
-\code{HElevel = 9}, \code{HOlevel = 24}, are not used (\code{useConfigZSvalues = 0}); \path{thresholds_13_FED.txt}
-lists the parameters of both modules.
+The preshower writes $18\,287$ of the $83\,554$ frames its front-ends hold. The signal deposited $245.3\MeV$ in 1069
+strips, and the 871 written strips hold $228.9\MeV$ of it, $93\,\%$: 6 counts are little next to the deposit of a
+particle crossing the silicon. The HCAL keeps 2518 of the 9072 HB frames and 4557 of the 6768 HE frames. The signal has
+hits in only 821 HB and HE cells (chapter~\ref{ch:11_DIGI}), so at least 6254 of the kept frames have no particle of
+the signal behind them: pileup and the dark current of the SiPMs. The HO keeps 11 of 2160, the HF all 3456. The file
+holds no energy scale of the HCAL (it is in the conditions), so the chapter counts its frames and not its energy.
+\emph{What 2025 changed:} the HCAL levels. The 2024 payload, \path{HcalZSThresholds_2024_50fb_v1.0_mc}, has 18 and 20
+in the HB (19.0 on average) and 7 in the HE (6 in 576 channels). Yet 2025 keeps more HB and HE frames, 7075 against
+6501: the SiPM dark current doubled (chapter~\ref{ch:11_DIGI}, step~5) and puts more noise above the higher levels. The
+preshower, with the same payloads, wrote $18\,188$ strips in 2024.
 
-\textbf{The numbers of the event.} The preshower writes $18\,287$ of its $83\,554$ frames. The signal deposited
-$245.3\MeV$ in 1069 strips, and the 871 written strips hold $228.9\MeV$ of it, $93\,\%$: the threshold of the preshower is
-low compared with the deposit of a particle that crosses it. The HCAL keeps 2518 of the 9072 HB frames and 4557 of the
-6768 HE frames; the signal has hits in only 821 HB and HE cells, so at least 6254 of the kept frames have no particle
-of the signal behind them. The HO keeps 11 of 2160, the HF all 3456. The file holds no energy scale of the HCAL (it is
-in the conditions), so the chapter counts its frames and not its energy.
+\begin{takeaway}
+The preshower keeps a strip whose pulse sample is 6 counts above its pedestal, and with it $93\,\%$ of the signal. The
+HCAL keeps a channel whose sample of interest reaches the level of the payload: half of the HB and HE frames, most of
+them noise, few of the HO, and all of the HF.
+\end{takeaway}
 
-\subsection{The muon chambers: read out by their trigger}
+\begin{pitfall}[the zero-suppression levels in the python are not the levels]
+The module \code{simHcalDigis} carries \code{HBlevel = 8}, \code{HElevel = 9}, \code{HOlevel = 24} and
+\code{HFlevel = -9999} (\path{hcalDigisRealistic_cfi.py}, lines 14--17), and \path{thresholds_13_FED.txt} lists them
+among its parameters. None is used: with \code{useConfigZSvalues = 0} (line 24) the plugin builds the algorithm with
+thresholds of $-1$ (\path{HcalRealisticZS.cc}, lines 95 and 108; \path{HcalZSAlgoRealistic.cc}, lines 39--43), and a negative
+threshold means ``take the level of the channel from the payload'' (lines 49, 68, 83). The HB is cut at 23 and 28, not 8;
+the HF is read in full because the payload gives each of its channels $-9999$, not because of \code{HFlevel}. Changing the
+python changes nothing, and reading it misleads.
+\end{pitfall}
+
+\section{Step 4: the muon chambers}
 \label{sec:13_muon}
 
-\textbf{What it does.} The muon chambers are few and their data small, and they are read in a different way: a chamber
-sends its data when its own trigger electronics saw something, in a window of crossings around the accepted one. In the
-simulation that rule is not a separate module but part of the packers, which choose what they write
-(\path{EventFilter/CSCRawToDigi/src/CSCDigiToRawAccept.cc}, \path{EventFilter/GEMRawToDigi/plugins/GEMDigiToRawModule.cc}):
-\begin{itemize}
-\item a cathode strip chamber (CSC) is read out only if its trigger board saw something: its strips if a cathode
-pre-trigger fell in the crossings $-3$ to $+1$ of the accepted one, its wires if an anode track segment (ALCT) fell in
-$-3$ to $+3$, its comparator bits if a cathode segment (CLCT) did; the strip boards of a chamber that is read send all
-their strips, with zero samples where nothing was;
-\item the GEM chambers write the hits of the crossings $-3$ to $+4$, all at the accepted crossing: their readout chip
-stretches a pulse over several crossings (\code{simulatePulseStretching}), and the others are not written;
-\item the RPC hits reach the reconstruction of Run~3 through the trigger links that carry them (TwinMux in the barrel,
-CPPF and OMTF in the endcaps), each in a window of crossings, $-2$ to $+2$ for most chambers; in the simulation the
-module \code{muonRPCDigis} (\code{RPCDigiMerger}) applies those windows to the simulated hits directly, without reading
-the bytes, while the legacy packer still writes its three FEDs;
-\item the DT chambers write every hit.
+The muon chambers are read in another way: a chamber sends its data when its own trigger electronics saw something,
+in a window of crossings around the accepted one. In the simulation this rule is not a module but part of the packers,
+which choose what they write (\path{CSCDigiToRawAccept.cc}, lines 30--52, of \path{EventFilter/CSCRawToDigi}, and
+\path{GEMDigiToRawModule.cc}, lines 120--125, of \path{EventFilter/GEMRawToDigi}):
+\begin{itemize}[nosep]
+\item a cathode strip chamber (CSC) is read only if its trigger boards saw something (chapter~\ref{ch:12_L1T}): its
+strips if a cathode \emph{pre-trigger}, the first sign of a track segment in the strips, fell in the crossings $-3$
+to $+1$ of the accepted one; its wires if an anode segment (ALCT) fell in $-3$ to $+3$; its comparator bits, the
+half-strip pattern of the strips, if a cathode segment (CLCT) did. A board that is read sends all its strips, with
+zero samples where nothing was. The inner part of the ME1/1 chambers, ME1/1a, is read with its chamber
+(\path{CSCDigiToRawAccept.cc}, lines 4--10);
+\item a GEM chamber writes the hits of the crossings $-3$ to $+4$, all at the accepted crossing, because its readout chip
+stretches a pulse over several crossings (\code{simulatePulseStretching = True} under \code{run3\_GEM},
+\path{gemPacker_cfi.py}, line 10);
+\item the RPC hits reach the reconstruction of Run~3 through the links that carry them to the trigger (TwinMux in the
+barrel, CPPF and OMTF in the endcaps), each with a window of crossings, $-2$ to $+2$ for most chambers; the legacy
+RPC packer still writes three FEDs (step~6 says what happens to them);
+\item the drift-tube (DT) chambers write every hit.
 \end{itemize}
+The parameters (\path{thresholds_13_FED.txt}): for \code{cscpacker} the pre-trigger window $-3$ to $+1$
+(\code{preTriggerWindowMin}, \code{preTriggerWindowMax}), the ALCT and CLCT windows $-3$ to $+3$, the trigger rule on
+(\code{usePreTriggers = True}, \code{packEverything = False}); for \code{gemPacker} the crossings $-3$ to $+4$
+(\code{minBunch}, \code{maxBunch}); for the RPC links $-2$ to $+2$ (TwinMux, CPPF) and $-3$ to $+4$ (OMTF).
 
-\textbf{The parameters.} \code{cscpacker}: \code{usePreTriggers = True}, \code{packEverything = False} (``Set to true to
-disable trigger-related constraints on readout data''), \code{preTriggerWindowMin/Max} $=-3/+1$,
-\code{alctWindowMin/Max} and \code{clctWindowMin/Max} $=-3/+3$; \code{gemPacker}: \code{minBunch} $=-3$,
-\code{maxBunch} $=+4$; \code{muonRPCDigis}: \code{bxMinTwinMux/bxMaxTwinMux} $=-2/+2$, the same for CPPF, $-3/+4$ for
-OMTF (\path{thresholds_13_FED.txt}).
+The front-ends hold 7216 CSC strip digis in 44 chambers (chapter~\ref{ch:11_DIGI} counts 47: it counts the two halves of
+three ME1/1 chambers apart). Eight chambers had a pre-trigger in the window, and only they are read: 1456 strip digis
+(table~\ref{tab:13_muon}). What is left out was never a muon of ours: the strip digis of chapter~\ref{ch:11_DIGI} are
+5561 board neighbours at the pedestal, 1274 of early crossings, 340 of late ones and 41 of the in-time pileup; the
+signal has none. The wires are read in 9 chambers of 36 (79 of 263 digis), the comparators in 9 of 39 (77 of 223). The
+GEM chambers held 101 hits, 62 of them in the early crossings $-12$ to $-4$; the 39 in the window become 38, since two
+hits on one strip at different crossings are one at crossing 0. Of the 7 RPC hits 4 are inside their windows, and the
+24 DT hits are all written. In all the muon system sends 1601 of its 7611 digis (the comparator bits counted apart).
+\emph{What 2025 changed:} nothing; the muon digis and the rules are the same in both years.
 
-\textbf{The numbers of the event.} The front-ends hold 7216 CSC strip digis in 44 chambers; 8 chambers had a
-pre-trigger in the window, and only they are read: 1456 strip digis (table~\ref{tab:13_muon}). Most of what is left
-out was never a muon: the strip digis of chapter~\ref{ch:11_DIGI} are 5561 of noise, 1274 of early crossings, 340 of
-late ones and 41 of the in-time pileup; the signal has none. The wires are read in 9 chambers of 36 (79 of 263), the
-comparators in 9 of 39 (77 of 223). The GEM chambers held 101 hits, 62 of them in the early crossings $-12$ to $-4$;
-the 39 in the window become 38 (two in the same strip at different crossings are one). Of the 7 RPC hits, 4 are inside
-their windows; the 24 DT hits are all written. In all the muon system sends 1601 of its 7611 digis (the comparator bits
-counted apart). Five Level-1 track segments of the CSC were made in chapter~\ref{ch:12_L1T}, none in the accepted
-crossing: the readout windows are wider than the trigger's, so that a muon of a neighbouring crossing is not cut in
-half.
-
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small
 \caption{The muon readout (\code{raw\_13\_FED.txt}, section 4): the digis held by the front-ends, those the rule of the
-packer writes, and those the unpackers of the release find in the bytes (identical: the same channel and the same
-content).}
+packer writes, and those the unpackers of the release find in the bytes (step~6).}
 \label{tab:13_muon}
-\begin{tabular}{@{}l r r r >{\raggedright\arraybackslash}p{6.4cm}@{}}
+\begin{tabular}{@{}l r r r >{\raggedright\arraybackslash}p{7.2cm}@{}}
 \toprule
  & held & written & unpacked & the rule \\
 \midrule
@@ -333,146 +386,161 @@ CSC strips & 7216 & 1456 & 1456 + 464 & 8 of 44 chambers (pre-trigger in $-3..+1
 CSC wires & 263 & 79 & 79 & 9 of 36 chambers (ALCT in $-3..+3$) \\
 CSC comparators & 223 & 77 & 76 & 9 of 39 chambers (CLCT in $-3..+3$) \\
 DT & 24 & 24 & 24 & all \\
-RPC & 7 & 4 & 4 & the windows of the trigger links \\
+RPC & 7 & 4 & 4 & the windows of the trigger links (not read from the bytes, step~6) \\
 GEM & 101 & 38 & 38 & crossings $-3..+4$, written at crossing 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{DIGI2RAW: the raw event}
+\begin{takeaway}
+A muon chamber is read only when its own trigger saw something within a few crossings of ours. Of the 7611 muon digis
+the front-ends hold, mostly early pileup and the neighbours on the same boards, 1601 are written; none belonged to the
+signal.
+\end{takeaway}
+
+\begin{phasetwo}[the CSC chambers are read with the trigger rule and the format of Run 3]
+The CSC packer knows three data formats, 2005, 2013 and 2020, the last one the ``Run3 CSC data format''
+(\path{CSCDigiToRawModule.cc}, lines 113--116). \path{cscPacker_cfi.py} has two modifiers, \code{run2\_common}
+(format 2013, lines 11--13) and \code{run3\_GEM} (format 2020, CSC showers and GEM clusters, lines 16--20), and none for
+Phase-2; its comment says that the packing with triggers and pre-triggers ``was disabled for Run-2, Run-3 and Phase-2
+scenarios'' in the past and ``should no longer be the case'' (lines 8--10). The effective packer of the era
+\code{Phase2C17I13M9} is the one of this step: format 2020, \code{usePreTriggers = True}, \code{packEverything = False},
+windows $-3..+1$ and $-3..+3$. At 200 collisions per crossing the number of chambers read, and with it the CSC data
+volume, is whatever the Run-3 rule and format give.
+\end{phasetwo}
+
+\section{Step 5: DIGI2RAW, the raw event}
 \label{sec:13_raw}
 
-\textbf{What it does.} Each packer writes the format of its board: a header of 8 bytes with the number of the FED, the
-number of the event and the crossing, the data in the compressed form of that board, and a trailer of 8 bytes with
-the length and a checksum. The event builder of the data acquisition then gathers the blocks of all FEDs into one
-event; in CMSSW the packers are the task \code{DigiToRaw} (\path{Configuration/StandardSequences/python/DigiToRaw_cff.py},
-table~\ref{tab:13_packers}) and the event builder is \code{rawDataCollector}, which collects the blocks into one
+Each packer writes the format of its board: a \emph{header} of 8 bytes with the number of the FED, the number of the
+event and the crossing, the data in the compressed form of that board, and a \emph{trailer} of 8 bytes with the length
+and a checksum. In CMSSW the packers are the task \code{DigiToRaw}
+(\path{Configuration/StandardSequences/python/DigiToRaw_cff.py}, line 22, with the GEM packer added by \code{run3\_GEM},
+lines 50--52), one or two per subdetector and eight for the Level-1 trigger (table~\ref{tab:13_raw}); the event builder is
+\code{rawDataCollector} (\code{RawDataCollectorByLabel}), which gathers the blocks of the packers in its list into one
 \code{FEDRawDataCollection}: a vector indexed by FED number, each entry a block of bytes. That collection is the raw
-event, and it is all the HLT receives.
+event. A digi becomes a few bytes: an ECAL crystal, for example, takes 24 bytes, a 2-byte address and ten 2-byte
+samples (12 bits of ADC and the gain) rounded up to three words of 64 bits (\path{TowerBlockFormatter.cc}, lines
+109--117).
 
-\begin{table}[!htb]
-\centering\small
-\caption{The packers of \code{DIGI2RAW} (\code{step5\_RAW\_13\_FED\_cfg.py}, the path \code{digi2raw\_step}, whose
-first three modules, not listed, are the Level-1 products remade at its head).}
-\label{tab:13_packers}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
-\toprule
-module & C++ type & packs \\
-\midrule
-\code{siPixelRawData}, \code{SiStripDigiToRaw} & \code{SiPixelDigiToRaw}, \ldots & the pixel and strip digis of chapter~\ref{ch:11_DIGI} \\
-\code{ecalPacker}, \code{esDigiToRaw} & \code{EcalDigiToRaw}, \code{ESDigiToRaw} & ECAL data frames, selective-readout flags, ECAL trigger primitives; preshower \\
-\code{hcalRawDatauHTR} & \code{HcalDigiToRawuHTR} & HB, HE, HF data frames and the HCAL trigger primitives \\
-\code{cscpacker}, \code{dtpacker}, \code{rpcpacker}, \code{gemPacker} & & the muon digis and the CSC trigger primitives (subsection~\ref{sec:13_muon}) \\
-\code{caloLayer1RawFed1354}, \code{1356}, \code{1358} & \code{L1TDigiToRaw} & the inputs and towers of calorimeter Layer-1 \\
-\code{caloStage2Raw}, \code{bmtfStage2Raw}, \code{omtfStage2Raw}, \code{gmtStage2Raw} & & Layer-2 objects, track-finder candidates, $\mu$GMT muons \\
-\code{gtStage2Raw} & \code{L1TDigiToRaw} & the record of the global trigger: the 512 bits and the objects (FED 1404) \\
-\code{rawDataCollector} & \code{RawDataCollectorByLabel} & all of it, one \code{FEDRawDataCollection} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{The numbers of the event.} 678 FEDs have data, $1\,775\,760$ bytes, $1734.1\,$kB
-(table~\ref{tab:13_raw}, figure~\ref{fig:13_raw}). More than half is the strip tracker: it has almost ten million
-channels, and the noise that its FED algorithm lets through (box of subsection~\ref{sec:13_tracker}) is a fixed part
-of every event. A strip digi costs 2.5 bytes, a pixel 4.0; an ECAL frame, ten samples of 12 bits with their gain,
-39.3 bytes, a preshower strip 8.7, an HCAL frame 24.5. The ECAL, which wrote 1389 frames, is only $3.1\,\%$ of the
-event: without the selective readout its $75\,848$ frames would take close to $3\,$MB, more than the whole event. The largest
-blocks are the HCAL uTCA FEDs, up to $22\,504$ bytes; the smallest, 48 bytes, are nearly empty: a header, a trailer and
-little else (two RPC FEDs and one CSC FED).
-
-\begin{table}[!htb]
-\centering\small
-\caption{The raw event by subsystem (\code{raw\_13\_FED.txt}, section 1; FED numbers of
-\code{DataFormats/FEDRawData/interface/FEDNumbering.h}).}
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The raw event by subsystem (\code{raw\_13\_FED.txt}, sections 1 and 3): the packers, the FED numbers that
+have data (\code{DataFormats/FEDRawData/interface/FEDNumbering.h}), the size (1\,kB $=1024$ bytes) and the bytes per
+digi written.}
 \label{tab:13_raw}
-\begin{tabular}{l rrrr}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{2.1cm}rrrr@{}}
 \toprule
-subsystem & FEDs & kB & share & bytes per digi \\
+subsystem & packer & FEDs used & FEDs & kB & share & bytes/digi \\
 \midrule
-strip tracker & 381 & 902.8 & 52.1\,\% & 2.5 \\
-pixel tracker & 108 & 263.0 & 15.2\,\% & 4.0 \\
-HCAL (HB, HE, HF, HO) & 44 & 252.5 & 14.6\,\% & 24.5 \\
-ECAL preshower & 40 & 155.6 & 9.0\,\% & 8.7 \\
-CSC & 36 & 77.9 & 4.5\,\% & 49.5 \\
-ECAL & 54 & 53.3 & 3.1\,\% & 39.3 \\
-Level-1 trigger & 7 & 26.8 & 1.5\,\% & \\
-GEM, DT, RPC & 8 & 2.4 & 0.1\,\% & \\
+strip tracker & \code{SiStripDigiToRaw} & 50--430 & 381 & 902.8 & 52.1\,\% & 2.5 \\
+pixel tracker & \code{siPixelRawData} & 1200--1338 & 108 & 263.0 & 15.2\,\% & 4.0 \\
+HCAL & \code{hcalRawDatauHTR} (HB, HE, HF), \code{hcalRawDataVME} (HO) & 1120--1137, 700--731 & 44 & 252.5 & 14.6\,\% & 24.5 \\
+preshower & \code{esDigiToRaw} & 520--574 & 40 & 155.6 & 9.0\,\% & 8.7 \\
+CSC & \code{cscpacker} & 831--869 & 36 & 77.9 & 4.5\,\% & 49.5 \\
+ECAL & \code{ecalPacker} (frames, SR flags, primitives) & 601--654 & 54 & 53.3 & 3.1\,\% & 39.3 \\
+Level-1 trigger & \code{caloLayer1RawFed1354}, \code{\ldots1356}, \code{\ldots1358}, \code{caloStage2Raw}, \code{bmtfStage2Raw}, \code{gmtStage2Raw}, \code{gtStage2Raw} & 1354--1404 & 7 & 26.8 & 1.5\,\% & \\
+GEM, DT, RPC & \code{gemPacker}, \code{dtpacker}, \code{rpcpacker} & 1467--1468, 1369--1371, 790--792 & 8 & 2.4 & 0.1\,\% & \\
 \midrule
-all & 678 & 1734.1 & & \\
+all & \code{rawDataCollector} & & 678 & 1734.1 & & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
-\centering
-\begin{tikzpicture}[x=0.012cm, y=0.5cm, font=\footnotesize]
-\foreach \y/\v/\t/\c in {7/902.8/{strip tracker}/black!35, 6/263.0/{pixel tracker}/black!35, 5/252.5/{HCAL}/red!40,
-                         4/155.6/{preshower}/green!40, 3/77.9/{CSC}/blue!30, 2/53.3/{ECAL}/green!55!black!50,
-                         1/26.8/{Level-1 trigger}/orange!60, 0/2.4/{GEM, DT, RPC}/blue!30}
-{ \fill[\c] (0,\y-0.36) rectangle (\v,\y+0.36); \node[anchor=east] at (-5,\y) {\t}; \node[anchor=west] at (\v+5,\y) {\v\,kB}; }
-\draw (0,-0.6) -- (0,7.6);
-\end{tikzpicture}
-\caption{The raw event of $1734.1\,$kB by subsystem (\code{raw\_13\_FED.txt}): the tracker is two thirds of it, the
-ECAL crystals, after the selective readout, three per cent.}
-\label{fig:13_raw}
-\end{figure}
+678 FEDs have data, $1\,775\,760$ bytes, $1734.1\,$kB. More than half is the strip tracker: it has the most channels,
+and the noise that its FED algorithm lets through (step~1) is a fixed part of every event. A strip digi costs 2.5
+bytes, a pixel 4.0; an ECAL frame 39.3, its 24 bytes plus its share of the tower headers, the selective-readout flags
+and the 4032 primitives; a preshower strip 8.7, an HCAL frame 24.5, a GEM digi 45.3. The ECAL, which wrote 1389 frames, is only
+$3.1\,\%$ of the event: all $75\,848$ crystals at 24 bytes would be $1777.7\,$kB, more than the whole event. The largest
+blocks are the 12 HCAL uTCA FEDs, up to $22\,504$ bytes (FED 1135), $254\,592$ bytes together; the 32 VME FEDs, which
+carry the 11 HO frames, have 3920 bytes. The smallest blocks, 48 bytes, are almost empty, a header, a trailer and little else: FEDs
+790 and 791 (RPC) and 832 (CSC). The Level-1 trigger writes its own record into 7 FEDs, $27\,472$ bytes: the inputs of
+the calorimeter layer~1 (1354, 1356, 1358), the layer-2 objects (1366), the barrel track finder (1376), the global muon
+trigger (1402) and the global trigger with its algorithm bits (1404). On disk ROOT compresses the raw event to
+$1177.9\,$kB. \emph{What 2025 changed:} the 2024 raw event, with the same 678 FEDs, was $1\,809\,880$ bytes,
+$33.3\,$kB more: the ECAL $84.1\,$kB instead of 53.3 (step~2), the pixels 273.9 instead of 263.0 (chapter~\ref{ch:11_DIGI}),
+the HCAL 240.3 instead of 252.5 (step~3).
 
-\subsection{The round trip: from the bytes back to digis}
+\begin{takeaway}
+The raw event is one block of bytes per FED, 678 blocks and $1734.1\,$kB for our event: half of it the strip tracker,
+two thirds the tracker. The ECAL crystals, read selectively, are $3\,\%$; read in full they would be more than the
+whole event.
+\end{takeaway}
+
+\begin{pitfall}[the simulated raw event has no muon track-finder links]
+In Run~3 the RPC digis of the reconstruction are merged from the hits that the trigger links carry: the TwinMux
+(FEDs 1390, 1391 and 1393--1395 in the unpacker \code{twinMuxStage2Digis}), the CPPF and the OMTF (1380, 1381), next to the EMTF
+(1384, 1385). \code{DIGI2RAW} writes none of them. Its task has no TwinMux, CPPF or EMTF packer
+(\path{L1Trigger/Configuration/python/L1TDigiToRaw_cff.py}, line 61: ``Missing: muon EMTF''); the OMTF packer
+\code{omtfStage2Raw} runs (line 62), but \code{rawDataCollector} does not collect it: it is not in the list of
+\path{rawDataCollector_cfi.py} (lines 5--19) nor among the Level-1 packers that \path{L1TDigiToRaw_cff.py} adds to it
+(lines 16--20). Our raw event has no block between FED 1377 and FED 1401. The unpackers of these links find nothing in
+a simulated event, and anything that reads them, the RPC digis first (step~6), works on Monte Carlo only because the
+simulation takes another way.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 tracker, HGCAL and MTD have no raw data]
+\path{DigiToRaw_cff.py} removes the pixel and strip packers under \code{phase2\_tracker} (line 41, ``\code{\# FIXME}'',
+after ``Remove siPixelRawData until we have phase2 pixel digis'' and ``No Strip detector in Phase-2 Tracker'', lines
+38--39), and \code{phase2\_muon} the RPC packer (line 56). The effective task of the era \code{Phase2C17I13M9} keeps the
+Run-3 Level-1 packers, \code{cscpacker}, \code{dtpacker}, \code{ecalPacker}, \code{esDigiToRaw} (for a preshower that
+Phase-2 removes, chapter~\ref{ch:11_DIGI}), \code{gemPacker} and the two HCAL packers, and has none for the Phase-2
+tracker, the HGCAL, the timing layer MTD or the Phase-2 Level-1 trigger. Two thirds of our raw event came from the
+tracker; in Phase-2 there is no block for it, the reconstruction reads the simulated pixel digis instead
+(\path{RecoLocalTracker/SiPixelClusterizer/python/SiPixelClusterizer_cfi.py}, lines 37--40, ``\code{\# FIXME}''), and
+the size of a Phase-2 raw event cannot be measured with the release.
+\end{phasetwo}
+
+\section{Step 6: the round trip, from the bytes back to digis}
 \label{sec:13_roundtrip}
 
-\textbf{What it does.} The HLT and the offline reconstruction begin with the \emph{unpackers}, the reverse of the
-packers (\code{RawToDigi}). If a digi did not survive the packing, it is lost as surely as a crystal the ECAL did not
-write. The second job of the chapter runs \code{cmsDriver.py -s RAW2DIGI} on the raw event, with the unpackers of the
-release, and \path{test/13_FED/rawData_13_FED.py} compares what comes back with what was packed, digi by digi: the same
-channel and the same content (all samples, ADC counts, times).
+The HLT and the offline reconstruction begin with the \emph{unpackers}, the reverse of the packers (\code{RawToDigi}).
+A digi that does not survive the packing is lost as surely as a crystal the ECAL did not write. The second job of the
+chapter runs \code{cmsDriver.py -s RAW2DIGI} on the raw event, with the unpackers of the release, and
+\path{test/13_FED/rawData_13_FED.py} compares what comes back with what was packed, digi by digi: the same channel and
+the same content (every sample, ADC count, time).
 
-\textbf{The numbers of the event.} For the tracker and the calorimeters the packing is lossless: $66\,773$ pixel and
-$373\,891$ strip digis, 766 + 623 ECAL frames with their 4032 trigger primitives and 2448 barrel selective-readout
-flags, $18\,287$ preshower frames, 7075 + 3456 + 11 HCAL frames come back identical, and so do the 54 algorithms and
-the FinalOR of the global trigger (\path{raw_13_FED.txt}, sections 4 and 5). For the muons the unpackers return exactly
-what the rules of subsection~\ref{sec:13_muon} write, with three details. The CSC strip boards return the 1456 strip
-digis written and 464 more with zero samples, the other strips of the boards that were read. The wires and comparators
-of the inner part of the ME1/1 chambers (ME1/1a) come back under the chamber number of ME1/1, the comparators with the
-strip numbering of the whole chamber; after the same relabelling they are identical. And one comparator, in time bin 10
-of the 12 the board reads, is in the bytes but not unpacked: the unpacker reads a comparator from three consecutive
-time bins and stops two bins before the end (\path{EventFilter/CSCRawToDigi/src/CSCComparatorData.cc}). So what the
-readout writes, the HLT receives; what it drops, nobody does.
+For the tracker and the calorimeters the packing is lossless: $66\,773$ pixel and $373\,891$ strip digis, 766 + 623 ECAL
+frames with their 4032 trigger primitives and 2448 barrel selective-readout flags, $18\,287$ preshower frames and
+7075 + 3456 + 11 HCAL frames come back identical, and so do the 54 algorithms and the FinalOR of the global trigger
+(\path{raw_13_FED.txt}, sections 4 and 5). For the muons the unpackers return what the rules of step~4 write, with three
+details. The CSC strip boards return the 1456 strip digis written and 464 more with zero samples, the other strips of
+the boards that were read. The wires and comparators of ME1/1a come back under the chamber number of ME1/1, the
+comparators with the strip numbering of the whole chamber; after the same relabelling they are identical. And one
+comparator, in time bin 10, is in the bytes but not unpacked (box). The RPC digis do not come from the bytes at all:
+\code{muonRPCDigis} is \code{RPCDigiMerger} under \code{run3\_RPC} (\path{RPCRawToDigi_cfi.py}, line 9), which merges
+the hits of the TwinMux, CPPF and OMTF unpackers in data; in the simulation those inputs are empty (step~5) and it takes
+\code{simMuonRPCDigis} and applies the windows of the links to them (\path{RPCDigiMerger.cc}, lines 66 and 110, ``its
+MC''). Its 4 digis are identical to the 4 written by construction. What the readout writes, the HLT receives; what it
+drops, nobody does.
 
-\subsection{What the year changed}
-\label{sec:13_year}
+\begin{takeaway}
+Every pixel, strip, calorimeter frame, primitive, selective-readout flag and trigger bit comes back from the bytes
+identical; for the muons the unpackers return what the packers chose to write, plus the empty strips of the boards
+read. The only loss of the chapter is the suppression itself.
+\end{takeaway}
 
-\textbf{What it does.} The same event, the same collisions, read out with the settings of 2024
-(\path{test/13_FED/run_13_FED_2024.sh} on the 2024 Level-1 file of chapter~\ref{ch:12_L1T}); the script
-\path{yearCompare_13_FED.py} sets every number of the two runs side by side (\path{out2024/compare_13_FED.txt}: 88 of
-191 differ). What the readout of 2024 reads differently is three payloads: the selective readout
-\path{EcalSRSettings_2023_EBZS6.5_EEZS6.0_DCC2_mc}, with the same weights and the same endcap threshold but $0.2275\GeV$
-(6.5 counts, 26 quarters) in the barrel; the HCAL levels \path{HcalZSThresholds_2024_50fb_v1.0_mc}, 19.0 on average in
-the HB and 6.9 in the HE; and, through the primitives of chapter~\ref{ch:12_L1T}, the flags of the towers.
-
-\textbf{The numbers of the event.} The barrel wrote 1489 frames in 2024 instead of 766: 325 in 13 towers read in full
-(one high tower, $(6,41)$ with $4.0\GeV$, and six mid) and 1164 above the lower threshold, against 316. The threshold of
-2025 halves the barrel frames. The endcaps read 30 supercrystals in full (17 mid and 5 high towers) and wrote 1005
-frames: the darker crystals of 2025 (chapter~\ref{ch:11_DIGI}) send smaller primitives and flag fewer towers. Of the
-signal the readout of 2024 wrote $159.6\GeV$ of the $355.7$, that of 2025 $123.0\GeV$: 27.1 instead of $20.6\GeV$ in
-the barrel, 132.4 instead of $102.4\GeV$ in the endcaps, where 28 of the 34 crystals above $1\GeV$ were written (6 not,
-$12.6\GeV$). The HCAL kept 6501 HB and HE frames (2419 + 4082) against 7075: the SiPMs of 2025, with twice the dark
-current, keep more frames above higher levels, and the extra frames are noise. The preshower wrote $18\,188$ strips.
-The muon readout is the same in both years, and so is the round trip: lossless where it was lossless. The raw event
-of 2024 was $1767.5\,$kB, $33.3\,$kB more: the ECAL $84.1\,$kB instead of 53.3, the pixels 273.9 instead of 263.0
-($69\,592$ pixel digis instead of $66\,773$; chapter~\ref{ch:11_DIGI} finds the same for the signal alone, 4982
-instead of 4800: in 2025 the charge spreads over fewer pixels), the HCAL 240.3 instead of 252.5.
+\begin{pitfall}[a late CSC comparator is packed but not unpacked]
+A comparator hit is coded as a triad of bits in three consecutive time bins, so the unpacker looks for one only in the
+bins 0 to $n-3$ of the $n$ it reads: its loop runs \code{tbin < ntbins\_ - 2}
+(\path{EventFilter/CSCRawToDigi/src/CSCComparatorData.cc}, lines 73 and 79--80). The simulation makes comparator digis
+up to time bin 10, and the packer writes them; in our event one of the 77 written, in time bin 10, does not come back,
+and the unpacked ones span the bins 2 to 9 (\path{raw_13_FED.txt}, section 4). A comparison of simulated and unpacked
+comparators, or a trigger emulation run on the unpacked ones, misses whatever the simulation put in the last two
+bins.
+\end{pitfall}
 
 \FloatBarrier
 \section{Ledger and display}
 
-The ledger of the readout has three parts (table~\ref{tab:13_ledger}): the digis held and written, the energy written,
-and the bytes. It is the first ledger since chapter~\ref{ch:11_DIGI} in which the event becomes smaller: the triggers
-of chapters~\ref{ch:12_L1T} and~\ref{ch:14_HLT} look at it, the readout cuts it.
+The ledger of the readout has three parts (table~\ref{tab:13_ledger}): the digis held and written, the energy of the
+signal written, and the bytes. It is the first ledger since chapter~\ref{ch:11_DIGI} in which the event becomes
+smaller: the triggers of chapters~\ref{ch:12_L1T} and~\ref{ch:14_HLT} look at it, the readout cuts it.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small
-\caption{The ledger of the readout (\code{ledger\_13\_FED.txt}). Energy: the in-time deposits of the signal in the
-ECAL crystals and preshower strips, all and in the channels written; the HCAL has no energy scale in the file.}
+\caption{The ledger of the readout (\code{ledger\_13\_FED.txt}). Energy: the in-time deposits of the signal in the ECAL
+crystals and preshower strips, all and in the channels written; the file holds no energy scale of the HCAL.}
 \label{tab:13_ledger}
 \begin{tabular}{@{}p{8.6cm} r r@{}}
 \toprule
@@ -501,81 +569,28 @@ bytes & & $1\,775\,760$ \\
 \end{table}
 
 Read downwards, the table says where the readout takes energy from the event: in the ECAL, and nowhere else. The
-tracker loses nothing here; the HCAL drops half its frames but keeps the cells with a pulse above the level of their
-channel; the preshower keeps $93\,\%$ of the signal. The ECAL writes $123.0\GeV$ of the $355.7\GeV$ the signal deposited
-in its crystals, $35\,\%$; the 27 crystals with more than $1\GeV$ that it writes hold $76.0\GeV$ of it. The
-$232.7\GeV$ it does not write are in $10\,767$ crystals: $94.9\GeV$ in crystals with less than $0.1\GeV$ each,
-$113.0\GeV$ in crystals with 0.1 to $1\GeV$ (93.4 of it in the endcaps, where a deposit gives a smaller pulse), and
-$24.9\GeV$ in the 13 darkened endcap crystals at $\abseta>2.47$. That is the price of reading the ECAL at all: a
-threshold that keeps the noise and the pileup of 60 collisions out keeps the small deposits of the signal out too. A
-jet of the reconstruction will miss that energy, and the jet energy corrections (chapter 24, JEC) will put back, on
-average, what the readout takes away.
+tracker loses nothing here; the HCAL drops half its frames but keeps the channels with a pulse above their level; the
+preshower keeps $93\,\%$ of the signal. The ECAL writes $123.0\GeV$ of the $355.7\GeV$ the signal deposited in its
+crystals, $35\,\%$; the 27 crystals with more than $1\GeV$ that it writes hold $76.0\GeV$ of it. The $232.7\GeV$ it
+does not write are in $10\,767$ crystals: $94.9\GeV$ in crystals with less than $0.1\GeV$ each, $112.9\GeV$ in crystals
+with 0.1 to $1\GeV$ (93.4 of it in the endcaps, where a deposit gives a smaller pulse), and $24.9\GeV$ in the 13 darkened
+endcap crystals beyond $\abseta=2.47$. That is the price of reading the ECAL at all: a threshold that keeps the noise
+and the pileup of 60 collisions out keeps the small deposits of the signal out too. A jet of the reconstruction will
+miss that energy, and the jet energy corrections (chapter~\ref{ch:24_JEC}) put back, on average, what the readout takes away.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
 \includegraphics[width=0.87\textwidth]{13_FED/out/digiAnalyzer_13_FED_etaphi_run1_event1.png}
 \caption{The event as it is read out (\code{digiAnalyzer\_13\_FED\_etaphi\_run1\_event1.png}): the tracker and muon
-digis as in chapter~\ref{ch:11_DIGI}, coloured by their link; the ECAL frames written by the selective readout
-(green; light green: preshower) and the HCAL frames kept by the zero suppression (red; dark red: the HF, all read),
-sized by their amplitude. The large green block at $(\eta,\phi)\approx(0.4,-2.8)$ is the $3\times3$ towers read in
-full around the high-interest tower $(5,40)$; the squares in the endcaps are supercrystals read in full. Compare
+digis as in chapter~\ref{ch:11_DIGI}, coloured by their link; the ECAL frames written by the selective readout (green;
+light green: preshower) and the HCAL frames kept by the zero suppression (red; dark red: the HF, all read), sized by
+their amplitude. The large green block at $(\eta,\phi)\approx(0.4,-2.8)$ is the $3\times3$ towers read in full around
+the high-interest tower $(5,40)$; the squares in the endcaps are supercrystals read in full. Compare
 figure~\ref{fig:11_mixed}, the same event before the readout.}
 \label{fig:13_display}
 \end{figure}
 
-Figure~\ref{fig:13_display} is the display of the event at the end of the chapter: the raw event as the HLT will
-unpack it. Compare it with figure~\ref{fig:11_mixed}, the $629\,133$ digis of the same event: the tracker is unchanged,
-the calorimeters have lost most of their frames, and the two magenta circles, the generator jets, are where the
-readout kept the most.
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-
-What follows is the state of CMSSW\_15\_0\_5, the release of this book, not of the CMSSW development branch, where any
-of it may have changed since; the era is \code{Phase2C17I13M9} and the global tag \code{auto:phase2\_realistic\_T33},
-those of the default Phase-2 version \code{Run4D110}
-(\path{Configuration/Geometry/python/defaultPhase2ConditionsEra_cff.py}, line 5).
-
-\textbf{The Phase-2 tracker, HGCAL and MTD have no raw data.} \path{Configuration/StandardSequences/python/DigiToRaw_cff.py}
-removes the pixel and strip packers under \code{phase2\_tracker} (line 41, ``\code{\# FIXME}'', after ``Remove
-siPixelRawData until we have phase2 pixel digis'' and ``No Strip detector in Phase-2 Tracker'', lines 38--39), and its
-task (line 22) has no packer for the HGCAL or for the timing layer, MTD. Two thirds of our raw event came from the
-tracker; in Phase-2 there is no block of bytes for it at all, and the HLT of chapter~\ref{ch:14_HLT} reads the simulated
-digis instead. The size of a Phase-2 event, which decides the bandwidth of the readout links and of the event builder,
-cannot be measured by the simulation of the release.
-
-\textbf{The RPC packer is removed in Phase-2, and in the Run-3 simulation nothing reads it back.} \code{phase2\_muon}
-removes \code{rpcpacker} (line 56). In the Run-3 simulation of this chapter the packer still writes its three FEDs, but
-the RPC digis of the reconstruction do not come from them: \code{muonRPCDigis} is \code{RPCDigiMerger}, which in a
-simulated event takes \code{simMuonRPCDigis} and keeps the crossings of the trigger links
-(\path{EventFilter/RPCRawToDigi/plugins/RPCDigiMerger.cc}, the branch commented ``its MC''). The bytes of the RPC
-are written and never unpacked, so a change of their format would not be seen by the round trip of a simulated
-event.
-
-\textbf{The readout of Phase-2: the Run-3 selective readout on a Run-3 barrel, with thresholds of 2019 and 2015.} The
-\code{DIGI} step of the Phase-2 era
-keeps the Run-3 ECAL primitives and the selective readout of this chapter and adds the Phase-2 barrel primitive next to
-them (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}: \code{phase2\_common} replaces the task by a
-copy with \code{simEcalEBTriggerPrimitiveDigis} added), on a barrel digitised with the Run-3 electronics
-(chapter~\ref{ch:11_DIGI}). Its settings are one payload of the Phase-2 global tag,
-\path{EcalSRSettings_TL1000_upgrade_8deg_mc}, inserted on 29 April 2019 (\code{conddb list}): the weights of our 2025
-payload, a threshold of $0.245\GeV$ (7 counts) in the barrel and $0.42\GeV$ (7 counts) in the endcaps, the same
-regions around the flagged towers. The weights sum to zero and cancel a uniform pileup only with the early crossings
-(chapter~\ref{ch:12_L1T}, step~1); the Phase-2 relval pileup (\code{AVE\_200\_BX\_25ns}) has the crossings $-3$ to
-$+3$ at 200 collisions each, and a barrel threshold below the $0.3325\GeV$ of our 2025 payload, made for 60. The HCAL zero suppression
-reads \path{HcalZSThresholds_v3.0_mc}, inserted on 23 July 2015, ten years before the payload of this chapter. The
-premixed pileup libraries are made without the readout:
-\code{premix\_stage1} sets \code{UseFullReadout = True} for the ECAL
-(\path{SimCalorimetry/EcalSelectiveReadoutProducers/python/ecalDigis_cfi.py}, line 78) and \code{markAndPass} for the
-HCAL zero suppression (\path{hcalDigisRealistic_cfi.py}), and removes the preshower zero suppression from the task.
-
-\textbf{A development modifier that removes the ECAL, the preshower, the CSC and the Level-1 record.}
-\code{phase2\_ecal\_devel} (line 62) removes \code{L1TDigiToRawTask}, \code{ecalPacker}, \code{esDigiToRaw} and
-\code{cscpacker} together. It is not in the era \code{Phase2C17I13M9}, but a workflow that adds it for the new ECAL
-electronics loses, with the ECAL packer, the CSC packer and the Level-1 record as well, without a comment saying why.
-
-\textbf{The CSC readout is steered by the trigger of Run~3.} The rule of subsection~\ref{sec:13_muon}, a chamber read
-only if its trigger board saw a pre-trigger or a segment within a few crossings, is applied by the packer with the
-format \code{formatVersion = 2020} and the windows of Run~3; no Phase-2 modifier changes \code{cscPacker\_cfi.py}. At
-200 collisions per crossing the number of chambers with a pre-trigger, and with it the size of the CSC data, is
-whatever the Run-3 rule gives.
+Figure~\ref{fig:13_display} is the event at the end of the chapter: the raw event as the HLT will unpack it. Compare it
+with figure~\ref{fig:11_mixed}, the $629\,133$ digis of the same event: the tracker is unchanged, the calorimeters have
+lost most of their frames, the $b$-jet circle at $(-1.6,-2.1)$ holds the densest group of written ECAL frames, and the
+$\bar b$ jet at $\eta=-3.75$ lies in the HF, which is read in full.

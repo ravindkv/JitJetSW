@@ -1,165 +1,232 @@
-% chapter_05_Had.tex -- chapter 05 of the JitJet book: hadronisation (Lund strings), HadronLevel:Hadronize on, Decay off.
-% Numbers: test/05_Had/out/ledger_05_Had.txt, genPartAnalyzer_05_Had.log, step1_GEN_05_Had.log, and the FWLite counts of
-% doc/chapter/chapter_05_Had.md (section 4) read from step1_GEN_05_Had.root; the parton level of chapter 04 from
-% test/04_MPI/out/ledger_04_MPI.txt.
-\chapter{\Ezero{} 05 -- Hadronisation: the 169 partons become 320 primary hadrons}
+% chapter_05_Had.tex -- Chapter 05, Had: the hadronisation of the ONE event (Lund strings), HadronLevel:Hadronize on,
+% Decay off. Written under ConstitutionV2.txt: B1, B2, three steps (B3-1..6, one blue box each), no B4 ([E0]).
+% Script: test/05_Had/run_05_Had.sh; numbers from test/05_Had/out/ (step1_GEN_05_Had.log, genPartAnalyzer_05_Had.log,
+% ledger_05_Had.txt, FWLite reads of step1_GEN_05_Had.root) and test/04_MPI/out/ledger_04_MPI.txt; every number and
+% every release file is listed in doc/chapter/chapter_05_Had.md ("The numbers").
+\chapter{\Ezero{} 05 -- Had: the 169 partons become 320 primary hadrons}
 \label{ch:05_Had}
 
 \section{What this chapter is about}
-Up to chapter~\ref{ch:04_MPI} the event is made of quarks and gluons. Nothing with a colour charge has ever
-reached a detector: when the partons fly apart, the colour field between them does not spread out like an
-electric field but is squeezed into a narrow tube, a \emph{string}, whose energy grows with its length until it
-is cheaper to create a new quark--antiquark pair from the field than to stretch it further. This is
-hadronisation, and in Pythia8 it is done by the Lund string model, switched on in this chapter with
-\code{HadronLevel:Hadronize = on} while the decays of the hadrons stay off (\code{HadronLevel:Decay = off}).
-The final state of this chapter is therefore the set of \emph{primary hadrons}: the particles the strings
-produce directly, including the unstable ones ($\pi^0$, $\rho$, $\omega$, $K^*$, $\Delta$, $B^*$) that the next
-chapter will decay. There are 320 of them, made from the 169 partons of chapter~\ref{ch:04_MPI}, and they carry
-exactly the $13600.0\GeV$ of the two protons.\footnote{All numbers of this chapter are read from
-\code{test/05\_Had/out/}: \code{ledger\_05\_Had.txt} (the record and the final state by kind and region),
-\code{genPartAnalyzer\_05\_Had.log} (the $b$ and $\bar b$ chains, stage by stage), \code{step1\_GEN\_05\_Had.log}
-(the Pythia8 settings and the hard process) and the FWLite counts of the companion
-\code{doc/chapter/chapter\_05\_Had.md}, section~4, read from \code{step1\_GEN\_05\_Had.root}.}
 
-The chapter follows the two partons of the hard process to the end of their colour strings: the $b$ quark
-with $\pt=91.7\GeV$ becomes a $B^-$ meson with $\pt=94.3\GeV$, the $\bar b$ with $116.4\GeV$ a $B^{*+}$ with
-$114.2\GeV$, both within $\Delta R<0.01$ of the quark. That a $b$ hadron keeps almost all of the momentum of
-its quark is the single most important fact of this chapter for jet physics: it is what makes a $b$ jet
-different from a light-quark or a gluon jet, and it is set by one fragmentation function and two numbers
-that CMS has never tuned.
+Up to chapter~04 the event is made of quarks and gluons, and nothing with a colour charge has ever reached a
+detector. When two coloured partons fly apart, the colour field between them does not spread out like an electric
+field: it is squeezed into a narrow tube, a \emph{string}, whose energy grows with its length until it is cheaper to
+create a new quark--antiquark pair out of the field than to stretch it further. This is hadronisation. Pythia8 does
+it with the Lund string model, switched on in this chapter by \code{HadronLevel:Hadronize = on}, while the decays of
+the hadrons stay off (\code{HadronLevel:Decay = off}). The final state is therefore the set of \emph{primary
+hadrons}, the particles the strings make directly, including the unstable ones ($\pi^0$, $\rho$, $\omega$, $K^*$,
+$\Delta$, $B^*$) that chapter~06 decays: 320 of them, made from the 169 partons of chapter~04, with exactly the
+$13600.0\GeV$ of the two protons. Hadronisation neither adds nor removes energy, it regroups it: hence the tag \Ezero.
+
+The chapter has three steps (figure~\ref{fig:05_chain}): how the partons are tied into 26 colour strings (step~1),
+how a string breaks into hadrons, which hadrons and how many (step~2), and how the $b$ and the $\bar b$ of the hard
+process become a $B^-$ meson of $94.3\GeV$ and a $B^{*+}$ of $114.2\GeV$, each keeping almost all the momentum of its
+quark (step~3). That a $b$ hadron keeps almost everything is the most important fact of this chapter for jet
+physics: it is what makes a $b$ jet different from a light-quark or a gluon jet.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=4.4cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the colour strings\\169 partons $\to$ 26 singlets};
+\node[box, right=0.5cm of s1] (s2) {\textbf{2} the string breaks\\26 strings $\to$ 320 hadrons};
+\node[box, right=0.5cm of s2] (s3) {\textbf{3} the $b$ quark becomes\\a $b$ hadron: $B^-$, $B^{*+}$};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3);
+\node[mod, below=1mm of s1] {ColourReconnection (parton level)\\HadronLevel: ColConfig};
+\node[mod, below=1mm of s2] {StringFragmentation,\\MiniStringFragmentation};
+\node[mod, below=1mm of s3] {StringZ (Bowler, rFactB)\\StringFlav (mesonBvector)};
+\end{tikzpicture}
+\caption{The three steps of the chapter, with the parts of Pythia8 (inside the CMSSW module \code{generator}) that
+make them; the companion draws the same chain in more detail.}
+\label{fig:05_chain}
+\end{figure}
 
 \section{From the previous chapter}
-Chapter~\ref{ch:04_MPI} ended with 169 partons in the final state (status~1 in that file), counted there by the
-scattering they belong to: the two $b$ quarks with the 12 ISR and FSR partons of the hard process, 142 partons of
-the 31 additional multiparton interactions and their showers, and 13 beam-remnant quarks, all colour connected,
-with $\sum E=13600.0\GeV$ and $\sum\pt=481.2\GeV$; the cone $\Delta R<0.4$ around the $b$ held $127.3\GeV$,
-$6.9\GeV$ of it from the underlying event, the one around the $\bar b$ $117.1\GeV$. This chapter regenerates the same event with the same seeds,
-so the parton level is identical: the same 169 partons are in this file with status~62 (156 outgoing
-partons with their primordial $k_T$ included) and 63 (13 beam remnants), with the same $13600.0\GeV$ and
-$481.2\GeV$, the same $b$ quark ($\pt=91.74\GeV$, $\eta=-1.57$) and $\bar b$ ($116.36\GeV$, $\eta=-3.75$).
-Everything up to status~63 is kept. New in the record are 165 entries with status 71--79, the partons as they
-enter the strings, reordered so that every colour singlet is contiguous (120 copies with status~71 and 45 partons
-with status~73, each made by joining two very nearby ones), and the 320
-primary hadrons: the record grows from 745 to 1230 entries. Gone is every free colour charge: the final
-state of this chapter has 169 charged and 151 neutral hadrons and not a single parton.
 
-\begin{plainwords}[Why hadronisation cannot be computed and must be modelled]
-The parton shower stops at a scale of about $1\GeV$ (\code{TimeShower:pTmin}, raised to $0.611\GeV$ in the
-log), where the strong coupling becomes too large for perturbation theory. From there to the hadrons there
-is no formula, only a model with parameters fitted to data. Pythia8 uses the Lund string model, in which the colour field between a quark and an antiquark (or between the colour
-ends of a chain of gluons) is a string with a constant tension $\kappa\approx1\GeV/\mathrm{fm}$. The string
-breaks by creating $q\bar q$ pairs along its length, and each piece between two breaks becomes one hadron.
-The model has a handful of parameters (which flavour is created at a break, how much momentum a hadron
-takes, how much transverse momentum it gets); they were fitted once to $e^+e^-$ data at LEP, and CMS
-inherits them unchanged through the tune CP5.
+Chapter~04 ended with 169 partons in the final state (status~1 in its file), all colour connected, with
+$\sum E = 13600.0\GeV$ and $\sum\pt = 481.2\GeV$: the two $b$ quarks with the 12 ISR and FSR partons of the hard
+process, 142 partons of the 31 additional multiparton interactions (MPI) and their showers, and 13 beam-remnant quarks.
+The cone $\Delta R < 0.4$ around the $b$ quark held $127.3\GeV$ ($6.9\GeV$ of it from the underlying event), the one
+around the $\bar b$ $117.1\GeV$. This chapter reruns the same Pythia8 configuration with the same seeds and one more
+stage switched on (Rule D2), so the parton level is identical: the same 169 partons are in this file, now with
+status~62 (156 outgoing partons with their primordial $k_{\mathrm T}$) and 63 (13 beam remnants), with the same
+$13600.0\GeV$ and $481.2\GeV$, the same $b$ quark ($\pt = 91.74\GeV$, $\eta = -1.57$) and $\bar b$ ($116.36\GeV$,
+$\eta = -3.75$). New in the record are 165 entries with status 71 and 73, the partons as they enter the strings
+(step~1), and the 320 primary hadrons: the record grows from 745 to 1230 entries. Gone is every free colour charge:
+the final state has 169 charged and 151 neutral hadrons and not a single parton. Like chapters 01--04, this one runs
+with the 2024 settings of the release (Rule D5).
+
+\section{Step 1: colour reconnection and the colour strings}
+\label{sec:05_strings}
+
+\begin{plainwords}[Why hadronisation is modelled, not computed]
+The parton shower stops at a transverse momentum of about half a GeV (\code{TimeShower:pTmin} $= 0.5\GeV$, raised to
+$0.611\GeV$ by Pythia8 in the log), where the strong coupling becomes too large for perturbation theory. From there to
+the hadrons there is no formula, only a model with parameters fitted to data. In the Lund string model of Pythia8 the
+colour field between a quark and an antiquark, or along a chain of gluons between them, is a string with a constant
+tension $\kappa \approx 1\GeV/\mathrm{fm}$: one more fermi of separation costs one more GeV. The string breaks by
+creating quark--antiquark pairs along its length, and each piece between two breaks becomes a hadron (step~2).
 \end{plainwords}
 
-\section{The numbers of the event}
-\paragraph{The strings.}
-Grouping the 320 primary hadrons by the set of partons they descend from gives 26 colour singlets, from
-2 to 42 hadrons each (mean~12.3), listed in the companion. Twenty-one are ordinary strings with a quark at
-one end and an antiquark at the other, from a plain $q\bar q$ pair up to chains of 10, 17 and 18 gluons
-between the ends; two are \emph{junction} strings with three quark ends ($uud$ and $uds$), the leftovers of
-the two proton remnants; three are \emph{ministrings}, $q\bar q$ pairs of mass $1.0$, $1.3$ and $1.5\GeV$, less
-than \code{HadronLevel:mStringMin} $=1\GeV$ above the constituent masses of their two quarks, too light to
-fragment and turned directly into two hadrons each. The most energetic string carries $3630.7\GeV$ along the
-beam (a $u\bar d$ pair with 18 gluons, 42 hadrons); the heaviest has a mass of $1083.9\GeV$ (33 hadrons).
-Table~\ref{tab:05strings} gives the two strings of the hard process: the $b$ quark is colour connected
-through three gluons to an $\bar s$ quark created in the shower, a string of mass $12.8\GeV$ that gives six
-hadrons; the $\bar b$ sits at the end of a plain two-parton string with a $d$ quark from the other side of
-the event, of mass $99.6\GeV$, that gives only four hadrons because the $\bar b$ end keeps almost everything.
+In QCD every quark carries a colour, every antiquark an anticolour, every gluon one of each; Pythia8 keeps them as
+labels on every parton of the record. A \emph{colour singlet} is what one obtains by following the labels: from a
+quark to the parton carrying the matching anticolour, through any number of gluons (each one a kink in the string), to
+an antiquark. Two other shapes exist: a closed loop of gluons, and a \emph{junction}, a Y-shaped string with three
+quark ends, the way a proton holds its three valence quarks together. Each singlet is one string and fragments on its
+own.
 
-\begin{table}[htbp]
-\centering\small
-\caption{The two strings of the hard process and their primary hadrons (FWLite, \code{step1\_GEN\_05\_Had.root};
-quark momenta of status~62, hadron momenta of the status-1 primary hadrons; $x_E=E(\text{hadron})/E(\text{quark})$).}
-\label{tab:05strings}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrrl}
-\toprule
-string & quark \pt & quark $E$ & $M$ & $E$ & $n_{\rm had}$ & primary hadrons (GeV) \\
-\midrule
-$b\,g\,g\,g\,\bar s$ & 91.74 & 230.0 & 12.8 & 285.1 & 6 & $B^-$: $\pt=94.28$, $E=235.9$, $x_E=1.025$ \\
- & & & & & & $+\ \pi^0\,\pi^+\,\pi^0\,\pi^0\,K^0$ (\pt{} 0.9 to 7.2) \\
-$d\,\bar b$ & 116.36 & 2469.9 & 99.6 & 2471.2 & 4 & $B^{*+}$: $\pt=114.17$, $E=2421.4$, $x_E=0.980$ \\
- & & & & & & $+\ \pi^-\,K^+\,K^{*-}$ (50 GeV between them) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{The fragmentation function and the $b$ hadrons.}
-At each break the model draws the fraction $z$ of the remaining light-cone momentum of the string end that
-the new hadron takes, from the Lund symmetric fragmentation function
+How the partons of different scatterings are tied together is not fixed by QCD. Pythia8 joins the colour lines of the
+hard process, of the MPI and of the beam remnants at the end of the parton level, and then allows a \emph{colour
+reconnection} (CR): in the MPI-based model used by CP5 (\code{ColourReconnection:mode = 0}, the Pythia8 default) a
+scattering of scale \pt{} is merged into a harder one with the probability
 \[
-  f(z) \propto \frac{1}{z}\,(1-z)^{a}\,\exp\!\left(-\frac{b\,m_T^2}{z}\right),\qquad
-  m_T^2 = m^2 + \pt^2 ,
+  P_{\mathrm{merge}} = \frac{p_{\mathrm{T0,rec}}^2}{p_{\mathrm{T0,rec}}^2 + \pt^2},\qquad
+  p_{\mathrm{T0,rec}} = \mathtt{range}\times p_{\mathrm{T0}},
 \]
-with $a=0.68$ (\code{StringZ:aLund}) and $b=0.98\GeV^{-2}$ (\code{StringZ:bLund}). For a light hadron
-($m_T\approx0.5\GeV$) the exponential hardly matters and $f(z)$ peaks at small $z$: a light string end hands
-out its momentum in many small steps, which is why the $u\bar d$ string of $3630.7\GeV$ gives 42 hadrons. For a
-hadron containing the heavy quark at the string end, $m_T^2\approx m_B^2\approx28\GeV^2$ makes the exponential
-kill all small $z$; in addition Pythia8 applies the Bowler modification for heavy quarks, an extra factor
-$1/z^{\,r_Q\,b\,m_Q^2}$ with $r_b=0.855$ (\code{StringZ:rFactB}) and the $b$ mass $m_b=4.8\GeV$ of the hard
-process. The result is a function that peaks at $z\approx0.93$ (mean $0.89$, for $m_T=m_B$) and vanishes at $z\to0$: the first
-hadron produced at a $b$ end takes most of the string momentum, and the light hadrons that share the string
-with it are soft. The event shows exactly this. The $B^-$ carries $x_E=1.025$ of the energy of its $b$ quark
-and 83\% of the energy of the whole five-parton string ($235.9$ of $285.1\GeV$); it can carry \emph{more} than
-its quark because the string also holds the three gluons and the $\bar s$ end, whose momentum is shared along
-the string. The $B^{*+}$ carries $x_E=0.980$ of its $\bar b$ and leaves $50\GeV$ to three light hadrons. Both $b$
-hadrons are within $\Delta R$ of $0.009$ and $0.001$ of their quark: hadronisation does not move the $b$
-direction, it only dresses it. The five light hadrons of the $b$ string have $\pt$ between $0.9$ and
-$7.2\GeV$.
+choosing the partner that gives the smallest total string length. For \code{range} the tune CP5 sets
+5.176 (\code{ColourReconnection:range}, Pythia8 default 1.8), the largest change CP5 makes to what reaches the
+hadron level. With the
+$p_{\mathrm{T0}} = 1.44\GeV$ of this run (the MPI initialisation in \code{step1\_GEN\_05\_Had.log}) the worked example
+is $p_{\mathrm{T0,rec}} = 5.176\times1.44 = 7.45\GeV$: a scattering of $\pt = 7.45\GeV$ is merged half of the time,
+one of $2\GeV$ in $93\%$ of the cases, so the soft MPI almost always join a harder system. CR shortens the strings and
+so lowers the number of hadrons per MPI; it is the knob with which the tune reproduces how the mean \pt{} of charged
+particles rises with their number. The reconnection is done by the parton level of Pythia8, so it was already in the
+event of chapter~04; it becomes visible only now, when the strings are formed, and it leaves no entry of its own in
+the record.
 
-\paragraph{The cones around the two $b$ hadrons.}
-The dashed circles of figure~\ref{fig:05display} are the cones $\Delta R<0.4$ of chapters~\ref{ch:02_PS}
-and~\ref{ch:04_MPI}, now around the $B^-$ and the $B^{*+}$, and the inset magnifies the cone of the $B^-$, whose
-hadrons the main frame cannot separate. It holds nine primary hadrons with a vector \pt{} of $114.4\GeV$: the
-$B^-$ and eight light hadrons with $\sum\pt=20.4\GeV$, five $\pi^0$ ($7.2$, $6.5$, $2.8$, $2.0$ and $0.5\GeV$), a
-$K^0$, a $\bar K^{*0}$ and a $\pi^-$; the cone of the $B^{*+}$ holds a single $K^{*-}$ of $1.8\GeV$ besides it,
-$116.0\GeV$. At parton level the same two cones held $127.3$ and $117.1\GeV$: hadronisation takes $12.8\GeV$
-out of the $b$ cone. A cone is not a string: the hadrons are made along the strings, and several strings pass
-through this cone (the $b$ string and those of the ISR and MPI partons that were inside it). Four hadrons just
-outside the circle carry about as much as the cone lost: a $\bar p$ of $5.3\GeV$ at $\Delta R=0.45$, a
-$\Delta^{++}$ of $2.8\GeV$ at $0.51$, and a $\rho^+$ and a $\pi^+$ of $2.4\GeV$ at $0.46$ and $0.42$, the $\pi^+$
-one of the five light hadrons of the $b$ string.\footnote{\code{genPartAnalyzer\_05\_Had.log} (the ``cone'' line
-of stage 4) and \code{ledger\_05\_Had.txt}; the hadrons outside the cone from FWLite (companion, section 4).}
-This loss out of the cone is what the jet energy corrections later call the hadronisation part of the
-out-of-cone showering; it is a property of the Lund strings, and of their parameters.
+\paragraph{The strings of our event.} Pythia8 first copies the partons of each singlet next to each other in the
+record (status~71, 120 entries) and joins colour-connected neighbours with an invariant mass below
+\code{FragmentationSystems:mJoin} $= 0.3\GeV$ into one parton (status~73, 45 entries), to avoid pieces of string too
+small to fragment. Grouping the 320 primary hadrons by the partons they come from gives 26 colour singlets out of the
+32 scatterings (the hard process and 31 MPI), from 2 to 42 hadrons each (mean 12.3; the 26 are listed in the
+companion):
+\begin{itemize}
+\item 21 ordinary strings, a quark at one end and an antiquark at the other, from a plain $q\bar q$ pair to chains of
+  10, 17 and 18 gluons; the most energetic carries $3630.7\GeV$ along the beam (a $u\bar d$ pair with 18 gluons, 42
+  hadrons), the heaviest has a mass of $1083.9\GeV$ (7 gluons, 33 hadrons);
+\item 2 junction strings with three quark ends, $uud$ and $uds$, each with at least one beam-remnant quark: they carry
+  the baryon number of the two protons (step~2);
+\item 3 \emph{ministrings}, $q\bar q$ pairs of mass $1.0$, $1.3$ and $1.5\GeV$, less than
+  \code{HadronLevel:mStringMin} $= 1\GeV$ above the constituent masses of their two quarks: too light to fragment, each
+  is turned directly into two hadrons.
+\end{itemize}
+The two quarks of the hard process end up in two very different strings: the $b$ is colour connected through three
+gluons to an $\bar s$ quark made in the shower, a string of mass $12.8\GeV$; the $\bar b$ sits at the end of a plain
+two-parton string with a $d$ quark from the other side of the event, of mass $99.6\GeV$ (step~3).
 
-Which hadron is made at a break is the second draw of the model: a $q\bar q$ pair is created with
-probability $u:d:s = 1:1:0.217$ (\code{StringFlav:probStoUD}), a diquark pair with probability 0.081 relative
-to a quark pair (\code{StringFlav:probQQtoQ}, the source of the 34 baryons), and the new meson is a vector
-rather than a pseudoscalar with a flavour-dependent ratio: $0.5$ for $u,d$ (\code{StringFlav:mesonUDvector}),
-$0.55$ for $s$, $2.2$ for $b$ (\code{StringFlav:mesonBvector}). The last number is why the $\bar b$ became a
-$B^{*+}$ and not a $B^+$: with a vector-to-pseudoscalar ratio of 2.2 the excited state is drawn 69\% of the
-time, and the $B^{*+}$ will decay to $B^+\gamma$ in chapter~\ref{ch:06_Decay}.
+\begin{takeaway}
+Hadronisation starts by tying the partons into colour singlets: the 169 partons of 32 scatterings become 26 strings,
+because colour reconnection merges the soft MPI into harder systems ($p_{\mathrm{T0,rec}} = 7.45\GeV$). The string,
+not the parton, is the unit of hadronisation: its shape (two ends with gluon kinks between them, or a junction) and its
+mass decide what comes out. The $b$ ends a light string of $12.8\GeV$, the $\bar b$ a heavy one of $99.6\GeV$.
+\end{takeaway}
 
-\begin{plainwords}[Why a $b$ jet is not a light jet]
-A light quark hands its momentum to a long chain of pions, each with a few per cent of it; a $b$ quark hands
-80--100\% of it to one $B$ hadron in one step, because the Lund function with the Bowler term makes small $z$
-impossible for a heavy end. A $b$ jet is therefore one heavy particle plus a few soft hadrons, and the jet
-response of the detector, the $b$-tagging, the fraction of energy lost in neutrinos when the $B$ decays
-(chapter~\ref{ch:06_Decay}) all follow from this one function and the two numbers $r_b$ and $b$, fitted to
-$e^+e^-$ data at the $Z$ pole.
-\end{plainwords}
+\begin{phasetwo}[colour reconnection is extrapolated, not tuned, to 14 TeV]
+CP5's \code{ColourReconnection:range = 5.176} comes from \path{MCTunes2017/PythiaCP5Settings_cfi.py} and is unchanged in
+the $13.6\TeV$ copy \path{MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py}; the only energy dependence of the
+reconnection is through $p_{\mathrm{T0}}$ (\path{ColourReconnection.xml}, line 118), which moves
+$p_{\mathrm{T0,rec}}$ from $7.46\GeV$ at $13.6\TeV$ to $7.47\GeV$ at $14\TeV$ (with the unrounded $p_{\mathrm{T0}} =
+1.4417$ and $1.4431\GeV$). The release holds the two alternative
+CR models of the CP5 family, \code{CP5CR1} (\code{mode = 1}, QCD colour rules, junctions) and \code{CP5CR2}
+(\code{mode = 2}, gluon move), at 13 and $13.6\TeV$, but no other file of \path{Configuration/Generator/python} or
+\path{Configuration/PyReleaseValidation/python} refers to them: no Phase-2 workflow shows how the strings of a jet, or
+those of the 200 pileup collisions of a crossing, change with the reconnection model (the MPI side of these tunes is in
+chapter~04).
+\end{phasetwo}
 
-\paragraph{The species.}
-Table~\ref{tab:05species} counts the 320 primary hadrons: 286 mesons and 34 baryons, two of
-them with a $b$ quark and two with a $c$ quark (a $\bar D^0$ and a $D^{*+}$ from a $c\bar c$ pair created in the
-shower, with $\pt$ of only $2.0$ and $1.9\GeV$). The pions, charged and neutral, are 132; the vector mesons
-$\rho$ and $\omega$, 77, are about half of the 149 light pseudoscalars ($\pi$, $\eta$, $\eta'$), which is the
-vector-to-pseudoscalar ratio of 0.5 at work (one spin state for the pseudoscalar against three for the vector,
-suppressed by their mass); the
-kaons and $K^*$, 56, reflect the strangeness suppression 0.217. The spectrum is soft: 124 hadrons have
-$\pt<0.5\GeV$, 226 have $\pt<1\GeV$, only 8 have $\pt>5\GeV$ and only the two $B$ hadrons exceed $10\GeV$.
-The transverse momentum of a light hadron comes from the Gaussian $\pt$ kick of each string break, of width
-$\sigma=0.335\GeV$ (\code{StringPT:sigma}); this is where the $+24.5\GeV$ of scalar $\sum\pt$ of the ledger
-comes from, $0.16\GeV$ per additional particle.
+\section{Step 2: the string breaks: the Lund model and the primary hadrons}
+\label{sec:05_breaks}
 
-\begin{table}[htbp]
+A string fragments from its two ends inwards. At each break the model makes three random choices, each from a
+distribution with parameters fitted to data:
+\begin{itemize}
+\item \textbf{the flavour} of the new pair: $u\bar u : d\bar d : s\bar s = 1 : 1 : 0.217$
+  (\code{StringFlav:probStoUD}), and a diquark--antidiquark pair, the seed of a baryon--antibaryon pair, with the
+  probability $0.081$ relative to a quark pair (\code{StringFlav:probQQtoQ}); a break makes only $d$, $u$ and $s$
+  quarks (and diquarks of them), never a $c$ or a $b$. The quark of one break and the antiquark of the next make a meson, which is a vector ($\rho$, $\omega$, $K^*$,
+  $B^*$) rather than a pseudoscalar ($\pi$, $K$, $B$) with the odds $0.5$ for $u, d$ (\code{StringFlav:mesonUDvector}),
+  $0.55$ for $s$ and $2.2$ for $b$ (\code{mesonSvector}, \code{mesonBvector});
+\item \textbf{the momentum}: the hadron takes the fraction $z$ of the light-cone momentum ($E + p$ along the string)
+  still available at that end, drawn from the Lund symmetric fragmentation function
+  \[
+    f(z) \propto \frac1z\,(1-z)^{a}\,\exp\!\left(-\frac{b\,m_{\mathrm T}^2}{z}\right),\qquad
+    m_{\mathrm T}^2 = m^2 + \pt^2,
+  \]
+  with $a = 0.68$ (\code{StringZ:aLund}) and $b = 0.98\GeV^{-2}$ (\code{StringZ:bLund});
+\item \textbf{the transverse momentum} of the new pair with respect to the string, a Gaussian of width
+  $\sigma = 0.335\GeV$ (\code{StringPT:sigma}); a hadron gets one kick from each of its two breaks,
+  $\langle\pt^2\rangle = 2\sigma^2$, an r.m.s.\ of $0.47\GeV$.
+\end{itemize}
+None of these numbers is set by CMS: the tune CP5 and \path{Pythia8CommonSettings_cfi.py} contain no \code{StringZ},
+\code{StringPT} or \code{StringFlav} line, and the ``changes only'' table of \code{step1\_GEN\_05\_Had.log} lists
+none of them. They are the defaults of the Pythia~8.311 of the release (\path{Fragmentation.xml},
+\path{FlavourSelection.xml}), which come with \code{Tune:ee 7}, the Monash 2013 tune ``to both $e^+e^-$ and
+$pp/p\bar p$ data'' (\path{Tunes.xml}).
+
+\paragraph{How many hadrons.} For a light hadron, $m_{\mathrm T} \approx 0.5\GeV$, the exponential is mild: $f(z)$
+peaks at $z = 0.21$ and has the mean $0.40$ (a numerical scan, companion). The first hadron at a light end takes on
+average $40\%$ of the light-cone momentum of that end, the next one $40\%$ of what is left, and so on: the momentum
+is handed out step by step, and a longer string gives more hadrons. The length that counts is the extent of the
+string in rapidity, which grows like the logarithm of its mass, and every gluon kink adds a piece of string
+(figure~\ref{fig:05_mult}): the 19-parton string of mass $110.6\GeV$ (17 gluons) gives 38 hadrons, the two-parton
+string of $632.4\GeV$ only 17.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=3.6cm, y=0.095cm, lab/.style={font=\scriptsize}]
+\draw[black!40] (0,0) rectangle (3.2,45);
+\foreach \m/\l in {0/1, 1/10, 2/100, 3/1000} {\draw (\m,0) -- (\m,1); \node[below, font=\footnotesize] at (\m,0) {\l};}
+\foreach \m in {0.301,0.477,0.602,0.699,0.778,0.845,0.903,0.954,1.301,1.477,1.602,1.699,1.778,1.845,1.903,1.954,
+  2.301,2.477,2.602,2.699,2.778,2.845,2.903,2.954} \draw (\m,0) -- (\m,0.5);
+\foreach \n in {0,10,20,30,40} {\draw (0,\n) -- (0.03,\n); \node[left, font=\footnotesize] at (0,\n) {\n};}
+\node[below=4mm, font=\footnotesize] at (1.6,0) {string mass $M$ [GeV]};
+\node[rotate=90, font=\footnotesize] at (-0.2,22.5) {primary hadrons};
+% q qbar strings without gluons (open: the three ministrings)
+\foreach \x/\y in {0/2, 0.114/2, 0.176/2} \draw[histline, thick] (\x,\y) circle (1.6pt);
+\foreach \x/\y in {0.322/3, 0.342/2, 0.415/3, 0.763/3, 1.083/7, 1.236/7, 1.695/10, 1.833/14, 1.928/10, 2.206/8,
+  2.365/20, 2.801/17} \fill[histline] (\x,\y) circle (1.6pt);
+% strings with gluons
+\foreach \x/\y in {0.568/4, 0.959/7, 1.456/15, 1.498/21, 2.044/38, 2.241/42, 3.035/33}
+  \fill[orange!80!black] (\x,\y) ++(-1.8pt,-1.8pt) rectangle ++(3.6pt,3.6pt);
+\node[lab, left] at (1.44,15) {10 g}; \node[lab, left] at (1.48,21.5) {10 g};
+\node[lab, left] at (2.02,38) {17 g}; \node[lab, right] at (2.26,42) {18 g}; \node[lab, left] at (3.01,33) {7 g};
+% junction strings
+\foreach \x/\y in {2.424/22, 2.864/18} \fill[green!45!black] (\x,\y+1.3) -- (\x-0.025,\y-0.9) -- (\x+0.025,\y-0.9) -- cycle;
+\node[lab, right] at (2.45,22) {$uds$}; \node[lab, right] at (2.89,18) {$uud$};
+% the strings of the b and of the bbar
+\fill[red!75!black] (1.107,6) ++(-1.8pt,-1.8pt) rectangle ++(3.6pt,3.6pt);
+\node[lab, red!75!black, right] at (1.13,2.6) {$b\,ggg\,\bar s$};
+\fill[blue!70!black] (1.998,4) circle (1.8pt);
+\node[lab, blue!70!black, below right] at (1.998,4) {$d\,\bar b$};
+% legend
+\fill[histline] (0.1,41) circle (1.6pt); \node[lab, right] at (0.13,41) {$q\bar q$ (open: ministring)};
+\fill[orange!80!black] (0.1,36) ++(-1.8pt,-1.8pt) rectangle ++(3.6pt,3.6pt); \node[lab, right] at (0.13,36) {with gluons ($n$ g)};
+\fill[green!45!black] (0.1,32.3) -- (0.075,30.1) -- (0.125,30.1) -- cycle; \node[lab, right] at (0.13,31) {junction};
+\end{tikzpicture}
+\caption{The number of primary hadrons of each of the 26 strings of the event against the mass of the string (log
+scale), from the FWLite grouping of \code{step1\_GEN\_05\_Had.root} listed in the companion. Strings with many gluons
+(squares, the number of gluons next to the large ones) give more hadrons than $q\bar q$ strings (circles) of the same
+mass; red and blue: the strings of the $b$ and of the $\bar b$.}
+\label{fig:05_mult}
+\end{figure}
+
+\paragraph{Which hadrons.} Table~\ref{tab:05species} counts the 320 primary hadrons: 286 mesons and 34 baryons, and
+the flavour draws can be read off it. A break makes an $s\bar s$ pair with the probability $0.217/2.217 = 9.8\%$, and a
+meson takes its quark and its antiquark from two breaks, so roughly one meson in five ($1-0.902^2 = 19\%$) carries
+strangeness: 56 of the 286 are kaons or $K^*$ ($20\%$). A light meson is a vector with the probability
+$0.5/1.5 = 33\%$: the 77 $\rho$ and $\omega$ are $34\%$ of the 226 light mesons without open strangeness ($\pi$,
+$\eta$, $\eta'$, $\rho$, $\omega$). The 34 baryons are 18 baryons and 16 antibaryons: the net 2 is the baryon number
+of the two protons, one made by each junction string, the others come in pairs from diquark breaks. The two charm
+hadrons, a $\bar D^0$ and a $D^{*+}$ with \pt{} of only $2.0$ and $1.9\GeV$, come from a $c\bar c$ pair of the
+shower, not from a break. The spectrum is soft: 124 hadrons have $\pt < 0.5\GeV$, 226 have $\pt < 1\GeV$, only 8
+exceed $5\GeV$ and only the two $B$ hadrons exceed $10\GeV$. The scalar $\sum\pt$ rises from $481.2$ to
+$505.7\GeV$, by $24.5\GeV$ or $0.16\GeV$ per added particle: the transverse kicks of the breaks.
+
+\begin{table}[htb]
 \centering\small
-\caption{The 320 primary hadrons by class (FWLite count of the status-1 particles of
-\code{step1\_GEN\_05\_Had.root}, listed by species in the companion, section~4).}
+\caption{The 320 primary hadrons by class (FWLite count of the status-1 particles of \code{step1\_GEN\_05\_Had.root};
+the species one by one in the companion).}
 \label{tab:05species}
 \begin{tabular}{lrrrl}
 \toprule
@@ -179,171 +246,186 @@ all & 320 & 13600.0 & 505.7 & 169 charged, 151 neutral \\
 \end{tabular}
 \end{table}
 
-
-\paragraph{Energy is conserved exactly.}
-The ledger of chapter~\ref{ch:04_MPI} closed at $13600.0\GeV$ and this one closes at $13600.0\GeV$: not
-approximately, but string by string. String fragmentation takes the total four-momentum of each colour
-singlet and distributes it among its hadrons; the last two hadrons of every string are made together from
-whatever four-momentum is left (the ``final joining''), so that each string conserves energy and momentum
-by construction. In this event the 26 strings have $|\Delta E|<0.5\MeV$ each between their partons and
-their hadrons. What hadronisation does create is mass: the 169 partons had $\sum m=30.8\GeV$ ($9.6\GeV$ in the
-two $b$ quarks, $16.7\GeV$ in the 39 other quarks of the showers and the MPI, $4.5\GeV$ in the 13 remnant
-quarks; the gluons are massless), the 320 hadrons have $\sum m=176.7\GeV$, taken from the
-kinetic energy of the strings. Pythia8 then checks the sum over the whole event and would reject it if the
-mismatch exceeded \code{Check:epTolErr}, set to $0.01$ by CMS in
-\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py} (Pythia8 default $10^{-4}$); the check never
+\paragraph{Energy is conserved string by string.} String fragmentation distributes the total four-momentum of each
+singlet among its hadrons. When the mass left falls below the masses of the two current end quarks plus
+\code{StringFragmentation:stopMass} $= 1\GeV$, the last two hadrons are made together from whatever is left (the
+``final joining''), so each string conserves energy and momentum by construction: the 26 strings of the event have
+$|\Delta E| < 0.4\MeV$ between their partons and their hadrons. What hadronisation creates is mass: the 169 partons
+had $\sum m = 30.8\GeV$ ($9.6\GeV$ in the two $b$ quarks, $16.7\GeV$ in the 39 other quarks of the showers and the
+MPI, $4.5\GeV$ in the 13 remnant quarks; the gluons are massless), the 320 hadrons have $176.7\GeV$, taken from the
+kinetic energy of the strings. Pythia8 also checks the whole event against \code{Check:epTolErr}, which
+\path{Pythia8CommonSettings_cfi.py} sets to $0.01$ of the collision energy (Pythia8 default $10^{-4}$); the check never
 fires here.
 
-\paragraph{Colour reconnection.}
-Before the strings are formed, Pythia8 may rearrange the colour connections between the 32 scattering systems
-of the event (the hard process and 31 MPI): this is colour reconnection (CR), and in the MPI-based model used by
-CP5 (\code{ColourReconnection:mode = 0}) a system of scale $\pt$ is merged into a harder one with probability
-$(p_{\mathrm{T},0}^{\mathrm{rec}})^2/((p_{\mathrm{T},0}^{\mathrm{rec}})^2+\pt^2)$, with $p_{\mathrm{T},0}^{\mathrm{rec}}=\mathrm{range}\times p_{\mathrm{T},0}$. CP5 sets
-\code{ColourReconnection:range = 5.176} (Pythia8 default 1.8, the largest change CP5 makes to the hadron level);
-with the $p_{\mathrm{T},0}=1.44\GeV$ of this run (\path{step1_GEN_05_Had.log}) a system of $\pt\approx7.5\GeV$ is merged
-half of the time, and the soft MPI systems almost always. CR shortens the total string length and so lowers
-the number of hadrons per MPI; it is the knob with which the tune reproduces the measured $\langle\pt\rangle$
-versus charged multiplicity. It is why the 32 systems of this event end up as 26 strings, several with ten
-and more gluons from different scatterings. It leaves no separate status code in the record (status~79
-belongs to the other CR models): its effect is in the colour indices of the status-62 partons.
+\paragraph{Where the hadrons go.} Table~\ref{tab:05regions} compares the final state before and after, by detector
+region. The total is unchanged, but the hadrons land where the string was, not where its end partons were. The
+forward strings span many units of rapidity, so the region beyond $\abseta = 5.5$ loses $604.6\GeV$ and the ring
+$5.2 < \abseta < 5.5$ gains $565.4\GeV$ (fifteen hadrons there instead of three partons), while the tracker region
+gains 61 particles and $42.5\GeV$. The visible energy, $\abseta < 5.2$, changes by less than $1\%$. The split made
+here decides what kind of energy the detector will see: 169 charged hadrons with $355.0\GeV$ of \pt{} for the tracker,
+151 neutral ones with $150.7\GeV$, among them 46 $\pi^0$ that become photon pairs in chapter~06.
 
-\section{Ledger and display}
-Table~\ref{tab:05ledger} is the ledger of the stage: the 169 partons before (identical to the final state of
-chapter~\ref{ch:04_MPI}, and present in this file as status~62 and 63) against the 320 primary hadrons after.
-The energy is unchanged in total but moves between regions: the forward strings span many units of
-rapidity and their hadrons land where the string, not the parton, was. The region beyond $\abseta=5.5$ loses
-$604.6\GeV$ and the ring $5.2<\abseta<5.5$ gains $565.4\GeV$ (fifteen hadrons there instead of three
-partons), while the tracker region gains 61 particles and $42.5\GeV$. The visible energy within $\abseta<5.2$
-goes from $5740.0$ to $5779.2\GeV$, less than 1\% of a change; the scalar $\sum\pt$ rises by 5\% for the
-reason given above. The two cone rows are the jet side of the ledger: hadronisation takes $12.8\GeV$ of \pt{}
-out of the $b$ cone and $1.1\GeV$ out of the $\bar b$ cone. Figure~\ref{fig:05display} is the $\eta$--$\phi$
-display of the primary hadrons: the $B^-$ at $(-1.57,-2.09)$ and the $B^{*+}$ at $(-3.75,1.01)$ are the only two
-large markers, each in its cone; the rest is the soft spray of the 26 strings, denser at large $\abseta$, with
-25 hadrons beyond $\abseta=6$ drawn on the border.
-
-\begin{plainwords}[What a detector will see of this stage]
-Nothing of the strings themselves, only the hadrons, and only after the next chapter has decayed the unstable
-ones. But the split made here decides what kind of energy arrives: 169 charged hadrons with $355\GeV$ of \pt{}
-for the tracker, 151 neutral ones with $151\GeV$, among them 46 $\pi^0$ that will become photons in the
-electromagnetic calorimeter. The jet energy scale is the detector response to this mixture, and the mixture is
-set by the Lund parameters.
-\end{plainwords}
-
-\begin{center}\begin{minipage}{\textwidth}\centering\footnotesize
-\captionof{table}{Ledger of the hadronisation stage, event 1:1:1. Before: the 169 partons of chapter~\ref{ch:04_MPI}
-(\code{test/04\_MPI/out/ledger\_04\_MPI.txt}, final state), after: the 320 primary hadrons
-(\code{test/05\_Had/out/ledger\_05\_Had.txt}); the $b$ and $\bar b$ rows from \code{genPartAnalyzer\_05\_Had.log},
-the masses from the FWLite count of the companion. $E$ and \pt{} in GeV, \pt{} scalar sums, except in the cone
-rows: the final-state particles within $\Delta R<0.4$ of the last copy of the $b$ and $\bar b$ quark
-(\code{genLedger.py}), vector \pt; differences before rounding.}
-\label{tab:05ledger}
-\begin{tabular}{lrrrrrrrrr}
+\begin{table}[htb]
+\centering\small
+\caption{The final state before (the 169 partons of chapter~04, \code{test/04\_MPI/out/ledger\_04\_MPI.txt}) and after
+hadronisation (the 320 primary hadrons, \code{test/05\_Had/out/ledger\_05\_Had.txt}), by detector region and by charge;
+$E$ and scalar \pt{} sums in GeV.}
+\label{tab:05regions}
+\begin{tabular}{lrrrrrr}
 \toprule
- & \multicolumn{3}{c}{before (partons)} & \multicolumn{3}{c}{after (primary hadrons)} & \multicolumn{3}{c}{difference} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
- & $n$ & $\sum E$ & $\sum\pt$ & $n$ & $\sum E$ & $\sum\pt$ & $n$ & $\sum E$ & $\sum\pt$ \\
+ & \multicolumn{3}{c}{before (partons)} & \multicolumn{3}{c}{after (primary hadrons)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & $n$ & $\sum E$ & $\sum\pt$ & $n$ & $\sum E$ & $\sum\pt$ \\
 \midrule
-final state & 169 & 13600.0 & 481.2 & 320 & 13600.0 & 505.7 & $+151$ & $0.0$ & $+24.5$ \\
-\quad partons & 169 & 13600.0 & 481.2 & 0 & 0.0 & 0.0 & $-169$ & $-13600.0$ & $-481.2$ \\
-\quad charged hadrons & 0 & 0.0 & 0.0 & 169 & 8863.8 & 355.0 & $+169$ & $+8863.8$ & $+355.0$ \\
-\quad neutral hadrons & 0 & 0.0 & 0.0 & 151 & 4736.2 & 150.7 & $+151$ & $+4736.2$ & $+150.7$ \\
+$\abseta < 2.5$ (tracker) & 80 & 642.1 & 254.5 & 141 & 684.6 & 259.9 \\
+$2.5 < \abseta < 3.0$ & 17 & 190.5 & 22.3 & 30 & 196.8 & 24.6 \\
+$3.0 < \abseta < 5.2$ (HF) & 50 & 4907.4 & 183.0 & 94 & 4897.9 & 192.4 \\
+$5.2 < \abseta < 5.5$ & 3 & 245.3 & 2.5 & 15 & 810.7 & 7.9 \\
+$\abseta > 5.5$ & 19 & 7614.7 & 18.9 & 40 & 7010.1 & 20.9 \\
+visible, $\abseta < 5.2$ & 147 & 5740.0 & 459.8 & 265 & 5779.2 & 476.9 \\
 \midrule
-$\abseta<2.5$ (tracker) & 80 & 642.1 & 254.5 & 141 & 684.6 & 259.9 & $+61$ & $+42.5$ & $+5.4$ \\
-$2.5<\abseta<3.0$ & 17 & 190.5 & 22.3 & 30 & 196.8 & 24.6 & $+13$ & $+6.3$ & $+2.3$ \\
-$3.0<\abseta<5.2$ (HF) & 50 & 4907.4 & 183.0 & 94 & 4897.9 & 192.4 & $+44$ & $-9.5$ & $+9.4$ \\
-$5.2<\abseta<5.5$ & 3 & 245.3 & 2.5 & 15 & 810.7 & 7.9 & $+12$ & $+565.4$ & $+5.4$ \\
-$\abseta>5.5$ & 19 & 7614.7 & 18.9 & 40 & 7010.1 & 20.9 & $+21$ & $-604.6$ & $+2.0$ \\
-visible, $\abseta<5.2$ & 147 & 5740.0 & 459.8 & 265 & 5779.2 & 476.9 & $+118$ & $+39.2$ & $+17.1$ \\
-\midrule
-$\sum m$ of the final state & & 30.8 & & & 176.7 & & & $+145.9$ & \\
-$b$ quark $\to$ $B^-$, \pt & & & 91.74 & & & 94.28 & & & $+2.54$ \\
-$\bar b$ quark $\to$ $B^{*+}$, \pt & & & 116.36 & & & 114.17 & & & $-2.18$ \\
-$|\vec\pt(b)+\vec\pt(\bar b)|$ & & & 25.08 & & & 20.30 & & & $-4.77$ \\
-\midrule
-$b$ cone $\Delta R<0.4$ & 9 & 325.3 & 127.3 & 9 & 290.6 & 114.4 & 0 & $-34.8$ & $-12.8$ \\
-$\bar b$ cone $\Delta R<0.4$ & 2 & 2485.9 & 117.1 & 2 & 2465.3 & 116.0 & 0 & $-20.6$ & $-1.1$ \\
+charged / neutral & \multicolumn{3}{c}{(partons)} & 169 / 151 & 8863.8 / 4736.2 & 355.0 / 150.7 \\
+all & 169 & 13600.0 & 481.2 & 320 & 13600.0 & 505.7 \\
 \bottomrule
 \end{tabular}
-\end{minipage}\end{center}
+\end{table}
 
-\begin{figure}[htbp]
+\begin{takeaway}
+A string breaks into hadrons through three random draws per break, the flavour, the light-cone fraction $z$ and the
+transverse kick, with the Monash parameters of Pythia8, which CMS does not change. The 26 strings give 320 primary
+hadrons, more for long strings and for strings with many gluons; the spectrum is soft (226 hadrons below $1\GeV$), the
+mix follows the flavour odds (one meson in five strange, one light meson in three a vector), and every string
+conserves its energy and momentum exactly while turning $146\GeV$ of kinetic energy into mass.
+\end{takeaway}
+
+\begin{phasetwo}[the same $e^+e^-$ strings everywhere]
+No file of the release sets a string parameter for a Run-3 or a Phase-2 sample. The Pythia8 fragments at $14\TeV$
+of the Phase-2 workflows import the CP5 or the CUETP8M1 block (chapter~01), both with \code{Tune:ee 7} and no \code{StringZ}, \code{StringPT}
+or \code{StringFlav} line, so every Pythia8 event of the Phase-2 workflows, and each of the 200 pileup collisions of a
+crossing (\code{AVE\_200\_BX\_25ns}, \path{relval_steps.py}, line 4617), is hadronised with the Monash strings of 2013,
+in the centre as in the forward region (94 hadrons with $4897.9\GeV$ in the HF region here). Apart from one $8\TeV$
+$\Upsilon$ fragment, the only files of \path{Configuration/Generator/python} with other string values are the two CR1
+tunes (\code{aLund = 0.38}, \code{bLund = 0.64}, \code{probQQtoQ = 0.078}, \code{probStoUD = 0.2};
+\path{MCTunes2017/PythiaCP5CR1TuneSettings_cfi.py}, lines 19--22), which no fragment imports. A particle-flow
+detector responds to exactly what these parameters set, the multiplicity and the charged-to-neutral split (169 to 151
+here): an error in $a$, $b$ or $\sigma$ is repeated under every jet and in every pileup collision.
+\end{phasetwo}
+
+\begin{phasetwo}[no second hadronisation model in the Phase-2 workflows]
+The hadronisation uncertainty of a flavour-dependent jet energy scale is usually the difference to an independent
+model. The release has one, Herwig~7.2.2 (\path{herwig7.xml} of the toolbox), which hadronises clusters, not strings
+(line 21 of its \path{share/Herwig/defaults/Hadronization.in} creates a \code{ClusterHadronizationHandler}), with the
+CH3 tune of \path{Herwig7Settings/Herwig7CH3TuneSettings_cfi.py}. But its relval steps are $13\TeV$ generator-only
+workflows (\path{relval_steps.py}, lines 1708 and 1910--1913), and \path{upgradeWorkflowComponents.py} does not contain
+the word Herwig: no Phase-2 workflow compares the strings of this chapter with clusters.
+\end{phasetwo}
+
+\section{Step 3: the $b$ quark becomes a $b$ hadron}
+\label{sec:05_bhadron}
+
+\begin{figure}[tb]
 \centering
 \includegraphics[width=\textwidth]{05_Had/out/genPartAnalyzer_05_Had.pdf}
-\caption{The event after hadronisation (\code{test/05\_Had/out/genPartAnalyzer\_05\_Had.pdf},
-stage 4): the 320 primary hadrons in $\eta$--$\phi$, marker size $\propto\log\pt$,
-the $B^-$ (red) and the $B^{*+}$ (blue) matched to the $b$ and $\bar b$ chains, the star their vector sum. Dashed:
-the cones $\Delta R<0.4$ (analyzer option \code{coneR}), $114.4\GeV$ around the $B^-$ (nine hadrons) and
-$116.0\GeV$ around the $B^{*+}$ (two); the inset magnifies the $B^-$ cone with the name and \pt{} of every hadron
-within $1.25\times0.4$ of its axis (``+4 more'': the softest, not labelled). Page 3 of the same file is the end of
-the parton level, the display of chapter~\ref{ch:04_MPI}, with the quarks at the same places.}
+\caption{The event after hadronisation (\code{test/05\_Had/out/genPartAnalyzer\_05\_Had.pdf}): the 320 primary
+hadrons in $\eta$--$\phi$, marker size growing with \pt{} (25 hadrons beyond $\abseta = 6$ drawn on the border), the
+$B^-$ (red) and the $B^{*+}$ (blue) matched to the $b$ and $\bar b$ chains, the star their vector sum. Dashed: the
+cones $\Delta R < 0.4$ (analyzer option \code{coneR}), $114.4\GeV$ around the $B^-$ (nine hadrons) and $116.0\GeV$
+around the $B^{*+}$ (two); the inset magnifies the $B^-$ cone with the name and \pt{} of every hadron within
+$1.25\times0.4$ of its axis (``+4 more'': the softest, not labelled).}
 \label{fig:05display}
 \end{figure}
 
+At a string end that holds a $b$ quark, the first hadron made contains it. The same Lund function decides its
+momentum, but with $m_{\mathrm T}^2 \approx m_B^2 = 27.9\GeV^2$ in the exponential, $\exp(-b\,m_{\mathrm T}^2/z) =
+\exp(-27.3/z)$, which kills every small $z$. On its own that would let the $B$ take almost everything (the function
+would peak at $z = 0.975$, with the mean $0.947$). Pythia8 softens it for heavy quarks with the Bowler factor
+$1/z^{\,r_Q\,b\,m_Q^2}$, with $r_b = 0.855$ (\code{StringZ:rFactB}) and $m_b = 4.8\GeV$, the mass of the hard
+process. The worked example: $r_b\,b\,m_b^2 = 0.855\times0.98\times4.8^2 = 19.3$, so
+\[
+  f_B(z) \propto z^{-20.3}\,(1-z)^{0.68}\,\exp(-27.3/z),
+\]
+which peaks at $z = 0.93$ and has the mean $0.89$ (numerical scan, companion). $r_b$ is the one number that decides how
+hard the $b$ fragmentation is; it was fitted with the rest of Monash, mainly to $e^+e^-$ data.
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-This list is the state of CMSSW\_15\_0\_5, the release of the book, read in \path{$CMSSW_RELEASE_BASE/src} and in its
-externals, not of the development branch, which changes every day.
+\begin{plainwords}[Why a $b$ jet is not a light jet]
+A light quark hands its momentum to a chain of hadrons, the first taking on average $40\%$ of what is available, the
+next $40\%$ of the rest; a $b$ quark hands about $90\%$ of it to one $B$ hadron in one step, because the mass of the
+$B$ makes a small $z$ impossible. A $b$ jet is therefore one heavy particle plus a few soft hadrons, and its detector
+response, its $b$ tagging (the flight of the $B$, chapters 06 and 25) and the energy it loses to neutrinos when the
+$B$ decays (chapter~06) all follow from this one function and the two numbers $b$ and $r_b$.
+\end{plainwords}
 
-\paragraph{The hadronisation of CP5 is Pythia8 as delivered.}
-The tune of this event, CP5, is the file \path{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py} of
-the release, 21 settings: \code{Tune:pp 14} and \code{Tune:ee 7} (the Monash 2013 tune as base), four MPI parameters
-(\code{pT0Ref=1.41}, \code{ecmPow=0.03344}, \code{coreRadius}, \code{coreFraction}), $\alpha_S=0.118$ at second order
-for the showers and the MPI, \code{ColourReconnection:range=5.176}, the PDF \code{NNPDF31\_nnlo\_as\_0118} and the
-total cross sections. It does not contain a single \code{StringZ}, \code{StringPT} or \code{StringFlav} parameter, nor
-does \path{Pythia8CommonSettings_cfi.py} (\code{Check:epTolErr = 0.01} and the decay settings of
-chapter~\ref{ch:06_Decay}). The fragmentation is therefore the Pythia8 default, which in the Pythia 8.311 of this
-release (\path{$PYTHIA8DATA/Fragmentation.xml}, \path{FlavourSelection.xml}) is \code{StringZ:aLund = 0.68},
-\code{bLund = 0.98}, \code{rFactB = 0.855}, \code{rFactC = 1.32}, \code{aExtraDiquark = 0.97}, \code{StringPT:sigma =
-0.335}, \code{StringFlav:probStoUD = 0.217}, \code{probQQtoQ = 0.081}, \code{mesonBvector = 2.20}; the ``changes
-only'' table that Pythia8 prints in \path{step1_GEN_05_Had.log} lists none of them. They come with \mbox{\code{Tune:ee
-7}}, itself the default: \path{Tunes.xml} calls \code{Tune:ee} the tune ``mainly for the hadronization and
-timelike-showering aspects'' and option 7 ``the Monash 2013 tune [\ldots] to both $e^+e^-$ and $pp/p\bar p$ data''.
-\code{rFactB} is the $r_b$ of the Bowler factor $1/z^{r_b\,b\,m_b^2}$ (\path{Fragmentation.xml}, lines 116--131),
-which sets the light-cone fraction $z$ of the $b$ momentum that the $B$ hadron takes. No file of the release sets it:
-not CP5, not its \code{TuneUp}/\code{TuneDown} variants (which change only MPI and CR parameters), not the 13.6~TeV
-copy \path{MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py} (which differs from the 2017 file only in
-\code{SigmaTotal:sigmaEl = 22.08}, \code{sigmaTot = 101.037}). The only tune files that touch a string parameter are
-\path{MCTunes2017/PythiaCP5CR1TuneSettings_cfi.py} (\code{ColourReconnection:mode=1}, new MPI values and
-\code{StringZ:aLund=0.38}, \code{bLund=0.64}, \code{probQQtoQ=0.078}, \code{probStoUD=0.2}) and its 13.6~TeV copy;
-their sibling \code{CP5CR2} (\code{mode=2}) changes the colour reconnection and the MPI, no string. No fragment of the
-release imports CR1, CR2, \code{TuneUp} or \code{TuneDown}. Outside the tune files a single fragment sets string
-parameters, the 8~TeV \path{UpsMM_8TeV_TuneCUETP8M1_cfi.py}: five \code{StringFlav:mesonB...} values, the first
-\code{mesonBvector = 3.000} with the comment ``relative production vector/pseudoscalar for charm mesons - needs
-work''. Since when: the release says it only through the directory name, \code{MCTunes2017}; its files on \code{cvmfs}
-carry no history.
+\begin{table}[htb]
+\centering\small
+\caption{The two strings of the hard process and their primary hadrons, in GeV: the quarks of status~62, the mass $M$
+and the energy $E$ of the string, the status-1 primary hadrons, $x_E=E(\text{hadron})/E(\text{quark})$ (FWLite read of
+\code{step1\_GEN\_05\_Had.root}).}
+\label{tab:05strings}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrl}
+\toprule
+string & quark \pt & quark $E$ & $M$ & $E$ & $n_{\rm had}$ & primary hadrons \\
+\midrule
+$b\,g\,g\,g\,\bar s$ & 91.74 & 230.0 & 12.8 & 285.1 & 6 & $B^-$: $\pt=94.28$, $E=235.9$, $x_E=1.025$ \\
+ & & & & & & $+\ \pi^0\,\pi^+\,\pi^0\,\pi^0\,K^0$ (\pt{} 0.9 to 7.2) \\
+$d\,\bar b$ & 116.36 & 2469.9 & 99.6 & 2471.2 & 4 & $B^{*+}$: $\pt=114.17$, $E=2421.4$, $x_E=0.980$ \\
+ & & & & & & $+\ \pi^-\,K^+\,K^{*-}$ (50 GeV between them) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\paragraph{Hadronisation does not know the collider energy.}
-None of the string parameters depends on $\sqrt s$: a $b$ string of $12.8\GeV$ fragments the same way at 13.6 and at
-$14\TeV$. The Phase-2 relvals have 52 fragments at $14\TeV$ (\code{upgradeFragments}, line 3255 of
-\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}): 37 of them import
-\path{MCTunes2017/PythiaCP5Settings_cfi.py} like this event (\path{TTbar_14TeV_TuneCP5_cfi.py} and
-\path{MinBias_14TeV_pythia8_TuneCP5_cfi.py} among them), 12 import \path{Pythia8CUEP8M1Settings_cfi.py} (the tune
-CUETP8M1: \code{Tune:pp 14}, \code{Tune:ee 7} and three MPI values), the last three use Pythia6 or ExHuME. Every
-Pythia8 event of the list hadronises with the same Monash strings; there is no \code{MCTunes} directory for $14\TeV$.
-The only energy dependence of the soft model is $p_{\mathrm{T},0} = 1.41\GeV\times(\sqrt s/7\TeV)^{0.03344}$
-(\path{MultipartonInteractions.xml}), which also sets the scale of the colour reconnection, \code{range} times
-$p_{\mathrm{T},0}$ (\path{ColourReconnection.xml}); it goes from $1.442$ (the log prints 1.44) to $1.443\GeV$ between
-13.6 and $14\TeV$. The response of a particle-flow detector depends on the hadron multiplicity (the 20-parton string
-of this event gives 42 hadrons, the $b$ string 6) and on the charged-to-neutral split (169 to 151 here); the 200
-pileup collisions per crossing of the Phase-2 relvals (\code{AVE\_200\_BX\_25ns}, \path{relval_steps.py}, line 4617)
-are hadronised with the same strings, so an error in $\sigma$, $a$, $b$ is repeated under every jet in each of them.
+\paragraph{Our two $b$ hadrons.} Table~\ref{tab:05strings} shows it. The $B^-$ carries $x_E = 235.85/230.04 = 1.025$
+of the energy of its $b$ quark and $83\%$ of the energy of its whole five-parton string ($235.9$ of $285.1\GeV$): it
+can carry \emph{more} than its quark because $z$ is a fraction of the light-cone momentum of the string end, and the
+string also holds three gluons and the $\bar s$, whose momentum is shared along it. The $B^{*+}$ carries
+$x_E = 0.980$ of its $\bar b$ and leaves $50\GeV$ to three light hadrons. Both are within $\Delta R = 0.009$ and
+$0.001$ of their quark: hadronisation does not move the $b$ direction, it dresses it. In \pt{} the $B^-$ gains
+$2.54\GeV$ over its quark ($91.74 \to 94.28\GeV$), the $B^{*+}$ loses $2.18\GeV$ ($116.36 \to 114.17\GeV$), and the
+imbalance of the pair, $|\vec\pt(b)+\vec\pt(\bar b)|$, goes from $25.08$ to $20.30\GeV$. Why a $B^{*+}$ and not a
+$B^+$: with \code{StringFlav:mesonBvector = 2.2} the vector state is drawn with the probability $2.2/3.2 = 69\%$,
+against $33\%$ for a light meson. The $B^{*+}$ decays to $B^+\gamma$ in chapter~06.
 
-\paragraph{What the Phase-2 jet-energy calibration will need from this stage.}
-Three things, and what the release offers for them. (i) Flavour-dependent corrections and their uncertainty: $b$,
-light-quark and gluon jets respond differently because of the fragmentation function, and the uncertainty is the
-difference to an independent hadronisation model. The release has one, Herwig~7.2.2 (\path{herwig7.xml} of the
-toolbox), which hadronises clusters, not strings (\path{share/Herwig/defaults/Hadronization.in} creates a
-\code{ClusterHadronizationHandler}), with the CH3 tune of \path{Herwig7Settings/Herwig7CH3TuneSettings_cfi.py}; but
-its relval steps are 13~TeV generator-only workflows (\path{relval_steps.py}, lines 1708 and 1910--1913) and no
-Herwig7 fragment is in \code{upgradeFragments}. (ii) A $b$-jet energy scale with a $b$-fragmentation uncertainty: the
-momentum fraction of the $B$ hadron is governed by \code{rFactB = 0.855}, a number of the $e^+e^-$ tune that no file
-of the release varies (\code{TuneUp}/\code{TuneDown} leave the strings alone, CR1 moves $a$ and $b$ but not $r_b$).
-Its variations have to be propagated to the $b$-jet response together with the semileptonic branching fractions of
-chapter~\ref{ch:06_Decay}, over a wider tracking region: the Phase-2 tracking validation counts particles up to $|y| =
-3.5$, ``within efficient eta range in phase-2'', instead of 2.5
-(\path{Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py}, lines 12--16 and 34--35). (iii)
-The forward region: $94$ primary hadrons with $4897.9\GeV$ sit in $3.0<\abseta<5.2$, the HF of the ledger, which the
-default Phase-2 geometry keeps (\path{hf.xml} in the calorimeter set \code{C18} of D110,
-\path{Configuration/Geometry/python/dictRun4Geometry.py}); their multiplicity and neutral fraction come from the same
-$e^+e^-$ strings as in the centre, since no parameter of the release distinguishes forward from central hadronisation.
+\paragraph{The cones around the two $b$ hadrons.} The dashed circles of figure~\ref{fig:05display} are the cones
+$\Delta R < 0.4$ of chapters 02 and 04, now around the $B^-$ and the $B^{*+}$; the inset magnifies the cone of the
+$B^-$, whose hadrons the main frame cannot separate. It holds nine primary hadrons with a vector \pt{} of $114.4\GeV$:
+the $B^-$ and eight light hadrons with $\sum\pt = 20.4\GeV$, five $\pi^0$ ($7.2$, $6.5$, $2.8$, $2.0$ and $0.5\GeV$), a
+$K^0$, a $\bar K^{*0}$ and a $\pi^-$. The cone of the $B^{*+}$ holds a single $K^{*-}$ of $1.8\GeV$ besides it,
+$116.0\GeV$. At parton level the same two cones held $127.3$ and $117.1\GeV$: hadronisation takes $12.8\GeV$ out of
+the $b$ cone and $1.1\GeV$ out of the $\bar b$ cone. A cone is not a string: the hadrons are made along the strings,
+and several strings pass through the $b$ cone (the $b$ string and those of the ISR and MPI partons that were inside
+it). Four hadrons just outside the circle carry about what the cone lost: a $\bar p$ of $5.3\GeV$ at
+$\Delta R = 0.45$, a $\Delta^{++}$ of $2.8\GeV$ at $0.51$, and a $\rho^+$ and a $\pi^+$ of $2.4\GeV$ each at $0.46$
+and $0.42$, the $\pi^+$ one of the five light hadrons of the $b$ string. This loss is what the jet energy corrections
+later call the hadronisation part of the out-of-cone showering; it is a property of the strings and of their
+parameters.
+
+\begin{takeaway}
+The $b$ quark keeps its identity and almost all its momentum: the Lund function with the $B$ mass and the Bowler factor
+peaks at $z = 0.93$, and our $B^-$ and $B^{*+}$ carry $1.025$ and $0.980$ of the energy of their quarks, within
+$\Delta R = 0.01$. The light hadrons of the $b$ string are soft. The cone around the $b$ still loses $12.8\GeV$ of its
+$127.3\GeV$, not from the $b$ but because the strings of the other partons in the cone spread their hadrons beyond it.
+\end{takeaway}
+
+\begin{pitfall}[the first mother of a hadron is not its quark]
+\code{GenParticleProducer} gives every particle, as mothers, all the incoming particles of its HepMC production vertex
+(\path{PhysicsTools/HepMCCandAlgos/plugins/GenParticleProducer.cc}, lines 351--359), and in the record of Pythia8 all
+the hadrons of a string come out of one vertex whose incoming particles are all the partons of that string. A primary
+hadron of a sample of this release therefore has from 2 to 20 mothers (here 114 hadrons have 2; the 42 of the longest
+string have 20), and \code{mother(0)} is only the first parton of its string in the record: the $B^-$ gets its $b$
+quark, but the $B^{*+}$ gets the $d$ quark at the other end of its string, the $\bar D^0$ an $s$ quark, and 22 hadrons a
+gluon. Code that takes the quark of a $b$ hadron from \code{mother(0)} can pick the wrong parton, as for our $B^{*+}$; the
+flavour has to be searched among all the mothers. After the decays of chapter~06 the two $b$ hadrons have status~2 and the same mothers.
+\end{pitfall}
+
+\begin{phasetwo}[no $b$-fragmentation uncertainty]
+The momentum of every $b$ hadron of a CMS sample is set by \code{StringZ:rFactB = 0.855} and $b = 0.98$, numbers of the
+Monash fit that no file of the release changes: not CP5, not its \code{TuneUp} and \code{TuneDown} variations (which
+move MPI and CR parameters only), and not CR1, which moves $a$ and $b$ but not $r_b$. The Pythia~8.311 of the release
+can reweight an event to other fragmentation parameters (\code{VariationFrag:List} with \code{frag:rFactB},
+\code{frag:aLund}, \code{frag:bLund}, \code{frag:ptSigma}; ``still experimental'', \path{HadronizationVariations.xml}),
+but no file of \path{Configuration/Generator/python} or \path{GeneratorInterface/Pythia8Interface} sets it. A Phase-2
+$b$-jet energy scale needs this variation, propagated together with the semileptonic branching fractions of
+chapter~06, over a wider region: the Phase-2 tracking validation counts particles up to $|y| = 3.5$ instead of $2.5$
+(\path{TrackingParticleSelectionsForEfficiency_cff.py}, lines 12, 16 and 34--35), and even that leaves out our
+$B^{*+}$ at $y = -3.75$.
+\end{phasetwo}

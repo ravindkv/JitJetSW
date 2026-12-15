@@ -1,261 +1,562 @@
 # [E0] Chapter 05, Had: technical companion
 
-Hadronisation of the ONE bbbar event (run 1, lumi 1, event 1): the configuration of chapter 04 with the Lund string
-fragmentation switched on (`HadronLevel:Hadronize = on`) and the hadron decays still off (`HadronLevel:Decay = off`).
-Script: `test/05_Had/run_05_Had.sh`; outputs in `test/05_Had/out/`. All commands below are run from `test/` of an
-initialized CMSSW_15_0_5 (`cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test`).
+The technical companion of `doc/chapter/chapter_05_Had.tex` (Rule C of `ConstitutionV2.txt`): the overview of the
+chapter and how to run it, then one section per step of the .tex with the parts of Pythia8, the settings and our
+analysis code, the new content of the output file, and every number the chapter quotes, with its file. All commands are
+run from `test/` of an initialized CMSSW_15_0_5 (`cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test`).
 
-```bash
-05_Had/run_05_Had.sh            # everything: cmsDriver.py, cmsRun GEN, GenPartAnalyzer, ledger
-RUN=0 05_Had/run_05_Had.sh      # only write step1_GEN_05_Had_cfg.py
-ANALYZE=0 05_Had/run_05_Had.sh  # GEN step only, no analyzer, no ledger
+Only what is new is explained here. The `cmsDriver.py` arguments, the `cmsRun` job, the GenPartAnalyzer and
+`genLedger.py` are explained in `chapter_01_ME.md`; the cones (`CONE_R`, `coneR`) and the one-page PDF (`DRAW_STAGES`,
+`drawStages`) in `chapter_02_PS.md`; `jitjet_prev` in `chapter_03_MnM.md`; the attribution of partons to their scattering
+(the "by scattering" and "UE" lines of the analyzer log) in `chapter_04_MPI.md`.
+
+## Overview
+
+The same GEN job as chapter 04 with one more switch: `HadronLevel:Hadronize = on` (and `HadronLevel:all = on`), the
+decays still off. Pythia8 regenerates the same parton level (same seeds) and hands it to its hadron level, which ties the
+partons into colour singlets (step 1), fragments them (step 2), among them the two strings that hold the b and the bbar
+(step 3). Two analysis tools of every generator chapter read the file, and short FWLite scripts of this companion
+make the tables of the .tex.
+
+```mermaid
+flowchart LR
+  frag["BBbar_14TeV_TuneCP5_cfi.py<br/>+ HadronLevel:Hadronize = on<br/>HadronLevel:Decay = off"] --> drv["cmsDriver.py -s GEN"]
+  drv --> cfg["step1_GEN_05_Had_cfg.py"]
+  subgraph job["cmsRun step1_GEN_05_Had_cfg.py, process GEN"]
+    subgraph py["generator: Pythia8ConcurrentGeneratorFilter"]
+      pl["PartonLevel<br/>ISR, FSR, MPI, BeamRemnants<br/>ColourReconnection mode 0<br/>(chapters 02-04)"] --> hl["HadronLevel<br/>step 1: ColConfig, singlets<br/>step 2: StringFragmentation,<br/>MiniStringFragmentation<br/>step 3: the b strings"]
+    end
+    hl --> vtx["VtxSmeared, generatorSmeared"] --> gp["genParticles<br/>1230 entries, 320 status 1"]
+    gp --> jets["ak4/ak8GenJets<br/>now of primary hadrons"]
+  end
+  cfg --> job
+  job --> root[("step1_GEN_05_Had.root")]
+  root --> ana["GenPartAnalyzer<br/>maxStage=4 drawStages=4 coneR=0.4"] --> pdf["genPartAnalyzer_05_Had.pdf<br/>figure of step 3"]
+  root --> led["genLedger.py"] --> txt["ledger_05_Had.txt<br/>regions, charge, cones"]
+  root --> fw["FWLite scripts of this companion<br/>strings, species, b strings, cones, mothers"]
 ```
 
-The script sources `common/jitjet_common.sh` and calls `DRAW_STAGES=4 gen_stage on on on on off 4 "hadronisation (Lund strings)"`
-(ISR, FSR, MPI, Hadronize on; Decay off; 1 analyzer page, stage 4). It requires the output of chapter 04
-(`04_MPI/out/step1_GEN_04_MPI.root`, Rule E) to exist, although the event is regenerated from scratch with the same seeds.
+### How to run
 
-## 1. The cmsDriver.py commands
+    ./05_Had/run_05_Had.sh              # the whole chapter: cmsDriver.py, cmsRun, GenPartAnalyzer, ledger
+    RUN=0 ./05_Had/run_05_Had.sh        # only write 05_Had/step1_GEN_05_Had_cfg.py
+    ANALYZE=0 ./05_Had/run_05_Had.sh    # generate, no analyzer / ledger
+    REGEN=0 ./05_Had/run_05_Had.sh      # keep out/step1_GEN_05_Had.root, redo only the analyzer page and the ledger
+    CONE_R=0 ./05_Had/run_05_Had.sh     # the display without the cones
 
-The one command of the chapter, as written by `run_driver` of `common/jitjet_common.sh` and recorded in the header
-of `05_Had/step1_GEN_05_Had_cfg.py` ("with command line options") and in `05_Had/out/step1_GEN_05_Had_cfg.driver.log`:
+The script sets `CHAPTER=05_Had`, sources `common/jitjet_common.sh` and calls `jitjet_init`, `jitjet_build` (see
+`chapter_01_ME.md`), `jitjet_prev 04_MPI step1_GEN_04_MPI.root` (see `chapter_03_MnM.md`: it only checks that chapter 04
+was run, Rule D2; the event is regenerated with the same seeds, nothing is read from that file) and
 
-```bash
-cmsDriver.py Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py \
-  --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended --beamspot DBrealistic \
-  -n 1 -s GEN --datatier GEN --eventcontent FEVTDEBUG --fileout file:step1_GEN_05_Had.root \
-  --customise_commands "process.generator.comEnergy = cms.double(13600.0)
-process.generator.PythiaParameters.processParameters.extend(['PhaseSpace:pTHatMin = 100', 'PartonLevel:ISR = on', 'PartonLevel:FSR = on', 'PartonLevel:MPI = on', 'HadronLevel:all = on', 'HadronLevel:Hadronize = on', 'HadronLevel:Decay = off'])" \
-  --python_filename 05_Had/step1_GEN_05_Had_cfg.py --no_exec
+    DRAW_STAGES=4 CONE_R=${CONE_R:-0.4} gen_stage on on on on off 4 "hadronisation (Lund strings)"
+
+that is ISR, FSR, MPI and Hadronize on, Decay off, the analyzer stages 1-4 analysed and only stage 4 drawn. New here:
+`REGEN=0` (`gen_stage` of `common/jitjet_common.sh`, lines 220-225): the GEN job is skipped if its file exists, and only
+the GenPartAnalyzer and `genLedger.py` are run again.
+
+### The cmsDriver.py command
+
+The header of `05_Had/step1_GEN_05_Had_cfg.py` ("with command line options"; output `05_Had/out/step1_GEN_05_Had_cfg.driver.log`):
+
+    cmsDriver.py Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py \
+      --conditions auto:phase1_2024_realistic --era Run3_2024 --geometry DB:Extended --beamspot DBrealistic \
+      -n 1 -s GEN --datatier GEN --eventcontent FEVTDEBUG --fileout file:step1_GEN_05_Had.root \
+      --customise_commands "process.generator.comEnergy = cms.double(13600.0)\nprocess.generator.PythiaParameters.processParameters.extend(['PhaseSpace:pTHatMin = 100', 'PartonLevel:ISR = on', 'PartonLevel:FSR = on', 'PartonLevel:MPI = on', 'HadronLevel:all = on', 'HadronLevel:Hadronize = on', 'HadronLevel:Decay = off'])" \
+      --python_filename 05_Had/step1_GEN_05_Had_cfg.py --no_exec
+
+Every argument is that of chapter 01 (`chapter_01_ME.md`, "The cmsDriver.py command"); the only change with respect to
+chapter 04 is in `--customise_commands`, explained in step 2 below (`HadronLevel:all = on`, `HadronLevel:Hadronize = on`).
+
+### The cmsRun job
+
+    cd 05_Had/out
+    cmsRun ../step1_GEN_05_Had_cfg.py > step1_GEN_05_Had.log 2>&1     # about 10 s
+    cd ../..
+
+The configuration has the shape described in `chapter_01_ME.md` ("The cmsRun job"); nothing in it is new except the
+`extend([...])` line at its end (line 170).
+
+### The analysis of the chapter
+
+    cd 05_Had/out
+    cmsRun ../../common/genPartAnalyzer_cfg.py inputFiles=file:$PWD/step1_GEN_05_Had.root outputFile=genPartAnalyzer_05_Had.root \
+        maxEvents=1 eventsToProcess=1:1:1 maxStage=4 drawStages=4 pdfFile=genPartAnalyzer_05_Had.pdf \
+        sampleLabel="chapter 05_Had: hadronisation (Lund strings)|ISR on, FSR on, MPI on|Hadronize on, Decay off|pTHatMin 100 GeV, 13.6 TeV" \
+        coneR=0.4 > genPartAnalyzer_05_Had.log 2>&1
+    python3 ../../common/genLedger.py step1_GEN_05_Had.root --event 1:1:1 > ledger_05_Had.txt 2> ledger_05_Had.log
+    cd ../..
+
+New in the GenPartAnalyzer at stage 4 (`plugins/GenPartAnalyzer.cc`, lines 616-650): the last copy of the b (and of the
+bbar) quark, the copy without a same-flavour daughter, is matched to the nearest primary hadron in Delta R with the right
+b content (`bContent`); the two lines `stage 4: b quark [824] ... -> primary hadron [829] pdg=-521 ...` of the log. The
+matching does not use the mother links of the hadron (the yellow box of step 3). New in `genLedger.py`: the status group
+"strings (71-79)" and the final state "by kind" as charged and neutral hadrons instead of partons.
+
+| file in `05_Had/out/` | produced by | content |
+|---|---|---|
+| `genPartAnalyzer_05_Had.pdf` | GenPartAnalyzer | 1 page (stage 4): the 320 primary hadrons, the B- and B*+, the cones and the inset of the B- cone; figure 5.3 (vector PDF, Rule E1) |
+| `genPartAnalyzer_05_Had.root` | GenPartAnalyzer (TFileService) | the TH2 (eta, phi, weight pT) of each stage |
+| `genPartAnalyzer_05_Had.log` | cmsRun | stages 1-4: the b / bbar line, the scattering counts, the cones, the quark-to-hadron matching |
+| `ledger_05_Had.txt` | `genLedger.py` | the record by status group, the final state by kind and region, the cones (table 5.2 and step 3) |
+| `ledger_05_Had.log` | `genLedger.py` (stderr) | empty |
+
+## Step 1: colour reconnection and the colour strings
+
+```mermaid
+flowchart LR
+  pl["PartonLevel: ISR, FSR, MPI<br/>32 scatterings"] --> br["BeamRemnants<br/>colour of the remnants"]
+  br --> cr["ColourReconnection, mode 0<br/>range = 5.176 (CP5)<br/>pT0,rec = 7.45 GeV"]
+  cr --> rec["169 partons<br/>status 62 (156), 63 (13)"]
+  rec --> fs["HadronLevel::findSinglets<br/>ColConfig, ColourTracing"]
+  fs --> c71["copies, status 71 (120)"]
+  fs --> c73["joins below mJoin = 0.3 GeV<br/>status 73 (45)"]
+  c71 --> sg["26 colour singlets"]
+  c73 --> sg
+  sg --> ord["21 q-qbar strings"]
+  sg --> jun["2 junction strings<br/>JunctionSplitting"]
+  sg --> mini["3 ministrings<br/>below mStringMin = 1 GeV"]
 ```
 
-| argument | meaning |
+### The commands
+
+No new argument. The settings of the step are those already listed in the "changes only" table of the log since chapter
+04 (`ColourReconnection:range = 5.176`, from CP5; `MultipartonInteractions:pT0Ref = 1.41`, `ecmPow = 0.03344`, which give
+`pT0 = 1.44` in the MPI initialisation) and Pythia8 defaults not printed: `ColourReconnection:reconnect = on`,
+`ColourReconnection:mode = 0`, `FragmentationSystems:mJoin = 0.3`, `HadronLevel:mStringMin = 1.` The colour
+reconnection belongs to the parton level of Pythia8 (`PartonLevel.h` line 201 and `BeamRemnants.h` lines 45-84 hold the
+`colourReconnectionPtr`), so it already acted in chapter 04; the hadron level (`HadronLevel.h`: `ColConfig colConfig`
+line 120, `ColourTracing colTrace` line 151, `findSinglets` line 168) only follows the colour lines it left.
+
+### Our analysis code
+
+`check05.py` groups the 320 primary hadrons by the set of their mothers: in `genParticles` every primary hadron has as
+mothers all the partons of its string (step 3, yellow box), so one set of mothers is one string. It also prints the
+status counts, the mothers of the heavy hadrons and the energy balance of each string. It runs from `test/`, like every
+command of this companion:
+
+    python3 - 05_Had/out/step1_GEN_05_Had.root <<'EOF'     # check05.py
+    # FWLite checks of test/05_Had/out/step1_GEN_05_Had.root for the V2 chapter 05_Had
+    import sys, collections, math
+    from DataFormats.FWLite import Events, Handle
+    from ROOT import TLorentzVector
+    h = Handle('std::vector<reco::GenParticle>')
+    f = sys.argv[1]
+    for ev in Events(f):
+        ev.getByLabel('genParticles', h); P = h.product()
+        key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+        idx = {key(p): i for i, p in enumerate(P)}
+        print('n genParticles', P.size())
+        print('status counts:', sorted(collections.Counter(p.status() for p in P).items()))
+        fin = [i for i, p in enumerate(P) if p.status() == 1]
+        print('final', len(fin), 'sumE %.2f sumPt %.2f summass %.2f charged %d' % (sum(P[i].energy() for i in fin), sum(P[i].pt() for i in fin), sum(P[i].mass() for i in fin), sum(P[i].charge() != 0 for i in fin)))
+        # mothers of heavy hadrons
+        for i in fin:
+            p = P[i]; a = abs(p.pdgId())
+            if 400 <= a < 600 or 4000 < a < 6000:
+                ms = [idx[key(p.mother(k))] for k in range(p.numberOfMothers())]
+                print('heavy [%d] pdg %d pt %.3f E %.2f nMothers %d mother0 [%d] pdg %d st %d ; mothers pdg %s' % (i, p.pdgId(), p.pt(), p.energy(), len(ms), ms[0], P[ms[0]].pdgId(), P[ms[0]].status(), [P[m].pdgId() for m in ms]))
+        # mother multiplicity of primary hadrons, and mother(0) kinds
+        nm = collections.Counter(P[i].numberOfMothers() for i in fin)
+        print('primary hadrons by number of mothers:', sorted(nm.items()))
+        m0 = collections.Counter('gluon' if P[i].mother(0).pdgId() == 21 else 'quark/diquark' for i in fin)
+        print('mother(0) kind:', dict(m0))
+        # strings
+        strings = collections.OrderedDict()
+        for i in fin:
+            p = P[i]
+            strings.setdefault(tuple(sorted(idx[key(p.mother(k))] for k in range(p.numberOfMothers()))), []).append(i)
+        print('strings', len(strings))
+        rows = []
+        for k, had in strings.items():
+            v = TLorentzVector(); vh = TLorentzVector()
+            for m in k: v += TLorentzVector(P[m].px(), P[m].py(), P[m].pz(), P[m].energy())
+            for j in had: vh += TLorentzVector(P[j].px(), P[j].py(), P[j].pz(), P[j].energy())
+            ends = [P[m].pdgId() for m in k if abs(P[m].pdgId()) != 21]
+            ng = sum(abs(P[m].pdgId()) == 21 for m in k)
+            rows.append((v.M(), len(k), ng, ends, v.E(), len(had), vh.E() - v.E(), sum(P[j].charge() != 0 for j in had)))
+        for r in sorted(rows): print('M %7.1f nparton %2d gluons %2d ends %-14s E %7.1f nhad %2d dE %.5f ncharged %d' % r)
+        print('max |dE| over strings (GeV): %.5f' % max(abs(r[6]) for r in rows))
+        break
+    EOF
+
+```python
+# check05.py: status counts, mothers of the heavy hadrons, the strings (one set of mothers = one string)
+import sys, collections
+from DataFormats.FWLite import Events, Handle
+from ROOT import TLorentzVector
+h = Handle('std::vector<reco::GenParticle>')
+for ev in Events(sys.argv[1]):
+    ev.getByLabel('genParticles', h); P = h.product()
+    key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+    idx = {key(p): i for i, p in enumerate(P)}
+    print('n genParticles', P.size())
+    print('status counts:', sorted(collections.Counter(p.status() for p in P).items()))
+    fin = [i for i, p in enumerate(P) if p.status() == 1]
+    print('final', len(fin), 'sumE %.2f sumPt %.2f summass %.2f charged %d' % (sum(P[i].energy() for i in fin),
+          sum(P[i].pt() for i in fin), sum(P[i].mass() for i in fin), sum(P[i].charge() != 0 for i in fin)))
+    for i in fin:
+        p = P[i]; a = abs(p.pdgId())
+        if 400 <= a < 600 or 4000 < a < 6000:
+            ms = [idx[key(p.mother(k))] for k in range(p.numberOfMothers())]
+            print('heavy [%d] pdg %d pt %.3f E %.2f nMothers %d mother0 [%d] pdg %d st %d ; mothers pdg %s' % (i, p.pdgId(),
+                  p.pt(), p.energy(), len(ms), ms[0], P[ms[0]].pdgId(), P[ms[0]].status(), [P[m].pdgId() for m in ms]))
+    print('primary hadrons by number of mothers:', sorted(collections.Counter(P[i].numberOfMothers() for i in fin).items()))
+    print('mother(0) kind:', dict(collections.Counter('gluon' if P[i].mother(0).pdgId() == 21 else 'quark/diquark' for i in fin)))
+    strings = collections.OrderedDict()
+    for i in fin:
+        strings.setdefault(tuple(sorted(idx[key(P[i].mother(k))] for k in range(P[i].numberOfMothers()))), []).append(i)
+    print('strings', len(strings))
+    rows = []
+    for k, had in strings.items():
+        v = TLorentzVector(); vh = TLorentzVector()
+        for m in k: v += TLorentzVector(P[m].px(), P[m].py(), P[m].pz(), P[m].energy())
+        for j in had: vh += TLorentzVector(P[j].px(), P[j].py(), P[j].pz(), P[j].energy())
+        ends = [P[m].pdgId() for m in k if abs(P[m].pdgId()) != 21]
+        rows.append((v.M(), len(k), sum(abs(P[m].pdgId()) == 21 for m in k), ends, v.E(), len(had), vh.E() - v.E(),
+                     sum(P[j].charge() != 0 for j in had)))
+    for r in sorted(rows): print('M %7.1f nparton %2d gluons %2d ends %-14s E %7.1f nhad %2d dE %.5f ncharged %d' % r)
+    print('max |dE| over strings (GeV): %.5f' % max(abs(r[6]) for r in rows))
+    break
+```
+
+The origin of the three quark ends of the two junction strings and their baryons (`junction.py`, same call):
+
+```python
+# junction.py: the quark ends of the junction strings, followed back to their status-62/63 parton, and their baryons
+import sys, collections
+from DataFormats.FWLite import Events, Handle
+h = Handle('std::vector<reco::GenParticle>')
+for ev in Events(sys.argv[1]):
+    ev.getByLabel('genParticles', h); P = h.product()
+    key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+    idx = {key(p): i for i, p in enumerate(P)}
+    def origin(i):
+        p = P[i]
+        if p.status() in (62, 63): return [(p.pdgId(), p.status(), round(p.energy(), 1), round(p.eta(), 2))]
+        return sum((origin(idx[key(p.mother(k))]) for k in range(p.numberOfMothers())), [])
+    strings = collections.OrderedDict()
+    for i, p in enumerate(P):
+        if p.status() == 1:
+            strings.setdefault(tuple(sorted(idx[key(p.mother(k))] for k in range(p.numberOfMothers()))), []).append(i)
+    for k, had in strings.items():
+        ends = [m for m in k if abs(P[m].pdgId()) != 21]
+        if len(ends) == 3:
+            print('junction string ends', [P[m].pdgId() for m in ends], 'nhad', len(had))
+            for m in ends: print('   end', P[m].pdgId(), P[m].status(), '<-', origin(m))
+            print('   baryons among its hadrons:', [P[j].pdgId() for j in had if abs(P[j].pdgId()) > 1000])
+    break
+```
+
+## Step 2: the string breaks: the Lund model and the primary hadrons
+
+```mermaid
+flowchart LR
+  sg["a colour singlet<br/>ColSinglet"] --> m{"mass above ends<br/>+ mStringMin?"}
+  m -- yes --> sf["StringFragmentation<br/>from both ends inwards"]
+  m -- no --> ms["MiniStringFragmentation<br/>one or two hadrons"]
+  sf --> fl["StringFlav: probStoUD 0.217,<br/>probQQtoQ 0.081,<br/>mesonUDvector 0.5"]
+  sf --> z["StringZ: f(z), aLund 0.68,<br/>bLund 0.98"]
+  sf --> pt["StringPT: sigma 0.335 GeV"]
+  sf --> fj["final joining<br/>stopMass 1 GeV"]
+  fl --> had["primary hadrons, status 1<br/>(HadronLevel:Decay = off)"]
+  z --> had
+  pt --> had
+  fj --> had
+  ms --> had
+  had --> gp["genParticles: 320"]
+```
+
+### The commands
+
+| setting | meaning |
 |---|---|
-| `Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py` | the generator fragment: Pythia8 `HardQCD:qqbar2bbbar = on` (gg -> bbbar off), `PhaseSpace:pTHatMin = 30.`, tune CP5 (`pythia8CP5SettingsBlock`) and the CMS common settings (`pythia8CommonSettingsBlock`); the fragment lives in `JitJetSW/Configuration/GenProduction/python/` and is symlinked into `$CMSSW_BASE/src/Configuration/GenProduction/` by `jitjet_fragment`, because cmsDriver.py imports it as a python module |
-| `--conditions auto:phase1_2024_realistic` | the global tag alias for the 2024 realistic MC conditions (resolved by `Configuration/AlCa/python/autoCond.py`); at GEN it fixes the beam spot and the particle table |
-| `--era Run3_2024` | the era modifiers of the 2024 detector (`Configuration/Eras/python/Era_Run3_2024_cff.py`); no effect on the generator itself, kept identical in every chapter |
-| `--geometry DB:Extended` | geometry from the database (needed by the loaded standard sequences, not used at GEN) |
-| `--beamspot DBrealistic` | the vertex smearing `IOMC/EventVertexGenerators/python/VtxSmearedRealistic_cfi.py` with the beam spot of the global tag: `generatorSmeared` carries the smeared vertex |
-| `-n 1` | one event: the book follows ONE event (`EVENTS=1`) |
-| `-s GEN` | the step: generation only, the `pgen` sequence (generator, `genParticles`, generator jets, `genMetTrue`) |
-| `--datatier GEN --eventcontent FEVTDEBUG` | data tier and event content of the output: FEVTDEBUG keeps everything the GEN step makes |
-| `--fileout file:step1_GEN_05_Had.root` | the output file, written in `05_Had/out/` (cmsRun is executed there) |
-| `--customise_commands "..."` | python appended at the end of the configuration: the centre-of-mass energy 13.6 TeV (the fragment says 14 TeV) and the Pythia8 switches of this chapter appended to `processParameters`, so that they override the fragment's `pTHatMin = 30.` and set the levels |
-| `PhaseSpace:pTHatMin = 100` | the hard-process pT threshold of the book (`PTHATMIN=100`) |
-| `PartonLevel:ISR/FSR/MPI = on` | initial-state and final-state showers and multiparton interactions on, as in chapter 04 |
-| `HadronLevel:all = on`, `HadronLevel:Hadronize = on` | the hadron level runs, with the Lund string fragmentation: this is the switch of the chapter |
-| `HadronLevel:Decay = off` | no hadron decays: the primary hadrons are the final state (chapter 06 turns this on) |
-| `--python_filename ... --no_exec` | write the configuration to `05_Had/step1_GEN_05_Had_cfg.py` and do not run it (the script runs `cmsRun` itself) |
+| `HadronLevel:all = on`, `HadronLevel:Hadronize = on` (in `--customise_commands`) | the switch of the chapter: the hadron level runs, with the string fragmentation. Both are the Pythia8 defaults (`MasterSwitches.xml` lines 153, 163), so they leave the "changes only" table of the log, where chapter 04 listed them as `off` (`diff` of the two tables: these two lines are the only difference) |
+| `HadronLevel:Decay = off` | unchanged from chapter 04: the primary hadrons are the final state (status 1) |
 
-## 2. The cmsRun on the python config
+The fragmentation parameters are not set by any file of the job: CP5 (`MCTunes2017/PythiaCP5Settings_cfi.py`, 21 lines),
+`Pythia8CommonSettings_cfi.py` (8 lines) and the fragment have no `StringZ`, `StringPT`, `StringFlav` or
+`StringFragmentation` line, and the "changes only" table of `step1_GEN_05_Had.log` lists none. They are the defaults of
+Pythia 8.311 (`$PYTHIA8DATA`), the values of `Tune:ee 7` (Monash 2013):
 
-```bash
-cd 05_Had/out && cmsRun ../step1_GEN_05_Had_cfg.py > step1_GEN_05_Had.log 2>&1; cd ../..
+| parameter | value | file, line |
+|---|---|---|
+| `StringZ:aLund` | 0.68 | `Fragmentation.xml` 54 |
+| `StringZ:bLund` | 0.98 GeV^-2 | `Fragmentation.xml` 58 |
+| `StringZ:rFactC` | 1.32 | `Fragmentation.xml` 125 |
+| `StringZ:rFactB` | 0.855 | `Fragmentation.xml` 129 (step 3) |
+| `StringPT:sigma` | 0.335 GeV | `Fragmentation.xml` 263 |
+| `StringFragmentation:stopMass` | 1.0 GeV | `Fragmentation.xml` 340 |
+| `HadronLevel:mStringMin` | 1.0 GeV | `Fragmentation.xml` 384 |
+| `FragmentationSystems:mJoin` | 0.3 GeV | `Fragmentation.xml` 392 |
+| `StringFlav:probStoUD` | 0.217 | `FlavourSelection.xml` 26 |
+| `StringFlav:probQQtoQ` | 0.081 | `FlavourSelection.xml` 31 |
+| `StringFlav:mesonUDvector` | 0.50 | `FlavourSelection.xml` 76 |
+| `StringFlav:mesonSvector` | 0.55 | `FlavourSelection.xml` 80 |
+| `StringFlav:mesonCvector` | 0.88 | `FlavourSelection.xml` 83 |
+| `StringFlav:mesonBvector` | 2.20 | `FlavourSelection.xml` 86 (step 3) |
+| `ColourReconnection:mode` | 0 | `ColourReconnection.xml` 67 |
+| `ColourReconnection:range` | 1.8 (CP5: 5.176) | `ColourReconnection.xml` 124 |
+| `Tune:ee` | 7 (Monash 2013) | `Tunes.xml` 205, 251 |
+
+### Our analysis code
+
+`species05.py` counts the primary hadrons by species and class (table 5.1), the pT spectrum and the masses of the parton
+level; `baryons.py` the baryons, the antibaryons and the strange mesons; `lund.py` scans the Lund function (no input file):
+
+    python3 - 05_Had/out/step1_GEN_05_Had.root <<'EOF'     # species05.py
+    # species05.py: the primary hadrons (status 1) of step1_GEN_05_Had.root by species and class, the pT spectrum, the masses
+    import sys, collections
+    from DataFormats.FWLite import Events, Handle
+    names = {211:'pi+-',111:'pi0',221:'eta',331:"eta'",113:'rho0',213:'rho+-',223:'omega',333:'phi',321:'K+-',311:'K0',313:'K*0',323:'K*+-',
+             2212:'p',2112:'n',2224:'Delta++',2214:'Delta+',2114:'Delta0',1114:'Delta-',3122:'Lambda',3222:'Sigma+',3212:'Sigma0',3112:'Sigma-',
+             3224:'Sigma*+',3214:'Sigma*0',3114:'Sigma*-',411:'D+-',421:'D0',413:'D*+-',521:'B+-',523:'B*+-'}
+    def hclass(a):
+        if a in (211, 111): return 'pion'
+        if a in (221, 331, 113, 213, 223, 333): return 'light meson resonance'
+        if a in (321, 311, 130, 310): return 'kaon'
+        if a in (313, 323): return 'K*'
+        if a in (2212, 2112): return 'nucleon'
+        if 1000 < a < 4000: return 'other light baryon'
+        if 400 <= a < 500 or 4000 < a < 5000: return 'charm hadron'
+        if 500 <= a < 600 or 5000 < a < 6000: return 'bottom hadron'
+        return 'other'
+    h = Handle('std::vector<reco::GenParticle>')
+    for ev in Events(sys.argv[1]):
+        ev.getByLabel('genParticles', h); P = h.product()
+        for s in (62, 63):
+            q = [p for p in P if p.status() == s]
+            print('status %d: n=%d E=%.1f pt=%.1f summass=%.2f' % (s, len(q), sum(p.energy() for p in q), sum(p.pt() for p in q), sum(p.mass() for p in q)))
+        q62 = [p for p in P if p.status() == 62]
+        print('status 62 masses: b quarks %.2f, %d other quarks %.2f' % (sum(p.mass() for p in q62 if abs(p.pdgId()) == 5),
+              sum(0 < abs(p.pdgId()) < 5 for p in q62), sum(p.mass() for p in q62 if 0 < abs(p.pdgId()) < 5)))
+        fin = [p for p in P if p.status() == 1]
+        for k, v in collections.Counter(names.get(abs(p.pdgId()), str(abs(p.pdgId()))) for p in fin).most_common(): print('  %-8s %4d' % (k, v))
+        cls = collections.defaultdict(lambda: [0, 0., 0.])
+        for p in fin:
+            c = cls[hclass(abs(p.pdgId()))]; c[0] += 1; c[1] += p.energy(); c[2] += p.pt()
+        for k, v in sorted(cls.items(), key=lambda x: -x[1][0]): print('  %-24s %4d  E=%8.1f pT=%7.1f' % (k, v[0], v[1], v[2]))
+        bins = [0, 0.5, 1, 2, 5, 10, 20, 50, 200]
+        print('pT bins:', [(bins[i], bins[i + 1], sum(bins[i] <= p.pt() < bins[i + 1] for p in fin)) for i in range(len(bins) - 1)])
+        for p in fin:
+            if abs(p.pdgId()) in (421, 413): print('charm pdg %d pt %.3f eta %.3f' % (p.pdgId(), p.pt(), p.eta()))
+        break
+    EOF
+    python3 - 05_Had/out/step1_GEN_05_Had.root <<'EOF'     # baryons.py
+    import sys
+    from DataFormats.FWLite import Events, Handle
+    h = Handle('std::vector<reco::GenParticle>')
+    for ev in Events(sys.argv[1]):
+        ev.getByLabel('genParticles', h); P = h.product()
+        fin = [p for p in P if p.status() == 1]
+        bar = [p for p in fin if p.pdgId() > 1000]; abar = [p for p in fin if p.pdgId() < -1000]
+        print('baryons %d antibaryons %d net %d' % (len(bar), len(abar), len(bar) - len(abar)))
+        print('charge sum %.1f' % sum(p.charge() for p in fin))
+        strange = [p for p in fin if abs(p.pdgId()) in (321, 311, 310, 130, 313, 323)]
+        print('kaons + K*: %d' % len(strange))
+        break
+    EOF
+    python3 - <<'EOF'     # lund.py
+    # Lund symmetric fragmentation function f(z) = z^-(1 + rQ b mQ^2) (1-z)^a exp(-b mT^2 / z), Pythia 8.311 defaults
+    import math
+    a, b = 0.68, 0.98
+    def stats(mT2, bowler):
+        n = 200000; zs = [(i + 0.5) / n for i in range(n)]
+        f = [z ** -(1 + bowler) * (1 - z) ** a * math.exp(-b * mT2 / z) for z in zs]
+        s = sum(f); mean = sum(z * w for z, w in zip(zs, f)) / s
+        peak = zs[max(range(n), key=lambda i: f[i])]
+        return peak, mean
+    print('light, mT = 0.5 GeV  : peak %.3f mean %.3f' % stats(0.25, 0.0))
+    print('pion,  mT^2 = 0.14^2+0.335^2 : peak %.3f mean %.3f' % stats(0.14**2 + 0.335**2, 0.0))
+    print('B, mT = mB = 5.279, Bowler rb b mb^2 = %.2f : peak %.3f mean %.3f' % ((0.855 * 0.98 * 4.8**2,) + stats(5.279**2, 0.855 * 0.98 * 4.8**2)))
+    print('B without Bowler                : peak %.3f mean %.3f' % stats(5.279**2, 0.0))
+    EOF
+
+```python
+# species05.py: the primary hadrons (status 1) by species and class, the pT spectrum, the masses of the parton level
+import sys, collections
+from DataFormats.FWLite import Events, Handle
+names = {211:'pi+-',111:'pi0',221:'eta',331:"eta'",113:'rho0',213:'rho+-',223:'omega',333:'phi',321:'K+-',311:'K0',313:'K*0',323:'K*+-',
+         2212:'p',2112:'n',2224:'Delta++',2214:'Delta+',2114:'Delta0',1114:'Delta-',3122:'Lambda',3222:'Sigma+',3212:'Sigma0',3112:'Sigma-',
+         3224:'Sigma*+',3214:'Sigma*0',3114:'Sigma*-',411:'D+-',421:'D0',413:'D*+-',521:'B+-',523:'B*+-'}
+def hclass(a):
+    if a in (211, 111): return 'pion'
+    if a in (221, 331, 113, 213, 223, 333): return 'light meson resonance'
+    if a in (321, 311, 130, 310): return 'kaon'
+    if a in (313, 323): return 'K*'
+    if a in (2212, 2112): return 'nucleon'
+    if 1000 < a < 4000: return 'other light baryon'
+    if 400 <= a < 500 or 4000 < a < 5000: return 'charm hadron'
+    if 500 <= a < 600 or 5000 < a < 6000: return 'bottom hadron'
+    return 'other'
+h = Handle('std::vector<reco::GenParticle>')
+for ev in Events(sys.argv[1]):
+    ev.getByLabel('genParticles', h); P = h.product()
+    for s in (62, 63):
+        q = [p for p in P if p.status() == s]
+        print('status %d: n=%d E=%.1f pt=%.1f summass=%.2f' % (s, len(q), sum(p.energy() for p in q), sum(p.pt() for p in q), sum(p.mass() for p in q)))
+    q62 = [p for p in P if p.status() == 62]
+    print('status 62 masses: b quarks %.2f, %d other quarks %.2f' % (sum(p.mass() for p in q62 if abs(p.pdgId()) == 5),
+          sum(0 < abs(p.pdgId()) < 5 for p in q62), sum(p.mass() for p in q62 if 0 < abs(p.pdgId()) < 5)))
+    fin = [p for p in P if p.status() == 1]
+    for k, v in collections.Counter(names.get(abs(p.pdgId()), str(abs(p.pdgId()))) for p in fin).most_common(): print('  %-8s %4d' % (k, v))
+    cls = collections.defaultdict(lambda: [0, 0., 0.])
+    for p in fin:
+        c = cls[hclass(abs(p.pdgId()))]; c[0] += 1; c[1] += p.energy(); c[2] += p.pt()
+    for k, v in sorted(cls.items(), key=lambda x: -x[1][0]): print('  %-24s %4d  E=%8.1f pT=%7.1f' % (k, v[0], v[1], v[2]))
+    bins = [0, 0.5, 1, 2, 5, 10, 20, 50, 200]
+    print('pT bins:', [(bins[i], bins[i + 1], sum(bins[i] <= p.pt() < bins[i + 1] for p in fin)) for i in range(len(bins) - 1)])
+    for p in fin:
+        if abs(p.pdgId()) in (421, 413): print('charm pdg %d pt %.3f eta %.3f' % (p.pdgId(), p.pt(), p.eta()))
+    break
 ```
 
-Walk-through of `05_Had/step1_GEN_05_Had_cfg.py` (generated by cmsDriver.py; do not edit, re-run the script instead):
-
-- `process = cms.Process('GEN', Run3_2024)`: the process name GEN with the 2024 era; the products of the file carry the
-  process label `GEN` (the analyzer reads `genParticles::GEN`).
-- `process.load(...)`: the standard sequences: `Services_cff` (random numbers), `pythiapdt_cfi` (the particle table),
-  `MessageLogger`, `EventContent_cff`, `mixNoPU_cfi` (no pileup), geometry and magnetic field (not used at GEN),
-  `Generator_cff` (defines `pgen`), `VtxSmearedRealistic_cfi`, `genFilterSummary_cff`, `EndOfProcess_cff`,
-  `FrontierConditions_GlobalTag_cff`.
-- `process.maxEvents.input = 1`, `process.source = cms.Source("EmptySource")`: no input file, the generator makes the event;
-  the event id is run 1, lumi 1, event 1.
-- `process.FEVTDEBUGoutput`: the `PoolOutputModule` writing `file:step1_GEN_05_Had.root` with the FEVTDEBUG event content,
-  only for events passing `generation_step`.
-- `process.GlobalTag = GlobalTag(process.GlobalTag, 'auto:phase1_2024_realistic', '')`: the conditions.
-- `process.generator = cms.EDFilter("Pythia8ConcurrentGeneratorFilter", ...)`: the Pythia8 interface, with
-  `comEnergy = 14000.0` (overridden below), `PythiaParameters` made of three blocks applied in the order of
-  `parameterSets`: `pythia8CommonSettings` (8 lines, `Pythia8CommonSettings_cfi.py`), `pythia8CP5Settings` (21 lines,
-  `MCTunes2017/PythiaCP5Settings_cfi.py`) and `processParameters` (the three lines of the fragment).
-- `process.generation_step = cms.Path(process.pgen)` and the schedule `generation_step, genfiltersummary_step, endjob_step,
-  FEVTDEBUGoutput_step`; the `ProductionFilterSequence` (the generator) is inserted first in every path.
-- The customisation from the command line, at the end: `process.generator.comEnergy = cms.double(13600.0)` and the
-  `processParameters.extend([...])` of section 1. Since Pythia8 reads the settings in order, the `PhaseSpace:pTHatMin = 100`
-  appended here overrides the `30.` of the fragment (the log of Pythia8 confirms `PhaseSpace:pTHatMin | 100.00000`).
-- `customiseEarlyDelete`: memory housekeeping, no physics.
-
-What Pythia8 printed in `05_Had/out/step1_GEN_05_Had.log` (Pythia 8.311, LHAPDF 6.4.0, NNPDF31_nnlo_as_0118): the
-"changes only" settings table (every setting that differs from the Pythia8 default; the hadronisation parameters are
-not in it, see section 4), the hard process listing (`q qbar -> b bbar`, code 124), the MPI initialisation
-(`sigmaNonDiffractive = 55.42 mb`, `pT0 = 1.44`), the info listing of the event (`Number of MPI = 32, ISR = 28, FSRproc = 64`)
-and the cross section (`1.577e-07 mb`).
-
-Content of `05_Had/out/step1_GEN_05_Had.root` (`edmDumpEventContent 05_Had/out/step1_GEN_05_Had.root`):
-
-```
-Type                                  Module                      Label      Process
----------------------------------------------------------------------------------------
-GenEventInfoProduct                   "generator"                 ""         "GEN"
-ROOT::Math::PositionVector3D<...>     "genParticles"              "xyz0"     "GEN"
-double                                "ak4GenJets"                "rho"      "GEN"     (also ak4GenJetsNoNu, ak8GenJets, ak8GenJetsNoNu)
-double                                "ak4GenJets"                "sigma"    "GEN"     (idem)
-edm::HepMCProduct                     "LHCTransport"              ""         "GEN"
-edm::HepMCProduct                     "generatorSmeared"          ""         "GEN"
-edm::RandomEngineStates               "randomEngineStateProducer" ""         "GEN"
-edm::TriggerResults                   "TriggerResults"            ""         "GEN"
-float                                 "genParticles"              "t0"       "GEN"
-vector<double>                        "ak4GenJets"                "rhos"     "GEN"     (idem)
-vector<double>                        "ak4GenJets"                "sigmas"   "GEN"     (idem)
-vector<int>                           "genParticles"              ""         "GEN"
-vector<reco::GenJet>                  "ak4GenJets"                ""         "GEN"     (also ak4GenJetsNoNu, ak8GenJets, ak8GenJetsNoNu)
-vector<reco::GenMET>                  "genMetCalo"                ""         "GEN"
-vector<reco::GenMET>                  "genMetTrue"                ""         "GEN"
-vector<reco::GenParticle>             "genParticles"              ""         "GEN"
+```python
+# baryons.py: baryons and antibaryons, the charge sum, the kaons and K* among the primary hadrons
+import sys
+from DataFormats.FWLite import Events, Handle
+h = Handle('std::vector<reco::GenParticle>')
+for ev in Events(sys.argv[1]):
+    ev.getByLabel('genParticles', h); fin = [p for p in h.product() if p.status() == 1]
+    nb = sum(p.pdgId() > 1000 for p in fin); na = sum(p.pdgId() < -1000 for p in fin)
+    print('baryons %d antibaryons %d net %d' % (nb, na, nb - na))
+    print('charge sum %.1f' % sum(p.charge() for p in fin))
+    print('kaons + K*: %d' % sum(abs(p.pdgId()) in (321, 311, 310, 130, 313, 323) for p in fin))
+    break
 ```
 
-`generatorSmeared` is the HepMC record of Pythia8 with the smeared vertex; `genParticles` (1230 entries for this
-event) is its `reco::GenParticle` copy, with the Pythia8 status codes kept for the intermediate particles (21-23 hard
-process, 31-33 MPI, 41-44 ISR, 51-53 FSR, 61-63 beam remnants and primordial kT, 71 and 73 partons entering the
-strings) and status 1 for the 320 primary hadrons (there is no status 2 in this file: nothing decays). The
-`ak4GenJets` etc. are the generator jets of the `pgen` sequence, clustered on these primary hadrons; they are the
-subject of chapter 07 (on the decayed event), not used here.
-
-## 3. The analyzer configs
-
-Run by `gen_stage` after the GEN step (`ANALYZE=1`), in `05_Had/out/` (`CONE_R=${CONE_R:-0.4}` in `run_05_Had.sh`,
-as in chapters 02 and 04; `REGEN=0 ./05_Had/run_05_Had.sh` keeps the GEN file and redoes only these three steps, which
-is how the pages with the cones were made on 13 November 2026, the GEN file unchanged, md5 `ec6ba12b...`):
-
-```bash
-cd 05_Had/out
-cmsRun ../../common/genPartAnalyzer_cfg.py inputFiles=file:step1_GEN_05_Had.root outputFile=genPartAnalyzer_05_Had.root \
-   maxEvents=1 eventsToProcess=1:1:1 maxStage=4 drawStages=4 pdfFile=genPartAnalyzer_05_Had.pdf \
-   sampleLabel="chapter 05_Had: hadronisation (Lund strings)|ISR on, FSR on, MPI on|Hadronize on, Decay off|pTHatMin 100 GeV, 13.6 TeV" \
-   coneR=0.4 > genPartAnalyzer_05_Had.log 2>&1
-python3 ../../common/genLedger.py step1_GEN_05_Had.root --event 1:1:1 > ledger_05_Had.txt 2> ledger_05_Had.log
-cd ../..
+```python
+# lund.py: peak and mean of f(z) = z^-(1 + rQ b mQ^2) (1-z)^a exp(-b mT^2 / z), Pythia 8.311 defaults
+import math
+a, b = 0.68, 0.98
+def stats(mT2, bowler):
+    n = 200000; zs = [(i + 0.5) / n for i in range(n)]
+    f = [z ** -(1 + bowler) * (1 - z) ** a * math.exp(-b * mT2 / z) for z in zs]
+    s = sum(f); mean = sum(z * w for z, w in zip(zs, f)) / s
+    return zs[max(range(n), key=lambda i: f[i])], mean
+print('light, mT = 0.5 GeV  : peak %.3f mean %.3f' % stats(0.25, 0.0))
+print('B, mT = mB = 5.279, Bowler rb b mb^2 = %.2f : peak %.3f mean %.3f' % ((0.855 * 0.98 * 4.8**2,) + stats(5.279**2, 0.855 * 0.98 * 4.8**2)))
+print('B without Bowler                : peak %.3f mean %.3f' % stats(5.279**2, 0.0))
 ```
 
-- `common/genPartAnalyzer_cfg.py` (plugin `GenPartAnalyzer`, `plugins/GenPartAnalyzer.cc`): analyses every
-  generation stage up to `maxStage=4` (in the log: stage 1 the hard process, the two b quarks, status 23; stage 2 the
-  parton shower, 14 particles: the hard process and its shower; stage 3 MPI and beam remnants, 169 partons, status
-  62/63, the b quarks with primordial kT) and draws one eta-phi page, `drawStages=4`: the hadronisation (the 320 primary
-  hadrons, the B- and B*+ matched to the b and bbar chains). Marker size ~ log pT, labels
-  for pT > 5 GeV, particles beyond |eta| = 6 on the border. On the page the dashed cones Delta R < 0.4 around the two
-  systems (`coneR=0.4`) with their pT, and an inset magnifying the fuller cone with the name and pT of the 12 hardest
-  particles within 1.25 x 0.4 of its axis ("+N more" for the others): the B- cone (9 hadrons, 114.4 GeV), the
-  inset of figure 5.1. The pages of stages 1-3 are those of chapters 01 and 04 (same parton level). Outputs:
-  `genPartAnalyzer_05_Had.pdf` (1 page, included by the .tex), `genPartAnalyzer_05_Had.root` (the TH2 per stage) and
-  `genPartAnalyzer_05_Had.log` (the b / bbar / net b+bbar pT per stage and the quark-to-hadron matching, section 4).
-- `common/genLedger.py` (FWLite, no cmsRun): the record by status group, the hard process, the final state by kind and by
-  region, and the cones Delta R < 0.4 around the last copies of the b and bbar quarks, written to `ledger_05_Had.txt`
-  (section 4).
-- The extra counts of section 4 (species, strings, b hadrons) are two short FWLite scripts given there; they read the
-  same file and need only `cmsenv`.
+The multiplicity figure (figure 5.2) is TikZ in the .tex, drawn from the 26 rows of `check05.py` (step 1): x = log10 of the
+string mass, y = the number of hadrons; squares for strings with gluons, triangles for the junctions.
 
-## 4. The tables
+## Step 3: the b quark becomes a b hadron
 
-### 4.1 `05_Had/out/ledger_05_Had.txt` (genLedger.py), in full
-
-```
-== genLedger step1_GEN_05_Had.root event 1:1:1: 1230 particles in genParticles
-record by status group:
-  hard process (21-29)            4
-  MPI (31-39)                   124
-  ISR (41-49)                   190
-  FSR (51-59)                   192
-  beam remnants (61-69)         233
-  strings (71-79)               165
-  final state (status 1)        320
-hard process: incoming pdg -2 (E=14.8 GeV, x=0.0022) + pdg 2 (E=2652.9 GeV, x=0.3901) -> sqrt(s_hat) = 396.1 GeV
-  outgoing pdg -5: pT=113.2 eta=-3.75 phi=0.99 E=2415.7 GeV
-  outgoing pdg 5: pT=113.2 eta=-1.44 phi=-2.15 E=252.1 GeV
-final state (status 1): n=320 sumE=13600.0 GeV sumPt=505.7 GeV
-  by kind                 n    E[GeV]  pT[GeV]
-  charged hadron        169    8863.8    355.0
-  neutral hadron        151    4736.2    150.7
-  by region               n    E[GeV]  pT[GeV]     E_nu
-  |eta|<2.5             141     684.6    259.9      0.0
-  2.5-3.0                30     196.8     24.6      0.0
-  3.0-5.2                94    4897.9    192.4      0.0
-  5.2-5.5                15     810.7      7.9      0.0
-  >5.5                   40    7010.1     20.9      0.0
-  visible (|eta|<5.2, no neutrinos): n=265 E=5779.2 GeV pT=476.9 GeV; neutrinos: n=0 E=0.0 GeV pT=0.0 GeV
-  cone Delta R < 0.4 around the last copy of each outgoing parton (status 1, no neutrinos):
-    bbar axis [964] status 71 pT=116.4 eta=-3.75 phi=1.01: n=2 E=2465.3 GeV vector pT=116.0 GeV scalar pT=116.0 GeV
-         members (pdg pT dR): 523 114.2 0.00, -323 1.8 0.18
-    b    axis [824] status 71 pT=91.7 eta=-1.57 phi=-2.08: n=9 E=290.6 GeV vector pT=114.4 GeV scalar pT=114.7 GeV
-         members (pdg pT dR): -521 94.3 0.01, 111 7.2 0.08, 111 6.5 0.15, 111 2.8 0.27, 111 2.0 0.36, 311 0.9 0.25, 111 0.5 0.26, -313 0.3 0.40, -211 0.1 0.28
+```mermaid
+flowchart LR
+  q["last copy of the b quark<br/>status 71, index 824<br/>pT 91.74 GeV"] --> sf["StringFragmentation<br/>at the b end of b ggg sbar"]
+  sf --> z["StringZ: Lund f(z) x Bowler<br/>rFactB = 0.855, m_b = 4.8 GeV"]
+  sf --> fl["StringFlav<br/>mesonBvector = 2.2"]
+  z --> B["B- (index 829)<br/>pT 94.28 GeV"]
+  fl --> B
+  qb["last copy of the bbar<br/>status 71, index 964"] --> sf2["d bbar string"] --> Bs["B*+ (index 968)<br/>pT 114.17 GeV"]
+  B --> ana["GenPartAnalyzer stage 4<br/>nearest hadron with b content"]
+  Bs --> ana
+  B --> led["genLedger.py cones<br/>Delta R < 0.4"]
+  Bs --> led
 ```
 
-### 4.2 The "before" column of the ledger: `04_MPI/out/ledger_04_MPI.txt` (chapter 04, the parton level)
+### The commands
 
-```
-== genLedger step1_GEN_04_MPI.root event 1:1:1: 745 particles in genParticles
-record by status group:
-  hard process (21-29)            4
-  MPI (31-39)                   124
-  ISR (41-49)                   190
-  FSR (51-59)                   192
-  beam remnants (61-69)          64
-  final state (status 1)        169
-hard process: incoming pdg -2 (E=14.8 GeV, x=0.0022) + pdg 2 (E=2652.9 GeV, x=0.3901) -> sqrt(s_hat) = 396.1 GeV
-  outgoing pdg -5: pT=113.2 eta=-3.75 phi=0.99 E=2415.7 GeV
-  outgoing pdg 5: pT=113.2 eta=-1.44 phi=-2.15 E=252.1 GeV
-final state (status 1): n=169 sumE=13600.0 GeV sumPt=481.2 GeV
-  by kind                 n    E[GeV]  pT[GeV]
-  parton                169   13600.0    481.2
-  by region               n    E[GeV]  pT[GeV]     E_nu
-  |eta|<2.5              80     642.1    254.5      0.0
-  2.5-3.0                17     190.5     22.3      0.0
-  3.0-5.2                50    4907.4    183.0      0.0
-  5.2-5.5                 3     245.3      2.5      0.0
-  >5.5                   19    7614.7     18.9      0.0
-  visible (|eta|<5.2, no neutrinos): n=147 E=5740.0 GeV pT=459.8 GeV; neutrinos: n=0 E=0.0 GeV pT=0.0 GeV
-  cone Delta R < 0.4 around the last copy of each outgoing parton (status 1, no neutrinos):
-    bbar axis [514] status 1 pT=116.4 eta=-3.75 phi=1.01: n=2 E=2485.9 GeV vector pT=117.1 GeV scalar pT=117.1 GeV
-         members (pdg pT dR): -5 116.4 0.00, -4 0.8 0.13
-    b    axis [515] status 1 pT=91.7 eta=-1.57 phi=-2.08: n=9 E=325.3 GeV vector pT=127.3 GeV scalar pT=127.5 GeV
-         members (pdg pT dR): 5 91.7 0.00, 21 15.4 0.07, 21 5.3 0.30, -2 3.7 0.27, -3 3.5 0.19, 21 2.9 0.36, 21 2.3 0.39, 21 1.7 0.34, 21 0.9 0.35
-```
+None new: `rFactB` and `mesonBvector` are defaults (table of step 2); the cones are the analyzer option `coneR=0.4`
+(`CONE_R`, see `chapter_02_PS.md`) and the default `--cone 0.4` of `genLedger.py` (see `chapter_01_ME.md`).
 
-The same 169 partons are in the chapter 05 file as status 62 (156 partons, E = 11817.0 GeV, pT = 474.7 GeV, sum of
-masses 26.34 GeV) and status 63 (13 beam remnants, E = 1783.0 GeV, pT = 6.5 GeV, sum of masses 4.46 GeV): together
-169 partons, 13600.0 GeV, 481.2 GeV, sum of masses 30.80 GeV (script 4.5). The differences of the ledger table of the
-.tex are after minus before: particles +151, E 0.0, pT +24.5; |eta|<2.5: +61, +42.5, +5.4; 2.5-3.0: +13, +6.3, +2.3;
-3.0-5.2: +44, -9.5, +9.4; 5.2-5.5: +12, +565.4, +5.4; >5.5: +21, -604.6, +2.0; visible: +118, +39.2, +17.1;
-sum of masses 30.8 -> 176.7 (+145.9); 24.5 GeV / 151 particles = 0.16 GeV per added particle.
+### Our analysis code
 
-### 4.3 `05_Had/out/genPartAnalyzer_05_Had.log` (the b and bbar chains, the cones)
+`bstrings05.py` prints the two strings of the hard process (table 5.3); `cones0506.py` (the same script serves chapter
+06) the stable particles within Delta R < 0.6 of the two b hadrons; `mothers06.py` the status and the mothers of the two
+b hadrons in the file of chapter 06 (the yellow box); `bmass.py` their masses and rapidities:
 
-```
-== GenPartAnalyzer run:lumi:event 1:1:1 nGenParticles=1230 nStatus1=320 hard b idx=5 hard bbar idx=4
-  stage 1 (hardProcess): nParticles=2 | b quark (status 23): pt=113.221 eta=-1.43851 phi=-2.15105 idx=[5] | #bar{b} quark (status 23): pt=113.221 eta=-3.75298 phi=0.990547 idx=[4] | net b+bbar: |sum pT|=9.89808e-06 (px=-8.27802e-06 py=5.42645e-06) scalar sum pT=226.442
-  by scattering (stage 1): hard process 2, MPI 0 (of 31 interactions), beam remnants 0, none 0 | by origin drawn: hard process 2; (the b and bbar copies are counted under their origin)
-  cone dR<0.4 (stage 1) | around b: n=1 pt=113.221 eta=-1.43851 phi=-2.15105 scalar sum pT=113.221 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [5]5:113.221:1.11022e-15:1 | around bbar: n=1 pt=113.221 eta=-3.75298 phi=0.990547 scalar sum pT=113.221 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [4]-5:113.221:3.06422e-14:1
-  stage 2 (partonShower): nParticles=14 | b quark (status 52): pt=91.5874 eta=-1.57249 phi=-2.08354 idx=[182] | #bar{b} quark (status 52): pt=118.574 eta=-3.72888 phi=1.01942 idx=[207] | net b+bbar: |sum pT|=27.2853 (px=17.1858 py=21.1929) scalar sum pT=210.162
-  by scattering (stage 2): hard process 14, MPI 0 (of 31 interactions), beam remnants 0, none 0 | by origin drawn: hard process 2; hard-process ISR 1; hard-process FSR 11; (the b and bbar copies are counted under their origin)
-  cone dR<0.4 (stage 2) | around b: n=6 pt=120.27 eta=-1.58969 phi=-2.08609 scalar sum pT=120.405 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [182]5:91.5874:4.44089e-16:1 [235]21:15.3477:0.0675868:1 [373]21:5.31642:0.295817:1 [214]-3:3.50206:0.195194:1 [236]21:2.91632:0.363979:1 [372]21:1.73549:0.340223:1 | around bbar: n=1 pt=118.574 eta=-3.72888 phi=1.01942 scalar sum pT=118.574 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [207]-5:118.574:4.44089e-14:1
-  stage 3 (mpiBeamRemnants): nParticles=169 | b quark (status 62): pt=91.7437 eta=-1.56979 phi=-2.08372 idx=[515] | #bar{b} quark (status 62): pt=116.356 eta=-3.74787 phi=1.01139 idx=[514] | net b+bbar: |sum pT|=25.0768 (px=16.727 py=18.6829) scalar sum pT=208.1
-  by scattering (stage 3): hard process 14, MPI 142 (of 31 interactions), beam remnants 13, none 0 | by origin drawn: hard process 2; hard-process ISR 1; hard-process FSR 11; MPI parton 61; MPI ISR 25; MPI FSR 56; beam remnant 13; (the b and bbar copies are counted under their origin)
-  cone dR<0.4 (stage 3) | around b: n=9 pt=127.253 eta=-1.58967 phi=-2.09225 scalar sum pT=127.526 hard process: n=6 pt=120.48 scalar sum pT=120.616 UE (MPI + remnants): n=3 scalar sum pT=6.9105 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [515]5:91.7437:4.44089e-16:1 [520]21:15.3744:0.0674676:1 [519]21:5.33019:0.295186:1 [548]-2:3.72603:0.267234:3 [516]-3:3.50953:0.194818:1 [523]21:2.91884:0.363519:1 [581]21:2.2518:0.386309:3 [527]21:1.73925:0.339568:1 [640]21:0.932667:0.350387:3 | around bbar: n=2 pt=117.121 eta=-3.74775 phi=1.01223 scalar sum pT=117.127 hard process: n=1 pt=116.356 scalar sum pT=116.356 UE (MPI + remnants): n=1 scalar sum pT=0.770667 members [idx]pdg:pt:dR:scattering(1 hard, 3 MPI, 6 remnant) = [514]-5:116.356:5.68434e-14:1 [637]-4:0.770667:0.130228:3
-  stage 4: b quark [824] pt=91.7437 -> primary hadron [829] pdg=-521 pt=94.2789 dR=0.00887172
-  stage 4: bbar quark [964] pt=116.356 -> primary hadron [968] pdg=523 pt=114.174 dR=0.00134803
-  stage 4 (hadronisation): nParticles=320 | b hadron B^{-}: pt=94.2789 eta=-1.56724 phi=-2.09222 idx=[829] | #bar{b} hadron B^{*+}: pt=114.174 eta=-3.74697 phi=1.01039 idx=[968] | net b+bbar: |sum pT|=20.302 (px=13.7251 py=14.9597) scalar sum pT=208.453
-  cone dR<0.4 (stage 4) | around b: n=9 pt=114.446 eta=-1.58091 phi=-2.08909 scalar sum pT=114.654 members [idx]pdg:pt:dR = [829]-521:94.2789:2.22045e-16 [830]111:7.16559:0.0763584 [832]111:6.54856:0.154071 [833]111:2.83494:0.260293 [1131]111:1.97535:0.362117 [834]311:0.906323:0.244158 [1147]111:0.496996:0.269733 [959]-313:0.347957:0.389463 [804]-211:0.0993873:0.285037 | around bbar: n=2 pt=115.983 eta=-3.74922 phi=1.00843 scalar sum pT=115.997 members [idx]pdg:pt:dR = [968]523:114.174:5.06262e-14 [967]-323:1.82287:0.178355
-```
+    python3 - 05_Had/out/step1_GEN_05_Had.root <<'EOF'     # bstrings05.py
+    # bstrings05.py: the strings of the b and the bbar of the hard process: partons, mass, energy, hadrons, x_E
+    import sys
+    from DataFormats.FWLite import Events, Handle
+    from ROOT import TLorentzVector
+    h = Handle('std::vector<reco::GenParticle>')
+    for ev in Events(sys.argv[1]):
+        ev.getByLabel('genParticles', h); P = h.product()
+        key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+        idx = {key(p): i for i, p in enumerate(P)}
+        for i, q in enumerate(P):
+            if abs(q.pdgId()) != 5 or q.status() != 71: continue
+            had = [idx[key(q.daughter(k))] for k in range(q.numberOfDaughters())]       # the hadrons of the string
+            partons = [idx[key(P[had[0]].mother(k))] for k in range(P[had[0]].numberOfMothers())]
+            v = TLorentzVector()
+            for m in partons: v += TLorentzVector(P[m].px(), P[m].py(), P[m].pz(), P[m].energy())
+            print('quark [%d] pdg %d pt %.3f E %.2f | string partons %s M %.1f E %.1f' % (i, q.pdgId(), q.pt(), q.energy(), [P[m].pdgId() for m in partons], v.M(), v.E()))
+            for j in had:
+                p = P[j]
+                print('   hadron [%d] pdg %6d pt %7.3f E %8.2f eta %6.3f  x_E %.3f' % (j, p.pdgId(), p.pt(), p.energy(), p.eta(), p.energy() / q.energy()))
+        break
+    EOF
+    python3 - 05_Had/out/step1_GEN_05_Had.root 829 968 <<'EOF'     # cones0506.py (B- index, B*+ index)
+    # cones0506.py: the stable particles within Delta R < 0.6 of the two b hadrons, the stable descendants of each hadron
+    import sys, math
+    from DataFormats.FWLite import Events, Handle
+    def dR(a, b):
+        d = abs(a.phi() - b.phi()); d = min(d, 2 * math.pi - d); return math.hypot(a.eta() - b.eta(), d)
+    h = Handle('std::vector<reco::GenParticle>')
+    f, iB, iBbar = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    for ev in Events(f):
+        ev.getByLabel('genParticles', h); P = h.product()
+        key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+        idx = {key(p): i for i, p in enumerate(P)}
+        def stable_desc(i, out):
+            p = P[i]
+            if p.status() == 1: out.add(i); return
+            for j in range(p.numberOfDaughters()): stable_desc(idx[key(p.daughter(j))], out)
+        for name, ib in (('b', iB), ('bbar', iBbar)):
+            B = P[ib]; prod = set(); stable_desc(ib, prod)
+            print(name, 'hadron', B.pdgId(), 'status', B.status(), 'mothers', [(B.mother(k).pdgId(), B.mother(k).status()) for k in range(B.numberOfMothers())])
+            rows = sorted((dR(B, p), i, p) for i, p in enumerate(P) if p.status() == 1 and dR(B, p) < 0.6)
+            for d, i, p in rows:
+                print('%s [%4d] pdg %6d pt %7.3f dR %.3f %s' % (name, i, p.pdgId(), p.pt(), d, 'product' if i in prod else ''))
+    EOF
+    python3 - 06_Decay/out/step1_GEN_06_Decay.root <<'EOF'     # mothers06.py
+    import sys
+    from DataFormats.FWLite import Events, Handle
+    h = Handle('std::vector<reco::GenParticle>')
+    for ev in Events(sys.argv[1]):
+        ev.getByLabel('genParticles', h); P = h.product()
+        for i in (829, 968):
+            B = P[i]
+            print(i, B.pdgId(), 'status', B.status(), 'pt %.3f' % B.pt(), 'mothers', [(B.mother(k).pdgId(), B.mother(k).status()) for k in range(B.numberOfMothers())])
+        break
+    EOF
+    python3 - 05_Had/out/step1_GEN_05_Had.root <<'EOF'     # bmass.py
+    # bmass.py: mass and rapidity of the two b hadrons (indices 829, 968)
+    import sys
+    from DataFormats.FWLite import Events, Handle
+    h = Handle('std::vector<reco::GenParticle>')
+    for ev in Events(sys.argv[1]):
+        ev.getByLabel('genParticles', h); P = h.product()
+        for i in (829, 968):
+            p = P[i]; print(i, p.pdgId(), 'm %.3f E %.2f pt %.3f eta %.3f y %.3f' % (p.mass(), p.energy(), p.pt(), p.eta(), p.rapidity()))
+        break
+    EOF
 
-Derived: pT(B-)/pT(b) = 94.2789/91.7437 = 1.028; pT(B*+)/pT(bbar) = 114.174/116.356 = 0.981;
-E(B-)/E(b) = 235.85/230.04 = 1.025 (x_E of the .tex); E(B*+)/E(bbar) = 2421.40/2469.92 = 0.980;
-E(B-)/E(b string) = 235.85/285.1 = 0.827; pT: b -> B- 94.2789 - 91.7437 = +2.54, bbar -> B*+ 114.174 - 116.356 = -2.18;
-|pT(b)+pT(bbar)|: 25.0768 -> 20.302 (-4.77).
-
-The cones (figure 5.1, table 5.3; the "cone" lines above and the cone lines of the two ledgers, same members around the
-B- and around the last quark copy, status 71): b cone 9 partons, E = 325.336 GeV, vector pT = 127.253 GeV (chapter 04)
--> 9 hadrons, 290.560 GeV, 114.446 GeV (differences -34.776 and -12.807 GeV); bbar cone 2 partons, 2485.912 GeV,
-117.121 GeV -> 2 hadrons, 2465.317 GeV, 115.983 GeV (-20.595, -1.138); unrounded sums from the script below. The
-hadrons around the B- by Delta R (`cones0506.py`, below; pdg pT dR): inside -521 94.28 0.000, 111 7.17 0.076, 111 6.55
-0.154, 311 0.91 0.244, 111 2.83 0.260, 111 0.50 0.270, -211 0.10 0.285, 111 1.98 0.362, -313 0.35 0.389 (scalar sum of
-the eight light ones 20.37 GeV); just outside 211 2.39 0.418 (index 831, a hadron of the b string, table 5.1),
--321 0.94 0.438, -311 0.75 0.448, -2212 5.30 0.453, 213 2.39 0.456, 113 1.36 0.480, -211 0.96 0.494, 2224 2.80 0.508.
-The pbar, Delta++, rho+ and pi+ carry 5.30 + 2.80 + 2.39 + 2.39 = 12.88 GeV, about the 12.8 GeV the cone lost. Around
-the B*+: inside 523 114.17 0.000, -323 1.82 0.178; outside 211 1.98 0.521, 113 1.17 0.554.
-
-```bash
-python3 -I cones0506.py 05_Had/out/step1_GEN_05_Had.root 829 968     # (B- index, B*+ index); the same for 06_Decay
+```python
+# bstrings05.py: the strings of the b and the bbar of the hard process: partons, mass, energy, hadrons, x_E
+import sys
+from DataFormats.FWLite import Events, Handle
+from ROOT import TLorentzVector
+h = Handle('std::vector<reco::GenParticle>')
+for ev in Events(sys.argv[1]):
+    ev.getByLabel('genParticles', h); P = h.product()
+    key = lambda p: (p.pdgId(), p.status(), round(p.energy(), 6), round(p.pz(), 6))
+    idx = {key(p): i for i, p in enumerate(P)}
+    for i, q in enumerate(P):
+        if abs(q.pdgId()) != 5 or q.status() != 71: continue
+        had = [idx[key(q.daughter(k))] for k in range(q.numberOfDaughters())]       # the hadrons of the string
+        partons = [idx[key(P[had[0]].mother(k))] for k in range(P[had[0]].numberOfMothers())]
+        v = TLorentzVector()
+        for m in partons: v += TLorentzVector(P[m].px(), P[m].py(), P[m].pz(), P[m].energy())
+        print('quark [%d] pdg %d pt %.3f E %.2f | string partons %s M %.1f E %.1f' % (i, q.pdgId(), q.pt(), q.energy(), [P[m].pdgId() for m in partons], v.M(), v.E()))
+        for j in had:
+            p = P[j]
+            print('   hadron [%d] pdg %6d pt %7.3f E %8.2f eta %6.3f  x_E %.3f' % (j, p.pdgId(), p.pt(), p.energy(), p.eta(), p.energy() / q.energy()))
+    break
 ```
 
 ```python
@@ -276,355 +577,469 @@ for ev in Events(f):
         for j in range(p.numberOfDaughters()): stable_desc(idx[key(p.daughter(j))], out)
     for name, ib in (('b', iB), ('bbar', iBbar)):
         B = P[ib]; prod = set(); stable_desc(ib, prod)
+        print(name, 'hadron', B.pdgId(), 'status', B.status(), 'mothers', [(B.mother(k).pdgId(), B.mother(k).status()) for k in range(B.numberOfMothers())])
         rows = sorted((dR(B, p), i, p) for i, p in enumerate(P) if p.status() == 1 and dR(B, p) < 0.6)
         for d, i, p in rows:
             print('%s [%4d] pdg %6d pt %7.3f dR %.3f %s' % (name, i, p.pdgId(), p.pt(), d, 'product' if i in prod else ''))
 ```
 
-### 4.4 `05_Had/out/step1_GEN_05_Had.log`: the Pythia8 settings that differ from the default ("changes only")
-
-```
- | Beams:eCM                                     |                13600.000 |    14000.000         0.0             |
- | Check:epTolErr                                |                0.0100000 |   1.0000e-04                         |
- | ColourReconnection:range                      |                  5.17600 |      1.80000         0.0    10.00000 |
- | HadronLevel:Decay                             |                      off |           on                         |
- | HardQCD:qqbar2bbbar                           |                       on |          off                         |
- | Main:timesAllowErrors                         |                    10000 |           10           0             |
- | MultipartonInteractions:alphaSorder           |                        2 |            1           0           3 |
- | MultipartonInteractions:alphaSvalue           |                  0.11800 |      0.13000   0.0600000     0.25000 |
- | MultipartonInteractions:bProfile              |                        2 |            3           0           4 |
- | MultipartonInteractions:coreFraction          |                  0.63000 |      0.50000         0.0     1.00000 |
- | MultipartonInteractions:coreRadius            |                  0.76340 |      0.40000     0.10000     1.00000 |
- | MultipartonInteractions:ecmPow                |                0.0334400 |      0.21500         0.0     0.50000 |
- | MultipartonInteractions:pT0Ref                |                  1.41000 |      2.28000     0.50000    10.00000 |
- | Next:numberShowEvent                          |                        0 |            1           0             |
- | ParticleDecays:allowPhotonRadiation           |                       on |          off                         |
- | ParticleDecays:limitTau0                      |                       on |          off                         |
- | PDF:pSet                                      | LHAPDF6:NNPDF31_nnlo_as_0118 |           13                     |
- | PhaseSpace:pTHatMin                           |                100.00000 |          0.0         0.0             |
- | SigmaProcess:alphaSorder                      |                        2 |            1           0           3 |
- | SigmaProcess:alphaSvalue                      |                  0.11800 |      0.13000   0.0600000     0.25000 |
- | SigmaTotal:mode                               |                        0 |            1           0           4 |
- | SigmaTotal:sigmaEl                            |                 21.89000 |     25.00000         0.0             |
- | SigmaTotal:sigmaTot                           |                100.30900 |    100.00000         0.0             |
- | SigmaTotal:zeroAXB                            |                      off |           on                         |
- | SLHA:minMassSM                                |                 1000.000 |    100.00000                         |
- | SpaceShower:alphaSorder                       |                        2 |            1           0           3 |
- | SpaceShower:alphaSvalue                       |                  0.11800 |      0.13650   0.0600000     0.25000 |
- | TimeShower:alphaSorder                        |                        2 |            1           0           3 |
- | TimeShower:alphaSvalue                        |                  0.11800 |      0.13650   0.0600000     0.25000 |
-```
-
-No `StringZ`, `StringPT`, `StringFlav` or `ColourReconnection:mode` line: the hadronisation runs with the Pythia 8.311
-defaults. Also from the log: `PYTHIA Warning in SimpleTimeShower::init: pTmin too low , raised to 0.611`;
-`pT0 = 1.44 gives sigmaInteraction = 500.67 mb`; `Number of MPI = 32, ISR = 28, FSRproc = 64`;
-`Beam A/B: pz = +-6.800e+03`. Colour reconnection of the .tex: pT0_rec = range x pT0 = 5.176 x 1.44 = 7.45 GeV.
-
-### 4.5 The primary hadrons by species, the strings, the b hadrons (FWLite on `step1_GEN_05_Had.root`)
-
-The counting script (status groups, the parton level of status 61-63, the species of the status-1 particles, the pT
-spectrum, the heavy hadrons and their mothers, the b quarks and the hadrons within dR < 0.4 of the b hadrons):
-
-```bash
-cd 05_Had/out && python3 - <<'PYEOF'
-import collections, math
+```python
+# mothers06.py: status and mothers of the two b hadrons (indices 829, 968) in the decayed file of chapter 06
+import sys
 from DataFormats.FWLite import Events, Handle
-names = {211:'pi+-',111:'pi0',221:'eta',331:"eta'",113:'rho0',213:'rho+-',223:'omega',333:'phi',321:'K+-',311:'K0',313:'K*0',323:'K*+-',
-         2212:'p',2112:'n',2224:'Delta++',2214:'Delta+',2114:'Delta0',1114:'Delta-',3122:'Lambda',3222:'Sigma+',3212:'Sigma0',3112:'Sigma-',
-         3224:'Sigma*+',3214:'Sigma*0',3114:'Sigma*-',411:'D+-',421:'D0',413:'D*+-',521:'B+-',523:'B*+-'}
-def hclass(a):
-    if a in (211,111): return 'pion'
-    if a in (221,331,113,213,223,333): return 'light meson resonance'
-    if a in (321,311,130,310): return 'kaon'
-    if a in (313,323): return 'K*'
-    if a in (2212,2112): return 'nucleon'
-    if 1000<a<4000: return 'other light baryon'
-    if 400<=a<500 or 4000<a<5000: return 'charm hadron'
-    if 500<=a<600 or 5000<a<6000: return 'bottom hadron'
-    return 'other'
 h = Handle('std::vector<reco::GenParticle>')
-for ev in Events('step1_GEN_05_Had.root'):
+for ev in Events(sys.argv[1]):
     ev.getByLabel('genParticles', h); P = h.product()
-    print('status counts:', sorted(collections.Counter(p.status() for p in P).items()))
-    for s in (61,62,63):
-        q = [p for p in P if p.status()==s]
-        print('status %d: n=%d E=%.1f pt=%.1f summass=%.2f' % (s, len(q), sum(p.energy() for p in q), sum(p.pt() for p in q), sum(p.mass() for p in q)))
-    q62 = [p for p in P if p.status()==62]
-    print('status 62 masses: b quarks %.2f, %d other quarks %.2f' % (sum(p.mass() for p in q62 if abs(p.pdgId())==5), sum(0<abs(p.pdgId())<5 for p in q62), sum(p.mass() for p in q62 if 0<abs(p.pdgId())<5)))
-    fin = [p for p in P if p.status()==1]
-    cnt = collections.Counter(names.get(abs(p.pdgId()), str(abs(p.pdgId()))) for p in fin)
-    print('final n=%d sumE=%.2f sumPt=%.2f summass=%.2f charged=%d' % (len(fin), sum(p.energy() for p in fin), sum(p.pt() for p in fin), sum(p.mass() for p in fin), sum(p.charge()!=0 for p in fin)))
-    for k, v in cnt.most_common(): print('  %-8s %4d' % (k, v))
-    cls = collections.defaultdict(lambda: [0, 0., 0.])
-    for p in fin:
-        c = cls[hclass(abs(p.pdgId()))]; c[0] += 1; c[1] += p.energy(); c[2] += p.pt()
-    for k, v in sorted(cls.items(), key=lambda x: -x[1][0]): print('  %-24s %4d  E=%8.1f pT=%7.1f' % (k, v[0], v[1], v[2]))
-    bins = [0, 0.5, 1, 2, 5, 10, 20, 50, 200]
-    print('pT bins:', [(bins[i], bins[i+1], sum(bins[i] <= p.pt() < bins[i+1] for p in fin)) for i in range(len(bins)-1)])
-    for p in fin:
-        a = abs(p.pdgId())
-        if 400 <= a < 600 or 4000 < a < 6000:
-            print('heavy hadron pdg=%d pt=%.3f eta=%.3f phi=%.3f E=%.2f m=%.3f mothers=%s' % (p.pdgId(), p.pt(), p.eta(), p.phi(), p.energy(), p.mass(),
-                  [(p.mother(i).pdgId(), p.mother(i).status(), round(p.mother(i).pt(), 3), round(p.mother(i).energy(), 2)) for i in range(p.numberOfMothers())]))
-    for p in P:
-        if abs(p.pdgId()) == 5 and p.status() in (62, 71):
-            print('b quark pdg=%d status=%d pt=%.3f E=%.2f daughters=%s' % (p.pdgId(), p.status(), p.pt(), p.energy(), [(p.daughter(i).pdgId(), p.daughter(i).status(), round(p.daughter(i).pt(), 2)) for i in range(p.numberOfDaughters())]))
-    for bh in [p for p in fin if abs(p.pdgId()) in (521, 523)]:
-        near = []
-        for p in fin:
-            if p is bh: continue
-            dphi = abs(p.phi()-bh.phi()); dphi = min(dphi, 2*math.pi-dphi)
-            if math.hypot(p.eta()-bh.eta(), dphi) < 0.4: near.append((names.get(abs(p.pdgId()), str(p.pdgId())), round(p.pt(), 2)))
-        print('within dR<0.4 of pdg %d (pt %.2f): n=%d sumpt=%.2f : %s' % (bh.pdgId(), bh.pt(), len(near), sum(x[1] for x in near), sorted(near, key=lambda x: -x[1])))
+    for i in (829, 968):
+        B = P[i]
+        print(i, B.pdgId(), 'status', B.status(), 'pt %.3f' % B.pt(), 'mothers', [(B.mother(k).pdgId(), B.mother(k).status()) for k in range(B.numberOfMothers())])
     break
-PYEOF
-cd ../..
 ```
 
-Its output (7 November 2026):
-
-```
-status counts: [(1, 320), (4, 2), (21, 2), (23, 2), (31, 62), (33, 62), (41, 28), (42, 28), (43, 28), (44, 106), (51, 128), (52, 55), (53, 9), (61, 64), (62, 156), (63, 13), (71, 120), (73, 45)]
-status 61: n=64 E=11817.0 pt=69.5 summass=0.00
-status 62: n=156 E=11817.0 pt=474.7 summass=26.34
-status 63: n=13 E=1783.0 pt=6.5 summass=4.46
-status 62 masses: b quarks 9.60, 39 other quarks 16.74
-final n=320 sumE=13600.00 sumPt=505.73 summass=176.72 charged=169
-  pi+-       86
-  pi0        46
-  rho+-      34
-  rho0       25
-  K+-        22
-  omega      18
-  K0         17
-  eta        14
-  n          10
-  p           9
-  K*0         9
-  K*+-        8
-  eta'        3
-  Lambda      3
-  Sigma-      2
-  Delta0      2
-  Delta-      2
-  Sigma*0     2
-  B+-         1
-  D0          1
-  D*+-        1
-  B*+-        1
-  Sigma*+     1
-  Sigma*-     1
-  Delta++     1
-  Sigma0      1
-  pion                      132  E=  2736.5 pT=  108.5
-  light meson resonance      94  E=  3169.2 pT=   99.0
-  kaon                       39  E=  1173.6 pT=   39.0
-  nucleon                    19  E=  2888.6 pT=   18.0
-  K*                         17  E=   414.8 pT=   13.1
-  other light baryon         15  E=   523.8 pT=   15.7
-  bottom hadron               2  E=  2657.3 pT=  208.5
-  charm hadron                2  E=    36.2 pT=    3.9
-pT bins: [(0, 0.5, 124), (0.5, 1, 102), (1, 2, 64), (2, 5, 22), (5, 10, 6), (10, 20, 0), (20, 50, 0), (50, 200, 2)]
-heavy hadron pdg=-521 pt=94.279 eta=-1.567 phi=-2.092 E=235.85 m=5.279 mothers=[(5, 71, 91.744, 230.04), (21, 71, 15.374, 38.87), (21, 71, 2.919, 5.33), (21, 71, 0.55, 0.71), (-3, 71, 3.51, 10.15)]
-heavy hadron pdg=-421 pt=2.045 eta=-2.782 phi=1.305 E=16.69 m=1.865 mothers=[(3, 71, 1.34, 2.0), (21, 71, ...) x 10, (-4, 71, 0.771, 16.0)]
-heavy hadron pdg=413 pt=1.885 eta=-3.023 phi=1.813 E=19.52 m=2.010 mothers=[(4, 71, 2.619, 18.96), (21, 71, ...) x 10, (-2, 71, 0.518, 63.96)]
-heavy hadron pdg=523 pt=114.174 eta=-3.747 phi=1.010 E=2421.40 m=5.325 mothers=[(1, 71, 0.908, 1.24), (-5, 71, 116.356, 2469.92)]
-b quark pdg=-5 status=62 pt=116.356 E=2469.92 daughters=[(-5, 71, 116.36)]
-b quark pdg=5 status=62 pt=91.744 E=230.04 daughters=[(5, 71, 91.74)]
-b quark pdg=5 status=71 pt=91.744 E=230.04 daughters=[(-521, 1, 94.28), (111, 1, 7.17), (211, 1, 2.39), (111, 1, 6.55), (111, 1, 2.83), (311, 1, 0.91)]
-b quark pdg=-5 status=71 pt=116.356 E=2469.92 daughters=[(-211, 1, 0.96), (321, 1, 0.52), (-323, 1, 1.82), (523, 1, 114.17)]
-within dR<0.4 of pdg -521 (pt 94.28): n=8 sumpt=20.39 : [('pi0', 7.17), ('pi0', 6.55), ('pi0', 2.83), ('pi0', 1.98), ('K0', 0.91), ('pi0', 0.5), ('K*0', 0.35), ('pi+-', 0.1)]
-within dR<0.4 of pdg 523 (pt 114.17): n=1 sumpt=1.82 : [('K*+-', 1.82)]
-```
-
-Totals used in the .tex: mesons 132 + 94 + 39 + 17 + 2 + 2 = 286, baryons 19 + 15 = 34; pions 132; rho and omega
-34 + 25 + 18 = 77, against 132 + 14 + 3 = 149 light pseudoscalars (pi, eta, eta'): 77/149 = 0.52; kaons and K* 39 + 17 = 56; "other light baryons" = Lambda 3, Sigma (Sigma-, Sigma0) 3, Sigma* 4,
-Delta 5; pT < 0.5 GeV: 124, pT < 1 GeV: 226, pT > 5 GeV: 8, pT > 10 GeV: 2. The two charm hadrons are a Dbar0
-(pdg -421) and a D*+ (413), from a c cbar pair of the shower (mothers c, status 71). Vector/pseudoscalar for b
-mesons: `StringFlav:mesonBvector = 2.20` gives a vector probability 2.2/3.2 = 69%. The five light hadrons of the b
-string (daughters of the status-71 b) have pT 0.91 to 7.17 GeV. Masses of the parton level (status 62 + 63):
-9.60 (two b) + 16.74 (39 other quarks) + 4.46 (13 remnants) = 30.80 GeV. The Lund function of the .tex with the Bowler
-term for the B, f(z) ~ z^-(1 + 0.855 x 0.98 x 4.8^2) (1 - z)^0.68 exp(-0.98 x 5.279^2 / z), peaks at z = 0.93, mean 0.89
-(numerical scan in z).
-
-The strings: grouping the status-1 hadrons by the set of their mothers (each string's partons are the mothers of all
-its hadrons):
-
-```bash
-cd 05_Had/out && python3 - <<'PYEOF'
-import collections
+```python
+# bmass.py: mass and rapidity of the two b hadrons (indices 829, 968)
+import sys
 from DataFormats.FWLite import Events, Handle
-from ROOT import TLorentzVector
 h = Handle('std::vector<reco::GenParticle>')
-for ev in Events('step1_GEN_05_Had.root'):
+for ev in Events(sys.argv[1]):
     ev.getByLabel('genParticles', h); P = h.product()
-    def index_of(ref):
-        for i in range(P.size()):
-            if P[i].pt()==ref.pt() and P[i].pdgId()==ref.pdgId() and P[i].status()==ref.status() and P[i].eta()==ref.eta(): return i
-    strings = collections.OrderedDict()
-    for i, p in enumerate(P):
-        if p.status()==1: strings.setdefault(tuple(sorted(index_of(p.mother(k)) for k in range(p.numberOfMothers()))), []).append(i)
-    print('strings:', len(strings))
-    for key, had in strings.items():
-        ms = [P[k] for k in key]; v = TLorentzVector(); vh = TLorentzVector()
-        for m in ms: v += TLorentzVector(m.px(), m.py(), m.pz(), m.energy())
-        for k in had: vh += TLorentzVector(P[k].px(), P[k].py(), P[k].pz(), P[k].energy())
-        print('npartons=%2d gluons=%2d status=%s ends=%s M=%7.1f E=%7.1f -> nhadrons=%2d dE=%.4f' % (len(ms), sum(abs(m.pdgId())==21 for m in ms),
-              dict(collections.Counter(m.status() for m in ms)), [m.pdgId() for m in ms if abs(m.pdgId())!=21], v.M(), v.E(), len(had), vh.E()-v.E()))
-    print('hadrons per string: mean %.1f' % (len([p for p in P if p.status()==1]) / len(strings)))
+    for i in (829, 968):
+        p = P[i]; print(i, p.pdgId(), 'm %.3f E %.2f pt %.3f eta %.3f y %.3f' % (p.mass(), p.energy(), p.pt(), p.eta(), p.rapidity()))
     break
-PYEOF
-cd ../..
 ```
 
-Output, in the order of the record (the ends are the pdg ids of the quarks; a third quark end is a junction):
+## The output file
 
-```
-strings: 26
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -1]    M=    1.0 E=   38.1 -> nhadrons= 2 dE=0.0000    (ministring)
-npartons= 2 gluons= 0 status={71: 2} ends=[1, -3]    M=    1.5 E=  274.8 -> nhadrons= 2 dE=0.0001    (ministring)
-npartons= 2 gluons= 0 status={62: 2} ends=[1, -2]    M=    1.3 E=    5.4 -> nhadrons= 2 dE=-0.0000   (ministring)
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -2]    M=    2.1 E=   16.8 -> nhadrons= 3 dE=-0.0000
-npartons= 2 gluons= 0 status={63: 2} ends=[1, -2]    M=    2.2 E=    8.6 -> nhadrons= 2 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -3]    M=    2.6 E=  134.3 -> nhadrons= 3 dE=0.0000
-npartons= 3 gluons= 1 status={71: 3} ends=[2, -2]    M=    3.7 E=    5.4 -> nhadrons= 4 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[1, -1]    M=    5.8 E=   18.2 -> nhadrons= 3 dE=0.0000
-npartons= 5 gluons= 3 status={71: 5} ends=[5, -3]    M=   12.8 E=  285.1 -> nhadrons= 6 dE=-0.0000   <-- the b string
-npartons= 3 gluons= 1 status={71: 3} ends=[3, -3]    M=    9.1 E=   23.3 -> nhadrons= 7 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[3, -2]    M=   12.1 E=  138.8 -> nhadrons= 7 dE=0.0001
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -2]    M=   17.2 E= 1519.2 -> nhadrons= 7 dE=-0.0003
-npartons=12 gluons=10 status={71: 12} ends=[3, -4]   M=   28.6 E=   58.6 -> nhadrons=15 dE=0.0000
-npartons=12 gluons=10 status={71: 12} ends=[4, -2]   M=   31.5 E=  610.7 -> nhadrons=21 dE=0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -1]    M=   49.5 E=   49.6 -> nhadrons=10 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -3]    M=   68.0 E=   82.4 -> nhadrons=14 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -2]    M=   84.8 E=  278.1 -> nhadrons=10 dE=0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[1, -5]    M=   99.6 E= 2471.2 -> nhadrons= 4 dE=-0.0004   <-- the bbar string
-npartons=19 gluons=17 status={71: 19} ends=[2, -2]   M=  110.6 E=  310.6 -> nhadrons=38 dE=-0.0000
-npartons= 2 gluons= 0 status={71: 2} ends=[3, -1]    M=  160.8 E=  203.4 -> nhadrons= 8 dE=-0.0000
-npartons=20 gluons=18 status={71: 20} ends=[2, -1]   M=  174.3 E= 3630.7 -> nhadrons=42 dE=0.0003
-npartons= 2 gluons= 0 status={71: 2} ends=[2, -1]    M=  231.5 E=  365.8 -> nhadrons=20 dE=-0.0000
-npartons= 6 gluons= 3 status={71: 6} ends=[3, 2, 1]  M=  265.4 E=  332.9 -> nhadrons=22 dE=-0.0000   (junction, uds)
-npartons= 2 gluons= 0 status={71: 2} ends=[1, -2]    M=  632.4 E=  635.7 -> nhadrons=17 dE=-0.0001
-npartons= 3 gluons= 0 status={71: 3} ends=[2, 2, 1]  M=  731.3 E=  738.5 -> nhadrons=18 dE=-0.0000   (junction, uud)
-npartons= 9 gluons= 7 status={71: 9} ends=[2, -2]    M= 1083.9 E= 1363.7 -> nhadrons=33 dE=0.0001
-hadrons per string: mean 12.3
-```
+The product list of `05_Had/out/step1_GEN_05_Had.root` is that of chapter 04, product by product
+(`diff <(edmDumpEventContent 04_MPI/out/step1_GEN_04_MPI.root) <(edmDumpEventContent 05_Had/out/step1_GEN_05_Had.root)`
+is empty; the list itself is in `chapter_01_ME.md`). What is new is the content (`edmEventSize -v`, bytes per event,
+uncompressed / compressed; FWLite counts):
 
-So: 26 strings (21 ordinary q-qbar strings, 2 junction strings, 3 ministrings), from 2 to 42 hadrons; |dE| < 0.5 MeV
-for every string (energy conservation string by string). A ministring is a system whose mass is less than
-`HadronLevel:mStringMin` = 1 GeV above the constituent masses of its ends (`ParticleData::constituentMass`: u, d 0.325,
-s 0.50 GeV; `Fragmentation.xml`, `ParticleDataScheme.xml` of the xmldoc; status 71 and 73 in `ParticleProperties.xml`): M - m_ends = 1.0 - 0.65, 1.3 - 0.65 and
-1.5 - 0.825 GeV are below 1 GeV, the 2.2 GeV d-ubar pair (2.2 - 0.65 = 1.55 GeV) is an ordinary string that happens to
-end in two hadrons. The status 62/63 of the partons of two strings does not mark a ministring: Pythia8 copies the partons
-of a colour singlet (status 71) only when they are not already adjacent in the record, and these two pairs are (indices
-consecutive). The 165 entries with status 71-79 are 120 copies with status 71 (one mother each: 81 of the 169 partons
-and 39 joined partons) and 45 joins with status 73 (two mothers each, "combination of very nearby partons into one":
-84 status-62 partons and 6 earlier joins, which leaves 39); the 26 strings are made of 120 + 4 = 124 partons. No status
-79 (colour reconnection copies exist only for the other CR models).
-
-### 4.6 The release files quoted in "Open problems for Phase-2"
-
-The state of CMSSW_15_0_5 as installed, not of the development branch: all paths under `$CMSSW_RELEASE_BASE/src` =
-`/cvmfs/cms.cern.ch/el9_amd64_gcc12/cms/cmssw/CMSSW_15_0_5/src`; the externals from
-`$CMSSW_RELEASE_BASE/config/toolbox/el9_amd64_gcc12/tools/selected/`: `pythia8.xml` (version 311, `$PYTHIA8DATA/Version.xml`
-line 9: `Pythia:versionNumber` 8.311), `herwig7.xml` (7.2.2).
-
-`Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py` (the 21 settings of CP5, lines 5-25):
-
-```
-'Tune:pp 14', 'Tune:ee 7',
-'MultipartonInteractions:ecmPow=0.03344', 'MultipartonInteractions:bProfile=2', 'MultipartonInteractions:pT0Ref=1.41',
-'MultipartonInteractions:coreRadius=0.7634', 'MultipartonInteractions:coreFraction=0.63',
-'ColourReconnection:range=5.176', 'SigmaTotal:zeroAXB=off',
-'SpaceShower:alphaSorder=2', 'SpaceShower:alphaSvalue=0.118', 'SigmaProcess:alphaSvalue=0.118', 'SigmaProcess:alphaSorder=2',
-'MultipartonInteractions:alphaSvalue=0.118', 'MultipartonInteractions:alphaSorder=2',
-'TimeShower:alphaSorder=2', 'TimeShower:alphaSvalue=0.118',
-'SigmaTotal:mode = 0', 'SigmaTotal:sigmaEl = 21.89', 'SigmaTotal:sigmaTot = 100.309',
-'PDF:pSet=LHAPDF6:NNPDF31_nnlo_as_0118'
-```
-
-`Configuration/Generator/python/Pythia8CommonSettings_cfi.py`: `Tune:preferLHAPDF = 2`, `Main:timesAllowErrors = 10000`,
-`Check:epTolErr = 0.01`, `Beams:setProductionScalesFromLHEF = off`, `SLHA:minMassSM = 1000.`, `ParticleDecays:limitTau0 = on`,
-`ParticleDecays:tau0Max = 10`, `ParticleDecays:allowPhotonRadiation = on`.
-
-`MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py` differs from the 2017 file only by `SigmaTotal:sigmaEl = 22.08`,
-`SigmaTotal:sigmaTot = 101.037` (`diff`). The CP5 variants of `MCTunes2017/` (no string parameter in Up, Down, CR2):
-
-| file | changed with respect to CP5 |
-|---|---|
-| `PythiaCP5TuneUpSettings_cfi.py` | `pT0Ref=1.407`, `coreRadius=0.6671`, `coreFraction=0.4281`, `ColourReconnection:range=4.881` |
-| `PythiaCP5TuneDownSettings_cfi.py` | `pT0Ref=1.46`, `coreRadius=0.6879`, `coreFraction=0.7253`, `ColourReconnection:range=4.691` |
-| `PythiaCP5CR1TuneSettings_cfi.py` | `pT0Ref=1.375`, `ecmPow=0.03283`, `coreFraction=0.4446`, `coreRadius=0.6046`, `ColourReconnection:mode=1`, `BeamRemnants:remnantMode=1`, `junctionCorrection=0.238`, `timeDilationPar=8.58`, `m0=1.721`, `StringZ:aLund=0.38`, `StringZ:bLund=0.64`, `StringFlav:probQQtoQ=0.078`, `StringFlav:probStoUD=0.2` (lines 10-22) |
-| `PythiaCP5CR2TuneSettings_cfi.py` | `pT0Ref=1.454`, `ecmPow=0.0555`, `coreFraction=0.4392`, `coreRadius=0.6532`, `ColourReconnection:mode=2`, `m2Lambda=4.395`, `fracGluon=0.9896` |
-
-Searches over the whole release (the commands, from `$CMSSW_RELEASE_BASE/src`):
-
-```
-grep -rln "CP5CR1\|CP5CR2" --include=*.py .                  # only the four CR tune files themselves
-grep -rln "CP5TuneUp\|CP5TuneDown" --include=*.py .          # only the two tune files themselves
-grep -rln "rFactB\|StringZ:" --include=*.py --include=*.cc .  # the two CR1 files and three test cfgs of
-                                                             # GeneratorInterface/ExternalDecays/test (StringZ:usePetersonB/C)
-grep -rln 'StringZ\|rFactB\|StringPT\|StringFlav' Configuration/Generator/python   # CR1 files + UpsMM_8TeV_TuneCUETP8M1_cfi.py
-```
-
-`Configuration/Generator/python/UpsMM_8TeV_TuneCUETP8M1_cfi.py` (`comEnergy = 8000.0`), lines 19-23: `StringFlav:mesonBvector = 3.000`
-`# relative production vector/pseudoscalar for charm mesons - needs work`, `mesonBL1S1J0 = 0.072`, `mesonBL1S0J1 = 3.000`,
-`mesonBL1S1J1 = 0.216`, `mesonBL1S1J2 = 0.000`; used by `relval_steps.py` line 1272 (`steps['UpsMM']`).
-
-Pythia8 documentation of the release (`$PYTHIA8DATA`): `Tunes.xml` lines 205-207 (`Tune:ee`, default 7: "Choice of tune to
-e+e- data, mainly for the hadronization and timelike-showering aspects"), line 251 (option 7: "the Monash 2013 tune by Peter
-Skands at al. [...] to both e+e- and pp/pbarp data"); `Fragmentation.xml` lines 116-131 (Bowler modification
-1/z^(r_Q b m_Q^2), `rFactC`, `rFactB`); `MultipartonInteractions.xml` line 195 (`pT0 = pT0Ref * (ecmNow / ecmRef)^ecmPow`),
-line 217 (`ecmRef` default 7000); `ColourReconnection.xml` lines 119-120 (`pT0_Rec` is "`range` times `pT0`, the latter being
-the same energy-dependent dampening parameter as used for MPIs"). With CP5:
-`python3 -c "print(1.41*(13600/7000)**0.03344, 1.41*(14000/7000)**0.03344)"` gives 1.4417 and 1.4431 GeV
-(`step1_GEN_05_Had.log`: `pT0 =  1.44 gives sigmaInteraction = 500.67 mb`).
-
-`Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py`, `upgradeFragments` (line 3255; `relval_upgrade.py`
-makes a workflow of every fragment for every Run4 key): 52 fragments have `14TeV` in their name. Their tune (the import of
-each file in `Configuration/Generator/python`): 37 `MCTunes2017.PythiaCP5Settings_cfi` (`TTbar_14TeV_TuneCP5_cfi` line 3290,
-`MinBias_14TeV_pythia8_TuneCP5_cfi` line 3296, `QCD_Pt15To7000_Flat_14TeV_TuneCP5_cff` line 3307, ...), 12
-`Pythia8CUEP8M1Settings_cfi` (`Wjet_Pt_80_120_14TeV_TuneCUETP8M1_cfi`, `QCD_Pt_80_120_14TeV_TuneCUETP8M1_cfi`,
-`DYToLL_M-50_14TeV_pythia8_cff`, ...; the block is `'Tune:pp 14'`, `'Tune:ee 7'`, `'MultipartonInteractions:pT0Ref=2.4024'`,
-`'MultipartonInteractions:ecmPow=0.25208'`, `'MultipartonInteractions:expPow=1.6'`), 2 Pythia6 (`LM1_sfts_14TeV_cfi`,
-`H200ChargedTaus_Tauola_14TeV_cfi`: `Pythia6GeneratorFilter`), 1 ExHuME (`GluGluTo2Jets_M_300_2000_14TeV_Exhume_cff`). All 30
-files `Configuration/Generator/python/*14TeV*CP5*.py` import the `MCTunes2017` block; no `MCTunes*` directory for 14 TeV
-exists (`ls -d Configuration/Generator/python/MCTunes*`: `MCTunes2017`, `MCTunesRun3ECM13p6TeV`). Pileup of the Run4
-workflows: `relval_steps.py` line 4617, `'--pileup':'AVE_200_BX_25ns'` with `RelValMinBias_14TeV`.
-
-Herwig7: `Configuration/Generator/python/Herwig7Settings/Herwig7CH3TuneSettings_cfi.py`;
-`/cvmfs/cms.cern.ch/el9_amd64_gcc12/external/herwig7/7.2.2-574799262b99269d60b48d6a114feb6d/share/Herwig/defaults/Hadronization.in`
-line 21: `create Herwig::ClusterHadronizationHandler ClusterHadHandler`. Herwig7 steps in `relval_steps.py`: lines 1708
-(`QCD_Pt-30_13TeV_aMCatNLO_herwig7`) and 1910-1913 (`TTbar_13TeV_Pow_herwig7`, two `DYToLL...TuneCH3_13TeV...herwig7`,
-`DY_TuneCH3_13TeV_herwig_madgraph_matchbox`), all `genvalid`; `grep -ci herwig upgradeWorkflowComponents.py` gives 0.
-
-Tracking acceptance of the Phase-2 validation: `Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py`
-lines 12, 16 (`minRapidity = -2.5`, `maxRapidity = 2.5`), 34-35 (Phase-2 efficiency: `-3.5`, `3.5`, "within efficient eta
-range in phase-2"), 54-55 (Phase-2 general selector: `-4.5`, `4.5`, "extend eta to full acceptance"). Default Phase-2
-geometry: `relval_Run4.py` line 14, `prefixDet = 29600` (Run4D110); `Configuration/Geometry/python/dictRun4Geometry.py` line
-1553, `("O9","T35","C18","M14","F8","I17") : "D110"`; the `C18` block (line 613) lists `hcalforwardalgo.xml` (line 627) and
-`Geometry/HcalSimData/data/hf.xml` (line 643).
-
-Pythia 8.311 defaults (`$PYTHIA8DATA` = `/cvmfs/cms.cern.ch/el9_amd64_gcc12/external/pythia8/311-62f197bacb831a8defc23e576ff6b2ab/share/Pythia8/xmldoc`):
-
-| parameter | default | file |
+| product | chapter 04 | chapter 05 |
 |---|---|---|
-| `StringZ:aLund` | 0.68 | `Fragmentation.xml` |
-| `StringZ:bLund` | 0.98 | `Fragmentation.xml` |
-| `StringZ:rFactB` | 0.855 | `Fragmentation.xml` (the Bowler factor 1/z^(r_Q b m_Q^2) for b quarks) |
-| `StringZ:rFactC` | 1.32 | `Fragmentation.xml` |
-| `StringZ:aExtraDiquark` | 0.97 | `Fragmentation.xml` |
-| `StringZ:aExtraSQuark` | 0.0 | `Fragmentation.xml` |
-| `StringPT:sigma` | 0.335 | `Fragmentation.xml` |
-| `StringFragmentation:stopMass` | 1.0 | `Fragmentation.xml` |
-| `HadronLevel:mStringMin` | 1.0 | `Fragmentation.xml` (below it: ministring) |
-| `StringFlav:probStoUD` | 0.217 | `FlavourSelection.xml` |
-| `StringFlav:probQQtoQ` | 0.081 | `FlavourSelection.xml` |
-| `StringFlav:mesonUDvector` | 0.50 | `FlavourSelection.xml` |
-| `StringFlav:mesonSvector` | 0.55 | `FlavourSelection.xml` |
-| `StringFlav:mesonCvector` | 0.88 | `FlavourSelection.xml` |
-| `StringFlav:mesonBvector` | 2.20 | `FlavourSelection.xml` |
-| `ColourReconnection:mode` | 0 (MPI-based) | `ColourReconnection.xml` |
-| `ColourReconnection:range` | 1.8 (CP5: 5.176) | `ColourReconnection.xml` |
-| `Tune:ee` | 7 (Monash 2013) | `Tunes.xml` |
-| `Tune:pp` | 14 (Monash 2013) | `Tunes.xml` |
+| `recoGenParticles_genParticles__GEN` | 745 entries, 149614 / 18706 | 1230 entries (+165 status 71/73, +320 status 1, -169 status-1 partons now 62/63), 265103 / 27552 |
+| `edmHepMCProduct_generatorSmeared__GEN` | 745 particles, 544 vertices, 171900 / 43997 | 1230 particles, 735 vertices, 259583 / 68389 |
+| `recoGenJets_ak4GenJets__GEN` | 22 jets of partons, 6713 / 2993 | 28 jets of primary hadrons, 8543 / 3501 (the jets are the subject of chapter 07, on the decayed event) |
+| `recoGenJets_ak8GenJets__GEN` | 23 jets, 7634 / 3101 | 26 jets, 9935 / 3751 |
+| file size | 173975 bytes | 211495 bytes |
+
+There is no status 2 in the file: nothing decays. The log `05_Had/out/step1_GEN_05_Had.log` has the content described in
+`chapter_01_ME.md`, with the MPI initialisation of chapter 04 (`sigmaNonDiffractive = 55.42 mb`, `pT0 = 1.44`) and the
+"changes only" table without the two `HadronLevel` lines; it has no hadronisation warning or error (the error statistics
+list only `MultipartonInteractions::init: maximum increased`, `SimpleSpaceShower::pT2nextQCD: weight above unity` and
+`SimpleTimeShower::init: pTmin too low`).
+
+## The numbers
+
+Every number quoted in `chapter_05_Had.tex`, with the file it comes from, in the order of the chapter. The FWLite outputs
+below were made on 13 December 2026 on the file of 13 November 2026 (`step1_GEN_05_Had.root`, 211495 bytes).
+
+### B1 and B2: the parton level (`04_MPI/out/ledger_04_MPI.txt`, `05_Had/out/genPartAnalyzer_05_Had.log`)
+
+`04_MPI/out/ledger_04_MPI.txt`, in full:
+
+    == genLedger step1_GEN_04_MPI.root event 1:1:1: 745 particles in genParticles
+    record by status group:
+      hard process (21-29)            4
+      MPI (31-39)                   124
+      ISR (41-49)                   190
+      FSR (51-59)                   192
+      beam remnants (61-69)          64
+      final state (status 1)        169
+    hard process: incoming pdg -2 (E=14.8 GeV, x=0.0022) + pdg 2 (E=2652.9 GeV, x=0.3901) -> sqrt(s_hat) = 396.1 GeV
+      outgoing pdg -5: pT=113.2 eta=-3.75 phi=0.99 E=2415.7 GeV
+      outgoing pdg 5: pT=113.2 eta=-1.44 phi=-2.15 E=252.1 GeV
+    final state (status 1): n=169 sumE=13600.0 GeV sumPt=481.2 GeV
+      by kind                 n    E[GeV]  pT[GeV]
+      parton                169   13600.0    481.2
+      by region               n    E[GeV]  pT[GeV]     E_nu
+      |eta|<2.5              80     642.1    254.5      0.0
+      2.5-3.0                17     190.5     22.3      0.0
+      3.0-5.2                50    4907.4    183.0      0.0
+      5.2-5.5                 3     245.3      2.5      0.0
+      >5.5                   19    7614.7     18.9      0.0
+      visible (|eta|<5.2, no neutrinos): n=147 E=5740.0 GeV pT=459.8 GeV; neutrinos: n=0 E=0.0 GeV pT=0.0 GeV
+      cone Delta R < 0.4 around the last copy of each outgoing parton (status 1, no neutrinos):
+        bbar axis [514] status 1 pT=116.4 eta=-3.75 phi=1.01: n=2 E=2485.9 GeV vector pT=117.1 GeV scalar pT=117.1 GeV
+             members (pdg pT dR): -5 116.4 0.00, -4 0.8 0.13
+        b    axis [515] status 1 pT=91.7 eta=-1.57 phi=-2.08: n=9 E=325.3 GeV vector pT=127.3 GeV scalar pT=127.5 GeV
+             members (pdg pT dR): 5 91.7 0.00, 21 15.4 0.07, 21 5.3 0.30, -2 3.7 0.27, -3 3.5 0.19, 21 2.9 0.36, 21 2.3 0.39, 21 1.7 0.34, 21 0.9 0.35
+
+`05_Had/out/genPartAnalyzer_05_Had.log`, the lines of stages 3 and 4 (the same parton level as chapter 04):
+
+    == GenPartAnalyzer run:lumi:event 1:1:1 nGenParticles=1230 nStatus1=320 hard b idx=5 hard bbar idx=4
+      stage 3 (mpiBeamRemnants): nParticles=169 | b quark (status 62): pt=91.7437 eta=-1.56979 phi=-2.08372 idx=[515] | #bar{b} quark (status 62): pt=116.356 eta=-3.74787 phi=1.01139 idx=[514] | net b+bbar: |sum pT|=25.0768 (px=16.727 py=18.6829) scalar sum pT=208.1
+      by scattering (stage 3): hard process 14, MPI 142 (of 31 interactions), beam remnants 13, none 0 | by origin drawn: hard process 2; hard-process ISR 1; hard-process FSR 11; MPI parton 61; MPI ISR 25; MPI FSR 56; beam remnant 13; (the b and bbar copies are counted under their origin)
+      cone dR<0.4 (stage 3) | around b: n=9 pt=127.253 eta=-1.58967 phi=-2.09225 scalar sum pT=127.526 hard process: n=6 pt=120.48 scalar sum pT=120.616 UE (MPI + remnants): n=3 scalar sum pT=6.9105 members [...] | around bbar: n=2 pt=117.121 eta=-3.74775 phi=1.01223 scalar sum pT=117.127 hard process: n=1 pt=116.356 scalar sum pT=116.356 UE (MPI + remnants): n=1 scalar sum pT=0.770667 members [...]
+      stage 4: b quark [824] pt=91.7437 -> primary hadron [829] pdg=-521 pt=94.2789 dR=0.00887172
+      stage 4: bbar quark [964] pt=116.356 -> primary hadron [968] pdg=523 pt=114.174 dR=0.00134803
+      stage 4 (hadronisation): nParticles=320 | b hadron B^{-}: pt=94.2789 eta=-1.56724 phi=-2.09222 idx=[829] | #bar{b} hadron B^{*+}: pt=114.174 eta=-3.74697 phi=1.01039 idx=[968] | net b+bbar: |sum pT|=20.302 (px=13.7251 py=14.9597) scalar sum pT=208.453
+      cone dR<0.4 (stage 4) | around b: n=9 pt=114.446 eta=-1.58091 phi=-2.08909 scalar sum pT=114.654 members [idx]pdg:pt:dR = [829]-521:94.2789:2.22045e-16 [830]111:7.16559:0.0763584 [832]111:6.54856:0.154071 [833]111:2.83494:0.260293 [1131]111:1.97535:0.362117 [834]311:0.906323:0.244158 [1147]111:0.496996:0.269733 [959]-313:0.347957:0.389463 [804]-211:0.0993873:0.285037 | around bbar: n=2 pt=115.983 eta=-3.74922 phi=1.00843 scalar sum pT=115.997 members [idx]pdg:pt:dR = [968]523:114.174:5.06262e-14 [967]-323:1.82287:0.178355
+
+B2: 169 partons = 14 of the hard process (the two b quarks, 1 ISR and 11 FSR partons: "12 ISR and FSR partons") + 142 of
+the 31 MPI + 13 remnants; the b cone 127.3 GeV with 6.9 GeV of UE, the bbar cone 117.1 GeV. The same partons in the file
+of this chapter (`species05.py`, step 2): status 62 n=156, E=11817.0, pT=474.7; status 63 n=13, E=1783.0, pT=6.5; together
+169, 13600.0 GeV, 481.2 GeV. The status counts (`check05.py`): `(71, 120), (73, 45)`, 165 entries; 745 -> 1230 entries
+(both ledgers). 169 charged and 151 neutral hadrons (`ledger_05_Had.txt`, "by kind"). The B- of 94.3 GeV and the B*+ of
+114.2 GeV of B1: the stage-4 line above.
+
+### Step 1: colour reconnection, the strings (`step1_GEN_05_Had.log`, `check05.py`, `junction.py`)
+
+From `step1_GEN_05_Had.log`: `PYTHIA Warning in SimpleTimeShower::init: pTmin too low , raised to 0.611` (line 108; the
+default `TimeShower:pTmin` 0.5, `TimelikeShowers.xml` line 253); `pT0 =  1.44 gives sigmaInteraction =   500.67 mb:
+accepted` (line 114); `ColourReconnection:range | 5.17600 | 1.80000` (settings table); `Number of MPI = 32` (line 204: the
+hard process and 31 MPI). Derived: pT0,rec = 5.176 x 1.44 = 7.45 GeV; P_merge(pT = 7.45) = 1/2; P_merge(2 GeV) =
+7.45^2 / (7.45^2 + 2^2) = 55.5 / 59.5 = 0.93. The kappa of about 1 GeV/fm is the textbook string tension, not a parameter
+of the job.
+
+`check05.py` output (the strings ordered by mass):
+
+    n genParticles 1230
+    status counts: [(1, 320), (4, 2), (21, 2), (23, 2), (31, 62), (33, 62), (41, 28), (42, 28), (43, 28), (44, 106), (51, 128), (52, 55), (53, 9), (61, 64), (62, 156), (63, 13), (71, 120), (73, 45)]
+    final 320 sumE 13600.00 sumPt 505.73 summass 176.72 charged 169
+    heavy [829] pdg -521 pt 94.279 E 235.85 nMothers 5 mother0 [824] pdg 5 st 71 ; mothers pdg [5, 21, 21, 21, -3]
+    heavy [889] pdg -421 pt 2.045 E 16.69 nMothers 12 mother0 [863] pdg 3 st 71 ; mothers pdg [3, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, -4]
+    heavy [902] pdg 413 pt 1.885 E 19.52 nMothers 12 mother0 [890] pdg 4 st 71 ; mothers pdg [4, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, -2]
+    heavy [968] pdg 523 pt 114.174 E 2421.40 nMothers 2 mother0 [963] pdg 1 st 71 ; mothers pdg [1, -5]
+    primary hadrons by number of mothers: [(2, 114), (3, 29), (5, 6), (6, 22), (9, 33), (12, 36), (19, 38), (20, 42)]
+    mother(0) kind: {'quark/diquark': 298, 'gluon': 22}
+    strings 26
+    M     1.0 nparton  2 gluons  0 ends [2, -1]        E    38.1 nhad  2 dE 0.00001 ncharged 1
+    M     1.3 nparton  2 gluons  0 ends [1, -2]        E     5.4 nhad  2 dE -0.00000 ncharged 1
+    M     1.5 nparton  2 gluons  0 ends [1, -3]        E   274.8 nhad  2 dE 0.00006 ncharged 2
+    M     2.1 nparton  2 gluons  0 ends [2, -2]        E    16.8 nhad  3 dE -0.00000 ncharged 2
+    M     2.2 nparton  2 gluons  0 ends [1, -2]        E     8.6 nhad  2 dE -0.00000 ncharged 1
+    M     2.6 nparton  2 gluons  0 ends [2, -3]        E   134.3 nhad  3 dE 0.00001 ncharged 3
+    M     3.7 nparton  3 gluons  1 ends [2, -2]        E     5.4 nhad  4 dE -0.00000 ncharged 4
+    M     5.8 nparton  2 gluons  0 ends [1, -1]        E    18.2 nhad  3 dE 0.00000 ncharged 2
+    M     9.1 nparton  3 gluons  1 ends [3, -3]        E    23.3 nhad  7 dE -0.00000 ncharged 4
+    M    12.1 nparton  2 gluons  0 ends [3, -2]        E   138.8 nhad  7 dE 0.00005 ncharged 3
+    M    12.8 nparton  5 gluons  3 ends [5, -3]        E   285.1 nhad  6 dE -0.00002 ncharged 2      <-- the b string
+    M    17.2 nparton  2 gluons  0 ends [2, -2]        E  1519.2 nhad  7 dE -0.00033 ncharged 4
+    M    28.6 nparton 12 gluons 10 ends [3, -4]        E    58.6 nhad 15 dE 0.00000 ncharged 5
+    M    31.5 nparton 12 gluons 10 ends [4, -2]        E   610.7 nhad 21 dE 0.00004 ncharged 12
+    M    49.5 nparton  2 gluons  0 ends [2, -1]        E    49.6 nhad 10 dE -0.00000 ncharged 7
+    M    68.0 nparton  2 gluons  0 ends [2, -3]        E    82.4 nhad 14 dE -0.00002 ncharged 11
+    M    84.8 nparton  2 gluons  0 ends [2, -2]        E   278.1 nhad 10 dE 0.00004 ncharged 6
+    M    99.6 nparton  2 gluons  0 ends [1, -5]        E  2471.2 nhad  4 dE -0.00039 ncharged 4      <-- the bbar string
+    M   110.6 nparton 19 gluons 17 ends [2, -2]        E   310.6 nhad 38 dE -0.00000 ncharged 16
+    M   160.8 nparton  2 gluons  0 ends [3, -1]        E   203.4 nhad  8 dE -0.00000 ncharged 4
+    M   174.3 nparton 20 gluons 18 ends [2, -1]        E  3630.7 nhad 42 dE 0.00033 ncharged 23
+    M   231.5 nparton  2 gluons  0 ends [2, -1]        E   365.8 nhad 20 dE -0.00000 ncharged 7
+    M   265.4 nparton  6 gluons  3 ends [3, 2, 1]      E   332.9 nhad 22 dE -0.00001 ncharged 11     (junction, uds)
+    M   632.4 nparton  2 gluons  0 ends [1, -2]        E   635.7 nhad 17 dE -0.00010 ncharged 5
+    M   731.3 nparton  3 gluons  0 ends [2, 2, 1]      E   738.5 nhad 18 dE -0.00002 ncharged 11     (junction, uud)
+    M  1083.9 nparton  9 gluons  7 ends [2, -2]        E  1363.7 nhad 33 dE 0.00011 ncharged 18
+    max |dE| over strings (GeV): 0.00039
+
+Read off: 26 strings = 21 ordinary + 2 junctions + 3 ministrings; 2 to 42 hadrons; mean 320 / 26 = 12.3; chains of 10, 17
+and 18 gluons; the most energetic 3630.7 GeV (u dbar, 18 gluons, 42 hadrons), the heaviest 1083.9 GeV (7 gluons, 33
+hadrons); the b string b ggg sbar, 12.8 GeV; the bbar string d bbar, 99.6 GeV. The ministrings: mass minus the
+constituent masses of the ends (u, d 0.325 GeV, s 0.50 GeV, `ParticleData::constituentMass`, `ParticleDataScheme.xml`
+lines 960-964) is 1.0 - 0.65 = 0.35, 1.3 - 0.65 = 0.65
+and 1.5 - 0.825 = 0.675 GeV, below `mStringMin` = 1 GeV; the 2.2 GeV d ubar pair (2.2 - 0.65 = 1.55 GeV) is an ordinary
+string that ends in two hadrons. Status 71 and 73: `ParticleProperties.xml` lines 124 ("copied partons to collect into
+contiguous colour singlet") and 127 ("combination of very nearby partons into one"); `mJoin`: `Fragmentation.xml` line
+392. The record has no status 79 ("copy of particle with new colour indices after the colour reconnection",
+`ParticleProperties.xml` line 138).
+
+`junction.py` output:
+
+    junction string ends [3, 2, 1] nhad 22
+       end 3 71 <- [(3, 62, 15.7, -1.95)]
+       end 2 71 <- [(2, 63, 1.4, -2.76)]
+       end 1 71 <- [(1, 63, 265.2, 6.74)]
+       baryons among its hadrons: [2112, -2212, 2224]
+    junction string ends [2, 2, 1] nhad 18
+       end 2 71 <- [(2, 63, 416.1, 7.03)]
+       end 2 71 <- [(2, 62, 4.4, 1.72)]
+       end 1 71 <- [(1, 62, 317.9, -4.79)]
+       baryons among its hadrons: [1114, -3112, 2212]
+
+Each junction string has at least one beam-remnant end (status 63) and makes two baryons and one antibaryon (net +1).
+
+### Step 2: the breaks, the species, the regions (`species05.py`, `baryons.py`, `lund.py`, both ledgers)
+
+The parameters: the table of step 2 above. Derived: a hadron gets two kicks, <pT^2> = 2 sigma^2 (`Fragmentation.xml`
+lines 263-270: "a normal hadron receives pT contributions for two string breakings"), r.m.s. sqrt(2) x 0.335 = 0.47 GeV.
+A break makes only d, u, s quarks: `StringFlav::pickLightQ` (`$PYTHIA8DATA/../../../include/Pythia8/FragmentationFlavZpT.h`,
+lines 114-118, "Pick a light d, u or s quark according to fixed ratios"). `Tunes.xml` line 251: option 7 of `Tune:ee`,
+"the Monash 2013 tune by Peter Skands at al. to both e+e- and pp/pbarp data".
+
+`lund.py` output:
+
+    light, mT = 0.5 GeV  : peak 0.208 mean 0.395
+    B, mT = mB = 5.279, Bowler rb b mb^2 = 19.31 : peak 0.930 mean 0.888
+    B without Bowler                : peak 0.975 mean 0.947
+
+`species05.py` output:
+
+    status 62: n=156 E=11817.0 pt=474.7 summass=26.34
+    status 63: n=13 E=1783.0 pt=6.5 summass=4.46
+    status 62 masses: b quarks 9.60, 39 other quarks 16.74
+      pi+-       86
+      pi0        46
+      rho+-      34
+      rho0       25
+      K+-        22
+      omega      18
+      K0         17
+      eta        14
+      n          10
+      p           9
+      K*0         9
+      K*+-        8
+      eta'        3
+      Lambda      3
+      Sigma-      2
+      Delta0      2
+      Delta-      2
+      Sigma*0     2
+      B+-         1
+      D0          1
+      D*+-        1
+      B*+-        1
+      Sigma*+     1
+      Sigma*-     1
+      Delta++     1
+      Sigma0      1
+      pion                      132  E=  2736.5 pT=  108.5
+      light meson resonance      94  E=  3169.2 pT=   99.0
+      kaon                       39  E=  1173.6 pT=   39.0
+      nucleon                    19  E=  2888.6 pT=   18.0
+      K*                         17  E=   414.8 pT=   13.1
+      other light baryon         15  E=   523.8 pT=   15.7
+      bottom hadron               2  E=  2657.3 pT=  208.5
+      charm hadron                2  E=    36.2 pT=    3.9
+    pT bins: [(0, 0.5, 124), (0.5, 1, 102), (1, 2, 64), (2, 5, 22), (5, 10, 6), (10, 20, 0), (20, 50, 0), (50, 200, 2)]
+    charm pdg -421 pt 2.045 eta -2.782
+    charm pdg 413 pt 1.885 eta -3.023
+
+`baryons.py` output:
+
+    baryons 18 antibaryons 16 net 2
+    charge sum 2.0
+    kaons + K*: 56
+
+Totals of the .tex: mesons 132 + 94 + 39 + 17 + 2 + 2 = 286, baryons 19 + 15 = 34 (18 baryons, 16 antibaryons); "other
+light baryons" = Lambda 3, Sigma (Sigma-, Sigma0) 3, Sigma* 4, Delta 5. Strangeness: 0.217 / 2.217 = 9.8% per break;
+1 - (1 - 0.098)^2 = 0.186 = 19% of the mesons expected; 56 / 286 = 19.6% = 20% found. Vectors: 0.5 / 1.5 = 33% expected;
+rho and omega 34 + 25 + 18 = 77 of the 226 light mesons without open strangeness (pi 132, eta 14, eta' 3, rho 59,
+omega 18): 77 / 226 = 34%. pT < 0.5 GeV: 124; < 1 GeV: 124 + 102 = 226; > 5 GeV: 6 + 2 = 8; > 10 GeV: 2. The two charm
+hadrons: their mothers include a c and a cbar quark of status 71 (`check05.py`, the heavy lines). The scalar sum pT 481.2
+-> 505.7 GeV: +24.5 GeV; +151 particles; 24.5 / 151 = 0.16 GeV per added particle.
+
+Energy and mass: max |dE| over the 26 strings 0.39 MeV (`check05.py`), quoted as < 0.4 MeV; sum of masses of the parton
+level 9.60 (two b) + 16.74 (39 other quarks) + 4.46 (13 remnants) = 30.80 GeV, of the hadrons 176.72 GeV
+(`check05.py`), difference 145.9 = 146 GeV. `stopMass`: `Fragmentation.xml` lines 340-344 ("W_min = m_q1 + m_q2 +
+stopMass"). `Check:epTolErr = 0.01` (`Pythia8CommonSettings_cfi.py` line 7; settings table `Check:epTolErr | 0.0100000 |
+1.0000e-04`); `ErrorChecks.xml` lines 83-87: "as a fraction of the initial energy, above which the event is counted as
+aborted"; the error statistics of the log list no `Pythia::check` error.
+
+The regions (table 5.2): `ledger_04_MPI.txt` above and `ledger_05_Had.txt`:
+
+    == genLedger step1_GEN_05_Had.root event 1:1:1: 1230 particles in genParticles
+    record by status group:
+      hard process (21-29)            4
+      MPI (31-39)                   124
+      ISR (41-49)                   190
+      FSR (51-59)                   192
+      beam remnants (61-69)         233
+      strings (71-79)               165
+      final state (status 1)        320
+    hard process: incoming pdg -2 (E=14.8 GeV, x=0.0022) + pdg 2 (E=2652.9 GeV, x=0.3901) -> sqrt(s_hat) = 396.1 GeV
+      outgoing pdg -5: pT=113.2 eta=-3.75 phi=0.99 E=2415.7 GeV
+      outgoing pdg 5: pT=113.2 eta=-1.44 phi=-2.15 E=252.1 GeV
+    final state (status 1): n=320 sumE=13600.0 GeV sumPt=505.7 GeV
+      by kind                 n    E[GeV]  pT[GeV]
+      charged hadron        169    8863.8    355.0
+      neutral hadron        151    4736.2    150.7
+      by region               n    E[GeV]  pT[GeV]     E_nu
+      |eta|<2.5             141     684.6    259.9      0.0
+      2.5-3.0                30     196.8     24.6      0.0
+      3.0-5.2                94    4897.9    192.4      0.0
+      5.2-5.5                15     810.7      7.9      0.0
+      >5.5                   40    7010.1     20.9      0.0
+      visible (|eta|<5.2, no neutrinos): n=265 E=5779.2 GeV pT=476.9 GeV; neutrinos: n=0 E=0.0 GeV pT=0.0 GeV
+      cone Delta R < 0.4 around the last copy of each outgoing parton (status 1, no neutrinos):
+        bbar axis [964] status 71 pT=116.4 eta=-3.75 phi=1.01: n=2 E=2465.3 GeV vector pT=116.0 GeV scalar pT=116.0 GeV
+             members (pdg pT dR): 523 114.2 0.00, -323 1.8 0.18
+        b    axis [824] status 71 pT=91.7 eta=-1.57 phi=-2.08: n=9 E=290.6 GeV vector pT=114.4 GeV scalar pT=114.7 GeV
+             members (pdg pT dR): -521 94.3 0.01, 111 7.2 0.08, 111 6.5 0.15, 111 2.8 0.27, 111 2.0 0.36, 311 0.9 0.25, 111 0.5 0.26, -313 0.3 0.40, -211 0.1 0.28
+
+Differences quoted in the text: |eta| > 5.5: 7010.1 - 7614.7 = -604.6 GeV; 5.2-5.5: 810.7 - 245.3 = +565.4 GeV, 15
+hadrons instead of 3 partons; |eta| < 2.5: +61 particles, 684.6 - 642.1 = +42.5 GeV; visible 5740.0 -> 5779.2 GeV
+(+39.2 GeV, 0.7%); 46 pi0 (`species05.py`).
+
+### Step 3: the b hadrons and the cones (`bstrings05.py`, `cones0506.py`, `mothers06.py`, `lund.py`)
+
+`bstrings05.py` output:
+
+    quark [824] pdg 5 pt 91.744 E 230.04 | string partons [5, 21, 21, 21, -3] M 12.8 E 285.1
+       hadron [829] pdg   -521 pt  94.279 E   235.85 eta -1.567  x_E 1.025
+       hadron [830] pdg    111 pt   7.166 E    19.20 eta -1.642  x_E 0.083
+       hadron [831] pdg    211 pt   2.389 E     4.15 eta -1.150  x_E 0.018
+       hadron [832] pdg    111 pt   6.549 E    17.25 eta -1.624  x_E 0.075
+       hadron [833] pdg    111 pt   2.835 E     6.16 eta -1.411  x_E 0.027
+       hadron [834] pdg    311 pt   0.906 E     2.48 eta -1.642  x_E 0.011
+    quark [964] pdg -5 pt 116.356 E 2469.92 | string partons [1, -5] M 99.6 E 2471.2
+       hadron [965] pdg   -211 pt   0.955 E     1.22 eta  0.711  x_E 0.000
+       hadron [966] pdg    321 pt   0.518 E     4.62 eta -2.872  x_E 0.002
+       hadron [967] pdg   -323 pt   1.823 E    43.91 eta -3.874  x_E 0.018
+       hadron [968] pdg    523 pt 114.174 E  2421.40 eta -3.747  x_E 0.980
+
+Derived: x_E(B-) = 235.85 / 230.04 = 1.025; E(B-) / E(b string) = 235.85 / 285.1 = 0.827 = 83%; x_E(B*+) = 2421.40 /
+2469.92 = 0.980; the three light hadrons of the bbar string 1.22 + 4.62 + 43.91 = 49.75 = 50 GeV; the five of the b string
+pT 0.906 to 7.166 GeV. Delta R to the quark 0.00887 and 0.00135 (analyzer log, stage 4). pT: 94.2789 - 91.7437 = +2.54,
+114.174 - 116.356 = -2.18; |pT(b) + pT(bbar)| 25.0768 -> 20.302 GeV. m_B^2 = 5.279^2 = 27.87 GeV^2 (the B- mass of
+the file, `bmass.py` below); b m_B^2 = 0.98 x 27.87 = 27.3; r_b b m_b^2 = 0.855 x 0.98 x 4.8^2 = 19.31; m_b = 4.8 GeV
+(`m3Hat = 4.800e+00` of the hard process in the log). Peak and mean: `lund.py` above. Vector fraction for b mesons
+2.2 / 3.2 = 69%, for light mesons 0.5 / 1.5 = 33%. Bowler factor: `Fragmentation.xml` lines 116-131.
+
+`cones0506.py` output (05):
+
+    b hadron -521 status 1 mothers [(5, 71), (21, 71), (21, 71), (21, 71), (-3, 71)]
+    b [ 829] pdg   -521 pt  94.279 dR 0.000 product
+    b [ 830] pdg    111 pt   7.166 dR 0.076
+    b [ 832] pdg    111 pt   6.549 dR 0.154
+    b [ 834] pdg    311 pt   0.906 dR 0.244
+    b [ 833] pdg    111 pt   2.835 dR 0.260
+    b [1147] pdg    111 pt   0.497 dR 0.270
+    b [ 804] pdg   -211 pt   0.099 dR 0.285
+    b [1131] pdg    111 pt   1.975 dR 0.362
+    b [ 959] pdg   -313 pt   0.348 dR 0.389
+    b [ 831] pdg    211 pt   2.389 dR 0.418
+    b [ 940] pdg   -321 pt   0.943 dR 0.438
+    b [ 852] pdg   -311 pt   0.749 dR 0.448
+    b [1129] pdg  -2212 pt   5.303 dR 0.453
+    b [ 879] pdg    213 pt   2.394 dR 0.456
+    b [1130] pdg    113 pt   1.357 dR 0.480
+    b [1145] pdg   -211 pt   0.964 dR 0.494
+    b [1146] pdg   2224 pt   2.795 dR 0.508
+    b [1127] pdg    111 pt   0.970 dR 0.520
+    b [ 962] pdg   -211 pt   0.864 dR 0.574
+    b [1107] pdg    211 pt   0.741 dR 0.587
+    b [ 878] pdg    221 pt   0.860 dR 0.600
+    bbar hadron 523 status 1 mothers [(1, 71), (-5, 71)]
+    bbar [ 968] pdg    523 pt 114.174 dR 0.000 product
+    bbar [ 967] pdg   -323 pt   1.823 dR 0.178
+    bbar [1216] pdg    211 pt   1.981 dR 0.521
+    bbar [1212] pdg    113 pt   1.169 dR 0.554
+    bbar [1214] pdg   -213 pt   0.756 dR 0.560
+
+The cones (the stage-4 cone line of the analyzer log and the cone lines of the two ledgers): b cone 9 partons, 325.3 GeV,
+vector pT 127.3 GeV -> 9 hadrons, 290.6 GeV, 114.4 GeV (-12.8 GeV of pT); bbar cone 2 partons, 117.1 GeV -> 2 hadrons,
+116.0 GeV (-1.1 GeV). The eight light hadrons in the B- cone: 7.17 + 6.55 + 2.83 + 1.98 + 0.91 + 0.50 + 0.35 + 0.10 =
+20.4 GeV (five pi0 7.2, 6.5, 2.8, 2.0, 0.5; a K0, a K*bar0, a pi-). Just outside: pbar 5.30 at 0.453, Delta++ 2.80 at
+0.508, rho+ 2.39 at 0.456, pi+ 2.39 at 0.418 (index 831, a hadron of the b string, `bstrings05.py`): 5.30 + 2.80 + 2.39
++ 2.39 = 12.9 GeV, about the 12.8 GeV the cone lost. The display (figure 5.3): `genPartAnalyzer_05_Had.pdf`, header "320
+particles drawn ..., 25 with |eta| > 6 drawn on the border", the inset "+4 more".
+
+`mothers06.py` output (the file of chapter 06):
+
+    829 -521 status 2 pt 94.279 mothers [(5, 71), (21, 71), (21, 71), (21, 71), (-3, 71)]
+    968 523 status 2 pt 114.174 mothers [(1, 71), (-5, 71)]
+
+`bmass.py` output (the masses and rapidities of the two b hadrons; the rapidity of the B*+ is quoted in the red box of
+step 3):
+
+    829 -521 m 5.279 E 235.85 pt 94.279 eta -1.567 y -1.566
+    968 523 m 5.325 E 2421.40 pt 114.174 eta -3.747 y -3.746
+
+### The release files of the yellow and red boxes (`$CMSSW_RELEASE_BASE/src`, CMSSW_15_0_5)
+
+Everything below was read in the release CMSSW_15_0_5 (`$CMSSW_RELEASE_BASE/src` =
+`/cvmfs/cms.cern.ch/el9_amd64_gcc12/cms/cmssw/CMSSW_15_0_5/src`), its externals (`config/toolbox/el9_amd64_gcc12/tools/selected/`:
+`pythia8.xml` version `311-62f197bacb831a8defc23e576ff6b2ab`, `herwig7.xml` version `7.2.2-574799262b99269d60b48d6a114feb6d`;
+`$PYTHIA8DATA` = `/cvmfs/cms.cern.ch/el9_amd64_gcc12/external/pythia8/311-62f197bacb831a8defc23e576ff6b2ab/share/Pythia8/xmldoc`),
+not in the CMSSW development branch (Rule D6). The greps were bounded to the package directories named (checked
+2026-12-13).
+
+Step 1, red (colour reconnection is extrapolated, not tuned, to 14 TeV):
+
+- `Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py` and `MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py`:
+  both `ColourReconnection:range=5.176`; the two files differ only in `SigmaTotal:sigmaEl` (21.89 / 22.08) and
+  `SigmaTotal:sigmaTot` (100.309 / 101.037) (see `chapter_01_ME.md`).
+- `ColourReconnection.xml` line 110 ("in such a way as to give the smallest total string length"), lines 115-120 (the
+  merging probability `pT0_Rec^2 / (pT0_Rec^2 + pT^2)`, line 118, "where pT0_Rec is range times pT0, the latter being
+  the same energy-dependent dampening parameter as used for MPIs"), line 67 (`mode`: 0 "The MPI-based original Pythia 8
+  scheme", 1 "The new more QCD based scheme", 2 "The new gluon-move model"), line 124 (`range` default 1.8). The QCD
+  colour rules and junctions of mode 1: lines 36-41 of the introduction. pT0 = 1.41 x (13600/7000)^0.03344 = 1.4417 GeV
+  and 1.41 x (14000/7000)^0.03344 = 1.4431 GeV (`chapter_01_ME.md`); x 5.176 = 7.462 and 7.469 GeV.
+- The alternative CR tunes: `MCTunes2017/PythiaCP5CR1TuneSettings_cfi.py` (line 14 `ColourReconnection:mode=1`),
+  `MCTunes2017/PythiaCP5CR2TuneSettings_cfi.py` (`mode=2`), `MCTunesRun3ECM13p6TeV/PythiaCP5CR1Settings_cfi.py`,
+  `MCTunesRun3ECM13p6TeV/PythiaCP5CR2Settings_cfi.py`.
+  `grep -rln "CP5CR1\|CP5CR2\|CP5TuneUp\|CP5TuneDown" Configuration/Generator/python Configuration/PyReleaseValidation/python`
+  returns only the six tune files themselves (the four CR files and `PythiaCP5TuneUpSettings_cfi.py`,
+  `PythiaCP5TuneDownSettings_cfi.py`): no fragment and no workflow imports them.
+- Pythia 8.311 headers (`.../pythia8/311-.../include/Pythia8/`): `PartonLevel.h` line 201 `ColRecPtr colourReconnectionPtr{}`;
+  `BeamRemnants.h` lines 45, 49, 84 (the CR pointer of the beam remnants).
+
+Step 2, red (the same e+e- strings everywhere):
+
+- `grep -rln 'StringZ\|rFactB\|StringPT\|StringFlav' Configuration/Generator/python`: `MCTunes2017/PythiaCP5CR1TuneSettings_cfi.py`,
+  `MCTunesRun3ECM13p6TeV/PythiaCP5CR1Settings_cfi.py`, `UpsMM_8TeV_TuneCUETP8M1_cfi.py`. CR1 lines 19-22:
+  `StringZ:aLund=0.38`, `StringZ:bLund=0.64`, `StringFlav:probQQtoQ=0.078`, `StringFlav:probStoUD=0.2`.
+  `UpsMM_8TeV_TuneCUETP8M1_cfi.py` (`comEnergy = 8000.0`) lines 19-23: `StringFlav:mesonBvector = 3.000` with the comment
+  "relative production vector/pseudoscalar for charm mesons - needs work", and four `mesonBL1...` values.
+- `Pythia8CommonSettings_cfi.py` (lines 5-12, 8 settings) and `MCTunes2017/PythiaCP5Settings_cfi.py` (21 settings,
+  `Tune:pp 14` line 5, `Tune:ee 7` line 6) have no string parameter; `Pythia8CUEP8M1Settings_cfi.py` lines 5-6:
+  `Tune:pp 14`, `Tune:ee 7`. The 14 TeV Phase-2 fragments and their tune blocks: `chapter_01_ME.md` (52 fragments with
+  `14TeV` in `upgradeFragments`, 37 CP5, 12 CUETP8M1, 2 Pythia6, 1 ExHuME).
+- `Configuration/PyReleaseValidation/python/relval_steps.py` line 4617: `'--pileup':'AVE_200_BX_25ns','--pileup_input':'das:/RelValMinBias_14TeV/%s/GEN-SIM'`.
+- The forward region of the event: `ledger_05_Had.txt`, `3.0-5.2  94  4897.9`.
+
+Step 2, red (no second hadronisation model in the Phase-2 workflows):
+
+- `herwig7.xml` of the toolbox: version 7.2.2; `/cvmfs/cms.cern.ch/el9_amd64_gcc12/external/herwig7/7.2.2-574799262b99269d60b48d6a114feb6d/share/Herwig/defaults/Hadronization.in`
+  line 21: `create Herwig::ClusterHadronizationHandler ClusterHadHandler`; the tune
+  `Configuration/Generator/python/Herwig7Settings/Herwig7CH3TuneSettings_cfi.py`.
+- `relval_steps.py` line 1708 `steps['QCD_Pt-30_13TeV_aMCatNLO_herwig7']=genvalid(...)`, lines 1910-1913
+  `TTbar_13TeV_Pow_herwig7`, `DYToLL012Jets_5FS_TuneCH3_13TeV_amcatnloFxFx_herwig7`,
+  `DYToLL01234Jets_5FS_TuneCH3_13TeV_madgraphMLM_herwig7`, `DY_TuneCH3_13TeV_herwig_madgraph_matchbox`, all `genvalid`.
+- `grep -ci herwig Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py`: 0 (`upgradeFragments` starts at
+  line 3255).
+
+Step 3, yellow (the first mother of a hadron is not its quark):
+
+- `PhysicsTools/HepMCCandAlgos/plugins/GenParticleProducer.cc` lines 345-362, `fillDaughters`: for every particle,
+  `productionVertex->particles_in` are looped over (lines 351-355) and each is added with
+  `cands[index].addMother(GenParticleRef(ref, m))` (line 359), in the order of the HepMC vertex.
+- Our file: `check05.py` (the heavy lines and "primary hadrons by number of mothers", "mother(0) kind") and `mothers06.py`
+  above: B- mothers [5, 21, 21, 21, -3], B*+ mothers [1, -5] (mother(0) a d quark), Dbar0 mother(0) an s quark (pdg 3);
+  114 hadrons with 2 mothers, the 42 hadrons of the longest string with 20; 22 hadrons with a gluon as mother(0); the
+  same mothers, status 2, in the file of chapter 06.
+- `plugins/GenPartAnalyzer.cc` lines 616-650 (our analyzer matches by Delta R and b content, not by the mothers).
+
+Step 3, red (no b-fragmentation uncertainty):
+
+- `StringZ:rFactB` default 0.855 (`Fragmentation.xml` line 129); not in any file of `Configuration/Generator/python`
+  (the `grep` of step 2 above: only CR1, which sets `aLund` and `bLund`, and the 8 TeV Upsilon fragment, which sets
+  `mesonB...`). `MCTunes2017/PythiaCP5TuneUpSettings_cfi.py`: `pT0Ref=1.407`, `coreRadius=0.6671`,
+  `coreFraction=0.4281`, `ColourReconnection:range=4.881`; `PythiaCP5TuneDownSettings_cfi.py`: `pT0Ref=1.46`,
+  `coreRadius=0.6879`, `coreFraction=0.7253`, `ColourReconnection:range=4.691` (no string parameter).
+- `HadronizationVariations.xml` line 8 ("This feature is still experimental and is under active development"), line 25
+  (`VariationFrag:List`), lines 47-57 (`frag:aLund` 47, `frag:bLund` 50, `frag:rFactC` 53, `frag:rFactB` 55, `frag:ptSigma` 57).
+  `grep -rln VariationFrag Configuration/Generator/python GeneratorInterface/Pythia8Interface`: nothing.
+- `Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py` lines 12 and 16 (`minRapidity = -2.5`,
+  `maxRapidity = 2.5`), lines 34-35 (`_modifyForPhase2Efficiency`: `-3.5`, `3.5`, "within efficient eta range in phase-2").
+
+### Moved, condensed or dropped from V1
+
+- V1 "Open problems for Phase-2", three paragraphs, became the four red boxes: (1) "The hadronisation of CP5 is Pythia8 as
+  delivered" -> the parameter facts moved into step 2 (text and the table above) and the red boxes of step 2 (the same
+  strings everywhere) and step 3 (rFactB); the "since when" remark (no history on cvmfs) was dropped; (2) "Hadronisation
+  does not know the collider energy" -> the red boxes of steps 1 (CR at 14 TeV) and 2 (the 14 TeV fragments and PU 200,
+  their counts now a pointer to `chapter_01_ME.md`); (3) "What the Phase-2 JEC will need": (i) Herwig7 -> red box 2 of
+  step 2, (ii) b fragmentation and the tracking region -> red box of step 3, (iii) the forward region and `hf.xml` of D110 ->
+  one clause of red box 1 of step 2 (the D110 geometry file list was dropped: it is a detector fact, for the chapters of
+  the detector).
+- V1 "Ledger and display": the region, charge and mass rows -> table 5.2 and step 2; the b, bbar and cone rows -> step 3;
+  the display -> figure 5.3 of step 3. The plain-words box "What a detector will see of this stage" became the last
+  sentences of "Where the hadrons go".
+- Corrected: V1 said that the Bowler term makes small z impossible; the scan (`lund.py`) shows that the mass term does,
+  and that the Bowler factor softens the function (peak 0.975 -> 0.93). V1 said that colour reconnection happens before
+  the strings in this chapter; it is done by the parton level of Pythia8 (the headers above), so it is already in the
+  event of chapter 04.
+- Not a box: `Check:epTolErr = 0.01` (1% of the collision energy, 136 GeV) is quoted in the text of step 2 only; the V1
+  open problems of chapters 02 and 06 discuss the common settings, where it belongs.

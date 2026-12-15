@@ -38,7 +38,7 @@ Rule B: The doc/chapter/chapter_XYZ.tex has exactly these sections
         Every step is checked carefully for (B3-5) and (B3-6): most settings were tuned in Run-1, Run-2 or early
         Run-3 and have not been updated since, so most steps are expected to have a red block, and many a yellow
         one. They are not forced: a block is written only when there is something to say, with the evidence of
-        Rule D6.
+        Rule D6. One block per problem: a step may have several yellow or red blocks, never more than one blue.
         The four blocks are environments of doc/JitJetSW.tex (no tcolorbox on lxplus: a framed minipage, one
         paragraph, which does not break across pages): takeaway (blue), pitfall (yellow), phasetwo (red),
         plainwords (grey).

@@ -1,256 +1,427 @@
-% chapter_24_JEC.tex -- chapter 24 of the JitJet book: the factorised jet energy corrections of the global tag applied
-% to the jets by PAT: L1FastJet (the pileup offset, CHS jets), L2Relative and L3Absolute (the response), for the CHS and
-% the PUPPI jets. Kind of stage: adds and removes energy (E+-). Layout (Rule L2): the five sections of Rule B, B3 in one
-% subsection per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/15_CaloHit/out/step7_RECO_15_CaloHit.root; the PAT (MiniAOD) job is run here, and 25-29 read its file.
-% Every number comes from test/24_JEC/out/ (jec_24_JEC.txt, ledger_24_JEC.txt, gt_24_JEC.txt, params_24_JEC.txt, the
-% payloads jec_24_JEC_<level>_<label>.txt, the PNG pages of jec_24_JEC.pdf); the companion
-% doc/chapter/chapter_24_JEC.md lists them.
+% chapter_24_JEC.tex -- Chapter 24, JEC: the factorised jet energy corrections of the global tag, applied to the jets by
+% PAT: L1FastJet (the pileup offset, CHS jets), L2Relative and L3Absolute (the response), for the CHS and the PUPPI jets.
+% Written under ConstitutionV2.txt: B1, B2, four steps (B3, one blue box each), B4 ([E+-]). ONE sample: the mixed event
+% (Rule D4). The PAT job of the book (step8, MINIAODSIM) runs here, on the RECO file of chapter 15; its output is the
+% input of the chapters 25-29 (Rule D2). Script: test/24_JEC/run_24_JEC.sh; numbers from test/24_JEC/out/
+% (jec_24_JEC.txt, ledger_24_JEC.txt, jets_24_JEC.txt, gt_24_JEC.txt, params_24_JEC.txt, the payloads as text
+% jec_24_JEC_<level>_<label>.txt, the pages of jec_24_JEC.pdf), the scripts inlined in the companion and the release;
+% every number, script and release line is in doc/chapter/chapter_24_JEC.md.
 
-\chapter{\Epm{} 24 -- JEC: the jet energy corrections}
+\chapter{\Epm{} 24 -- JEC: the jet energy corrections, the pileup taken off and the response put back}
 \label{ch:24_JEC}
 
 \section{What this chapter is about}
 
 The jets of chapter~\ref{ch:23_RecoJet} are \emph{raw}: the sum of their particles. Measured against the generator jets
-without neutrinos, our $b$ jet is 0.922 of its generator jet as a CHS jet and 0.873 as a PUPPI jet, and our $\bar b$
-jet, in the HF, is 1.264 and 1.074. Two things put the raw jet away from the generator: the pileup that is still in it,
-and the response of the detector, which particle flow has calibrated only in part (chapter~\ref{ch:21_PFCand}). The
-jet energy corrections take them away one after the other, as multiplicative factors that depend on the jet: first
-\code{L1FastJet} removes the pileup offset, from $\rho$ and the area of the jet (chapter~\ref{ch:23_RecoJet}); then
-\code{L2Relative} and \code{L3Absolute} scale the jet to the generator, as a function of its $\eta$ and \pt. The
-functions are not computed in the job: they were fitted on simulated jets by the JME group and are stored in the
-global tag, one set per kind of jet.
+without neutrinos (\code{ak4GenJetsNoNu}, chapter~\ref{ch:07_GenJet}), our $b$ jet is 0.922 of its generator jet as a
+CHS jet and 0.873 as a PUPPI jet (chapter~\ref{ch:22_PUMit}), and our $\bar b$ jet, in the HF, is 1.264 and 1.074. Two
+things put a raw jet away from its generator jet: the pileup that is still in it, and the response of the detector,
+which particle flow has calibrated only in part (chapter~\ref{ch:21_PFCand}). The \emph{jet energy corrections} (JEC)
+take them away one after the other, as factors that multiply the jet: \code{L1FastJet} subtracts the pileup offset,
+from the density $\rho$ and the area of the jet (chapter~\ref{ch:23_RecoJet}); \code{L2Relative} scales the jet to the
+generator, as a function of its $\eta$ and \pt; \code{L3Absolute}, the absolute scale, is 1 in simulation. The functions
+are not computed in the job: the JME group fitted them on simulated jets, and they are payloads of the global tag, one
+set per kind of jet.
 
-The chapter carries the tag \Epm{}: \code{L1FastJet} removes energy, \code{L2Relative} adds it. It is also the chapter
-of the second \code{cmsRun} job of the reconstruction: the corrections are applied by PAT, the layer that makes the
-MiniAOD, so the PAT job runs here, on the RECO file of chapter~\ref{ch:15_CaloHit}, and chapters 25 to 29 read its
-file. Figure~\ref{fig:24_chain} shows the chain, table~\ref{tab:24_glance} what each level does to our two jets.
+The corrections are applied by PAT, the layer that makes the MiniAOD, so the second \code{cmsRun} job of the
+reconstruction, the PAT job of the book, runs here, on the RECO file of chapter~\ref{ch:15_CaloHit}; chapters 25 to 29
+read its file. The tag is \Epm{}: \code{L1FastJet} removes energy and \code{L2Relative} adds some back. Over all jets the
+first removes $29\,603\GeV$ of the CHS jets, the second adds $2452\GeV$ to them and $515\GeV$ to the PUPPI jets; our $b$
+jet ends at 0.990 (CHS) and 0.987 (PUPPI) of its generator jet, our $\bar b$ jet at 1.052 and 1.093. The four steps
+(figure~\ref{fig:24_chain}) run the job and read the payloads, then take the levels in turn, the PUPPI jets last.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\begin{tikzpicture}[x=0.96cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
-  box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
-  lv/.style={box, fill=blue!8, text width=2.6cm}]
-\node[box, fill=black!8, text width=2.6cm] (raw) at (0,0) {raw jets, $\rho$, areas (ch.~\ref{ch:23_RecoJet})};
-\node[lv] (l1) at (3.6,0.9) {\code{L1FastJet}\\[1pt]{\tiny pileup offset, CHS only}};
-\node[lv] (l2) at (7.0,0.9) {\code{L2Relative}\\[1pt]{\tiny response in $\eta$ and \pt}};
-\node[lv] (l3) at (10.4,0.9) {\code{L3Absolute}\\[1pt]{\tiny $=1$ in simulation}};
-\node[box, fill=green!12, text width=2.9cm] (pat) at (13.7,0) {\code{slimmedJets},\\ \code{slimmedJetsPuppi}\\ (MiniAOD)};
-\node[box, fill=orange!20, text width=6.6cm] (gt) at (7.0,-2.2) {global tag: \code{AK4PFchs}, \code{AK4PFPuppi} (Winter23); \code{patJetCorrFactors}, \code{patJetCorrFactorsPuppi}};
-\draw[->] (raw) |- (l1); \draw[->] (l1) -- (l2); \draw[->] (l2) -- (l3); \draw[->] (l3) -| (pat);
-\draw[->] (raw.south) -- (0,-1.15) -- node[above, font=\tiny, pos=0.35] {PUPPI jets} (5.96,-1.15) -- (5.96,-1.15 |- l2.south);
-\draw[->, dashed] (gt.north) -- (l2.south); \draw[->, dashed] (gt.north west) -- (l1.south); \draw[->, dashed] (gt.north east) -- (l3.south);
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=3.05cm, minimum height=1.1cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\tiny\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the PAT job\\and the payloads};
+\node[box, right=0.4cm of s1] (s2) {\textbf{2} \code{L1FastJet}:\\the pileup offset};
+\node[box, right=0.4cm of s2] (s3) {\textbf{3} \code{L2Relative} and\\\code{L3Absolute}: the response};
+\node[box, right=0.4cm of s3] (s4) {\textbf{4} PUPPI jets:\\no offset};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4} \draw[arr] (\a) -- (\b);
+\node[mod, below=1mm of s1] {patJetCorrFactors, patJets\\slimmedJets\\JetCorrectorDBReader};
+\node[mod, below=1mm of s2] {AK4PFchs: L1FastJet\\fixedGridRhoFastjetAll};
+\node[mod, below=1mm of s3] {AK4PFchs: L2Relative,\\L3Absolute};
+\node[mod, below=1mm of s4] {patJetCorrFactorsPuppi\\AK4PFPuppi: L2Relative,\\L3Absolute};
 \end{tikzpicture}
-\caption{The corrections in the PAT job of this chapter. The CHS jets take the three levels, the PUPPI jets the last
-two; the functions come from the global tag.}
+\caption{The four steps of the chapter (schematic), with the modules and the payload levels of each. The CHS jets
+take the three levels of steps 2 and 3, the PUPPI jets the two of step 3; the functions come from the global tag.}
 \label{fig:24_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The corrections at a glance, for our two jets (\code{jec\_24\_JEC.txt}, \code{ledger\_24\_JEC.txt}); \pt{}
-in GeV, the response to \code{ak4GenJetsNoNu} in brackets.}
-\label{tab:24_glance}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.7cm}@{}}
-\toprule
-level & what it does & $b$ jet ($79.82\GeV$) & $\bar b$ jet ($115.94\GeV$) \\
-\midrule
-raw (ch.~\ref{ch:23_RecoJet}) & the sum of the particles & CHS 73.62 (0.922), PUPPI 69.65 (0.873) & CHS 146.56 (1.264), PUPPI 124.47 (1.074) \\
-\code{L1FastJet} & subtracts the pileup offset, $\propto\rho A$; CHS jets only & CHS 69.99, offset $3.64\GeV$ & CHS 124.36, offset $22.20\GeV$ \\
-\code{L2Relative} & scales to the generator, a function of $\eta$ and \pt & CHS $\times1.129$, PUPPI $\times1.131$ & CHS $\times0.980$, PUPPI $\times1.018$ \\
-\code{L3Absolute} & 1 in simulation & CHS 79.03 (0.990), PUPPI 78.79 (0.987) & CHS 121.94 (1.052), PUPPI 126.74 (1.093) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/24_JEC/run_24_JEC.sh}), the event of chapters~\ref{ch:11_DIGI}
-to~\ref{ch:23_RecoJet}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:24_numbers} has one subsection per ingredient; the ledger of
-section~\ref{sec:24_ledger} counts what the corrections remove and add.
-
 \section{From the previous chapter}
 
-The input is the RECO file of chapter~\ref{ch:15_CaloHit}, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} (Rule
-E), with the jets of chapter~\ref{ch:23_RecoJet}: 127 CHS jets (\code{ak4PFJetsCHS}) and 11 PUPPI jets
-(\code{ak4PFJetsPuppi}) above $5\GeV$ of raw \pt, their areas, 0.4987 for both CHS jets of the signal and 0.5086 for
-both PUPPI jets, and $\rho=39.565\GeV$ (\code{fixedGridRhoFastjetAll}). The HLT corrected its own PF jets in
-chapter~\ref{ch:14_HLT} with the same three levels and a payload of its own, \code{AK4PFHLT}: our $b$ jet from
-$79.52$ to $83.76\GeV$, our $\bar b$ jet from $146.52$ to $120.94\GeV$. The script
-\path{jec_24_JEC.py} reads the PAT jets, the generator jets and the HLT jets, and evaluates the payloads by
-hand.\footnote{All numbers of this chapter are in \path{test/24_JEC/out/}: \path{jec_24_JEC.txt} (the numbers of the
-subsections), \path{ledger_24_JEC.txt}, \path{jets_24_JEC.txt} (the jets with their factors, for the pages),
-\path{gt_24_JEC.txt} (the tags of the global tag), \path{params_24_JEC.txt} (the parameters of the PAT modules, as the
-job ran them) and the payloads as text, \path{jec_24_JEC_<level>_<label>.txt}; the companion lists them.}
+The input is the RECO file of chapter~\ref{ch:15_CaloHit}, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}, the
+event of chapters~\ref{ch:11_DIGI} to~\ref{ch:23_RecoJet}: our collision with the 995 pileup collisions of the bunch
+crossings $-12$ to $+3$, 64 of them in its own. It holds the jets of chapter~\ref{ch:23_RecoJet}: 127 CHS jets
+(\code{ak4PFJetsCHS}) and 11 PUPPI jets (\code{ak4PFJetsPuppi}) above $5\GeV$ of raw \pt, their areas, 0.4987 for both
+CHS jets of the signal and 0.5086 for both PUPPI jets, and $\rho=39.565\GeV$ (\code{fixedGridRhoFastjetAll}). The
+yardstick is \code{ak4GenJetsNoNu}: $79.82\GeV$ for the $b$ jet (80.3 for the jet clustered with all particles, minus
+its neutrino: chapter~\ref{ch:15_CaloHit}) and $115.94\GeV$ for the $\bar b$ jet. The HLT corrected its own PF jets with
+the same three levels and a payload of its own, \code{AK4PFHLT} (section~\ref{sec:14_pf}): our $b$ jet from $79.52$ to
+$83.76\GeV$, our $\bar b$ jet from $146.52$ to $120.94\GeV$. The script \path{jec_24_JEC.py} reads the PAT jets, the
+generator jets and the HLT jets, and evaluates the payloads by hand.\footnote{All numbers of this chapter are in
+\path{test/24_JEC/out/}: \path{jec_24_JEC.txt} (the numbers of the steps), \path{ledger_24_JEC.txt},
+\path{jets_24_JEC.txt} (every jet with its factors), \path{gt_24_JEC.txt} (the tags of the global tag),
+\path{params_24_JEC.txt} (the parameters of the PAT modules, as the job ran them), the payloads as text,
+\path{jec_24_JEC_<level>_<label>.txt}, and the outputs of the scripts of the companion, which lists them.}
 
-\section{The corrections, level by level}
-\label{sec:24_numbers}
-
-\subsection{The PAT job and the payloads}
+\section{Step 1: the PAT job and the payloads}
 \label{sec:24_pat}
 
-\textbf{What it does.} PAT, the Physics Analysis Toolkit, turns the RECO jets into \code{pat::Jet}, which carry,
-besides the jet, the generator jet, the $b$-tagging values (chapter~25) and the corrections: \code{patJetCorrFactors}
-evaluates every level for every jet and stores the factors; \code{patJets} keeps them with the jet, at the last level,
-and can undo them (\code{correctedJet("Uncorrected")}). The factors are cumulative: the factor of \code{L2Relative} is
-that of \code{L1FastJet} and \code{L2Relative} together, and each level is evaluated on the jet corrected by the
-previous ones. The functions are read from the global tag by \code{FactorizedJetCorrector}
-(\path{CondFormats/JetMETObjects}), one file of parameters per level.
+The PAT job is step~8 of the book:
+\begin{verbatim}
+cmsDriver.py step8 -s PAT --datatier MINIAODSIM --eventcontent MINIAODSIM
+    --conditions auto:phase1_2025_realistic --era Run3_2025 --geometry DB:Extended
+\end{verbatim}
+It is the PAT part of the job that the release validation of 2025 runs after \code{RECO} (chapter~\ref{ch:15_CaloHit}).
+PAT, the \emph{Physics Analysis Toolkit}, turns the RECO objects into \code{pat::} objects that carry what an analysis
+needs beside them: for a \code{pat::Jet}, its generator jet, the $b$-tagging values of chapter~\ref{ch:25_BTag} and the
+corrections. The job takes less than a minute for our event; its file, \path{step8_MINIAOD_24_JEC.root}, holds 90
+products of the process \code{PAT}: the MiniAOD of chapter~\ref{ch:28_MiniAOD} and, kept by one line of the book,
+\code{patJets} and \code{patJetsPuppi}, the jets before the cuts of MiniAOD.
 
-\begin{sloppypar}
-\textbf{The parameters} (\path{PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py},
-\path{slimming/miniAOD_tools.py}, \path{params_24_JEC.txt}). The job is \code{cmsDriver.py step8 -s PAT
---datatier MINIAODSIM --eventcontent MINIAODSIM}, the PAT part of the RelVals of 2025, with the conditions, era and
-geometry of the book. \code{patJetCorrFactors}: \code{src = ak4PFJetsCHS}, \code{payload = AK4PFchs},
-\code{levels = L1FastJet, L2Relative, L3Absolute}, \code{rho = fixedGridRhoFastjetAll}, \code{useNPV = True}
-(\code{offlinePrimaryVertices}). \code{patJetCorrFactorsPuppi}: \code{ak4PFJetsPuppi}, \code{AK4PFPuppi},
-\code{L2Relative, L3Absolute}. MiniAOD keeps the jets above a corrected \pt{} of $15\GeV$ (\code{slimmedJets}) and
-$10\GeV$ (\code{slimmedJetsPuppi}). In the global tag \code{150X\_mcRun3\_2025\_realistic\_v1} the labels point to
-\code{JetCorrectorParametersCollection\_Winter23\_AK4PFchs\_offline\_v1} and \code{\ldots AK4PFPuppi\ldots}, inserted
-on 7 July 2023 (\code{gt\_24\_JEC.txt}). The small job \path{jecPayloads_24_JEC_cfg.py} writes them to text with the
-release's \code{JetCorrectorDBReader}.
-\end{sloppypar}
+Four modules make the corrected jets. \code{patJetCorrFactors} (\code{JetCorrFactorsProducer}) evaluates, for every jet
+of \code{ak4PFJetsCHS}, the levels \code{L1FastJet}, \code{L2Relative} and \code{L3Absolute} of the payload
+\code{AK4PFchs} (\path{PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py}, lines 9--17), with $\rho$ from
+\code{fixedGridRhoFastjetAll} (line 42); \code{patJetCorrFactorsPuppi} does the same for \code{ak4PFJetsPuppi} with
+\code{AK4PFPuppi} and the last two levels only (\path{slimming/miniAOD_tools.py}, line 411). \code{patJets} and
+\code{patJetsPuppi} store the factors with each jet and set it to the last level: 127 CHS and 11 PUPPI jets, the RECO
+jets one for one with the same raw \pt. \code{selectedPatJets} keeps a corrected \pt{} above $15\GeV$ (line 104),
+\code{selectedPatJetsPuppi} above $10\GeV$ (line 424); before they become \code{slimmedJets} and \code{slimmedJetsPuppi},
+the $b$ tagging of MiniAOD undoes the correction and applies it again with the same levels
+(\path{applyDeepBtagging_cff.py}, lines 34 and 71), with the same result. MiniAOD keeps 9 CHS and 9 PUPPI jets.
 
-\textbf{The numbers of the event.} The job takes one minute. \code{patJets} has 127 jets, \code{patJetsPuppi} 11: the
-RECO jets, one for one, with the same raw \pt. \code{slimmedJets} keeps 9 of them and \code{slimmedJetsPuppi} 9. The
-payloads (table~\ref{tab:24_payloads}) have 82 bins in $\eta$ from $-5.191$ to $5.191$. Evaluated with
-\code{FactorizedJetCorrector} on the text files, at $\rho$ and the area of each jet, they give the factors of PAT for
-all 127 CHS and 11 PUPPI jets to $6.6\times10^{-6}$.
+\begin{plainwords}[Factorised, and cumulative]
+The class that evaluates the levels, \code{FactorizedJetCorrector} (\path{CondFormats/JetMETObjects}), applies them in
+order: each level is a function evaluated on the jet as the levels before it left it, and multiplies it. PAT stores,
+for each level, the product of the factors up to it. Our CHS $b$ jet: \code{L1FastJet} gives 0.9506 on the raw
+$73.62\GeV$, which leaves $69.99\GeV$; \code{L2Relative}, evaluated at $69.99\GeV$, gives 1.1292, which makes
+$79.03\GeV$; \code{L3Absolute} gives 1. PAT stores 0.9506, 1.0734 and 1.0734; the factor of one level alone is the
+ratio of two consecutive stored ones.
+\end{plainwords}
 
-\begin{table}[!htb]
+The functions come from the record \code{JetCorrectionsRecord} of the global tag \path{150X_mcRun3_2025_realistic_v1}
+(\code{auto:phase1\_2025\_realistic}), which holds 48 labels. \code{AK4PFchs} and \code{AK4PFPuppi} point to the tags
+\path{JetCorrectorParametersCollection_Winter23_AK4PFchs_offline_v1} and \path{..._AK4PFPuppi_offline_v1}, one payload
+each, inserted on 7 July 2023 (\code{gt\_24\_JEC.txt}). A payload is a collection with one set of
+parameters per level. The small job \path{jecPayloads_24_JEC_cfg.py} writes them to text with the release's
+\code{JetCorrectorDBReader}, one file per level, in the format the JME group publishes (table~\ref{tab:24_payloads}):
+82 bins in $\eta$ from $-5.191$ to $5.191$, in each a formula and the range of its variables. Read back with
+\code{FactorizedJetCorrector}, at $\rho$ and the area of each jet, the text files give the factors of PAT for all 127
+CHS and 11 PUPPI jets to $6.6\times10^{-6}$.
+
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{The payloads of the global tag (\code{jec\_24\_JEC\_<level>\_<label>.txt}, \code{jec\_24\_JEC.txt},
 section~1). Outside its range a variable is set to the edge.}
 \label{tab:24_payloads}
-\begin{tabular}{@{}l l c >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{5.6cm}@{}}
+\begin{tabular}{@{}l l c >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{5.9cm}@{}}
 \toprule
 label & level & bins & variables (range) & function \\
 \midrule
-\code{AK4PFchs} & \code{L1FastJet} & 82 & $\rho$ (0--120), \pt{} (8--6800), $A$ (0--10) & $1-\frac{A}{\pt}\,p_1(\rho-p_0)\,(1+p_2\ln\frac{\pt}{15})$ \\
- & \code{L2Relative} & 82 & \pt{} (3.2--4.8 to 47--3671) & constant below a \pt{} of 8 to $14\GeV$; above, a constant, a term in $1/\log_{10}^2\pt$ and two Gaussians in $\log_{10}\pt$ (11 parameters) \\
+\code{AK4PFchs} & \code{L1FastJet} & 82 & $\rho$ (0--120), \pt{} (8--6800), $A$ (0--10) & $1-\frac{A}{\pt}\,p_1(\rho-p_0)\,(1+p_2\ln\frac{\pt}{15})$, at least $10^{-4}$ \\
+ & \code{L2Relative} & 82 & \pt{} (3.2--4.8 to 47--3671) & a constant below a \pt{} of $8\GeV$ ($12\GeV$ in the HF); above, a constant, a term in $1/\log_{10}^2\pt$ and two Gaussians in $\log_{10}\pt$ (11 parameters) \\
  & \code{L3Absolute} & 1 & \pt{} & 1 \\
- & \code{L2L3Residual} & 1 & \pt{} & 1 (data only, not asked) \\
+ & \code{L2L3Residual} & 1 & \pt{} & 1 (for data; not asked) \\
+ & \code{L1RC} & 82 & \pt, $A$, $\rho$ & random cones (not asked) \\
+ & \code{Uncertainty} & 40 & \pt{} & a table in \pt{} per bin of $\eta$ \\
 \code{AK4PFPuppi} & \code{L1FastJet} & 1 & & 1 (not asked) \\
- & \code{L2Relative} & 82 & \pt{} (1.7--12.1 to 45--5532) & the same form \\
+ & \code{L2Relative} & 82 & \pt{} (1.7--12.1 to 45--5532) & the same form, constant below $8\GeV$ ($14\GeV$ in the HF) \\
  & \code{L3Absolute} & 1 & \pt{} & 1 \\
+ & \code{L2L3Residual} & 1 & \pt{} & 1 (not asked) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{L1FastJet: the pileup offset}
+\begin{takeaway}
+The corrections are not computed from the event: PAT reads functions of the global tag, evaluates them level after
+level on each jet, and stores the cumulative factors with the jet. For our CHS $b$ jet $0.9506\times1.1292\times1=1.0734$.
+The payloads written to text give the factors of PAT to $7\times10^{-6}$ with the release's
+\code{FactorizedJetCorrector}: what this chapter computes by hand is what PAT did.
+\end{takeaway}
+
+\begin{pitfall}[2025 jets, a 2024 particle flow, corrections of 2023]
+The offline corrections of our 2025 job carry the name of a simulation campaign of winter 2023
+(\code{Winter23\_AK4PFchs\_offline\_v1}, \code{AK4PFPuppi}, \code{AK8PFPuppi}) and were inserted on 7 July 2023. The
+jets they correct were made with conditions of which several came later: the hadron calibration of particle flow
+\code{PFCalibration\_Run3\_2024\_offline\_v1} (inserted on 7 March 2024, chapter~\ref{ch:21_PFCand}), the ECAL laser
+correction of 2025 (19 November 2024), the HCAL particle-flow thresholds \code{HcalPFCuts\_2025\_mc} (13 November 2024)
+and response corrections \code{HcalRespCorrs\_2025\_MOY\_v3\_mc} (31 January 2025, chapter~\ref{ch:15_CaloHit}). The
+functions were therefore fitted on jets made with another detector state and other calibrations than ours, and the
+response that \code{L2Relative} undoes is theirs, not necessarily that of our jets. Whether they close on 2025 jets is
+not something one event can tell (ours end at 0.990 and 1.052): it needs many simulated 2025 jets. The HLT payload of the
+same tag, \code{AK4PFHLT}, is newer (\code{Run3Winter24Digi}, 10 April 2024, chapter~\ref{ch:14_HLT}).
+\end{pitfall}
+
+\begin{pitfall}[\code{jecFactor()} is not the factor of a level]
+\code{pat::Jet::jecFactor(level)} returns the cumulative factor of that level divided by that of the level the jet is
+stored at (\path{DataFormats/PatCandidates/src/Jet.cc}, lines 306--316). Our CHS $b$ jet, stored at \code{L3Absolute} in
+\code{patJets} and \code{slimmedJets}, gives \code{jecFactor("Uncorrected")} $=0.9316$,
+\code{jecFactor("L1FastJet")} $=0.8856$ and \code{jecFactor("L2Relative")} $=1.0000$: read as factors, they say that
+\code{L1FastJet} removes 11\,\% and \code{L2Relative} does nothing, where the jet lost 5\,\% to the first and gained
+13\,\% from the second. The factor from the raw jet is \code{jecFactor(level)/jecFactor("Uncorrected")} (0.9506, 1.0734,
+1.0734), as \path{jec_24_JEC.py} computes it, and the factor of one level the ratio of two consecutive ones; the script
+is in the companion.
+\end{pitfall}
+
+\begin{pitfall}[the payload files: one name in the log, another on disk, and a wrong level inside]
+\code{JetCorrectorDBReader} writes \path{<prefix>_<level>_<label>.txt} but prints ``Creating txt file:
+\path{<prefix>_<label>_<level>.txt}'', a file that is never written (\path{CondTools/JetMET/plugins/JetCorrectorDBReader.cc},
+lines 78--80). The header of each file ends with the level stored in the payload itself
+(\path{CondFormats/JetMETObjects/src/JetCorrectorParameters.cc}, line 331), and in the 2025 payloads two levels store
+another name than their key: \code{L1RC} of \code{AK4PFchs} says \code{L1FastJet}, \code{L2L3Residual} of both labels
+says \code{L2Relative} (\code{conddb dump} of the payloads). A \code{FactorizedJetCorrector} built from the files takes
+the level from that header (\path{FactorizedJetCorrectorCalculator.cc}, lines 35--55, which know no \code{L1RC}); the
+numbers do not change, since each file brings its own formula and variables, but a reader who sorts the files by their
+header mixes them up. PAT asks
+the collection by its key and is not affected; the chapter names the files by their file name.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 global tag corrects its offline jets with Run-3 functions of 2022]
+The modules of this chapter are the same in the default Phase-2 job (\code{Run4D110}, era \code{Phase2C17I13M9},
+\code{auto:phase2\_realistic\_T33} $=$ \code{150X\_mcRun4\_realistic\_v1}): \code{patJetCorrFactors},
+\code{patJetCorrFactorsPuppi}, the selections, the second correction of the slimmed jets and
+\code{fixedGridRhoFastjetAll} have the same \code{dumpPython()} as in our job (the effective configurations, in the
+companion); only the payloads behind the labels change. In the Phase-2 tag \code{AK4PFchs}, \code{AK4PFPuppi} and
+\code{AK8PFPuppi} are \code{JetCorrectorParametersCollection\_Winter22Run3\_V1\_MC\_\ldots}, inserted on 30 June 2022, a
+Run-3 campaign older than that of our 2025 job. The only Phase-2 names in the record are \code{PhaseIIFall17\_V5\_MC}
+(23 November 2017) for \code{AK4PF}, \code{AK8PF} and \code{AK8PFchs}, which no PAT module reads, and
+\code{Phase2Spring23ticlv4} for the HLT (chapter~\ref{ch:14_HLT}). Evaluated on our raw jets at our $\rho$, the Phase-2
+payloads give the CHS $b$ jet 1.0773 for our 1.0734, the CHS $\bar b$ jet 0.8285 for 0.8320, the PUPPI jets 1.1316 and
+1.0154 for 1.1312 and 1.0182: our jets would move by less than half a per cent. Nothing in the corrections of Phase-2
+knows the new detector.
+\end{phasetwo}
+
+\section{Step 2: L1FastJet, the pileup offset}
 \label{sec:24_l1}
 
-\textbf{What it does.} A jet of area $A$ collects on average $\rho A$ of pileup and underlying event
-(chapter~\ref{ch:23_RecoJet}). \code{L1FastJet} subtracts an offset built on that product,
-$A\,p_1(\rho-p_0)\,(1+p_2\ln(\pt/15))$, and turns it into a factor $1-\mathrm{offset}/\pt$. The parameters are fitted,
-per bin of $\eta$, on simulated jets with and without pileup: $p_1$ says roughly what fraction of $\rho$ a CHS jet at that
-$\eta$ really holds, $p_0$ what is not pileup, $p_2$ how the offset grows with the \pt{} of the jet. The factor never
-falls below $10^{-4}$: a jet whose offset is larger than itself keeps $10^{-4}$ of its \pt.
+A jet of area $A$ collects on average $\rho A$ of pileup and underlying event (chapter~\ref{ch:23_RecoJet}).
+\code{L1FastJet} subtracts an offset built on that product,
+\[ O = A\,p_1\,(\rho-p_0)\,\bigl(1+p_2\ln(\pt/15\GeV)\bigr), \]
+and turns it into the factor $1-O/\pt$, with the raw \pt{} of the jet. The parameters are fitted, per bin of $\eta$, on
+simulated jets with and without pileup: $p_1$ says what fraction of $\rho$ a CHS jet at that $\eta$ really holds, $p_0$
+what of $\rho$ is not pileup, $p_2$ how the offset grows with the \pt{} of the jet. The factor never falls below
+$10^{-4}$: a jet whose offset is larger than itself keeps $10^{-4}$ of its \pt. In the bin of our $b$ jet,
+$-1.653<\eta<-1.566$, the payload has $p_0=4.0456$, $p_1=0.3935$, $p_2=-0.3006$; in that of our $\bar b$ jet,
+$-3.839<\eta<-3.664$, $p_0=1.3964$, $p_1=1.1022$, $p_2=0.0256$ (\path{jec_24_JEC_L1FastJet_AK4PFchs.txt}). In all bins
+$\rho$ runs from 0 to $120\GeV$ and \pt{} from 8 to $6800\GeV$.
 
-\textbf{The parameters} (\path{jec_24_JEC_L1FastJet_AK4PFchs.txt}). In the bin of our $b$ jet, $-1.653<\eta<-1.566$:
-$p_0=4.0456$, $p_1=0.3935$, $p_2=-0.3006$; in that of our $\bar b$ jet, $-3.839<\eta<-3.664$: $p_0=1.3964$,
-$p_1=1.1022$, $p_2=0.0256$. In all bins $\rho$ runs from 0 to $120\GeV$ and \pt{} from 8 to $6800\GeV$.
-
-\textbf{The numbers of the event} (figure~\ref{fig:24_l1}). For the $b$ jet the offset is
-$0.4987\times0.3935\times(39.565-4.0456)\times(1-0.3006\times1.5909)=3.64\GeV$: the factor 0.9506, the same by hand as in
-PAT, and $69.99\GeV$ after the level. $\rho A$ is $19.73\GeV$: the payload subtracts less than a fifth of it, because
-CHS has already removed the charged hadrons of the pileup vertices from the jet (chapter~\ref{ch:22_PUMit}), while
-$\rho$ counts all candidates. For the $\bar b$ jet, beyond the tracker, where CHS removes nothing, the offset is $22.20\GeV$, more than $\rho A$
-($p_1=1.10$): $\rho$ is one median for the whole event, and the payload measures, bin by bin, what a jet of that $\eta$
-really collects. The factor is 0.8485, and $124.36\GeV$ remain. Over all 127 CHS jets the level removes $1327.6\GeV$ of \pt{} out of $1963.5\GeV$; 22 jets,
-$312.3\GeV$ of raw \pt, fall to the floor of $10^{-4}$: jets of pileup, whose offset is larger than the jet. Above
-$20\GeV$ there are 29 CHS jets before the level and 3 after it; above $30\GeV$, 6 and 2, our two jets.
-
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{24_JEC/out/jec_24_JEC_l1_run1_event1.png}
-\caption{\code{L1FastJet}: the offset that the payload of the global tag subtracts from our two CHS jets, as a function
-of $\rho$, at their raw \pt{} and area (\code{jec\_24\_JEC\_l1\_run1\_event1.png}); dots: the $\rho$ of the event;
-dashed: $\rho A$. Above $120\GeV$, the end of the range of $\rho$, the offset stays constant.}
+\includegraphics[page=1,width=0.8\textwidth]{24_JEC/out/jec_24_JEC.pdf}
+\caption{\code{L1FastJet}: the offset that the payload subtracts from our two CHS jets, as a function of $\rho$, at
+their raw \pt{} and area (\code{jec\_24\_JEC.pdf}, page 1); dots: the $\rho$ of the event; dashed: $\rho A$. Above
+$120\GeV$, the end of the range of $\rho$, the offset stays constant.}
 \label{fig:24_l1}
 \end{figure}
 
-\subsection{L2Relative and L3Absolute: the response}
+For the $b$ jet the offset is $0.4987\times0.3935\times(39.565-4.0456)\times(1-0.3006\times1.5909)=3.64\GeV$: the factor
+0.9506, the same by hand as in PAT, and $69.99\GeV$ after the level. For the $\bar b$ jet it is $22.20\GeV$: the factor
+0.8485, and $124.36\GeV$ remain (figure~\ref{fig:24_l1}). Over the 127 CHS jets the level removes $1327.6\GeV$ of the
+$1963.5\GeV$ of \pt; 22 jets, $312.3\GeV$ of raw \pt, fall to the floor of $10^{-4}$: jets of pileup, whose offset is
+larger than the jet. Above $20\GeV$ there are 29 CHS jets before the level and 3 after it; above $30\GeV$, 6 and 2, our
+two jets.
+
+\begin{plainwords}[Why the offset is not $\rho A$]
+For both jets $\rho A=19.73\GeV$. The payload subtracts less than a fifth of it from the $b$ jet and more than all of it
+from the $\bar b$ jet. $\rho$ is the median over the whole event of the \pt{} density of all particle-flow candidates;
+the CHS $b$ jet has already lost the charged hadrons of the pileup vertices (chapter~\ref{ch:22_PUMit}), so what is
+left of the pileup in it is mostly neutral, hence $p_1=0.39$. The $\bar b$ jet lies beyond the tracker, where CHS removes
+nothing, in the HF, where the pileup is densest: the payload measures, bin by bin, what a jet of that $\eta$ really
+collects, and finds $p_1=1.10$.
+\end{plainwords}
+
+\begin{takeaway}
+\code{L1FastJet} subtracts an offset proportional to the area of the jet and to $\rho$, with a slope fitted per bin of
+$\eta$: $3.64\GeV$ from the CHS $b$ jet, where CHS has already taken the charged pileup away, $22.20\GeV$ from the
+$\bar b$ jet in the HF. Over the event it removes two thirds of the \pt{} of the CHS jets and leaves 22 jets of pileup
+at $10^{-4}$ of their \pt: of the 29 CHS jets above $20\GeV$, 3 remain.
+\end{takeaway}
+
+\begin{pitfall}[the vertices are counted, and nothing uses them]
+\code{patJetCorrFactors} asks for \code{offlinePrimaryVertices} (\code{useNPV = True}, \path{jetCorrFactors_cfi.py},
+lines 34--35), under a comment that says they are read ``ONLY'' if \code{L1Offset} or \code{L1FastJet} is among the
+levels (lines 31--33). The C++ reads them whenever \code{useNPV} is true (\path{JetCorrFactorsProducer.cc}, lines
+183--186) and gives the corrector of every jet the number of vertices with at least 4 degrees of freedom, 48 of our 50
+(lines 134--140 and 349--352), also in \code{patJetCorrFactorsPuppi}, which has no \code{L1} level. No level of
+\code{AK4PFchs} or \code{AK4PFPuppi} has that number among its variables (\code{L1FastJet}: \code{Rho}, \code{JetPt},
+\code{JetA}): it changes nothing. And MiniAOD has no \code{offlinePrimaryVertices}, only
+\code{offlineSlimmedPrimaryVertices}, which the second correction of the slimmed jets reads: the default module run on
+MiniAOD stops for a product it does not need (line 136 dereferences it), and a script that looks for the vertices in the
+MiniAOD file finds none; \path{jec_24_JEC.py} reads them from the RECO file.
+\end{pitfall}
+
+\begin{pitfall}[eight values of $\rho$ in the file, and the payload names none]
+The variable of the \code{L1FastJet} payload is called \code{Rho}, nothing more. PAT gives it
+\code{fixedGridRhoFastjetAll} (\path{jetCorrFactors_cfi.py}, line 42), under a comment that says $\rho$ is ``typically
+taken from kt6PFJets'' (lines 36--40), a producer that no longer runs. The MiniAOD file carries eight values of $\rho$ for
+our event (chapter~\ref{ch:23_RecoJet}), from $6.404\GeV$ (\code{fixedGridRhoFastjetCentralNeutral}) to $39.886\GeV$
+(\code{fixedGridRhoFastjetCentral}). Nothing checks which one the corrector is given: our CHS $\bar b$ jet, $121.94\GeV$
+in PAT, ends at $122.94\GeV$ with \code{fixedGridRhoAll} ($37.673\GeV$), at $128.86\GeV$ with
+\code{fixedGridRhoFastjetAllCalo} ($26.545\GeV$) and at $139.54\GeV$ with the central neutral one. Whoever corrects jets
+again, from MiniAOD or NanoAOD, must take the $\rho$ of PAT by its full name.
+\end{pitfall}
+
+\begin{phasetwo}[the pileup offset of Phase-2 stops growing at $\rho=70\GeV$]
+In the \code{L1FastJet} of \code{AK4PFchs} of the Phase-2 global tag, $\rho$ runs from 0 to $70\GeV$ in all 82 bins; in
+ours, from 0 to $120\GeV$. Outside its range a variable is set to the edge (\path{SimpleJetCorrector.cc}, line 92), and
+$\rho$ is \code{fixedGridRhoFastjetAll} in both jobs, the definition of 2025 kept for 200 collisions. Our event, with 64
+collisions in its crossing, has $\rho=39.6\GeV$, inside both ranges; if $\rho$ grew in proportion to the number of
+collisions (an assumption, not a measurement), 200 would bring it to about $124\GeV$, above both. For the raw \pt{} and
+area of our CHS $\bar b$ jet the Phase-2 payload subtracts $22.3\GeV$ at our $\rho$ and $40.2\GeV$ at $70\GeV$, then no
+more, however large $\rho$ becomes; the 2025 payload goes on to $69.0\GeV$ at $120\GeV$. For our CHS $b$ jet the Phase-2
+offset is $2.2\GeV$ at our $\rho$ and stops at $4.0\GeV$ (2025: 3.6, 6.8 and $11.9\GeV$ at 39.6, 70 and $120\GeV$). The
+pileup above $\rho=70\GeV$ would stay in a Phase-2 jet, and \code{L2Relative} would scale it up as if it were signal; the
+vertices, counted but not used (above), cannot help.
+\end{phasetwo}
+
+\begin{phasetwo}[beyond $\abseta=2.4$ the offset subtracts charged pileup that a Phase-2 CHS would already remove]
+CHS removes a charged hadron only if its track has a weight in a pileup vertex; a track in no vertex is kept
+(\path{CommonTools/ParticleFlow/src/PFPileUpAlgo.cc}, lines 23--36, with \code{checkClosestZVertex = False},
+\path{pfNoPileUpJME_cff.py}, line 29). The vertices take tracks up to $\abseta=2.4$ in our job and up to 4.0 in Phase-2
+(\path{OfflinePrimaryVertices_cfi.py}, lines 19 and 137--140; section~\ref{sec:17_clustering}). A CHS jet of 2025 beyond 2.4
+keeps all its charged pileup, beyond 2.5 measured by the calorimeters only, and the offset of its bin is large: in the bin of our $\bar b$ jet the Phase-2 payload has
+$p_0=1.55$, $p_1=1.083$, $p_2=0.038$ and subtracts $22.3\GeV$, more than $\rho A=19.7\GeV$; in the bin of our $b$ jet,
+where CHS has acted ($p_1=0.320$), $2.2\GeV$, about a ninth of $\rho A$. In Phase-2 a jet at $\eta=-3.75$ would have
+tracks: the PF block links them to the HF clusters (\code{TRACK:HFEM}, \code{TRACK:HFHAD} under \code{phase2\_tracker},
+\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 41--64), the vertices take them, CHS removes
+those of pileup vertices, and \code{L1FastJet} would still subtract the offset fitted for a jet that kept them: such a
+jet would be corrected too low.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: L2Relative and L3Absolute, the response}
 \label{sec:24_l2l3}
 
-\textbf{What it does.} After \code{L1FastJet} the jet holds, on average, only the particles of its own collision, and
-\code{L2Relative} scales it to the generator jet: the factor is the inverse of the average response of simulated jets
-of that $\eta$ and that \pt{} (after \code{L1FastJet}), matched to generator jets without neutrinos. In simulation it
-contains the whole correction: \code{L3Absolute}, the absolute scale fixed in the barrel, is 1. In data a further
-level, \code{L2L3Residual}, corrects the difference between data and simulation; it is in the payload, equal to 1, and
-PAT does not ask for it in simulation.
+After \code{L1FastJet} the jet holds, on average, only the particles of its own collision, and \code{L2Relative} scales
+it to the generator jet: the factor is the inverse of the average response of simulated jets of that $\eta$ and that \pt{}
+(after \code{L1FastJet}), matched to generator jets without neutrinos. In simulation it is the whole correction:
+\code{L3Absolute}, the absolute scale fixed in the barrel, is 1. In data a further level, \code{L2L3Residual}, corrects
+the difference between data and simulation; it is in the payload, equal to 1, and PAT does not ask for it in simulation.
+The function of table~\ref{tab:24_payloads} has 11 parameters per bin and is evaluated at the \pt{} after
+\code{L1FastJet} (\path{jec_24_JEC_L2Relative_AK4PFchs.txt}). In the bin of the $b$ jet its \pt{} range runs from 4.54
+to $1624\GeV$, with a constant 1.2665 below $8\GeV$; in that of the $\bar b$ jet from 4.11 to $235\GeV$, with 1.1985
+below $12\GeV$. The upper end marks where the fit of the bin stops; at $\eta=-3.75$ a jet of $235\GeV$ already carries
+$5\TeV$ of the $6.8\TeV$ of a beam.
 
-\textbf{The parameters} (\path{jec_24_JEC_L2Relative_AK4PFchs.txt}). The function of table~\ref{tab:24_payloads}, 11
-parameters per bin, evaluated at the \pt{} after \code{L1FastJet}. In the bin of the $b$ jet the \pt{} runs from 4.54 to
-$1624\GeV$, with a constant 1.2665 below $8\GeV$; in that of the $\bar b$ jet from 4.11 to $235\GeV$, with 1.1985 below
-$12\GeV$. The upper end marks where the fit of the bin stops; at $\eta=-3.75$ a jet of $235\GeV$ already carries $5\TeV$ of
-the $6.8\TeV$ of a beam.
-
-\textbf{The numbers of the event} (figures~\ref{fig:24_l2pt} and~\ref{fig:24_l2eta}). The $b$ jet, at $69.99\GeV$
-after \code{L1FastJet}: \code{L2Relative} 1.1292, total factor 1.0734, $79.03\GeV$, 0.990 of its generator jet. The
-$\bar b$ jet, at $124.36\GeV$: 0.9805, total 0.8320, $121.94\GeV$, 1.052 of its generator jet. The 29 CHS jets above
-$20\GeV$ raw have \code{L2Relative} between 0.980 and 1.835; the largest is the constant of the bin at $\eta=2.69$,
-in the gap between the endcap and the HF, for a jet of $21.90\GeV$ raw left with $2.73\GeV$ by \code{L1FastJet}. The uncertainty of the correction (the \code{Uncertainty} payload) is $\pm2.70\,\%$ for the $b$ jet,
-$\pm2.13\GeV$, and $\pm2.88\,\%$ for the $\bar b$ jet, $\pm3.51\GeV$. After the corrections no CHS jet above $30\GeV$ is
-without a generator jet; above $20\GeV$ 5 remain, out of 29 raw.
-
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=0.96\textwidth]{24_JEC/out/jec_24_JEC_l2pt_run1_event1.png}
+\includegraphics[page=2,width=0.8\textwidth]{24_JEC/out/jec_24_JEC.pdf}
 \caption{\code{L2Relative} as a function of the \pt{} after the previous levels, in the bins of our $b$ jet (solid) and
-$\bar b$ jet (dashed), for the CHS (blue) and PUPPI (red) payloads (\code{jec\_24\_JEC\_l2pt\_run1\_event1.png});
-circles: our jets. Beyond the range of the bin the curve is flat.}
+$\bar b$ jet (dashed), for the CHS (blue) and PUPPI (red) payloads (\code{jec\_24\_JEC.pdf}, page 2); circles: our jets.
+Beyond the range of the bin the curve is flat.}
 \label{fig:24_l2pt}
 \end{figure}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=0.96\textwidth]{24_JEC/out/jec_24_JEC_l2eta_run1_event1.png}
-\caption{\code{L2Relative} as a function of $\eta$ at a \pt{} of $100\GeV$ (solid) and $30\GeV$ (dashed), CHS (blue)
-and PUPPI (red) (\code{jec\_24\_JEC\_l2eta\_run1\_event1.png}); dots: our jets at their own \pt.}
+\includegraphics[page=3,width=0.8\textwidth]{24_JEC/out/jec_24_JEC.pdf}
+\caption{\code{L2Relative} as a function of $\eta$ at a \pt{} of $100\GeV$ (solid) and $30\GeV$ (dashed), CHS (blue) and
+PUPPI (red) (\code{jec\_24\_JEC.pdf}, page 3); dots: our jets at their own \pt.}
 \label{fig:24_l2eta}
 \end{figure}
 
-\subsection{PUPPI jets}
+The $b$ jet, at $69.99\GeV$ after \code{L1FastJet}: \code{L2Relative} 1.1292, total factor 1.0734, $79.03\GeV$, 0.990 of
+its generator jet (0.877 after \code{L1FastJet} alone). The $\bar b$ jet, at $124.36\GeV$: 0.9805, total 0.8320,
+$121.94\GeV$, 1.052 of its generator jet (figure~\ref{fig:24_l2pt}). The 29 CHS jets above $20\GeV$ raw have
+\code{L2Relative} between 0.980 and 1.835; the largest is the constant of the bin at $\eta=2.69$, in the transition from
+the endcap to the HF (figure~\ref{fig:24_l2eta}), for a jet of $21.90\GeV$ raw left with $2.73\GeV$ by
+\code{L1FastJet}. The \code{Uncertainty} level gives the uncertainty of the correction: $\pm2.70\,\%$ for the $b$ jet,
+$\pm2.13\GeV$, and $\pm2.88\,\%$ for the $\bar b$ jet, $\pm3.51\GeV$. After the corrections no CHS jet above $30\GeV$ is
+without a generator jet; above $20\GeV$ 5 remain, out of 29 raw.
+
+\begin{takeaway}
+\code{L2Relative} is the inverse of the average response of simulated jets at that $\eta$ and \pt, after the offset; in
+simulation it is the whole calibration (\code{L3Absolute} $=1$, \code{L2L3Residual} $=1$ and not asked). It brings our
+CHS $b$ jet from 0.877 to 0.990 of its generator jet ($\times1.1292$) and lowers the $\bar b$ jet in the HF from 1.073 to
+1.052 ($\times0.9805$). The factor is an average over many jets: a single jet keeps its own fluctuation, here the $5\,\%$
+of the $\bar b$ jet, more than the $\pm2.9\,\%$ uncertainty of its correction.
+\end{takeaway}
+
+\begin{phasetwo}[a relative correction for a calorimeter that Phase-2 no longer has]
+The \code{L2Relative} of the Phase-2 global tag has the 82 bins of ours, with the same edges: the borders of the Run-3
+calorimeters, the barrel and endcap at $\abseta=1.479$, the endcap and HF near 3 (the effective payloads, in the
+companion). Our $b$ jet ($\eta=-1.59$) sits on the border of the ECAL barrel, half in the endcap that Phase-2 replaces by
+the HGCAL, whose hadrons reach particle flow as finished candidates of TICL, its iterative clustering
+(chapters~\ref{ch:15_CaloHit} and~\ref{ch:19_PFCluster}). Its relative correction in the Phase-2 tag, 1.1097 in the bin
+$-1.653<\eta<-1.566$ (ours: 1.1292), is the response of a Run-3 endcap; so is every bin between $\abseta=1.479$ and 3,
+for a calorimeter that Phase-2 no longer has.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 4: PUPPI jets}
 \label{sec:24_puppi}
 
-\textbf{What it does.} PUPPI has weighted the pileup away particle by particle (chapter~\ref{ch:22_PUMit}): a PUPPI jet
-has no offset to subtract, and PAT asks for \code{L2Relative} and \code{L3Absolute} only. The \code{L1FastJet} stored
-for \code{AK4PFPuppi} is the formula ``1''. \code{L2Relative} is fitted on PUPPI jets: what PUPPI has removed of the
-jet itself is put back with the response.
+PUPPI has weighted the pileup away particle by particle (chapter~\ref{ch:22_PUMit}): a PUPPI jet has no offset to
+subtract, and PAT asks for \code{L2Relative} and \code{L3Absolute} only (\path{miniAOD_tools.py}, line 411). The
+\code{L1FastJet} stored for \code{AK4PFPuppi} is the formula ``1''. \code{L2Relative} is fitted on PUPPI jets: what
+PUPPI has removed of the jet itself is put back with the response. It has the form of the CHS function with other
+parameters (\path{jec_24_JEC_L2Relative_AK4PFPuppi.txt}); in the bin of the $b$ jet its \pt{} range runs from 3.66 to
+$2040\GeV$, in that of the $\bar b$ jet from 11.0 to $223\GeV$.
 
-\textbf{The parameters} (\path{jec_24_JEC_L2Relative_AK4PFPuppi.txt}). The same form as for CHS, other parameters; in
-the bin of the $b$ jet \pt{} from 3.66 to $2040\GeV$, in that of the $\bar b$ jet from 11.0 to $223\GeV$.
-
-\textbf{The numbers of the event} (figure~\ref{fig:24_steps}). The $b$ jet: raw $69.65\GeV$, \code{L2Relative} 1.1312,
-$78.79\GeV$, 0.987 of its generator jet; the CHS and PUPPI $b$ jets meet within $0.3\%$, from raw values $4\GeV$
-apart. The $\bar b$ jet: raw $124.47\GeV$, 1.0182, $126.74\GeV$, 1.093. The CHS $\bar b$ jet ends nearer to its
-generator jet (1.052) than the PUPPI one, although it started further (1.264 against 1.074): the factors are averages
-over many jets, and one jet keeps its own fluctuation. Of the other PUPPI jets, two soft ones at $\eta=-2.66$ and
-$-2.71$, raw $7.45$ and $7.23\GeV$, take the constant 2.308 of their bin below $8\GeV$ and pass the $10\GeV$ of
-\code{slimmedJetsPuppi} with 17.19 and $16.68\GeV$; the first has no generator jet, the second one of $3.70\GeV$.
-The 11 PUPPI jets go from $278.2$ to $324.6\GeV$ of \pt.
-
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{24_JEC/out/jec_24_JEC_steps_run1_event1.png}
-\caption{Our two jets level by level, CHS (blue) and PUPPI (red), against the generator jets without neutrinos
-(dotted) (\code{jec\_24\_JEC\_steps\_run1\_event1.png}).}
+\includegraphics[page=4,width=0.8\textwidth]{24_JEC/out/jec_24_JEC.pdf}
+\caption{Our two jets level by level, CHS (blue) and PUPPI (red), against the generator jets without neutrinos (dotted)
+(\code{jec\_24\_JEC.pdf}, page 4).}
 \label{fig:24_steps}
 \end{figure}
 
+The $b$ jet: raw $69.65\GeV$, \code{L2Relative} 1.1312, $78.79\GeV$, 0.987 of its generator jet; the CHS and PUPPI $b$
+jets meet within $0.3\,\%$, from raw values $4\GeV$ apart (figure~\ref{fig:24_steps}). The $\bar b$ jet: raw
+$124.47\GeV$, 1.0182, $126.74\GeV$, 1.093. The CHS $\bar b$ jet ends nearer to its generator jet (1.052) than the PUPPI
+one, although it started further (1.264 against 1.074): the factors are averages over many jets, and one jet keeps its
+own fluctuation. The 11 PUPPI jets go from $278.2$ to $324.6\GeV$ of \pt.
+
+\begin{takeaway}
+A PUPPI jet takes one factor, \code{L2Relative}, a function of $\eta$ and \pt{} only: 1.1312 for our $b$ jet, 1.0182 for
+the $\bar b$ jet. The PUPPI $b$ jet ends at 0.987 of its generator jet, within $0.3\,\%$ of the CHS one, without any
+offset subtracted; whatever pileup PUPPI left in a jet is scaled up with the rest.
+\end{takeaway}
+
+\begin{pitfall}[soft PUPPI jets, multiplied by 2.3, enter MiniAOD]
+Below a \pt{} of $8\GeV$ ($14\GeV$ in the HF) the \code{L2Relative} of \code{AK4PFPuppi} is a constant per
+bin, the parameter 9 of the formula, and in the four bins of $2.65<\abseta<2.964$ that constant is 2.11 to 3.85. Two
+PUPPI jets of our event at $\eta=-2.66$ and $-2.71$, raw $7.45$ and $7.23\GeV$, take the 2.308 of their bin and pass the
+cut of \code{slimmedJetsPuppi}, $10\GeV$ of corrected \pt{} (\path{miniAOD_tools.py}, line 424), with 17.19 and
+$16.68\GeV$; the first has no generator jet within 0.4, the second one of $3.70\GeV$. Of the 9 jets of
+\code{slimmedJetsPuppi}, 5 had less than $10\GeV$ of raw \pt, and 3 of these have no generator jet. A cut on the
+corrected \pt{} of soft PUPPI jets near the endcap--HF transition cuts on the constant, not on the jet.
+\end{pitfall}
+
+\begin{pitfall}[the uncertainty of a PUPPI jet is that of a CHS jet]
+In the 2025 global tag the \code{Uncertainty} level of \code{AK4PFPuppi} is, byte for byte, that of \code{AK4PFchs}: the
+two text files are identical (40 bins in $\eta$ from $-5.4$ to $5.4$, a table in \pt{} in each), although every
+correction level of the two labels differs. Our PUPPI $b$ jet gets $\pm2.70\,\%$ like the CHS one, the $\bar b$ jets
+$\pm2.86$ and $\pm2.88\,\%$ only because their corrected \pt{} differ. An analysis that takes the uncertainty of PUPPI
+jets from the global tag (\code{JetCorrectionUncertainty} on the label \code{AK4PFPuppi}) propagates that of CHS jets.
+\end{pitfall}
+
+\begin{phasetwo}[PUPPI jets: no pileup level, and a factor that does not know the pileup]
+PAT asks only \code{L2Relative} and \code{L3Absolute} for the PUPPI jets, AK4 and AK8 alike (\path{miniAOD_tools.py},
+line 411; \path{applyDeepBtagging_cff.py}, lines 71 and 102; \path{applySubstructure_cff.py}, lines 54, 65 and 105),
+and the \code{L1FastJet} stored for \code{AK4PFPuppi} and \code{AK8PFPuppi} in both global tags is the formula ``1''.
+\code{L2Relative} depends on $\eta$ and \pt{} only: the Phase-2 payload gives our PUPPI $b$ jet 1.1316 at 64 collisions
+and would give it the same at 200, and whatever pileup PUPPI leaves in the jet is scaled up with the rest. PUPPI itself
+is not the same in Phase-2 (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 74--100; section~\ref{sec:22_puppi}):
+\code{DeltaZCut} $0.1\cm$ instead of 0.3, \code{EtaMinUseDeltaZ} 4.0 instead of 2.4, the regions $\abseta<2.5$, 2.5--3.5
+and above 3.5 instead of below 2.5, 2.5--3.0 and above 3.0. The weights that make a Phase-2 PUPPI jet are those of
+Phase-2; the factor that corrects it is that of the Run-3 campaign \code{Winter22Run3}.
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:24_ledger}
 
 The ledger (table~\ref{tab:24_ledger}) has two parts. \emph{Energy}: summed over all jets, \code{L1FastJet} removes
-$29\,603.2\GeV$ of the $40\,058.6\GeV$ of the 127 CHS jets, $27\,380.0\GeV$ of it in the 64 jets beyond
-$\abseta=3$, where a few GeV of \pt{} are a large energy, and
-\code{L2Relative} adds back $2452.5\GeV$; the 11 PUPPI jets gain $514.9\GeV$. \emph{Found}: both jets of the signal,
-raw between 0.873 and 1.264 of their generator jets, end between 0.987 and 1.093. Figure~\ref{fig:24_jets} shows all
-jets before and after.
+$29\,603.2\GeV$ of the $40\,058.6\GeV$ of the 127 CHS jets, $27\,380.0\GeV$ of it in the 64 jets beyond $\abseta=3$, where
+a few GeV of \pt{} are a large energy, and \code{L2Relative} adds back $2452.5\GeV$; the 11 PUPPI jets gain $514.9\GeV$.
+That is where the tag \Epm{} comes from. \emph{Found}: both jets of the signal, raw between 0.873 and 1.264 of their
+generator jets, end between 0.987 and 1.093. Figure~\ref{fig:24_jets} shows all jets before and after: the CHS jets of
+pileup fall to the floor of \code{L1FastJet}, the soft PUPPI jets rise with the constants of \code{L2Relative}.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{The ledger of the corrections (\code{ledger\_24\_JEC.txt}). Energy: all jets of \code{patJets} and
 \code{patJetsPuppi}, in GeV. Found: \pt{} in GeV after each level and the response to \code{ak4GenJetsNoNu}.}
@@ -274,114 +445,11 @@ $\bar b$, PUPPI & 115.94 & 124.47 & -- & 126.74 & 1.074 & 1.093 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{24_JEC/out/jec_24_JEC_jets_run1_event1.png}
-\caption{All jets of \code{patJets} (CHS, blue) and \code{patJetsPuppi} (PUPPI, red): the corrected against the raw
-\pt{} (\code{jec\_24\_JEC\_jets\_run1\_event1.png}); stars: our two jets; dashed: the cuts of MiniAOD. The CHS jets at
-the bottom are those at the floor of \code{L1FastJet}.}
+\includegraphics[page=5,width=0.8\textwidth]{24_JEC/out/jec_24_JEC.pdf}
+\caption{All jets of \code{patJets} (CHS, blue) and \code{patJetsPuppi} (PUPPI, red): the corrected against the raw \pt{}
+(\code{jec\_24\_JEC.pdf}, page 5); stars: our two jets; dashed: the cuts of MiniAOD. The CHS jets at the bottom are those
+at the floor of \code{L1FastJet}.}
 \label{fig:24_jets}
 \end{figure}
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:24_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the RECO and PAT job of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the same job in
-the settings of our event (\code{-s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT}, \code{Run3\_2025},
-\code{150X\_mcRun3\_2025\_realistic\_v1}; this chapter runs its PAT step alone, on the RECO file of
-chapter~\ref{ch:15_CaloHit}). The corrections themselves are payloads of the global tags: the \code{AK4PFchs},
-\code{AK4PFPuppi} and \code{AK8PFPuppi} of both tags were written to text, one file per level, with the release's
-\code{JetCorrectorDBReader} (\path{CondTools/JetMET/plugins/JetCorrectorDBReader.cc}), and evaluated on the raw jets of
-our 2025 event with the release's \code{FactorizedJetCorrector}, as \code{JetCorrFactorsProducer} calls it. No Phase-2
-job was run on the event.
-
-\textbf{The Phase-2 global tag corrects its offline jets with the Run-3 corrections of 2022.} The modules of this
-chapter are the same in both configurations: \code{patJetCorrFactors} (levels \code{L1FastJet}, \code{L2Relative},
-\code{L3Absolute} on \code{ak4PFJetsCHS}, payload \code{AK4PFchs},
-\path{PhysicsTools/PatAlgos/python/recoLayer0/jetCorrFactors_cfi.py}, lines 9--17), \code{patJetCorrFactorsPuppi}
-(\code{L2Relative}, \code{L3Absolute} on \code{ak4PFJetsPuppi}, payload \code{AK4PFPuppi},
-\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, line 411), \code{patJets}, \code{patJetsPuppi},
-\code{slimmedJets}, \code{slimmedJetsPuppi} and the second correction of the slimmed jets with the same levels
-(\code{updatedPatJetsTransientCorrected\ldots}, \path{applyDeepBtagging_cff.py}, lines 34 and 71). None of the 200
-modules whose label names a corrector, a correction factor, a PAT jet or $\rho$ differs: no Phase-2 modifier touches
-them, and only the payloads behind the labels change. In our 2025 global tag \code{AK4PFchs}, \code{AK4PFPuppi} and
-\code{AK8PFPuppi} are \code{JetCorrectorParametersCollection\_Winter23\_\ldots\_offline\_v1}, inserted on 7 July 2023; in
-the Phase-2 global tag they are \code{JetCorrectorParametersCollection\_Winter22Run3\_V1\_MC\_\ldots}, inserted on 30 June
-2022 (\code{conddb list}): the name says a Run-3 campaign of winter 2022, a year older than that of our event. The only
-Phase-2 names in the record are \code{PhaseIIFall17\_V5\_MC} (23 November 2017), for the labels \code{AK4PF},
-\code{AK8PF} and \code{AK8PFchs}, which the jets of MiniAOD do not read, and
-\code{Phase2Spring23ticlv4\_MC\_AK4PFPuppiHLT\_v1} for the HLT (open problems of chapter~\ref{ch:14_HLT}). The two
-offline corrections have the same 82 bins of $\eta$ from $-5.191$ to $5.191$, formulas of the same form, an
-\code{L3Absolute} equal to 1 (formula ``1'' without parameters, \path{CondFormats/JetMETObjects/src/SimpleJetCorrector.cc}, lines
-84--99), and for \code{AK8PFPuppi} even the same
-\code{L2Relative}, number for number. On the raw jets of our event, at $\rho=39.6\GeV$, the Phase-2 payloads would give
-the CHS $b$ jet the factor 1.077 ($79.3\GeV$) where the 2025 payloads give 1.073 ($79.0\GeV$); the CHS $\bar{b}$ jet
-0.828 against 0.832 ($121.4$ against $121.9\GeV$); the PUPPI $b$ jet 1.132 against 1.131 and the PUPPI $\bar{b}$ jet
-1.015 against 1.018 (the PAT job of this chapter finds the same factors in \code{slimmedJets} and \code{slimmedJetsPuppi}: 1.073 and
-$79.03\GeV$, 0.832 and $121.94\GeV$, 1.131 and $78.79\GeV$, 1.018 and $126.74\GeV$, section~\ref{sec:24_numbers}). With the Phase-2 global tag our jets would move by
-less than half a per cent: the corrections of Phase-2 are corrections of Run~3. Nothing in them knows the new detector.
-Our $b$ jet ($\eta=-1.59$) sits on the border of the ECAL barrel ($\abseta<1.479$, chapter~\ref{ch:15_CaloHit}), half in
-the endcap that Phase-2 replaces by the HGCAL, the high-granularity calorimeter whose hadrons reach particle flow as
-finished candidates of TICL, its iterative clustering (section~\ref{sec:19_phase2}); its relative correction in the
-Phase-2 tag, 1.110 in the bin $-1.653<\eta<-1.566$, is the number of a Run-3 campaign for a calorimeter that Phase-2 no
-longer has.
-
-\textbf{The pileup offset of the Phase-2 payload stops growing at $\rho=70\GeV$.} \code{L1FastJet} subtracts from a CHS
-jet the offset $A\,p_1(\rho-p_0)\,(1+p_2\ln(\pt/15))$, with $A$ the area of the jet and $p_0$, $p_1$, $p_2$ the
-parameters of its bin of $\eta$ (the formula of both payloads). $\rho$ is \code{fixedGridRhoFastjetAll} in both jobs, the
-median of \pt{} per area of all PF candidates in cells of 0.55 up to $|y|=5$
-(\path{RecoJets/JetProducers/python/fixedGridRhoProducerFastjet_cfi.py}, lines 4--6;
-\path{RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc}, lines 22 and 48--54): the definition of our 2025
-job, kept for 200 collisions. Every variable of a payload has a range, and outside it the corrector takes the edge:
-``\code{x[i] = (fY[i] < par[2 * i]) ? par[2 * i] : (fY[i] > par[2 * i + 1]) ? par[2 * i + 1] : fY[i]}''
-(\path{SimpleJetCorrector.cc}, line 92). In the \code{L1FastJet} of \code{AK4PFchs} of the Phase-2 tag, $\rho$ runs
-from 0 to $70\GeV$ in all 82 bins; in that of our 2025 tag, from 0 to $120\GeV$. Our event, with 64 collisions in its
-crossing, has $\rho=39.6\GeV$, inside both. If $\rho$ grew in proportion to the number of collisions (an assumption, not a measurement), 200 would bring it to about
-$124\GeV$, above both ranges. For a jet with the raw \pt{} and the area of our CHS $\bar{b}$ jet ($146.6\GeV$, 0.499,
-$\eta=-3.75$), the Phase-2 payload subtracts $22.4\GeV$ at $\rho=39.6\GeV$ and $40.2\GeV$ at $70\GeV$, then no more,
-however large $\rho$ becomes; the 2025 payload goes on to $69.0\GeV$ at $120\GeV$. For our CHS $b$ jet the Phase-2
-offset is $2.1\GeV$ at our $\rho$ and stops at $4.0\GeV$ (2025: 3.6, 6.8 and $11.9\GeV$ at 39.6, 70 and $120\GeV$). The
-pileup above $\rho=70\GeV$ would stay in a Phase-2 jet, and \code{L2Relative} would scale it up as if it were signal.
-The vertices do not help: \code{patJetCorrFactors} counts \code{offlinePrimaryVertices} (\code{useNPV = True},
-\path{jetCorrFactors_cfi.py}, lines 34--35; \path{PhysicsTools/PatAlgos/plugins/JetCorrFactorsProducer.cc}, lines
-349--353), but no level of either payload has the number of vertices among its variables (\code{L1FastJet}:
-\code{Rho}, \code{JetPt}, \code{JetA}).
-
-\textbf{Beyond $\abseta=2.4$ the CHS of Phase-2 would remove charged pileup that the Run-3 offset subtracts again.} The
-charged-hadron subtraction (CHS, \code{pfPileUpJME}, the same in both dumps) removes a charged hadron only if its track
-has a weight in a pileup vertex; a track in no vertex is kept (\path{CommonTools/ParticleFlow/src/PFPileUpAlgo.cc},
-lines 23--36 and 40--83, with \code{checkClosestZVertex = False},
-\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, line 29). The vertices take tracks up to $\abseta=2.4$ in our
-job and up to 4.0 in Phase-2 (``higher eta cut for the phase 2 tracker'',
-\path{RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py}, lines 19 and 137--140;
-section~\ref{sec:17_phase2}). A CHS jet of 2025 beyond 2.4 therefore keeps all its charged pileup, and the offset of
-its bin is large: in the bin of our $\bar{b}$ jet, $-3.839<\eta<-3.664$, the Phase-2 payload has $p_0=1.55$, $p_1=1.083$
-and $p_2=0.038$ and subtracts $22.4\GeV$, more than $\rho A=19.7\GeV$; in the bin of our $b$ jet ($p_0=3.24$,
-$p_1=0.320$, $p_2=-0.396$), inside the reach of the vertices, where the CHS has already removed the charged hadrons of
-pileup vertices, it subtracts $2.1\GeV$, about a ninth of $\rho A$. In Phase-2 a jet at $\eta=-3.75$ would have
-tracks: the PF block links them to the HF clusters (\code{TRACK:HFEM}, \code{TRACK:HFHAD} under \code{phase2\_tracker},
-\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 41--64), the vertices would take them, the CHS
-would remove the charged hadrons of pileup vertices, and \code{L1FastJet} would still subtract the $22.4\GeV$ of a jet
-that kept them. A CHS jet like our $\bar{b}$ jet, whose raw \pt{} is $146.6\GeV$ for $115.9\GeV$ at generator level,
-would then be corrected too low, by the charged pileup that both remove; at 200 collisions this works against the
-frozen offset of the previous problem.
-
-\textbf{PUPPI jets: no pileup level, and a factor that does not know the pileup.} PAT asks only \code{L2Relative} and
-\code{L3Absolute} for the PUPPI jets, AK4 and AK8 alike (\path{miniAOD_tools.py}, line 411;
-\path{applyDeepBtagging_cff.py}, lines 71 and 102; \path{applySubstructure_cff.py}, lines 54, 65 and 105), and the
-\code{L1FastJet} stored for \code{AK4PFPuppi} and \code{AK8PFPuppi} in both global tags is the formula ``1''.
-\code{L2Relative} depends on $\eta$ and \pt{} only: the Phase-2 payload gives our PUPPI $b$ jet (raw $69.7\GeV$) the
-factor 1.132 at 64 collisions and would give it 1.132 at 200, and whatever pileup PUPPI leaves in the jet is scaled up
-with the rest. PUPPI itself is not the same in Phase-2: \code{puppi} is one of the modules that differ
-(\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 74--100: \code{DeltaZCut} $0.1\cm$ instead of 0.3,
-\code{EtaMinUseDeltaZ} 4.0 instead of 2.4, the regions $\abseta<2.5$, 2.5--3.5 and above 3.5 instead of below 2.5,
-2.5--3.0 and above 3.0; section~\ref{sec:22_phase2}). The weights that make a Phase-2 PUPPI jet are those of Phase-2;
-the factor that corrects it is that of the Run-3 campaign \code{Winter22Run3}. Both global tags also store, for each of
-these labels, an \code{L2L3Residual} level with the formula ``1'', which no PAT correction-factor module asks for: in
-both, the whole correction of a PUPPI jet is one function of $\eta$ and \pt{} from a Run-3 campaign.
-\end{sloppypar}

@@ -1,28 +1,30 @@
-% chapter_29_NanoAOD.tex -- chapter 29 of the JitJet book: the NANO step: flat tables, the jets above 15 GeV, the
-% precision of the stored numbers. Kind of stage: removes energy, a little (E-). Layout (Rule L2): the five sections of
-% Rule B, B3 in one subsection per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/24_JEC/out/step8_MINIAOD_24_JEC.root.
-% Every number comes from test/29_NanoAOD/out/ (nano_29_NanoAOD.txt, ledger_29_NanoAOD.txt, params_29_NanoAOD.txt,
-% fullPrecision_29_NanoAOD.log, size_29_NanoAOD.md, the PNG pages of nano_29_NanoAOD.pdf); the companion
-% doc/chapter/chapter_29_NanoAOD.md lists them.
+% chapter_29_NanoAOD.tex -- Chapter 29, NanoAOD: the NANO job of the book (step9, NANOAODSIM) on the MiniAOD of chapter
+% 24: flat tables, the jets above 15 GeV, the precision of the stored numbers, our event as a row of numbers.
+% Written under ConstitutionV2.txt: B1, B2, three steps (B3, one blue box each), B4 ([E-]). ONE sample: the mixed event
+% (Rule D4). Input (Rule D2): test/24_JEC/out/step8_MINIAOD_24_JEC.root; chapter 30 runs the same job on its second event.
+% Script: test/29_NanoAOD/run_29_NanoAOD.sh; numbers from test/29_NanoAOD/out/ (nano_29_NanoAOD.txt,
+% ledger_29_NanoAOD.txt, params_29_NanoAOD.txt, fullPrecision_29_NanoAOD.log, the pages of nano_29_NanoAOD.pdf), the
+% scripts inlined in the companion and the release; every number, script and release line is in
+% doc/chapter/chapter_29_NanoAOD.md.
 
 \chapter{\Eminus{} 29 -- NanoAOD: the event as a row of numbers}
 \label{ch:29_NanoAOD}
 
-\begin{sloppypar}
 \section{What this chapter is about}
 
 MiniAOD (chapter~\ref{ch:28_MiniAOD}) still holds C++ objects: a PAT jet that knows its constituents, a packed
-candidate that knows its track. Most analyses need less: the four-momentum of a jet, its b-tag score, its corrections,
-a few flags. \emph{NanoAOD} stores exactly that, as \emph{flat tables} of numbers: one table per kind of object, one row
-per object, one column per variable, every table a set of branches of a single ROOT tree that needs no CMSSW to be read.
-To keep it small, the floats are rounded to the bits that the analyses need, and only the objects above a threshold
-are kept. The step that writes it, NANO, reads the MiniAOD of chapter~\ref{ch:24_JEC}; its file is what an analysis
-reads, the last stop of the journey (chapter~\ref{ch:30_TTbar} takes a second event, an all-hadronic $t\bar t$, to it).
+candidate that knows its track. Most analyses need less: the four-momentum of a jet, its $b$-tag score, its
+corrections, a few flags. \emph{NanoAOD} stores exactly that, as \emph{flat tables} of numbers: one table per kind of
+object, one row per object, one column per variable, every table a set of branches of a single ROOT tree that needs no
+CMSSW to be read. To keep it small, the floats are rounded to the bits that the analyses need, and only the objects above
+a threshold are kept. The step that writes it, NANO, reads the MiniAOD of chapter~\ref{ch:24_JEC}; its file is what an
+analysis reads, the last stop of the journey (chapter~\ref{ch:30_TTbar} takes a second event, an all-hadronic $t\bar t$,
+to it).
 
 The step removes energy, a little (\Eminus): the jets below $15\GeV$ leave the jet table, the PF candidates are not
-stored, the numbers lose bits. Figure~\ref{fig:29_chain} shows the path of our event, table~\ref{tab:29_glance} the
-result.
+stored, the numbers lose bits. The three steps follow the job: the tables it writes and how they are filled (Step~1),
+the bits it keeps of each number (Step~2), and what is left of our event, its jets, truth, trigger and pileup (Step~3).
+Figure~\ref{fig:29_chain} shows the path of three of the tables.
 
 \begin{figure}[!htb]
 \centering
@@ -45,129 +47,225 @@ result.
 \node[font=\scriptsize, align=center] at (5,-2.3) {76 table producers $\to$ 68 tables, 2055 branches of the tree
 \code{Events} (\code{NanoAODOutputModule})};
 \end{tikzpicture}
-\caption{MiniAOD (left) to NanoAOD (right) for three of the tables, with their sizes in our event.}
+\caption{MiniAOD (left) to NanoAOD (right) for three of the tables, with their sizes in our event
+(\code{nano\_29\_NanoAOD.txt}).}
 \label{fig:29_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{NanoAOD at a glance (\code{nano\_29\_NanoAOD.txt}, \code{ledger\_29\_NanoAOD.txt}).}
-\label{tab:29_glance}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
-\toprule
-ingredient & what it is & our event \\
-\midrule
-the tables & flat tables made by 76 producers, one tree & 68 tables, 2055 branches; 5413 bytes of numbers \\
-the precision & the mantissa bits kept for each float & 548 floats, 432 rounded; the jet \pt{} to $2^{-11}$ \\
-our event & the jets above $15\GeV$, MET, trigger, truth & 5 jets of 9, our $b$ jet at $78.81\GeV$; \code{PuppiMET} $24.14\GeV$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/29_NanoAOD/run_29_NanoAOD.sh}), the event of chapters~\ref{ch:11_DIGI}
-to~\ref{ch:28_MiniAOD}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:29_numbers} has one subsection per ingredient; the ledger of
-section~\ref{sec:29_ledger} follows the collections from MiniAOD to NanoAOD.
-
 \section{From the previous chapter}
 
-The input is the MiniAOD of chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} (Rule E). The
-NANO step runs on it alone, with the conditions, era and geometry of the book:
-\code{cmsDriver.py step9 -s NANO -{}-datatier NANOAODSIM -{}-eventcontent NANOAODSIM}, half a minute for our event,
-writing
-\path{test/29_NanoAOD/out/step9_NANO_29_NanoAOD.root}. It is the NANO part of step~3 of the 2025 release validation,
-which writes the EDM version of NanoAOD (\code{NANOEDMAODSIM}); the book writes the flat file that an analysis reads. A
-small job of the chapter, \path{fullPrecision_29_NanoAOD_cfg.py}, runs the same configuration with every precision set
-to $-1$, the full float: the difference of the two files is the rounding of NanoAOD. The script
-\path{nano_29_NanoAOD.py} reads both files with PyROOT and the MiniAOD with FWLite.\footnote{All numbers of this
-chapter are in \path{test/29_NanoAOD/out/}: \path{nano_29_NanoAOD.txt} (the numbers of the subsections),
-\path{ledger_29_NanoAOD.txt}, \path{params_29_NanoAOD.txt} (the parameters of the tables, as the job ran them),
-\path{fullPrecision_29_NanoAOD.log}, \path{size_29_NanoAOD.md} and \path{doc_29_NanoAOD.md} (the size and the
-documentation of every branch, from \path{PhysicsTools/NanoAOD/test/inspectNanoFile.py}); the companion lists them.}
+The input is the MiniAOD of chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root}, the event of
+chapters~\ref{ch:11_DIGI} to~\ref{ch:28_MiniAOD}: our collision with the 995 pileup collisions of the bunch crossings
+$-12$ to $+3$, 64 of them in its own. The NANO job reads its PAT objects: the 9 PUPPI jets of \code{slimmedJetsPuppi},
+among them our $b$ jet at $78.79\GeV$ ($\eta=-1.575$) and our $\bar b$ jet at $126.74\GeV$ ($\eta=-3.753$), with
+their $b$-tag scores (chapter~\ref{ch:25_BTag}) and regressions (chapter~\ref{ch:26_BReg}); the 9 CHS jets of
+\code{slimmedJets}; the 27 generator jets of \code{slimmedGenJets} and the 114 particles of \code{prunedGenParticles};
+the 2667 packed PF candidates; the MET of chapter~\ref{ch:27_MET}, $24.14\GeV$ (\code{slimmedMETsPuppi}) and
+$42.50\GeV$ (\code{slimmedMETs}), with its filters; the 50 vertices of \code{offlineSlimmedPrimaryVertices}; and the
+decisions of the trigger, the 733 \code{HLT\_} paths of chapter~\ref{ch:14_HLT} and the Level-1 global trigger of
+chapter~\ref{ch:12_L1T}. The NANO job runs on it alone, with the conditions, era and geometry of the book:
+\begin{verbatim}
+cmsDriver.py step9 -s NANO --datatier NANOAODSIM --eventcontent NANOAODSIM
+    --conditions auto:phase1_2025_realistic --era Run3_2025 --geometry DB:Extended
+\end{verbatim}
+23 seconds from the opening of its input to its closing, writing \path{test/29_NanoAOD/out/step9_NANO_29_NanoAOD.root}. It is the NANO part of
+step~3 of the 2025 release validation, which writes the EDM version of NanoAOD (\code{NANOEDMAODSIM}); the book writes
+the flat file that an analysis reads. A small job of the chapter, \path{fullPrecision_29_NanoAOD_cfg.py}, runs the
+same configuration with every precision set to $-1$, the full float: the difference of the two files is the rounding
+of NanoAOD (Step~2). The script \path{nano_29_NanoAOD.py} reads both files with PyROOT and the MiniAOD with
+FWLite.\footnote{All numbers of this chapter are in \path{test/29_NanoAOD/out/}: \path{nano_29_NanoAOD.txt} (the
+numbers of the steps), \path{ledger_29_NanoAOD.txt}, \path{params_29_NanoAOD.txt} (the parameters of the tables, as
+the job ran them), \path{fullPrecision_29_NanoAOD.log}, \path{size_29_NanoAOD.md} and \path{doc_29_NanoAOD.md} (the
+size and the documentation of every branch, from \path{PhysicsTools/NanoAOD/test/inspectNanoFile.py}), and the
+outputs of the scripts of the companion, which lists them.}
 
-\section{NanoAOD, ingredient by ingredient}
-\label{sec:29_numbers}
-
-\subsection{The NANO job and the tables}
+\section{Step 1: the NANO job and its tables}
 \label{sec:29_tables}
 
-\textbf{What it does.} A \emph{table producer} (\code{SimpleFlatTableProducer} and its kind) reads a collection,
-keeps the objects that pass its \code{cut}, and evaluates for each a list of \code{variables}, each a string
-expression on the object with a type, a documentation and a precision; the result is a \code{nanoaod::FlatTable}
-named after the table. An \emph{extension} adds columns to a table of the same name, for example the generator match
-of the jets (\code{jetMCTable}). \code{NanoAODOutputModule} writes every table as branches \code{Table\_variable} of the
-tree \code{Events}, with a counter \code{nTable} for a collection; a table of one row has no counter. The trigger
-decisions are branches of one bit each, \code{HLT\_\ldots}, \code{L1\_\ldots}, \code{Flag\_\ldots}.
+A \emph{table producer} (\code{SimpleFlatTableProducer} and its kind) reads a collection, keeps the objects that pass
+its \code{cut}, and evaluates for each a list of \code{variables}: a string expression on the object, with a type, a
+one-line documentation and a precision (Step~2). The result is a \code{nanoaod::FlatTable} named after the table. An
+\emph{extension} adds columns to a table of the same name, for example the generator match of the jets
+(\code{jetMCTable}: \code{hadronFlavour}, \code{partonFlavour}, \code{genJetIdx}). \code{NanoAODOutputModule} writes
+every table as branches \code{Table\_variable} of the tree \code{Events}, with a counter \code{nTable} for a
+collection; a table of one row, a \emph{singleton}, has no counter. The decisions of the trigger are branches of one
+bit each: the output module takes every path of each \code{TriggerResults} of the file whose name begins with
+\code{HLT}, \code{Flag} or \code{L1}, or contains \code{Scouting}, and drops its version \code{\_v}$n$
+(\path{PhysicsTools/NanoAOD/plugins/TriggerOutputBranches.cc}, lines 35--42). The Level-1 bits are made into a
+\code{TriggerResults} of their own by \code{l1bits}, from the unpacked global trigger \code{gtStage2Digis}
+(\path{triggerObjects_cff.py}, lines 441--445; section~\ref{sec:12_ugt}).
 
-\textbf{The parameters} (\path{params_29_NanoAOD.txt}): \code{jetPuppiTable}: \code{name = Jet},
-\code{src = linkedObjects:jets}, the PUPPI jets that \code{finalJetsPuppi} selected with \code{pt > 15} from
-\code{updatedJetsPuppiWithUserData}, the PUPPI jets of MiniAOD with their corrections redone from the global tag
-(\code{jetPuppiCorrFactorsNano}: \code{L1FastJet}, \code{L2Relative}, \code{L3Absolute}, \code{L2L3Residual} of
-\code{AK4PFPuppi}; \path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}, lines 12--23); \code{genJetTable}: \code{cut = pt > 10} on
-\code{slimmedGenJets}; \code{corrT1METJetPuppiTable}: \code{cut = pt<15 \&\& abs(eta)<9.9}, the jets below the
-threshold; \code{finalGenParticles}: 13 rules, starting with \code{drop *}. The CHS jets have a table,
-\code{jetTable} of \path{jetsAK4_CHS_cff.py}, but it is not in the sequence that runs for Run~3: the job defines 107 table
-producers and runs 76 of them.
+\textbf{The parameters} (\path{params_29_NanoAOD.txt}). The table \code{Jet} is made by \code{jetPuppiTable} from
+\code{linkedObjects:jets}, the PUPPI jets that \code{finalJetsPuppi} keeps with \code{pt > 15}
+(\path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}, lines 46--55). They are the jets of \code{slimmedJetsPuppi}
+with their corrections redone from the global tag by \code{jetPuppiCorrFactorsNano}, the levels \code{L1FastJet},
+\code{L2Relative}, \code{L3Absolute} and \code{L2L3Residual} of \code{AK4PFPuppi} (lines 12--19), where PAT applied
+\code{L2Relative} and \code{L3Absolute} (section~\ref{sec:24_puppi}): in our event the two more levels change nothing,
+and every jet keeps the \pt{} of MiniAOD to all its digits. \code{genJetTable}: \code{cut = pt > 10} on \code{slimmedGenJets};
+\code{corrT1METJetPuppiTable}: \code{cut = pt<15 \&\& abs(eta)<9.9}, the jets below the threshold, with their raw \pt;
+\code{finalGenParticles}: 13 rules on \code{prunedGenParticles}, the first \code{drop *}, then keeping the $B$ and $D$
+hadrons, the neutrinos, the leptons and photons with their mothers, the hard process and the partons above $15\GeV$
+handed to the hadronisation. The job defines 107 producers with \code{Table} in their label and runs 76 of them, those of
+the paths and tasks of its schedule.
 
 \textbf{The numbers of the event} (figure~\ref{fig:29_tables}). The tree \code{Events} has 2055 branches in 68 tables:
-30 collections (670 branches), 33 tables of one row (135) and five groups of trigger bits (1250: 733 \code{HLT}, 469
-\code{L1}, 27 \code{Flag}, 19 \code{DST}, 2 \code{Dataset}). The numbers of our event take 5413 bytes before
-compression: \code{Jet} 1179 (5 rows of 68 variables), the HLT bits 733, \code{GenPart} 644 (20 rows), \code{Electron}
-472 (2 rows of 74), the L1 bits 469. Twelve tables have no row in our event, among them \code{Muon}, \code{Photon},
-\code{FatJet} and \code{PFCand}. The file is $2.49\,$MB, but not because of the event: the tree \code{Events} takes
-$207\,$kB compressed, 101 bytes per branch, the fixed cost of a branch that a file of many events shares; $2.21\,$MB
-are the tree \code{ParameterSets}, the configurations of all the jobs that made the event, from the generator on.
+30 collections (670 branches), 33 singletons (135) and five groups of trigger bits (1250: 733 \code{HLT\_}, 469
+\code{L1\_}, 27 \code{Flag\_}, 19 \code{DST\_}, 2 \code{Dataset\_}). The numbers of our event take 5413 bytes before
+compression: \code{Jet} 1179, the HLT bits 733, \code{GenPart} 644 (20 rows), \code{Electron} 472 (2 rows of 74
+variables), the L1 bits 469. A row of \code{Jet} has 68 variables: 51 floats and 2 integers of 4 bytes, 8 numbers of 2
+bytes (the indices of the matched leptons, secondary vertices and generator jet, the parton flavour) and 7 of one byte
+(the counts of constituents, leptons and vertices, the hadron flavour), $51\times4+2\times4+8\times2+7=235$ bytes; five
+jets and the counter \code{nJet} make $5\times235+4=1179$. Twelve tables have no row in our event, among them
+\code{Muon}, \code{Photon}, \code{FatJet} and \code{PFCand}: each costs its counter, 4 bytes. The file has $2.49\,$MB,
+but not because of the event: the tree \code{Events} takes $207\,$kB compressed, 101 bytes per branch, the fixed cost of
+a branch that a file of many events shares, and $2.21\,$MB are the tree \code{ParameterSets}, the configurations of all
+the jobs that made the event, from the generator on. The size of NanoAOD per event cannot be read from a file of one
+event: it is the 5413 bytes of the numbers, before compression.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{29_NanoAOD/out/nano_29_NanoAOD_tables_run1_event1.png}
-\caption{The tables of the file (\code{nano\_29\_NanoAOD\_tables\_run1\_event1.png}): the 20 with the most bytes in our
-event, collections (blue), tables of one row (green) and trigger bits (grey), on a logarithmic scale.}
+\includegraphics[page=1,width=0.85\textwidth]{29_NanoAOD/out/nano_29_NanoAOD.pdf}
+\caption{The tables of the file (\code{nano\_29\_NanoAOD.pdf}, page 1): the 20 with the most bytes in our event,
+collections (blue), singletons (green) and trigger bits (grey), on a logarithmic scale.}
 \label{fig:29_tables}
 \end{figure}
 
-\subsection{The precision of a number}
+\begin{takeaway}
+NanoAOD is a set of flat tables, one per kind of object, written as branches of one tree: our event is 68 tables, 2055
+branches and 5413 bytes of numbers, a fifth of them the five rows of \code{Jet}. What the tables keep is decided by the
+configuration: a cut per producer, an expression, a type and a precision per variable, a test on the name of each
+trigger path. Nothing of the C++ objects of MiniAOD is left, and the $2.49\,$MB of the file are the cost of a file, not
+of the event.
+\end{takeaway}
+
+\begin{pitfall}[two tables called \code{Jet}]
+The configuration of the job holds two producers of a table named \code{Jet}: \code{jetPuppiTable}
+(\path{jetsAK4_Puppi_cff.py}, lines 52--55, the PUPPI jets) and \code{jetTable} (\path{jetsAK4_CHS_cff.py}, lines
+72--75, documented as ``slimmedJets, i.e. ak4 PFJets CHS''). \path{nano_cff.py} imports both and puts the PUPPI tasks
+in the sequence (lines 60--73); the CHS ones replace them only in the Run-2 eras (lines 75--82). In our job both
+producers are in \code{process.tasks\_()}, and only \code{jetPuppiTable} is in the schedule. A student who looks for
+the table \code{Jet} in the configuration, or in \path{PhysicsTools/NanoAOD/python}, where the CHS file comes first,
+reads the wrong one: there the UParT scores have 10 bits (\path{jetsAK4_CHS_cff.py}, line 106), in the file 12
+(\path{jetsAK4_Puppi_cff.py}, line 81), and its $b$-jet regression \code{bRegCorr} is not in the file. The producers
+that run are those of the paths of \code{process.schedule\_()} and of its tasks; \path{nano_29_NanoAOD.py} takes the
+precisions from them only.
+\end{pitfall}
+
+\begin{pitfall}[a probability of $-3$]
+A variable is an expression, and the expression decides what a missing score becomes. UParT does not run beyond
+$\abseta=2.5$ and then writes $-1$ in each of its classes
+(\path{RecoBTag/ONNXRuntime/plugins/UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, line 137); its discriminators
+in MiniAOD are $-10$ (section~\ref{sec:25_decision}). NanoAOD guards most scores, \code{?score>0?score:-1}
+(\path{jetsAK4_Puppi_cff.py}, lines 72--99), but writes a few classes as they are: \code{btagUParTAK4UDG}, the sum of
+the classes $u$, $d$ and $g$ (line 87), is $-3$ for the three jets of our event beyond $\abseta=2.5$ (the $\bar b$ jet
+and the jets at $\eta=-2.66$ and $-2.71$), where \code{btagUParTAK4B} and \code{btagUParTAK4probb} are $-1$; DeepJet,
+which runs on every jet, gives the $\bar b$ jet a $b$ score of 0.018. A selection that reads \code{UDG} as a probability,
+a light-jet veto \code{UDG < 0.5} or $1-\mathtt{UDG}$ as a heavy-flavour score, takes the jets without a score for the
+most $b$-like: $1-\mathtt{UDG}=4$.
+\end{pitfall}
+
+\begin{pitfall}[the trigger paths are chosen by their name]
+The test of the output module on the name of a path (\path{TriggerOutputBranches.cc}, line 41) was made for the
+\code{HLT\_} paths and the scouting paths \code{DST\_\ldots Scouting\ldots}. The HLT of our event has 898 paths in its
+\code{TriggerResults}, among them 99 \code{Dataset\_} paths, one per primary dataset (section~\ref{sec:14_decision}),
+and 21 \code{DST\_} paths. NanoAOD keeps 2 of the 99 datasets, \code{Dataset\_ScoutingPFMonitor} and
+\code{Dataset\_ScoutingPFRun3}, for the word \code{Scouting} in their names, and 19 of the 21 \code{DST\_} paths, all but
+\code{DST\_Physics} and \code{DST\_ZeroBias}. Our event was accepted by 43 \code{Dataset\_} paths, \code{JetMET0} among
+them, and by four \code{DST\_} paths: its NanoAOD has one dataset bit that is true, \code{Dataset\_ScoutingPFRun3}, no
+bit for the 42 others, and two of the four \code{DST\_} paths. Who looks in NanoAOD for the dataset of the event finds
+the scouting one only.
+\end{pitfall}
+
+\begin{phasetwo}[the release has no Phase-2 NanoAOD, and the NANO of the Phase-2 era is that of Run~3]
+The release validation workflows (\emph{relvals}), with which a release is tested, run NANO for 2025, not for Phase-2.
+Those of the default Phase-2 version \code{Run4D110} (era \code{Phase2C17I13M9}, global tag
+\code{auto:phase2\_realistic\_T33}) run \code{GenSimHLBeamSpot}, \code{DigiTrigger}, \code{RecoGlobal},
+\code{HARVESTGlobal} and \code{ALCAPhase2} (\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py},
+lines 3171--3177), and \code{RecoGlobal} stops at PAT (\path{relval_steps.py}, lines 4770--4776); the 2025 workflow runs
+\code{RecoNano}, the same chain with NANO (lines 2974--2981 and 4881--4887). Of the 79\,160 Phase-2 workflows that
+\code{runTheMatrix.py -w upgrade -n} lists, none has a NANO step; of the 2913 of 2025, 2767 have one. A NANO step run in
+the Phase-2 era is the NANO of Run~3: the era is built on that of Run~3
+(\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23), no file of \path{PhysicsTools/NanoAOD/python} names
+Phase-2, and the 170 modules of its NANO step have the same \code{dumpPython()} as ours, as has the list of what the
+file keeps. What Phase-2 adds to MiniAOD is read by none of them: the electrons and photons of the HGCAL,
+\code{slimmedElectronsHGC} and \code{slimmedPhotonsHGC} (``EGamma objects from HGCal are not yet in GED'',
+\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, lines 489--493), and the vertices with a time,
+\code{offlineSlimmedPrimaryVertices4D} (\path{MicroEventContent_cff.py}, lines 220--226; section~\ref{sec:28_content}).
+\end{phasetwo}
+
+\begin{phasetwo}[the Level-1 bits of a Phase-2 NanoAOD would be those of a Run-3 menu of 2023]
+The \code{L1\_} bits come from \code{gtStage2Digis}, the global trigger of Run~3 (uGT). The Phase-2 trigger job (step
+\code{DigiTrigger}, \code{-s DIGI,\allowbreak L1TrackTrigger,\allowbreak L1,\allowbreak L1P2GT,\allowbreak
+DIGI2RAW,\allowbreak HLT:@relvalRun4}, \path{relval_steps.py}, line 4728) still runs it: its Level-1 task is a copy of
+that of Run~3 with the Phase-2 producers added (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}, lines 62 and
+279), \code{simGtStage2Digis} is in its \code{L1simulation\_step} and \code{gtStage2Raw} packs the decision into the
+raw data. The menu comes from the global tag: \code{L1Menu\_Collisions2023\_v1\_2\_0\_xml}, inserted on 13 June 2023,
+in \code{150X\_mcRun4\_realistic\_v1}, against \code{L1Menu\_Collisions2025\_v1\_0\_0\_xml} (31 March 2025) for our
+event. The decisions of the Phase-2 global trigger (P2GT, section~\ref{sec:12_ugt}) are paths named like
+\code{pSinglePuppiJet230}
+(\path{L1Trigger/Configuration/python/Phase2GTMenus/SeedDefinitions/step1_2024/l1tGTMenu_hadr_metSeeds_cff.py}, line
+27): they do not begin with \code{HLT}, \code{Flag} or \code{L1}, and NANO would not write them
+(\path{TriggerOutputBranches.cc}, line 41). Only the \code{L1T\_} paths of the Phase-2 HLT menu, HLT filters on the
+Phase-2 Level-1 objects such as \code{L1T\_SinglePFPuppiJet230off}, would pass. A Phase-2 NanoAOD would hold the
+Level-1 decision of a Run-3 menu and none of the Level-1 trigger that Phase-2 has.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 2: the precision of a number}
 \label{sec:29_precision}
 
-\textbf{What it does.} A float has a 23-bit mantissa, which gives a relative precision of $10^{-7}$; no analysis needs
-the jet \pt{} to that. A variable with \code{precision} $p$ keeps $p$ bits of the mantissa, rounded to the nearest
-value (\code{MiniFloatConverter::reduceMantissaToNbitsRounding}, \path{DataFormats/Math/interface/libminifloat.h},
-line 88, called by \path{DataFormats/NanoAOD/interface/FlatTable.h}, line 28),
-and sets the others to zero, which the compression then removes. The relative change is at most half a step,
-$2^{-(p+1)}$. $p=-1$ keeps all bits. A few producers set the precision in their C++, for example
-\code{VertexTableProducer} for the vertex.
+A float has a sign, 8 bits of exponent and 23 of mantissa: a relative precision of $2^{-24}\approx6\times10^{-8}$,
+which no analysis needs for the \pt{} of a jet. A variable with \code{precision}~$p$ keeps $p$ bits of the mantissa,
+rounded to the nearest value (\code{MiniFloatConverter::reduceMantissaToNbitsRounding},
+\path{DataFormats/Math/interface/libminifloat.h}, line 88, called by \path{DataFormats/NanoAOD/interface/FlatTable.h},
+line 28), and sets the others to zero, which the compression then removes. The relative change is at most half a step,
+$2^{-(p+1)}$; $p=-1$ keeps all bits. It is the idea of the packed candidates of chapter~\ref{ch:28_MiniAOD}, whose
+16-bit floats have a 10-bit mantissa, applied variable by variable. A few producers set the precision in their C++, for
+example \code{VertexTableProducer}: 16 bits for the $z$ of the main vertex, 8 for that of the others
+(\path{PhysicsTools/NanoAOD/plugins/VertexTableProducer.cc}, lines 117 and 166).
 
-\textbf{The parameters.} Of the variables of all 107 table producers, the job of full precision changed 518: 34 at 6
-bits, one at 7, 54 at 8, 324 at 10, 69 at 12, four at 13, 23 at 14, eight at 16, and one expression, the mass of
-\code{GenPart} (20 bits for the top quark and new particles, 8 for the others) (\path{fullPrecision_29_NanoAOD.log}).
-For \code{Jet}: \pt{} and mass 10 bits, $\eta$ and $\phi$ 12, \code{rawFactor} 6, the UParT b-tag scores 12, the
-regressions and energy fractions 10; the \pt{} of the MET
-is kept in full.
+\begin{plainwords}[A step of $0.0625\GeV$ for our $b$ jet]
+A float writes a number as $1.m\times2^e$. Our $b$ jet has $\pt=78.7905\GeV$ in MiniAOD, between $2^6=64$ and
+$2^7=128$: $e=6$. With $p=10$ bits of mantissa the values that can be stored there are $2^{6-10}=0.0625\GeV$ apart;
+$78.7905/0.0625=1260.65$, which rounds to 1261, and NanoAOD stores $1261\times0.0625=78.8125\GeV$, $2.8\times10^{-4}$
+above, within the half step $2^{-11}=4.9\times10^{-4}$. A jet of $40\GeV$ would be stored to $0.03125\GeV$: the absolute
+step halves with each power of 2, the relative one stays.
+\end{plainwords}
+
+\textbf{The parameters} (\path{fullPrecision_29_NanoAOD.log}). The job of full precision set to $-1$ the precision of
+518 variables of the configuration, of the producers that run and of those that do not: 34 at 6 bits, one at 7, 54 at
+8, 324 at 10, 69 at 12, four at 13, 23 at 14, eight at 16, and one expression, the mass of \code{GenPart} (20 bits for
+the top quark and new particles, 8 for the others). For \code{Jet}: \pt{} and mass 10 bits
+(\path{jetsAK4_Puppi_cff.py}, line 134; \path{common_cff.py}, line 48), $\eta$ and $\phi$ 12 (\path{common_cff.py}, lines
+42 and 45), \code{rawFactor} 6 (line 108), the UParT scores 12, the regressions and the energy fractions 10. The \pt{} of
+the MET is kept in full (\code{PTVars}, \path{common_cff.py}, line 41).
 
 \textbf{The numbers of the event} (table~\ref{tab:29_precision}, figure~\ref{fig:29_precision}). Of the 548 float
 branches, 432 are rounded by their configuration, 58 are kept in full and 58 have their precision in the C++ of the
 producer. For every precision the measured change stays below half a step: at 10 bits, 272 branches, at most
-$4.5\times10^{-4}$ against $4.9\times10^{-4}$. Our $b$ jet goes from $78.7905$ to $78.8125\GeV$: at 10 bits the step
-between 64 and $128\GeV$ is $2^{6-10}=0.0625\GeV$. Its \code{rawFactor} moves from $0.11599$ to $0.11621$ (6 bits), its
-$\eta$ from $-1.57504$ to $-1.57495$. \code{PuppiMET\_pt}, kept in full, is the $24.1399\GeV$ of MiniAOD to all its
-digits; \code{GenMET\_pt}, at 10 bits, becomes $37.4688\GeV$ for $37.4565\GeV$.
+$4.5\times10^{-4}$ against $4.9\times10^{-4}$. Our $b$ jet goes from $78.7905$ to $78.8125\GeV$ (the grey box), its
+\code{rawFactor} from $0.11599$ to $0.11621$ (6 bits), its $\eta$ from $-1.57504$ to $-1.57495$. \code{PuppiMET\_pt},
+kept in full, is the $24.1399\GeV$ of MiniAOD to all its digits; \code{GenMET\_pt}, at 10 bits, becomes $37.4688\GeV$
+for $37.4565\GeV$.
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{5pt}
 \caption{The rounding of the floats of our event (\code{nano\_29\_NanoAOD.txt}, section~2): for each precision of the
-configuration the branches with a value in our event, their values, the bits the stored values use, and the largest
-relative change against the file of full precision.}
+configuration the branches, their values in our event, the bits the stored values use, and the largest relative change
+against the file of full precision.}
 \label{tab:29_precision}
 \begin{tabular}{@{}l r r r r r l@{}}
 \toprule
 precision $p$ & branches & values & bits used & largest change & $2^{-(p+1)}$ & worst branch \\
 \midrule
 6 & 24 & 23 & 6 & $7.0\times10^{-3}$ & $7.8\times10^{-3}$ & \code{Electron\_dxyErr} \\
+7 & 1 & 1 & 7 & $4.4\times10^{-4}$ & $3.9\times10^{-3}$ & \code{LowPtElectron\_convVtxRadius} \\
 8 & 43 & 131 & 8 & $1.8\times10^{-3}$ & $2.0\times10^{-3}$ & \code{GenPart\_phi} \\
 10 & 272 & 328 & 10 & $4.5\times10^{-4}$ & $4.9\times10^{-4}$ & \code{PuppiMET\_phiUnclusteredUp} \\
 12 & 63 & 133 & 12 & $1.2\times10^{-4}$ & $1.2\times10^{-4}$ & \code{CorrT1METJet\_eta} \\
 14 & 21 & 15 & 14 & $2.1\times10^{-5}$ & $3.1\times10^{-5}$ & \code{Tau\_dz} \\
 16 & 7 & 2 & 15 & $4.1\times10^{-6}$ & $7.6\times10^{-6}$ & \code{PVBS\_z} \\
+20 or 8 & 1 & 20 & 8 & $1.2\times10^{-3}$ & & \code{GenPart\_mass} \\
 $-1$ (all) & 58 & 54 & 23 & 0 & & \\
 in the C++ & 58 & 94 & 23 & 0 & & \\
 \bottomrule
@@ -176,53 +274,88 @@ in the C++ & 58 & 94 & 23 & 0 & & \\
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{29_NanoAOD/out/nano_29_NanoAOD_precision_run1_event1.png}
-\caption{The rounding of every float of the file (\code{nano\_29\_NanoAOD\_precision\_run1\_event1.png}): the largest
-relative change against the file of full precision, by the precision of the configuration; red: $2^{-(p+1)}$.}
+\includegraphics[page=2,width=0.85\textwidth]{29_NanoAOD/out/nano_29_NanoAOD.pdf}
+\caption{The rounding of every float of the file (\code{nano\_29\_NanoAOD.pdf}, page 2): the largest relative change
+against the file of full precision, by the precision of the configuration; red: $2^{-(p+1)}$.}
 \label{fig:29_precision}
 \end{figure}
 
+\begin{takeaway}
+NanoAOD keeps of each float the bits an analysis needs, 6 to 16 of the 23 of the mantissa, rounded: the relative change
+is at most $2^{-(p+1)}$, $4.9\times10^{-4}$ for the 10 bits of a jet \pt{} (our $b$ jet moves by $0.022\GeV$), and the
+zeros it leaves are what the compression removes. The \pt{} of the MET is kept in full, that of the generator MET is
+not: which number is exact depends on its variable, not on its table.
+\end{takeaway}
+
+\begin{pitfall}[the raw \pt{} of a jet is known to 1\,\%]
+An analysis that corrects its jets again, with new corrections or to redo the Type-1 MET, starts from the raw \pt,
+$\pt\,(1-\mathtt{rawFactor})$. \code{rawFactor} is stored with 6 bits (\path{jetsAK4_Puppi_cff.py}, line 108, ``1 -
+Factor to get back to raw pT''): a relative precision of $2^{-7}=0.8\,\%$ on \code{rawFactor}, not on the raw \pt, whose
+error is that of \code{rawFactor} times $\mathtt{rawFactor}/(1-\mathtt{rawFactor})$. For our $b$ jet
+($\mathtt{rawFactor}=0.116$) the raw \pt{} from NanoAOD, $69.654\GeV$, is the $69.652\GeV$ of the file of full
+precision. The two PUPPI jets at $\eta=-2.66$ and $-2.71$, whose corrections multiply their raw \pt{} by
+2.308 (section~\ref{sec:24_puppi}), have $\mathtt{rawFactor}=0.5667$, stored as 0.5703: NanoAOD gives them a raw \pt{} of 7.39
+and $7.16\GeV$ for 7.45 and $7.23\GeV$, $0.8$ and $0.9\,\%$ low, 17 and 18 times the half step of their \pt. The
+jets below $15\GeV$ of \code{CorrT1METJet} store \code{rawPt} itself, with 10 bits (line 212): theirs are right to
+$0.04\,\%$. The raw \pt{} is the least precise for the jets with the largest correction, and for those it is rounded
+twice when they are corrected again.
+\end{pitfall}
+
 \FloatBarrier
-\subsection{Our event in NanoAOD}
+\section{Step 3: our event in NanoAOD}
 \label{sec:29_event}
 
-\textbf{What it does.} The jets of \code{Jet} carry their corrections as \code{rawFactor} ($1-\pt^{\rm raw}/\pt$), the
-b-tag scores of chapter~\ref{ch:25_BTag} and the regressions of chapter~\ref{ch:26_BReg}; the jets below $15\GeV$ go
-to \code{CorrT1METJet} with their raw \pt, so that an analysis can redo the Type-1 MET of chapter~\ref{ch:27_MET}
-with new corrections. The MET has one table per kind, the generator truth is in \code{GenPart} and \code{GenJet}, the
-trigger in its bits and in \code{TrigObj}, the HLT objects that pass a quality bit of their type.
+The tables of Step~1 are what an analysis has of our event. \code{Jet} carries the corrections as \code{rawFactor}
+($1-\pt^{\rm raw}/\pt$), the $b$-tag scores of chapter~\ref{ch:25_BTag} and the regressions of
+chapter~\ref{ch:26_BReg}; the jets below $15\GeV$ go to \code{CorrT1METJet} with their raw \pt, so that an analysis can
+redo the Type-1 MET of chapter~\ref{ch:27_MET} with new corrections. \code{Jet} also keeps the ingredients of a
+\emph{jet identification}: the energy fractions of section~\ref{sec:23_response} and the numbers of charged and neutral
+constituents. A jet ID is a set of cuts on them that rejects jets made of detector noise; the release leaves it to the
+analysis. It keeps \code{puIdDisc}, the \emph{pileup jet ID}: a boosted decision tree trained to tell a jet of the hard
+collision from a jet of pileup, from its shape and from how its tracks share among the vertices. The MET has one table
+per kind, the generator truth is in \code{GenPart} and \code{GenJet}, the trigger in its bits and in \code{TrigObj},
+the HLT objects (section~\ref{sec:14_decision}) that pass a quality bit of their type, and the pileup in
+\code{Pileup}, \code{PV} and \code{Rho}.
 
-\textbf{The parameters}: as in section~\ref{sec:29_tables}; \code{TrigObj}: \code{triggerObjectTable}, one selection
-per type, each with its quality bits; the L1 bits come from \code{gtStage2Digis}.
+\textbf{The parameters} (\path{params_29_NanoAOD.txt}). \code{triggerObjectTable}: one selection per type of object,
+each with its quality bits, patterns on the names of the HLT filters and paths that saved the object (46 bits for the
+jets, \path{triggerObjects_cff.py}, lines 189--243), and \code{skipObjectsNotPassingQualityBits = True} (line 194): an
+object that passes no bit is not written (\path{TriggerObjectTableProducer.cc}, line 155). \code{puIdDisc}: the
+discriminant of \code{pileupJetIdPuppi}, ``Pileup ID BDT discriminant with 133X Winter24 PuppiV18 training''
+(\path{jetsAK4_Puppi_cff.py}, line 100). \code{puTable} (\code{NPUTablesProducer}) reads \code{slimmedAddPileupInfo},
+\code{vertexTable} \code{offlineSlimmedPrimaryVertices}, \code{rhoTable} the $\rho$ of section~\ref{sec:23_rho}.
 
-\textbf{The numbers of the event} (table~\ref{tab:29_jets}). Five of the nine PUPPI jets of MiniAOD are above
-$15\GeV$. The first is the $\bar b$ jet at $\eta=-3.75$, beyond the tracker: UParT runs only up to $\abseta=2.5$
-(\code{max\_jet\_eta}, \path{UnifiedParticleTransformerAK4TagInfoProducer.cc}, lines 175 and 231), and a score that
-is not positive is stored as $-1$. The second is our $b$ jet, UParT b score $0.495$, PNet regression 1.126. The four jets below the threshold, 13.76 to $10.03\GeV$, are
-in \code{CorrT1METJet} with raw \pt{} of 11.01, 9.51, 8.73 and $5.95\GeV$. \code{GenJet} keeps 6 of the 27 generator
-jets, those above $10\GeV$. \code{GenPart} keeps 20 of the 114 pruned particles: the incoming $u\bar u$, the $b$ and
-$\bar b$ of the hard process and, after the shower, the $b$, the $\bar b$ and a gluon above $15\GeV$; our $B^-$ with its
-$\bar\nu_e$ ($37.50\GeV$), its $e^-$ ($4.95\GeV$), the $D^0$ and $\pi^0$ of its $D^*_0(2300)^0$, which is not kept, and a
-photon of the $\pi^0$; the $B^{*+}\to B^+\to\bar D^{*0}\to\bar D^0$ chain of the other jet, and three more $D$ mesons. \code{PuppiMET} is $24.14\GeV$,
-\code{PFMET} $42.50\GeV$, \code{GenMET} $37.47\GeV$, as in chapter~\ref{ch:27_MET}. Of the 733 HLT bits 29 are true
-(\code{HLT\_PFJet40} to \code{HLT\_PFJet110}, \code{HLT\_PFJetFwd40} to \code{HLT\_PFJetFwd80}, the dijet averages
-and AK8 jets up to $80\GeV$), of the 469 L1 bits 54 (among them \code{L1\_SingleJet120} and
-\code{L1\_SingleJet120\_FWD3p0}), of the 27 flags 26: \code{Flag\_ecalLaserCorrFilter} is false, the two crystals of
-chapter~\ref{ch:27_MET}. \code{TrigObj} has three HLT jets: $120.9\GeV$ on the $\bar b$ jet ($\Delta R=0.010$),
-$83.8\GeV$ on our $b$ jet (0.008), and $42.3\GeV$ at $\eta=0.44$, where NanoAOD has no jet. There MiniAOD has a CHS jet
-of $28.5\GeV$ (raw 32.1) around the $6.3\GeV$ electron ($\Delta R=0.02$), but no PUPPI jet: the HLT jets are PF jets
-corrected for pileup only by the offset (chapter~\ref{ch:14_HLT}), PUPPI removes the particles of pileup, and NanoAOD
-keeps no CHS jets. The pileup: \code{Pileup\_nPU} 64, \code{PV\_npvs} 50 (48 good),
-\code{Rho\_fixedGridRhoFastjetAll} $39.56\GeV$.
+\textbf{The numbers of the event} (table~\ref{tab:29_jets}). Five of the nine PUPPI jets of MiniAOD are above $15\GeV$.
+The first is the $\bar b$ jet at $\eta=-3.75$, beyond the tracker: UParT runs only up to $\abseta=2.5$
+(\code{max\_jet\_eta}, lines 175 and 231--232 of its tag-info producer in \path{RecoBTag/FeatureTools/plugins}), so its scores
+are $-1$; the forward ParticleNet gives it a regression of 1.135, which makes its raw $124.5\GeV$ into $141.3\GeV$, for
+$115.9\GeV$ of its generator jet. The second is our $b$ jet: UParT $b$ score 0.495, UParT regression 1.153, which makes
+its raw $69.65\GeV$ into $80.3\GeV$, for $79.8\GeV$ at the generator. The four jets below the threshold, 13.76 to
+$10.03\GeV$, are in \code{CorrT1METJet} with raw \pt{} of 11.01, 9.51, 8.73 and $5.95\GeV$. \code{GenJet} keeps 6 of the
+27 generator jets, those above $10\GeV$. \code{GenPart} keeps 20 of the 114 pruned particles: the incoming $u\bar u$, the
+$b$ and $\bar b$ of the hard process and, after the shower, the $b$, the $\bar b$ and a gluon above $15\GeV$; our $B^-$
+with its $\bar\nu_e$ ($37.50\GeV$), its $e^-$ ($4.95\GeV$), the $D^0$ and $\pi^0$ of its $D^*_0(2300)^0$, which is not
+kept, and a photon of the $\pi^0$; the $B^{*+}\to B^+\to\bar D^{*0}\to\bar D^0$ chain of the other jet, and three more $D$
+mesons. \code{PuppiMET} is $24.14\GeV$, \code{PFMET} $42.50\GeV$, \code{GenMET} $37.47\GeV$, as in
+chapter~\ref{ch:27_MET}. Of the 733 HLT bits 29 are true, among them \code{HLT\_PFJet40} to \code{HLT\_PFJet110},
+\code{HLT\_PFJetFwd40} to \code{HLT\_PFJetFwd80}, the dijet averages and AK8 jets up to $80\GeV$; of the 469 L1 bits 54
+(among them \code{L1\_SingleJet120} and \code{L1\_SingleJet120\_FWD3p0}), of the 27 flags 26:
+\code{Flag\_ecalLaserCorrFilter} is false, the two crystals of chapter~\ref{ch:27_MET}. \code{TrigObj} has three HLT
+jets: $120.9\GeV$ on the $\bar b$ jet ($\Delta R=0.010$), $83.8\GeV$ on our $b$ jet (0.008), and $42.3\GeV$ at
+$\eta=0.44$, where NanoAOD has no jet. There MiniAOD has a CHS jet of $28.5\GeV$ (raw 32.1,
+$\Delta R=0.05$) and the $6.3\GeV$ electron (0.06), but no PUPPI jet: the HLT jets are PF jets corrected for pileup only by the offset
+(section~\ref{sec:14_pf}), PUPPI removes the particles of pileup, and NanoAOD keeps no CHS jets. The pileup:
+\code{Pileup\_nPU} 64, \code{PV\_npvs} 50 (48 good), \code{Rho\_fixedGridRhoFastjetAll} $39.56\GeV$. The pileup jet ID
+gives our $b$ and $\bar b$ jets 0.679 and 0.644, the two jets without a generator jet $-0.187$ and $-0.526$.
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{The jets of \code{Jet} in our event (\code{nano\_29\_NanoAOD.txt}, section~3), with the \pt{} of full precision;
-UParT and PNet: the b score and the regression of the raw \pt.}
+\caption{The jets of \code{Jet} in our event (\code{nano\_29\_NanoAOD.txt}, section~3), with the \pt{} of full
+precision; UParT and PNet: the $b$ score and the regression of the raw \pt.}
 \label{tab:29_jets}
 \begin{tabular}{@{}r r r r r r r r r r@{}}
 \toprule
- & \pt & full & $\eta$ & $\phi$ & \code{rawFactor} & flavour & UParT b & PNet reg. & \code{genJetIdx} \\
+ & \pt & full & $\eta$ & $\phi$ & \code{rawFactor} & flavour & UParT $b$ & PNet reg. & \code{genJetIdx} \\
 \midrule
 0 & 126.7500 & 126.7404 & $-3.753$ & 1.006 & 0.0178 & 5 & $-1$ & 1.135 & 0 \\
 1 & 78.8125 & 78.7905 & $-1.575$ & $-2.083$ & 0.1162 & 5 & 0.4951 & 1.126 & 1 \\
@@ -233,14 +366,111 @@ UParT and PNet: the b score and the regression of the raw \pt.}
 \end{tabular}
 \end{table}
 
+\begin{takeaway}
+In NanoAOD our event is five jets, ten MET tables, 20 generator particles and 1250 trigger bits. Our $b$ jet is row
+1 of \code{Jet}, $78.81\GeV$ with a UParT $b$ score of 0.495; the $\bar b$ jet in the HF is row 0, $126.75\GeV$ and no
+$b$-tag score. What an analysis needs to correct, identify or select again is kept as numbers: the raw \pt{} through
+\code{rawFactor}, the jets below $15\GeV$ for the MET, the energy fractions for the jet ID, the trigger objects that
+fired, $\rho$ and the pileup. The objects themselves, the PF candidates and the CHS jets, are gone.
+\end{takeaway}
+
+\begin{pitfall}[the jet ID of the release is that of 2022 and 2023]
+The NanoAOD of CMSSW\_15\_0\_5 has no jet ID: the \code{Jet} table has no \code{jetId} (\path{jetsAK4_Puppi_cff.py},
+lines 52--117), and no module of the job runs the jet-ID producer that the release still builds
+(\code{PatJetIDValueMapProducer}, \path{PhysicsTools/NanoAOD/plugins/JetIDValueMap.cc}, line 4). The analysis applies it
+from the fractions and multiplicities of the table, and the code of the release for it, \code{PFJetIDSelectionFunctor}
+(\path{PhysicsTools/SelectorUtils/interface/PFJetIDSelectionFunctor.h}), knows no year after 2023: its newest versions
+are \code{RUN3CHSruns2022FGruns2023CD} and \code{RUN3PUPPIruns2022FGruns2023CD} (lines 30--46). A version name it does
+not recognise, a misspelt one or one for 2025, silently becomes the second (``this is extremely unsafe'', lines
+91--93), and a quality name it does not recognise \code{TIGHT} (line 102). A 2025 analysis that takes the jet ID of
+the release applies the cuts of the data of 2022 and 2023. Our two jets pass them: the $b$ jet with a charged hadron
+fraction of 0.530, 7 charged among 14 constituents and a neutral electromagnetic fraction of 0.292, the $\bar b$ jet,
+beyond $\abseta=3$, with no electromagnetic energy and 5 neutral constituents (lines 892--907 and 1007--1012).
+\end{pitfall}
+
+\begin{pitfall}[\code{Pileup\_pudensity} counts in 2\,mm, not 1]
+\code{Pileup\_pudensity} is documented as ``PU vertices / mm'' (\path{PhysicsTools/NanoAOD/plugins/NPUTablesProducer.cc},
+line 97). The code counts the generated pileup collisions of the crossing whose $z$ is within $0.1\cm$ of the first
+reconstructed vertex (lines 63--64): a window of $2\mm$, not divided by 2. Our event has 2, the collisions at $z=3.048$ and
+$3.206\cm$ around the vertex at $3.114\cm$, none within $0.5\mm$: a density of one collision per mm, stored as 2.
+\code{Pileup\_gpudensity}, ``Generator-level PU vertices / mm'' (line 98), divides by the width of its bin, both signs of
+$z$ (line 69): 3 collisions with $3.0<|z|\leq3.5\cm$, $0.3$ per mm. The two ``densities per mm'' of the same event
+differ by a factor 6.7, of which 2 is the window. Both count generated collisions, not reconstructed vertices.
+\end{pitfall}
+
+\begin{pitfall}[\code{PV\_npvs} is the character \code{'2'}]
+\code{PV\_npvs} and \code{PV\_npvsGood} are one byte each, \code{uint8\_t} (\path{VertexTableProducer.cc}, lines
+123--125). PyROOT of the release (ROOT 6.32) returns a singleton of one byte, read as an attribute of the tree, as a
+character: for our event \code{events.PV\_npvs} is \code{'2'}, the character of code 50, and \code{PV\_npvsGood} is
+\code{'0'} for 48. \code{int(events.PV\_npvs)} gives 2, and a cut \code{events.PV\_npvs > 10} stops with a
+\code{TypeError}. The arrays of one byte (\code{Jet\_nConstituents}, \code{Jet\_hadronFlavour}) come back as numbers, and
+\code{GetLeaf("PV\_npvs").GetValue(0)} gives 50: \path{nano_29_NanoAOD.py} reads every singleton so.
+\end{pitfall}
+
+\begin{phasetwo}[the trigger objects are chosen by the names of Run~3]
+\code{TrigObj} keeps an HLT object only if it passes one of the quality bits of its type
+(\code{skipObjectsNotPassingQualityBits = True}, \path{triggerObjects_cff.py}, line 194;
+\path{TriggerObjectTableProducer.cc}, line 155), and each bit is a pattern on the names of Run-3 filters and paths. Our
+three jets are kept through bits 42 to 44, the paths \code{HLT\_PFJet*\_v*} with the filter \code{hltSinglePFJet*}, their
+forward copy, and the dijet averages \code{HLT\_DiPFJetAve*} (lines 238--240). The Phase-2 workflows run the HLT menu
+\code{@relvalRun4}, that is \code{75e33} (\path{Configuration/HLT/python/autoHLT.py}, line 17;
+section~\ref{sec:14_decision}): 32 \code{HLT\_} paths, and for jets one single-jet path at $520\GeV$
+(\code{HLT\_AK4PFPuppiJet520}, filter \code{hltSingleAK4PFPuppiJet520}), one on $H_\mathrm{T}$ above $1070\GeV$ and six
+with $b$ tagging. None of the 46 jet bits matches the name of a module or a path of the Phase-2 trigger job, generated
+with \code{cmsDriver.py -{}-no\_exec}: a NANO step on its output would keep no jet trigger object, and the three of our
+event would be dropped. Of the other types, only one bit of the AK8 jets, one of the muons and seven of the taus match a
+Phase-2 name.
+\end{phasetwo}
+
+\begin{phasetwo}[the jet IDs are cut in the regions of $\eta$ of Run~3]
+\code{PFJetIDSelectionFunctor} has no Phase-2 version (lines 30--46). Its tight cuts for PUPPI jets change at
+$\abseta=2.6$, 2.7 and 3.0 (lines 382--399 and 654--702): up to 2.6 they ask for charged constituents and a charged hadron fraction
+above 0.01, from 2.6 to 3.0 they cut on neutral fractions only, and beyond 3.0 they ask for a neutral electromagnetic
+fraction below 0.4 and more than one neutral constituent. The pileup jet ID is cut the same way: four trainings for
+$\abseta$ 0--2.5, 2.5--2.75, 2.75--3.0 and 3.0--5.0, the last without the charged inputs \code{beta}, \code{jetRchg} and
+\code{nCharged} (\path{RecoJets/JetProducers/python/PileupJetIDParams_cfi.py}, lines 108--128 and 170--181), while the
+number of vertices \code{nvtx} is an input in every bin; its module \code{pileupJetIdPuppi} is the same in the Phase-2
+configuration. In Phase-2 the endcap calorimeters are replaced by the HGCAL (section~\ref{sec:24_l2l3}), and beyond
+$\abseta=3$ tracks reach particle flow up to 4 (section~\ref{sec:20_links}): a jet like our $\bar b$ jet, all its energy
+in HF hadrons and no charged constituent in 2025, could have charged constituents, which the forward cuts and the
+forward training never see, and \code{nvtx} would count vertices at 200 collisions with a training made at the pileup
+of Run~3.
+\end{phasetwo}
+
+\begin{phasetwo}[beyond $\abseta=2.5$ no $b$-tag score and no UParT regression]
+NANO runs no tagger: it copies the scores and the regression that PAT stored in \code{slimmedJetsPuppi}, and with
+them the acceptance of the networks, UParT and the central ParticleNet up to $\abseta=2.5$, the forward ParticleNet,
+quark or gluon only, beyond (section~\ref{sec:25_decision}); NANO takes the quark-gluon score and the regression from
+the one or the other ParticleNet by \code{abs(eta())<2.5} (\path{jetsAK4_Puppi_cff.py}, lines 76 and 78--80). These
+modules, their ranges in $\eta$ and their model files are the same in the Phase-2 configuration
+(section~\ref{sec:25_nets}). Our $\bar b$ jet ($\eta=-3.753$) has $-1$ for every UParT score and regression, as have
+the two jets at $\eta=-2.66$ and $-2.71$; only the forward ParticleNet gives it a regression. In Phase-2 the vertices
+take tracks up to $\abseta=4$ and the PF block links tracks to the HF clusters (sections~\ref{sec:17_clustering}
+and~\ref{sec:20_links}): a $b$ jet at $\eta=-3.75$ could carry the tracks of its $B$ hadron, and the configuration of the
+release would still give it $-1$. The $b$ tagging of the Phase-2 HLT stops even earlier: its six $b$-tag paths tag
+only jets with $\abseta<2.4$ (\code{hltPFPuppiJetForBtagSelectorEta2p4}, \code{MaxEta = 2.4}).
+\end{phasetwo}
+
+\begin{phasetwo}[the pileup variables keep their Run-3 form]
+The table \code{PV} is filled from \code{offlineSlimmedPrimaryVertices} and holds a position, a $\chi^2$, a score and
+sums of the charged candidates, but no time (\path{VertexTableProducer.cc}, lines 113--156), although the Phase-2
+vertices carry one (\code{vertexTimeParameters}, algorithm \code{fromTracksPID}, only in the Phase-2 configuration;
+section~\ref{sec:17_fit}) and the Phase-2 MiniAOD keeps the vertices of the timing layer,
+\code{offlineSlimmedPrimaryVertices4D}, which no NANO module reads. \code{OtherPV} keeps the $z$ of three more vertices
+only (lines 158--167), with 8 bits. \code{PV\_npvs} is one byte (line 123, at most 255): 50 vertices for the 64
+collisions of our crossing; at the same ratio, an assumption, 200 collisions would give about 156. The charged-pileup
+$\rho$ (\code{Rho\_fixedGridRhoFastjetCentralChargedPileUp}, $30.4\GeV$ in our event) stops at $|y|=2.5$ in both
+configurations (\path{RecoJets/Configuration/python/RecoPFJets_cff.py}, lines 20--23), where the Phase-2 vertices take
+tracks up to $\abseta=4$ (section~\ref{sec:17_clustering}).
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:29_ledger}
 
 The ledger (table~\ref{tab:29_ledger}) follows each collection from MiniAOD to NanoAOD. \emph{Energy}: the PUPPI jets
 keep 86\,\% of their \pt, the generator jets 71\,\%, the pruned generator particles 41\,\%; the PF candidates, the CHS
-jets and the stable generator particles leave the event, and the \pt{} of the MET is kept to all its digits. \emph{Found}: 5413
-bytes of numbers. Figure~\ref{fig:29_event} shows what is left.
+jets and the stable generator particles leave the event, and the \pt{} of the MET is kept to all its digits.
+\emph{Found}: 5413 bytes of numbers. Figure~\ref{fig:29_event} shows what is left.
 
 \begin{table}[!htb]
 \centering\footnotesize\setlength{\tabcolsep}{3pt}
@@ -278,136 +508,3 @@ the four PUPPI jets it drops (grey, dashed), the generator jets (crosses), the t
 (triangles) and the $\phi$ of the MET (lines).}
 \label{fig:29_event}
 \end{figure}
-
-\FloatBarrier
-\end{sloppypar}
-\section{Open problems for Phase-2}
-\label{sec:29_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:24_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch. The NANO step of the default Phase-2 version \code{Run4D110} (era \code{Phase2C17I13M9},
-global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}) was generated with
-\code{cmsDriver.py -{}-no\_exec} behind RECO and PAT
-(\code{-s RAW2DIGI,\allowbreak RECO,\allowbreak RECOSIM,\allowbreak PAT,\allowbreak NANO}) and compared module by module
-(\code{dumpPython()}) with the same job in the settings of our event (\code{Run3\_2025},
-\code{150X\_mcRun3\_2025\_realistic\_v1}). The trigger job of the Phase-2 workflows
-(\code{-s DIGI,\allowbreak L1TrackTrigger,\allowbreak L1,\allowbreak L1P2GT,\allowbreak DIGI2RAW,\allowbreak
-HLT:@relvalRun4})
-was generated the same way, and the workflows of the release were listed with \code{runTheMatrix.py}. The numbers of our
-event come from the NANO job of this chapter (section~\ref{sec:29_event}). No Phase-2 job was run on the event.
-
-\textbf{The release has no Phase-2 NanoAOD: its Phase-2 workflows stop at MiniAOD, and a NANO step run in the Phase-2
-era is the Run-3 one.}
-The release validation workflows (\emph{relvals}) are the jobs with which a release is tested. Those of \code{Run4D110}
-run the steps \code{GenSimHLBeamSpot}, \code{DigiTrigger}, \code{RecoGlobal}, \code{HARVESTGlobal} and \code{ALCAPhase2}
-(\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}, lines 3171--3177), and \code{RecoGlobal}
-ends with PAT:
-\code{-s RAW2DIGI,\allowbreak RECO,\allowbreak RECOSIM,\allowbreak PAT,\allowbreak VALIDATION:\ldots,\allowbreak
-DQM:\ldots},
-with the data tiers \code{GEN-SIM-RECO,\allowbreak MINIAODSIM,\allowbreak DQMIO} (\path{relval_steps.py}, lines
-4770--4776). The 2025 workflow runs \code{RecoNano}, the same chain with NANO (lines 2974--2981 and 4881--4887). Of the
-79160 Phase-2 (\code{Run4}) workflows that \code{runTheMatrix.py -w upgrade -n} lists, none has a NANO step; of the 2913
-of 2025, 2767 have one. Even the production-like workflow of \code{Run4D110} (29634.21) stops at
-\code{MiniAOD\_ProdLike}, where that of 2025 (16834.21) goes on to \code{Nano\_ProdLike} (\path{relval_upgrade.py},
-lines 62--67, add the NANO step only behind a \code{RecoNano} step). A NANO step can still be run in the Phase-2 era,
-and it is then the NANO of Run~3. The Phase-2 era is built on that of Run~3
-(\code{Run3\_noMkFit.copyAndExclude(\ldots)}, \path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23), so the
-modifier \code{run3\_common}, which \path{nano_cff.py} and \path{nano_eras_cff.py} use, is on in both eras, and no file
-of \path{PhysicsTools/NanoAOD/python} mentions Phase-2. In the two configurations all 170 modules of the NANO path are
-identical, and so is the list of what the file keeps (\code{NANOAODSIMEventContent}): the same \code{Jet} table, AK4
-PUPPI above $15\GeV$ (\path{jetsAK4_Puppi_cff.py}, lines 46--49), with the same 68 variables (65 of
-\code{jetPuppiTable}, 3 of the generator match) and the same mantissa bits (10 for \pt, 12 for $\eta$, 6 for
-\code{rawFactor}; section~\ref{sec:29_precision}). What Phase-2 adds to MiniAOD is read by none of the 170: the
-electrons and photons of the HGCAL endcap, \code{slimmedElectronsHGC} and \code{slimmedPhotonsHGC} (``EGamma objects
-from HGCal are not yet in GED'', \path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, lines 489--493), and the
-vertices with a time, \code{offlineSlimmedPrimaryVertices4D} (\path{MicroEventContent_cff.py}, lines 220--226;
-section~\ref{sec:28_phase2}). The pileup variables therefore keep their Run-3 form. The table \code{PV} is filled from
-\code{offlineSlimmedPrimaryVertices} and holds a position but no time
-(\path{PhysicsTools/NanoAOD/plugins/VertexTableProducer.cc}, lines 114--156), although the Phase-2 vertices carry one
-(\code{vertexTimeParameters}, algorithm \code{fromTracksPID}, only in the Phase-2 dump of
-\code{unsortedOfflinePrimaryVertices}). \code{PV\_npvs} is a single byte (\code{uint8\_t}, line 123, at most 255): 50
-vertices for the 64 collisions of our crossing (\code{Pileup\_nPU}); at the same ratio, an assumption, 200 collisions
-would give about 156. \code{OtherPV} keeps the $z$ of three more vertices only (lines 158--159). The charged-pileup
-$\rho$ (\code{Rho\_fixedGridRhoFastjetCentralChargedPileUp}, $30.4\GeV$ in our event) stops at $|y|=2.5$ in both
-(\path{RecoJets/Configuration/python/RecoPFJets_cff.py}, lines 20--23), where the Phase-2 vertices take tracks up to
-$\abseta=4$ (section~\ref{sec:24_phase2}).
-
-\textbf{The trigger part of NANO reads the trigger of Run~3.} NANO stores the trigger in three ways. The HLT bits are
-the paths of each \code{TriggerResults} whose name begins with \code{HLT}, \code{Flag} or \code{L1}, or contains
-\code{Scouting} (\path{PhysicsTools/NanoAOD/plugins/TriggerOutputBranches.cc}, line 41). The L1 bits \code{L1\_\ldots}
-are those of the Run-3 global trigger (uGT), unpacked from the raw data as \code{gtStage2Digis} (\code{l1bits},
-\path{triggerObjects_cff.py}, lines 441--447). The trigger objects \code{TrigObj} are HLT objects kept only if they pass
-one of the quality bits of their type, and each bit is a pattern on the names of Run-3 filters and paths
-(\code{skipObjectsNotPassingQualityBits = True}, line 194 for the jets). Our event has 733 HLT bits (29 fired, among
-them \code{HLT\_PFJet40} to \code{HLT\_PFJet110} and \code{HLT\_PFJetFwd40} to \code{HLT\_PFJetFwd80}), 469 L1 bits (54
-fired) and three jet trigger objects: $120.9\GeV$ at $\eta=-3.76$ (our $\bar{b}$ jet), $83.8\GeV$ at $-1.57$ (our $b$
-jet) and $42.3\GeV$ at 0.44. They are kept through bits 42--44: the path \code{HLT\_PFJet*\_v*} with the filter
-\code{hltSinglePFJet*}, its forward copy, and the dijet averages \code{HLT\_DiPFJetAve*} (lines 238--240). The Phase-2
-workflows run the HLT menu \code{@relvalRun4}, that is \code{75e33} (\path{Configuration/HLT/python/autoHLT.py}, line
-17; \path{HLTrigger/Configuration/python/HLT_75e33_cff.py}, lines 353--421; section~\ref{sec:14_phase2}): 32 HLT paths,
-and for jets one single-jet path at $520\GeV$ (\code{HLT\_AK4PFPuppiJet520}, filter \code{hltSingleAK4PFPuppiJet520},
-\code{MinPt = 520}), one on the scalar sum $H_\mathrm{T}$ above $1070\GeV$ and six with b tagging. None of the 46 jet
-bits of \code{TrigObj} matches a name among the 722 modules and 56 paths of this menu: a NANO step run on its output
-would keep no jet trigger object, and the three of our event would be dropped. The L1 bits would not be those of Phase-2
-either. The Phase-2 L1 task is a copy of the Run-3 one with the Phase-2 producers added
-(\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}, lines 62 and 279), so the uGT emulator
-(\code{simGtStage2Digis}) still runs in the Phase-2 trigger job and its decision is packed into the raw data
-(\code{gtStage2Raw}). Its menu comes from the global tag: in Phase-2 the payload
-\code{L1Menu\_Collisions2023\_v1\_2\_0\_xml}, inserted on 13 June 2023; for our event
-\code{L1Menu\_Collisions2025\_v1\_0\_0\_xml}, inserted on 31 March 2025 (\code{conddb list}). The L1 bits of a Phase-2
-NANO would thus be those of a Run-3 menu of 2023 (the name says). The decision of the Phase-2 global trigger (P2GT, step
-\code{L1P2GT}) is a set of 41 paths with names such as \code{pSinglePuppiJet230}
-(\path{L1Trigger/Configuration/python/Phase2GTMenus/SeedDefinitions/step1_2024/l1tGTMenu_hadr_metSeeds_cff.py}, line
-27). Their names do not begin with \code{HLT}, \code{Flag} or \code{L1}, and NANO would not write them; only the 16
-\code{L1T\_} paths of the HLT menu, HLT filters on Phase-2 L1 objects such as \code{L1T\_SinglePFPuppiJet230off}, would
-pass the test of the output module.
-
-\textbf{The jet ID is not in the NanoAOD of the release, and the jet identifications that the release has are cut in
-regions of $\eta$ made for Run~3.}
-The \code{Jet} table of CMSSW\_15\_0\_5 has no \code{jetId}. Its variables (\path{jetsAK4_Puppi_cff.py}, lines 52--117,
-134 and 224--226) hold the ingredients of an ID: the energy fractions (\code{chHEF}, \code{neHEF}, \code{chEmEF},
-\code{neEmEF}, \code{muEF}, \code{hfHEF}, \code{hfEmEF}, 10 bits, lines 109--115) and the numbers of constituents
-(\code{nConstituents}, \code{chMultiplicity}, \code{neMultiplicity}, one byte each, lines 105--107). No module of either
-configuration runs the jet-ID producer that the release still builds (\code{PatJetIDValueMapProducer},
-\path{PhysicsTools/NanoAOD/plugins/JetIDValueMap.cc}): the ID is left to the analysis. The jet-ID code of the release,
-\code{PFJetIDSelectionFunctor} (\path{PhysicsTools/SelectorUtils/interface/PFJetIDSelectionFunctor.h}), knows the
-versions of lines 30--47; among them \code{RUN3PUPPIruns2022FGruns2023CD} (the name says: data of 2022 and 2023), which
-is also the default (line 93, ``this is extremely unsafe''), and there is no Phase-2 version. Its tight cuts for PUPPI
-jets change at $\abseta=2.6$, 2.7 and 3.0. Up to 2.6 they ask for a charged hadron fraction above 0.01, at least one
-charged constituent, a neutral hadron fraction below 0.99, a neutral electromagnetic fraction below 0.9 and more than
-one constituent; from 2.6 to 3.0 they cut on neutral fractions only; beyond 3.0 they ask for a neutral electromagnetic
-fraction below 0.4 and more than one neutral constituent (lines 382--402, 654--700, 892--906 and 1007--1012). Our $b$
-jet ($\eta=-1.575$: \code{chHEF} 0.530, 7 charged and 14 constituents, \code{neEmEF} 0.292) and our $\bar{b}$ jet
-($\eta=-3.753$: 5 neutral constituents, no charged one, \code{neEmEF} 0, \code{hfHEF} 1.0: all its energy in HF hadrons)
-would both pass. In Phase-2 the endcap calorimeters are replaced by the HGCAL (section~\ref{sec:24_phase2}), and beyond
-3.0 tracks reach particle flow up to $\abseta=4$: a jet like our $\bar{b}$ jet could have charged constituents, which
-the forward cuts never see. The pileup jet ID that the table keeps, \code{puIdDisc} (``Pileup ID BDT discriminant with
-133X Winter24 PuppiV18 training'', line 100), is cut the same way: four trainings for $\abseta$ 0--2.5, 2.5--2.75,
-2.75--3.0 and 3.0--5.0, and beyond 3.0 it drops its charged inputs \code{beta}, \code{jetRchg} and \code{nCharged}
-(\path{RecoJets/JetProducers/python/PileupJetIDParams_cfi.py}, lines 108--128 and 170--181), while the number of
-vertices \code{nvtx} is an input in every bin. Its module \code{pileupJetIdPuppi} is the same in the Phase-2
-configuration. Our $b$ and $\bar{b}$ jets have 0.679 and 0.644; the two jets of the table without a generator jet,
-$-0.187$ and $-0.526$.
-
-\textbf{Beyond $\abseta=2.5$ the \code{Jet} table has no b-tag score and no UParT regression, where the Phase-2
-tracker goes on to $\abseta=4$.}
-NANO runs no tagger: it copies the scores that PAT stored in \code{slimmedJetsPuppi} and, for most of them, writes $-1$
-when a score is not positive (\code{?bDiscriminator(\ldots)>0?\ldots:-1}, \path{jetsAK4_Puppi_cff.py}, lines 72--99).
-The network UParT (Unified Particle Transformer) skips every jet above \code{max\_jet\_eta = 2.5}
-(\path{RecoBTag/FeatureTools/plugins/UnifiedParticleTransformerAK4TagInfoProducer.cc}, lines 175 and 231--233).
-ParticleNet has a central model up to 2.5 and a forward one from 2.5 to 5.0
-(\path{RecoBTag/ONNXRuntime/python/pfParticleNetFromMiniAODAK4_cff.py}, lines 26--40), and NANO takes the ParticleNet
-quark-gluon score and regression from the one or the other by \code{abs(eta())<2.5} (lines 76 and 78--80). These
-modules, their ranges in $\eta$ and their model files
-(\path{RecoBTag/Combined/data/UParTAK4/PUPPI/V01/modelfile/model.onnx}) are the same in the Phase-2 configuration
-(section~\ref{sec:25_phase2}). In our event the $b$ jet ($\eta=-1.575$) has \code{btagUParTAK4B} = 0.495 and
-\code{UParTAK4RegPtRawCorr} = 1.153: its raw $69.65\GeV$ become $80.3\GeV$, for $79.8\GeV$ at generator level. The
-$\bar{b}$ jet ($\eta=-3.753$) has $-1$ for both, as have the two jets at $\eta=-2.66$ and $-2.71$. Only the forward
-ParticleNet gives it a regression, 1.135, which turns its raw $124.5\GeV$ into $141.3\GeV$, for $115.9\GeV$ at generator
-level. In Phase-2 the vertices take tracks up to $\abseta=4$ and the PF block links tracks to the HF clusters
-(section~\ref{sec:24_phase2}): a $b$ jet at $\eta=-3.75$ could then carry the tracks of its $B$ hadron, and the
-configuration of the release would still give it $-1$. The b tagging of the Phase-2 HLT stops even earlier: its six
-b-tag paths tag only jets with $\abseta<2.4$ (\code{hltPFPuppiJetForBtagSelectorEta2p4}, \code{MaxEta = 2.4},
-\path{HLTrigger/Configuration/python/HLT_75e33/modules}).
-\end{sloppypar}

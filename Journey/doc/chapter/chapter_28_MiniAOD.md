@@ -1,309 +1,440 @@
 # [E-] Chapter 28, MiniAOD: technical companion
 
-The PAT objects and the slimming: packed PF candidates, slimmed jets and MET, pruned generator particles. ONE sample,
-the mixed event (Rule H of the Constitution). A stage that removes energy, a little (Rule L2): the five sections of
-Rule B, B3 in one subsection per ingredient. Script: `test/28_MiniAOD/run_28_MiniAOD.sh`; everything it produces goes
-to `test/28_MiniAOD/out/`. Every number of `doc/chapter/chapter_28_MiniAOD.tex` is listed in section 4. All commands
-are run from `test/` of an initialized CMSSW_15_0_5 (`cmsenv`), with `J=$CMSSW_BASE/src/JitJetSW/Journey`. Inputs
-(Rule E): `test/24_JEC/out/step8_MINIAOD_24_JEC.root`, `test/15_CaloHit/out/step7_RECO_15_CaloHit.root`.
+The technical companion of `doc/chapter/chapter_28_MiniAOD.tex` (Rule C of `ConstitutionV2.txt`): the overview of the
+chapter and how to run it, then one section per step of the .tex with the modules, the commands and our analysis
+code, the products the chapter reads, and every number the chapter quotes with its source. All commands are run from
+`test/` of an initialized CMSSW_15_0_5 (`cd CMSSW_15_0_5/src && cmsenv && cd JitJetSW/Journey/test`); the release
+files are under `$CMSSW_RELEASE_BASE/src` (CMSSW_15_0_5, never the development branch, Rule D6). A kB is 1000 bytes
+throughout (`chapter_24_JEC.md` divides by 1024 in its output-file block).
 
-## 1. The cmsDriver.py commands
+What is new here and explained here: no job runs. The chapter reads the RECO file of chapter 15 and the MiniAOD of
+chapter 24 with `edmEventSize -v` (the size of every product), ROOT (the bytes of the numbers of a product,
+`TBranch::GetEntry`, and its compressed baskets, `TBranch::GetZipBytes`) and FWLite, and applies the keep/drop rules of
+the data tiers to every product. The scripts: `28_MiniAOD/mini_28_MiniAOD.py`, `28_MiniAOD/miniPages_28_MiniAOD.py`,
+and the blocks below. Explained elsewhere and only pointed to: the PAT job that wrote the MiniAOD (step8) in
+`chapter_24_JEC.md`; the RECO job (step7, `FEVTDEBUGHLT` plus `keepReco` of `python/recoKeep_cff.py` and
+`hbhereco.saveInfos`) and the FWLite helpers `common/recoCommon.py` and `common/recoParams.py` in
+`chapter_15_CaloHit.md`; the vertex association and `fromPV()` in `chapter_17_Vertex.md`; PUPPI and `puppiNoLep` in
+`chapter_22_PUMit.md` and `chapter_27_MET.md`; the `cmsDriver.py --no_exec` comparison of a 2025 and a Phase-2
+RECO+PAT configuration in `chapter_24_JEC.md` (the same two commands are used here).
 
-None: the MiniAOD is written by the PAT job of chapter 24 (`chapter_24_JEC.md`, section 1: `cmsDriver.py step8 -s PAT
---datatier MINIAODSIM --eventcontent MINIAODSIM` with `--customise_commands
-"process.MINIAODSIMoutput.outputCommands.extend(['keep *_patJets_*_PAT', 'keep *_patJetsPuppi_*_PAT'])"`).
+One sample, the mixed event 1:1:1. The two input files are those of chapters 15 (11 December 2026) and 24 (12 December
+2026); the outputs of `out/` were made on 12 December 2026, those of `mini_28_MiniAOD.py` and `miniPages_28_MiniAOD.py`
+remade on 14 December 2026 (below).
 
-## 2. The cmsRun on the python config
+## Overview
 
-None.
-
-## 3. The analyzer configs
-
+```mermaid
+flowchart LR
+  reco["15_CaloHit/out/step7_RECO_15_CaloHit.root<br/>4102 products (FEVTDEBUGHLT + keepReco)"] --> es1["edmEventSize -v"] --> sr["size_reco_28_MiniAOD.txt"]
+  mini["24_JEC/out/step8_MINIAOD_24_JEC.root<br/>146 products (MINIAODSIM + patJets, patJetsPuppi)"] --> es2["edmEventSize -v"] --> sm["size_mini_28_MiniAOD.txt"]
+  cfg["24_JEC/step8_MINIAOD_24_JEC_cfg.py"] --> par["common/recoParams.py"] --> part["params_28_MiniAOD.txt"]
+  rules["RECOSIMEventContent, MINIAODSIMEventContent<br/>(era Run3_2025)"] --> ana
+  reco --> ana["28_MiniAOD/mini_28_MiniAOD.py (FWLite)"]
+  mini --> ana
+  sr --> ana
+  sm --> ana
+  ana --> txt["mini_28_MiniAOD.txt, ledger_28_MiniAOD.txt,<br/>vectors_28_MiniAOD.txt"]
+  txt --> pages["28_MiniAOD/miniPages_28_MiniAOD.py"] --> pdf["mini_28_MiniAOD.pdf + 4 PNG pages"]
+  reco --> blocks["the blocks of this companion<br/>(ROOT, FWLite, cmsDriver --no_exec)"]
+  mini --> blocks
 ```
+
+`edmEventSize` lists the products of each file with their size, `recoParams.py` prints the effective parameters of the
+slimming modules of the PAT job, `mini_28_MiniAOD.py` separates the standard content of each tier and compares the
+collections, `miniPages_28_MiniAOD.py` draws the pages. The blocks of the steps below re-measure the sizes (the
+analysis script misses the products that `edmEventSize` prints in exponent form, Step 1, yellow 2) and add the checks
+of the boxes.
+
+### How to run
+
+    ./28_MiniAOD/run_28_MiniAOD.sh            # the chapter: edmEventSize, the parameters, the analysis, the pages
+
+`run_28_MiniAOD.sh` takes `PTHATMIN`, `PU=60` and `BUNCHES=-12,3` (only in the labels of the pages) and `ANALYZE` from
+`common/jitjet_common.sh`; it has no job to run and no variable of its own. It rewrites everything in `out/`. It needs
+`24_JEC/out/step8_MINIAOD_24_JEC.root` and `15_CaloHit/out/step7_RECO_15_CaloHit.root`.
+
+### The commands
+
+What `run_28_MiniAOD.sh` runs (`$J` is `$CMSSW_BASE/src/JitJetSW/Journey`):
+
+```bash
 cd $J/test/28_MiniAOD/out
-edmEventSize -v ../../15_CaloHit/out/step7_RECO_15_CaloHit.root > size_reco_28_MiniAOD.txt
-edmEventSize -v ../../24_JEC/out/step8_MINIAOD_24_JEC.root > size_mini_28_MiniAOD.txt
+edmEventSize -v ../../15_CaloHit/out/step7_RECO_15_CaloHit.root > size_reco_28_MiniAOD.txt 2>&1
+edmEventSize -v ../../24_JEC/out/step8_MINIAOD_24_JEC.root > size_mini_28_MiniAOD.txt 2>&1
 python3 ../../common/recoParams.py ../../24_JEC/step8_MINIAOD_24_JEC_cfg.py packedPFCandidates lostTracks \
   selectedPatJets selectedPatJetsPuppi slimmedJets slimmedJetsPuppi slimmedGenJets prunedGenParticles \
   packedGenParticles offlineSlimmedPrimaryVertices slimmedElectrons slimmedPhotons slimmedMuons > params_28_MiniAOD.txt
 python3 ../mini_28_MiniAOD.py ../../24_JEC/out/step8_MINIAOD_24_JEC.root ../../15_CaloHit/out/step7_RECO_15_CaloHit.root \
   size_reco_28_MiniAOD.txt size_mini_28_MiniAOD.txt ledger_28_MiniAOD.txt vectors_28_MiniAOD.txt > mini_28_MiniAOD.txt
-python3 ../miniPages_28_MiniAOD.py vectors_28_MiniAOD.txt $PWD/mini_28_MiniAOD.pdf "<label>" > minipages_28_MiniAOD.log
+python3 ../miniPages_28_MiniAOD.py vectors_28_MiniAOD.txt mini_28_MiniAOD.pdf "<label>" > minipages_28_MiniAOD.log
 ```
 
-- `mini_28_MiniAOD.py` (FWLite; 45 s, most of it the one-to-one match of the candidates):
-  - section 1: the products of each file from `edmEventSize -v`, each tested against the `outputCommands` of its data
-    tier (`RECOSIMEventContent`, `MINIAODSIMEventContent` of `Configuration/EventContent/python/EventContent_cff.py`,
-    loaded in a `cms.Process` with the era `Run3_2025`; the last matching `keep`/`drop` decides, each of the four
-    fields of `type_module_instance_process` matched with `fnmatch`): standard content and additions of the book; the
-    size by kind of object (from the type name; products of the process HLT, `hlt*` modules and scouting count as
-    trigger; `Sim*`, `PSim*`, `PCalo*`, `g4Sim*`, `mix*` as simulation).
-  - section 2: every packed candidate matched to a PF candidate (same pdgId, smallest dR + |dpT|/pT, below 0.05, each
-    PF candidate used once): the relative change of pT, the change of eta and phi, the sums of energy and pT; track
-    details, covariance schemas, isolation flags, PUPPI weights; `generalTracks`, `lostTracks`; the daughters of our
-    b jet (`slimmedJetsPuppi`, hadron flavour 5, |eta| < 2.5) with their weights.
-  - section 3: `patJets` / `patJetsPuppi` against `slimmedJets` / `slimmedJetsPuppi`; AK8; `ak4GenJetsNoNu` against
-    `slimmedGenJets`; `genParticles` against `prunedGenParticles` and `packedGenParticles`, the pruned ones by kind,
-    the B mesons and their daughters, the neutrinos; vertices and their tracks; electrons, muons, photons, taus.
-  - writes `ledger_28_MiniAOD.txt` and `vectors_28_MiniAOD.txt` (S: size by kind; P: every matched candidate; J: the
-    PAT jets and whether kept; D: the daughters of the b jet; Q: the packed candidates within dR 0.6 of it; B: the jet).
-- `miniPages_28_MiniAOD.py` (`test/common/recoDisplay.py`) draws `mini_28_MiniAOD.pdf` and the PNGs
-  `mini_28_MiniAOD_<page>_run1_event1.png`, pages `content`, `packed`, `slim`, `event`.
+| command | what it does |
+|---|---|
+| `edmEventSize -v <file>` | NEW: one line per product, `<type_module_instance_process.> <uncompressed> <compressed>`, in bytes per event (`PerfTools/EdmEvent/src/EdmEventSize.cc`). With one event the sizes are mostly the description of the products, and sizes from 10^6 bytes on are printed in exponent form (Step 1, the two yellow boxes). |
+| `recoParams.py <cfg> <labels>` | as in `chapter_15_CaloHit.md`: the effective parameters of the named modules, era and customisations applied. |
+| `mini_28_MiniAOD.py` | the analysis of the chapter (below). |
+| `miniPages_28_MiniAOD.py` | the pages (below). |
 
-## 4. The tables
+### The analysis of the chapter: the numbers, the display and the ledger (B4)
 
-### 4.1 The ledger (`ledger_28_MiniAOD.txt`, in full)
+- `mini_28_MiniAOD.py` (FWLite) writes, in `mini_28_MiniAOD.txt`: section 1, the event content (the products of each
+  file, the standard content of its tier by the keep/drop rules of `RECOSIMEventContent` and `MINIAODSIMEventContent`
+  for the era `Run3_2025`, the sizes by kind and the largest products, from `edmEventSize`); section 2, the packed PF
+  candidates against the PF candidates (matched one to one: same pdgId, smallest dR + |dpT|/pT below 0.05; the rounding
+  of pT, eta, phi, the energy; the covariance schemas; the PUPPI weights; our b jet); section 3, the slimming of jets,
+  generator particles, vertices and leptons. It also writes `ledger_28_MiniAOD.txt` (section 1: count and sum of pT of
+  each collection in RECO and MiniAOD; section 2: the sizes) and `vectors_28_MiniAOD.txt` (the input of the pages).
+  The sizes are the compressed column of `edmEventSize -v` over the products that the rules of the tier keep in our
+  files: `RECOSIM` 650 products and 7048.7 kB, `MINIAODSIM` 136 and 812.5 kB, 11.5 % (section 1 and the ledger tag
+  `reco_kB=7048.7 mini_kB=812.5`). Its function `sizes` reads the columns as floats since 14 December 2026; until then
+  it kept only the lines whose second column was an integer (`v[1].isdigit()`), dropped the 23 products that
+  `edmEventSize` prints in exponent form, and gave `RECOSIM` 646 products and 4023.9 kB, 20.2 % (Step 1, yellow 2).
+  The 650 include `HBHEChannelInfosSorted_hbhereco` (770.7 kB), written only because the RECO job sets
+  `hbhereco.saveInfos`; the comparison of the tiers in the chapter (table 28.1, figure 28.2) takes the 649 products of
+  a standard job and the bytes of the numbers of the event, from the Step 1 block below.
+- `miniPages_28_MiniAOD.py` (`common/recoDisplay.py`) draws `mini_28_MiniAOD.pdf`, pages 1 `content` (titled "Step 1:",
+  the `edmEventSize` compressed sizes by kind of the 650 and 136 products, from section 1), 2 `packed` ("Step 2:"),
+  3 `slim` ("Step 3:"), 4 `event`, and the same pages as `mini_28_MiniAOD_<page>_run1_event1.png`. The chapter
+  includes PDF pages 2 and 3 and the PNG of page 4 (the dense eta-phi display); figure 28.2 (`fig:28_content`) is drawn
+  in TikZ from the bytes of the numbers of the Step 1 block, not page 1 (see "Moved, condensed or dropped").
 
-```
-== ledger_28_MiniAOD: RECO -> MiniAOD of the event 1:1:1, collection by collection
+## Step 1: the event content
 
--- 1. Energy: the scalar sum of pT [GeV] and the count
-                                RECO                            n     sum pT   MiniAOD                               n     sum pT      kept
-   PF candidates                particleFlow                 2667    2893.36   packedPFCandidates                 2667    2893.40    100.0%
-   tracks                       generalTracks                1957    1440.61   packed (charged) + lostTracks      1702    1336.21     92.8%
-   AK4 CHS jets                 patJets                       127     773.29   slimmedJets                           9     346.99     44.9%
-   AK4 PUPPI jets               patJetsPuppi                   11     324.60   slimmedJetsPuppi                      9     307.11     94.6%
-   AK8 PUPPI jets               ak8PFJetsPuppi                  2     212.28   slimmedJetsAK8                        2     232.29    109.4%
-   AK4 generator jets           ak4GenJetsNoNu                 27     345.32   slimmedGenJets                       27     345.32    100.0%
-   generator particles (pruned) genParticles                 1846    4442.38   prunedGenParticles                  114    2362.52     53.2%
-   stable generator particles   genParticles status 1         634     528.93   packedGenParticles                  605     518.79     98.1%
-   primary vertices             offlinePrimaryVertices         50          -   offlineSlimmedPrimaryVertices        50          -         -
-   electrons                    gedGsfElectrons                 3      22.73   slimmedElectrons                      3      22.73    100.0%
-   muons                        muons                           6       6.44   slimmedMuons                          4       4.66     72.4%
-   photons                      gedPhotons                      0          -   slimmedPhotons                        0          -         -
-   taus                         hpsPFTauProducer               47     221.78   slimmedTaus                           2      79.19     35.7%
-
--- 2. Found: the size of the event, standard content [kB per event, compressed]
-   RECOSIM 4023.9 -> MINIAODSIM 812.5 (20.2 %)
-   the PF candidates: 114.2 kB (particleFlow) -> 78.0 kB (packedPFCandidates), 29.3 B per candidate
-## ledger reco_kB=4023.9 mini_kB=812.5 pf=2667 packed=2667
+```mermaid
+flowchart LR
+  ec["Configuration/EventContent/python/EventContent_cff.py<br/>RECOSIMEventContent (442-456), MINIAODSIMEventContent (952-959)"] --> rules["outputCommands: keep / drop<br/>type_module_instance_process, last match wins"]
+  mec["PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py<br/>MicroEventContentMC"] --> ec
+  hlt["HLTriggerMINIAOD"] --> ec
+  era["era Run3_2025 (modifiers)"] --> rules
+  rules --> out["PoolOutputModule<br/>RECOSIMoutput / MINIAODSIMoutput (IOPool/Output)"]
+  out --> f["the products of the file"]
+  f --> es["edmEventSize -v<br/>(PerfTools/EdmEvent)"]
+  f --> root["ROOT: TBranch::GetEntry, GetZipBytes"]
 ```
 
-Notes: the AK8 jets of RECO (`ak8PFJetsPuppi`, raw) and of MiniAOD (`slimmedJetsAK8`, corrected) are not comparable in
-pT and are left out of the table of the chapter; for the CHS and PUPPI jets the "RECO" column is the PAT jets before
-the selection (kept in the MiniAOD of the book).
+### The commands
 
-### 4.2 The numbers of the subsections (`mini_28_MiniAOD.txt`, in full, and `minipages_28_MiniAOD.log`)
+No new command beyond the Overview. Release lines (relative to `$CMSSW_RELEASE_BASE/src`):
+`Configuration/EventContent/python/EventContent_cff.py` (442-456 `RECOSIMEventContent`: `drop *`, `splitLevel 0`, the
+RECO lists of every subsystem and of the simulation; 943-950 `MINIAODEventContent`; 952-959 `MINIAODSIMEventContent`:
+`drop *`, `eventAutoFlushCompressedSize = -900`, `compressionAlgorithm = "LZMA"`, `compressionLevel = 4`,
+`MicroEventContentMC`, `HLTriggerMINIAOD`); `IOPool/Output/src/PoolOutputModule.cc` (504-509: "A value of -N changes
+the behavior to flush after every Nth event"); `PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py` (16
+`keep *_slimmedJPTJets_*_*`; 20 `keep *_slimmedJetsAK8_*_*`, 21-22 "# drop content created by MINIAOD DeepDoubleB
+production", `drop recoBaseTagInfosOwned_slimmedJetsAK8_*_*`; 62-65 `slimmedPatTrigger` and the prescales
+`patTrigger`, `l1max`, `l1min`; 66-76 "# old L1 trigger", "# stage 2 L1 trigger"; 132-139 the HCAL depths kept for
+`run2_HCAL_2018`, dropped for `run3_common`; 220-222 `phase2_hgcal` adds `slimmedElectronsHGC`, `slimmedPhotonsHGC` to
+`MicroEventContentMC`; 224-226 `phase2_timing` adds `offlineSlimmedPrimaryVertices4D` to `MicroEventContentMC`);
+`PerfTools/EdmEvent/src/EdmEventSize.cc` (45-58 `getBasketSize`: `GetTotBytes`/`GetZipBytes` if the branch has
+compressed bytes, else `GetTotalSize` in both columns; 60-66 `getTotalSize`: the branch object written to a buffer,
+added to the uncompressed column if the branch has compressed bytes; 113 the sizes divided by the number of events; 156
+`co << br.name << " " << br.uncompr_size << " " << br.compr_size`); `PerfTools/EdmEvent/interface/EdmEventSize.h` (40-41
+`double compr_size; double uncompr_size;`).
+`L1Trigger/Configuration/python/L1Trigger_EventContent_cff.py` (103-109 `_appendCICADAInformation`: `keep
+L1CaloRegions_caloLayer1Digis_*_*`, `keep *_caloLayer1Digis_CICADAScore_*`; 110 "# Make CICADA available in AOD and
+miniAOD from 2024 on"; 111-115 `stage2L1Trigger_2024` adds them to `L1TriggerAOD`, `MicroEventContent`,
+`MicroEventContentMC`; 183-262 `_appendPhase2Digis`, "# adding phase2 trigger", 259-260 `l1tGTProducer`,
+`l1tGTAlgoBlockProducer`; 265 applied with `phase2_muon` to `L1TriggerFEVTDEBUG`);
+`PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` (489-493 "# EGamma objects from HGCal are not yet in GED", "#
+so add companion collections for Phase-II MiniAOD production", `phase2_hgcal` adds `slimmedEgammaHGCTask`);
+`PhysicsTools/PatAlgos/python/slimming/offlineSlimmedPrimaryVertices4D_cfi.py` (4 `src = offlinePrimaryVertices4D`);
+`PhysicsTools/PatAlgos/python/triggerLayer1/triggerProducer_cfi.py` (5 `stageL1Trigger = 1`, 9 `l1tAlgBlkInputTag =
+gtStage2Digis`, 37 `stage2L1Trigger` sets `stageL1Trigger = 2`).
 
-```
-== mini_28_MiniAOD: what MiniAOD keeps of the event 1:1:1
-   RECO step7_RECO_15_CaloHit.root (chapter 15); MiniAOD step8_MINIAOD_24_JEC.root (chapter 24)
+### Our analysis code
 
--- 1. The event content (edmEventSize -v; bytes per event, compressed)
-   RECO file: 4079 products, 23785.1 kB (59689.4 kB uncompressed); of them the RECOSIM content: 646 products, 4023.9 kB; kept in addition by the book: 3433 products, 19761.2 kB
-     the additions by module: g4SimHits 756.6 kB, pixelLessStepTracks 437.4 kB, lowPtTripletStepTracks 415.9 kB, lowPtQuadStepTracks 406.1 kB, initialStepTracks 405.8 kB, simHcalUnsuppressedDigis 317.1 kB, detachedTripletStepTracks 297.6 kB, hltSiPixelClusters 264.9 kB
-   MINI file: 146 products, 856.3 kB (1555.4 kB uncompressed); of them the MINIAODSIM content: 136 products, 812.5 kB; kept in addition by the book: 10 products, 43.8 kB
-     the additions by module: patJets 29.0 kB, patJetsPuppi 14.8 kB
-   standard content: RECOSIM 4023.9 kB -> MINIAODSIM 812.5 kB per event: 20.2 %
-   by kind (standard content, kB):                      RECOSIM   MINIAOD
-     PF candidates                      223.3      84.9
-     jets                               232.7     240.8
-     MET                                 24.5       7.9
-     tracks and hits                    880.5      45.0
-     e/gamma                            116.5      39.6
-     calorimeter                       1118.2      75.5
-     muons                              148.8      26.1
-     taus                                65.8       9.6
-     vertices                            52.3      42.7
-     generator and simulation           368.3      57.4
-     trigger                            200.4     125.9
-     other                              592.5      57.1
-   the largest products of the RECOSIM content:
-     SiPixelClusteredmNewDetSetVector_siPixelClusters__RECO                         265.0 kB  (tracks and hits)
-     recoTracks_generalTracks__RECO                                                 197.8 kB  (tracks and hits)
-     HBHERecHitsSorted_hbhereco__RECO                                               177.1 kB  (calorimeter)
-     EcalRecHitsSorted_ecalPreshowerRecHit_EcalRecHitsES_RECO                       170.6 kB  (calorimeter)
-     SimTracks_g4SimHits__SIMFULL                                                   160.5 kB  (generator and simulation)
-     recoPFClusters_particleFlowClusterHCAL__RECO                                   153.7 kB  (calorimeter)
-     recoPFClusters_particleFlowClusterPS__RECO                                     150.9 kB  (calorimeter)
-     recoPFCandidates_particleFlow__RECO                                            114.2 kB  (PF candidates)
-     edmHepMCProduct_generatorSmeared__GEN                                          104.8 kB  (generator and simulation)
-     CaloTowersSorted_towerMaker__RECO                                               75.1 kB  (calorimeter)
-     HFPreRecHitsSorted_hfprereco__RECO                                              65.4 kB  (calorimeter)
-     recoPFClusters_particleFlowClusterHF__RECO                                      61.3 kB  (calorimeter)
-   the largest products of the MINIAODSIM content:
-     patJets_slimmedJetsPuppi__PAT                                                   93.9 kB  (jets)
-     patJets_slimmedJets__PAT                                                        89.4 kB  (jets)
-     patPackedCandidates_packedPFCandidates__PAT                                     78.0 kB  (PF candidates)
-     recoGenJets_slimmedGenJets__PAT                                                 31.3 kB  (jets)
-     patTriggerObjectStandAlones_slimmedPatTrigger__PAT                              26.7 kB  (trigger)
-     recoGenParticles_prunedGenParticles__PAT                                        21.3 kB  (generator and simulation)
-     patPackedGenParticles_packedGenParticles__PAT                                   21.2 kB  (generator and simulation)
-     recoVertexs_offlineSlimmedPrimaryVerticesWithBS__PAT                            15.6 kB  (vertices)
-     recoVertexs_offlineSlimmedPrimaryVertices__PAT                                  15.3 kB  (vertices)
-     EcalRecHitsSorted_reducedEgamma_reducedEBRecHits_PAT                            14.5 kB  (calorimeter)
-     EcalRecHitsSorted_reducedEgamma_reducedEERecHits_PAT                            14.1 kB  (calorimeter)
-     EcalRecHitsSorted_reducedEgamma_reducedESRecHits_PAT                            13.6 kB  (calorimeter)
+The standard content of each tier and its size, three ways (table 28.1, figure 28.2, the takeaway, the two yellow
+boxes, the ledger):
 
--- 2. The packed PF candidates (packedPFCandidates) against the PF candidates (particleFlow)
-   particleFlow 2667, packedPFCandidates 2667
-   matched one to one (same pdgId, dR + |dpT|/pT < 0.05): 2667
-   pT:   (packed - PF)/PF  |max| 4.832e-04, median |.| 1.680e-04, rms 2.066e-04  (pT kept as a 16-bit float, PackedCandidate.cc line 19)
-   eta:  packed - PF       |max| 9.155e-05, median |.| 4.625e-05, rms 5.339e-05  (16-bit integer over +-6, step 1.83e-04, line 20)
-   phi:  packed - PF       |max| 5.792e-05, median |.| 2.419e-05, rms 2.864e-05  (16-bit integer over +-3.2, step 9.77e-05, line 21)
-   energy: sum over all PF 45764.357 GeV, over the packed 45765.294 GeV: +0.937 GeV; sum pT 2893.355 -> 2893.398 GeV
-   charged 1635, neutral 1032; with track details 1635
-   covariance schema of the track details: 8: 341, 264: 16, 520: 1238, 776: 40  (8 / 264: pT > 0.95 GeV or in a secondary vertex, with / without pixel hits; 520 / 776: the others)
-   charged above 0.95 GeV: 352; isolated charged hadrons above 3 GeV flagged: 6
-   puppiWeight: 2543 at 0, 98 at 1, 26 between; 20 distinct values, all multiples of 1/255: True
-   generalTracks 1957: 1635 in PF candidates as charged; lostTracks 67 (tracks of no PF candidate, pT > 0.95 GeV or from a V0, with hits)
-   our b jet (slimmedJetsPuppi, raw pT 69.65 GeV): 14 daughters (packed candidates)
-     sum of puppiWeight x p4 of the daughters: pT 69.592 GeV (raw jet 69.652 GeV)
-
--- 3. The slimming of jets, generator particles, vertices and leptons
-   CHS: patJets 127 (corrected pT 0.0 to 121.9 GeV) -> pt > 15 -> slimmedJets 9; dropped 118 with sum pT 426.3 GeV (corrected), 1541.9 GeV raw
-   PUPPI: patJetsPuppi 11 (corrected pT 8.3 to 126.7 GeV) -> pt > 10 -> slimmedJetsPuppi 9; dropped 2 with sum pT 17.5 GeV (corrected), 13.4 GeV raw
-   AK8: ak8PFJetsPuppi 2 -> slimmedJetsAK8 2 (pT 132.9, 99.4 GeV)
-   ak4GenJetsNoNu 27 -> slimmedGenJets 27 (cut empty: all kept); pT 3.2 to 115.9 GeV
-   genParticles 1846 (634 stable) -> prunedGenParticles 114 + packedGenParticles 605 (the stable ones with |y| < 6: 605)
-     prunedGenParticles by kind: other hadrons 48, quarks and gluons 41, protons 10, D hadrons 7, B hadrons 3, photons 3, neutrinos 1, leptons 1
-     B- pT 94.28 kept with 3 daughters: -12, 11, 10421
-     B+ pT 112.62 kept with 5 daughters: -423, 211, 111, 311, -313
-     neutrinos kept: -12 pT 37.46
-   offlinePrimaryVertices 50 -> offlineSlimmedPrimaryVertices 50; tracks attached: 1115 -> 0
-   electrons 3 -> 3, muons 6 -> 4 (selectedPatMuons cut), photons 0 -> 0, taus 47 -> 2
-
-== ledger_28_MiniAOD: RECO -> MiniAOD of the event 1:1:1, collection by collection
-
--- 1. Energy: the scalar sum of pT [GeV] and the count
-                                RECO                            n     sum pT   MiniAOD                               n     sum pT      kept
-   PF candidates                particleFlow                 2667    2893.36   packedPFCandidates                 2667    2893.40    100.0%
-   tracks                       generalTracks                1957    1440.61   packed (charged) + lostTracks      1702    1336.21     92.8%
-   AK4 CHS jets                 patJets                       127     773.29   slimmedJets                           9     346.99     44.9%
-   AK4 PUPPI jets               patJetsPuppi                   11     324.60   slimmedJetsPuppi                      9     307.11     94.6%
-   AK8 PUPPI jets               ak8PFJetsPuppi                  2     212.28   slimmedJetsAK8                        2     232.29    109.4%
-   AK4 generator jets           ak4GenJetsNoNu                 27     345.32   slimmedGenJets                       27     345.32    100.0%
-   generator particles (pruned) genParticles                 1846    4442.38   prunedGenParticles                  114    2362.52     53.2%
-   stable generator particles   genParticles status 1         634     528.93   packedGenParticles                  605     518.79     98.1%
-   primary vertices             offlinePrimaryVertices         50          -   offlineSlimmedPrimaryVertices        50          -         -
-   electrons                    gedGsfElectrons                 3      22.73   slimmedElectrons                      3      22.73    100.0%
-   muons                        muons                           6       6.44   slimmedMuons                          4       4.66     72.4%
-   photons                      gedPhotons                      0          -   slimmedPhotons                        0          -         -
-   taus                         hpsPFTauProducer               47     221.78   slimmedTaus                           2      79.19     35.7%
-
--- 2. Found: the size of the event, standard content [kB per event, compressed]
-   RECOSIM 4023.9 -> MINIAODSIM 812.5 (20.2 %)
-   the PF candidates: 114.2 kB (particleFlow) -> 78.0 kB (packedPFCandidates), 29.3 B per candidate
-## ledger reco_kB=4023.9 mini_kB=812.5 pf=2667 packed=2667
-```
-
-```
-  pages: content, packed, slim, event
-```
-
-Other numbers of the text: the empty products (`size_mini_28_MiniAOD.txt`, `size_reco_28_MiniAOD.txt`):
-`patPhotons_slimmedPhotons__PAT` 2273 B, `patPhotons_slimmedOOTPhotons__PAT` 2315 B, `recoPhotons_gedPhotons__RECO`
-2249 B (no photon in the event); the files: step7_RECO_15_CaloHit.root 56.6 MB, step8_MINIAOD_24_JEC.root 2.58 MB on
-disk. The 33 rules of `prunedGenParticles` are in `params_28_MiniAOD.txt`.
-
-### 4.3 The parameters (`params_28_MiniAOD.txt`)
-
-| module | parameter | value |
-|---|---|---|
-| `packedPFCandidates` | `inputCollection`, `minPtForTrackProperties`, `minPtForLowQualityTrackProperties`, `covariancePackingSchemas`, `covarianceVersion`, `minPtForChargedHadronProperties`, `PuppiSrc`, `PuppiNoLepSrc`, `storeTiming` | `particleFlow`, 0.95, 0.0, 8 264 520 776 0, 1, 3.0, `puppi`, `puppiNoLep`, False |
-| packing (`DataFormats/PatCandidates/src/PackedCandidate.cc`) | pT, eta, phi, mass | 16-bit float (line 19), int16 over +-6 (20), int16 over +-3.2 (21), 16-bit float (22) |
-| schemas (`PATPackedCandidateProducer.cc` lines 293-321) | [0] [1] [2] [3] [4] | 8: track properties, pixel hits; 264: no pixel hits; 520: low quality, pixel hits; 776: low quality, no pixel hits; 0: photons |
-| `lostTracks` | `minPt`, `minHits`, `minPixelHits`, `passThroughCut`, `minPtToStoreProps` | 0.95, 8, 1, `pt>2`, 0.95 |
-| `selectedPatJets` / `selectedPatJetsPuppi` | `cut` | `pt > 15` / `pt > 10` |
-| `slimmedJets` / `slimmedJetsPuppi` | `cut`, `src` | empty; `updatedPatJetsTransientCorrectedSlimmedDeepFlavour` / `...SlimmedPuppiWithDeepTags` |
-| `slimmedGenJets` | `src`, `cut` | `ak4GenJetsNoNu`, empty |
-| `prunedGenParticles` | `src`, `select` | `prunedGenParticlesWithStatusOne`, 33 rules (`drop *` first; leptons, neutrinos, B and D hadrons with daughters, hard process) |
-| `packedGenParticles` | `inputCollection`, `maxRapidity` | `prunedGenParticlesWithStatusOne`, 6 |
-| `offlineSlimmedPrimaryVertices` | `src`, `score` | `offlinePrimaryVertices`, `primaryVertexAssociation:original` |
-| the event content | `MINIAODSIMEventContent` | `PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py`; the job adds `keep *_patJets_*_PAT`, `keep *_patJetsPuppi_*_PAT` |
-
-### 4.4 The pages
-
-| figure | file | what |
-|---|---|---|
-| 28.2 | `mini_28_MiniAOD_content_run1_event1.png` | the size by kind of object, RECOSIM against MINIAODSIM |
-| 28.3 | `mini_28_MiniAOD_packed_run1_event1.png` | the rounding of pT of every packed candidate |
-| 28.4 | `mini_28_MiniAOD_slim_run1_event1.png` | the PAT jets before the selection, kept and dropped |
-| 28.5 | `mini_28_MiniAOD_event_run1_event1.png` | the packed candidates around our b jet |
-
-### 4.5 The open problems (relative to `$CMSSW_RELEASE_BASE/src`)
-
-The numbers of the event in section 28.5 were read from the MiniAOD of chapter 24
-(`test/24_JEC/out/step8_MINIAOD_24_JEC.root`, event 1:1:1) with FWLite under cmsenv, by the helper scripts named
-below (`miniNumbers.py`: packed candidates, track details, schemas, time, vertex association, vertices, beam spot,
-PUPPI weights, lost tracks; `covEvent.py` and `covClamp.py`: the stored covariances against the two reference tables;
-`egNumbers.py`: `slimmedElectrons` / `slimmedPhotons`), and the size per branch with `edmEventSize -v -a` on the same
-file. The main chapter quotes the same counts (2667 packed candidates, 1635 charged with track details, the PUPPI
-weights) from its own script.
-
-The configurations compared (no cmsRun job on the event; `process.dumpPython()` of every module, event-setup producer
-and parameter set of each, 3691 objects in Phase-2 and 3667 in 2025, compared label by label: 3246 SAME, 405 DIFF, 40
-only Phase-2, 16 only 2025; the modules in the schedule, its paths and tasks, listed with `schedMods.py`: 1758 in
-Phase-2, 1856 in 2025; the `outputCommands` of `MINIAODSIMoutput` written one per line by `dumpOut.py` and compared
-with `diff`):
-
-```
-cmsDriver.py step3 -s RAW2DIGI,RECO,RECOSIM,PAT,NANO --conditions auto:phase2_realistic_T33 --era Phase2C17I13M9 \
-  --geometry ExtendedRun4D110 --datatier GEN-SIM-RECO,MINIAODSIM,NANOAODSIM \
-  --eventcontent FEVTDEBUGHLT,MINIAODSIM,NANOAODSIM -n 1 --filein file:dummy.root \
-  --python_filename p2_recopatnano_cfg.py --no_exec                     # 150X_mcRun4_realistic_v1
-cmsDriver.py step3 -s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT,NANO --conditions auto:phase1_2025_realistic --era Run3_2025 \
-  --geometry DB:Extended --datatier GEN-SIM-RECO,MINIAODSIM,NANOAODSIM \
-  --eventcontent FEVTDEBUGHLT,MINIAODSIM,NANOAODSIM -n 1 --filein file:dummy.root \
-  --python_filename r3_recopatnano_cfg.py --no_exec                     # 150X_mcRun3_2025_realistic_v1
-python3 dumpmods.py p2_recopatnano_cfg.py p2mods ; python3 dumpmods.py r3_recopatnano_cfg.py r3mods
-python3 compare.py p2mods r3mods > compare.txt
-python3 schedMods.py p2_recopatnano_cfg.py p2_sched.txt ; python3 schedMods.py r3_recopatnano_cfg.py r3_sched.txt
-python3 dumpOut.py p2_recopatnano_cfg.py p2_miniaod_out.txt ; python3 dumpOut.py r3_recopatnano_cfg.py r3_miniaod_out.txt
-python3 covFiles.py                                   # axes and schemas of CovarianceParameterization_version{0,1}.root
-python3 miniNumbers.py step8_MINIAOD_24_JEC.root ; python3 covEvent.py step8_MINIAOD_24_JEC.root
-python3 covClamp.py step8_MINIAOD_24_JEC.root ; python3 egNumbers.py step8_MINIAOD_24_JEC.root
-edmEventSize -v -a step8_MINIAOD_24_JEC.root
-conddb list 150X_mcRun4_realistic_v1 ; conddb list 150X_mcRun3_2025_realistic_v1      # grep BeamSpot
-conddb dump 7a767b6cea1e1776dea10e02fcb4cc0c06735754 ; conddb dump bc4c19ecc872f5335f55e46020fc2c3d51964b2a
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root 15_CaloHit/out/step7_RECO_15_CaloHit.root \
+  28_MiniAOD/out/size_reco_28_MiniAOD.txt 28_MiniAOD/out/size_mini_28_MiniAOD.txt <<'EOF'
+import sys, fnmatch, ROOT
+import FWCore.ParameterSet.Config as cms
+from Configuration.Eras.Era_Run3_2025_cff import Run3_2025
+from DataFormats.FWLite import Events, Handle
+# The standard content of each tier: the rules of RECOSIMEventContent and MINIAODSIMEventContent (era Run3_2025) applied
+# to every product as mini_28_MiniAOD.py does (fnmatch per field of type_module_instance_process, the last matching rule
+# decides). For each product three sizes: the bytes of the numbers of our event (TBranch::GetEntry, before compression),
+# the compressed bytes of its baskets (GetZipBytes over the branch and its sub-branches) and the two columns of
+# edmEventSize -v, read as numbers (1.475e+06 included), as mini_28_MiniAOD.py does since 14 December 2026.
+# 'std': the products the rules of the tier keep in our file (as mini_28_MiniAOD.py counts them). 'job': those a standard
+# job writes: HBHEChannelInfosSorted_hbhereco, kept by RECOSIM (keep *_hbhereco_*_*), exists only because the RECO job of
+# chapter 15 sets hbhereco.saveInfos, and is left out. The comparisons by kind and per product use 'job'.
+BOOK = {'HBHEChannelInfosSorted_hbhereco__RECO'}
+MINI, RECO, SRECO, SMINI = sys.argv[1:5]
+p = cms.Process('CONTENT', Run3_2025); p.load('Configuration.EventContent.EventContent_cff')
+RULES = {'RECO': list(p.RECOSIMEventContent.outputCommands), 'MINI': list(p.MINIAODSIMEventContent.outputCommands)}
+def kept(br, rules):
+    f = br.split('_'); k = False
+    for r in rules:
+        w, pat = r.split(None, 1); q = pat.strip().split('_')
+        if len(q) != 4:
+            if pat.strip() == '*': k = w == 'keep'
+            continue
+        if all(fnmatch.fnmatchcase(a, b) for a, b in zip(f, q)): k = w == 'keep'
+    return k
+KINDS = (('PF candidates', ('PFCandidate', 'PackedCandidate', 'PFBlock')), ('jets', ('Jet',)), ('MET', ('MET',)),
+         ('tracks and hits', ('Track', 'SiPixel', 'SiStrip', 'TrackingRecHit', 'Phase2', 'Trajectory', 'DeDx', 'PreId', 'ChargedRefCandidate')),
+         ('e/gamma', ('Electron', 'Photon', 'SuperCluster', 'Conversion', 'Gsf', 'Egamma')),
+         ('calorimeter', ('RecHit', 'CaloTower', 'CaloCluster', 'PFCluster', 'HGCal', 'Digi')),
+         ('muons', ('Muon', 'DT', 'CSC', 'RPC', 'GEM')), ('taus', ('Tau',)), ('vertices', ('Vertex', 'BeamSpot')),
+         ('generator and simulation', ('Gen', 'PileupSummary', 'LHE', 'HepMC', 'Simulated')),
+         ('trigger', ('Trigger', 'L1', 'l1t', 'HLT', 'Scouting', 'BXVector', 'GlobalAlgBlk', 'GlobalExtBlk')))
+def kind(br):   # the kinds of mini_28_MiniAOD.py
+    t, m = br.split('_')[0], br.split('_')[1]
+    if br.endswith('_HLT') or m.startswith('hlt') or 'Scouting' in t: return 'trigger'
+    if t.startswith(('Sim', 'PSim', 'PCalo')) or m.startswith(('g4Sim', 'mix')): return 'generator and simulation'
+    for k, keys in KINDS:
+        if any(x in t for x in keys): return k
+    return 'other'
+def zipb(b): return b.GetZipBytes() + sum(zipb(s) for s in b.GetListOfBranches())
+S, F = {}, {}
+for tier, root, size in (('RECO', RECO, SRECO), ('MINI', MINI, SMINI)):
+    sz = {v[0][:-1]: v[1:] for v in (l.split() for l in open(size)) if len(v) == 3 and v[0].endswith('.')}
+    F[tier] = ROOT.TFile.Open(root); t = F[tier].Get('Events'); R = []
+    for b in t.GetListOfBranches():
+        n = b.GetName().rstrip('.')
+        if n not in sz: continue
+        R.append(dict(name=n, ev=b.GetEntry(0), zip=zipb(b), own=b.GetZipBytes(), raw=float(sz[n][0]), comp=float(sz[n][1]),
+                      expo=not sz[n][0].isdigit(), kind=kind(n), std=kept(n, RULES[tier]), job=kept(n, RULES[tier]) and n not in BOOK))
+    S[tier] = R; std = [r for r in R if r['std']]; job = [r for r in R if r['job']]; expo = [r for r in R if r['expo']]
+    tn = 'RECOSIM' if tier == 'RECO' else 'MINIAODSIM'
+    print('%s file: %d products, edmEventSize %.1f kB compressed; %d of them printed as 1.475e+06 (%.1f kB), %d with no compressed bytes of their own'
+          % (tier, len(R), sum(r['comp'] for r in R) / 1e3, len(expo), sum(r['comp'] for r in expo) / 1e3, sum(1 for r in R if r['own'] == 0)))
+    print('   %s, the rules on our file: %d products; numbers %.1f kB, compressed %.1f kB; edmEventSize %.1f kB uncompressed, %.1f kB compressed'
+          % (tn, len(std), sum(r['ev'] for r in std) / 1e3, sum(r['zip'] for r in std) / 1e3, sum(r['raw'] for r in std) / 1e3, sum(r['comp'] for r in std) / 1e3))
+    for r in std:
+        if r['name'] in BOOK: print('      of them %s, there only by hbhereco.saveInfos: numbers %.1f kB, compressed %.1f kB, edmEventSize %.1f kB' % (r['name'], r['ev'] / 1e3, r['zip'] / 1e3, r['comp'] / 1e3))
+    print('   %s of a standard job: %d products; numbers %.1f kB, compressed %.1f kB; edmEventSize %.1f kB uncompressed, %.1f kB compressed; header of the tree %.1f kB'
+          % (tn, len(job), sum(r['ev'] for r in job) / 1e3, sum(r['zip'] for r in job) / 1e3, sum(r['raw'] for r in job) / 1e3,
+             sum(r['comp'] for r in job) / 1e3, F[tier].GetKey('Events').GetNbytes() / 1e3))
+    tiny = [r for r in job if r['ev'] < 100]
+    print('   %s products with fewer than 100 bytes of numbers: %d; compressed %.1f kB; edmEventSize %.1f kB, %.2f to %.2f kB each'
+          % (tn, len(tiny), sum(r['zip'] for r in tiny) / 1e3, sum(r['comp'] for r in tiny) / 1e3, min(r['comp'] for r in tiny) / 1e3, max(r['comp'] for r in tiny) / 1e3))
+    print('   %s products printed as 1.475e+06: ' % tn + ', '.join('%s %.1f kB' % (r['name'], r['comp'] / 1e3) for r in expo if r['std']))
+    print('   largest %s products by numbers [kB]: ' % tn + ', '.join('%s %.1f' % (r['name'], r['ev'] / 1e3) for r in sorted(job, key=lambda r: -r['ev'])[:12]))
+    if tier == 'MINI': print('   not in MINIAODSIM (kept by the book): ' + ', '.join(r['name'] for r in R if not r['std']))
+def kb(tier, k, key, sel='job'): return sum(r[key] for r in S[tier] if r[sel] and (k == 'all' or r['kind'] == k)) / 1e3
+print('%-26s %21s   %21s   %21s' % ('by kind, standard job [kB]', 'numbers', 'compressed', 'edmEventSize compr.'))
+print('%-26s' % '' + '   %10s %10s' % ('RECOSIM', 'MINIAODSIM') * 3)
+for k in [k for k, _ in KINDS] + ['other', 'all']:
+    print('%-26s' % k + ''.join('   %10.1f %10.1f' % (kb('RECO', k, key), kb('MINI', k, key)) for key in ('ev', 'zip', 'comp')))
+print('MINIAODSIM / RECOSIM: numbers %.1f %%, compressed %.1f %%, edmEventSize compressed %.1f %%' % tuple(100 * kb('MINI', 'all', key) / kb('RECO', 'all', key) for key in ('ev', 'zip', 'comp')))
+print('   the same against RECOSIM as the rules keep it in our file: numbers %.1f %%, compressed %.1f %%, edmEventSize compressed %.1f %%' % tuple(100 * kb('MINI', 'all', key) / kb('RECO', 'all', key, 'std') for key in ('ev', 'zip', 'comp')))
+def count(path, type_, label):
+    h = Handle(type_)
+    for e in Events(path):
+        e.getByLabel(label, h); return h.product().size()
+print('%-46s %5s %9s %8s %9s %8s %9s' % ('product', 'n', 'numbers', 'per obj.', 'compr.', 'per obj.', 'edmEvSize'))
+for tier, path, rows in (('RECO', RECO, (('recoPFCandidates_particleFlow__RECO', 'std::vector<reco::PFCandidate>', 'particleFlow'),
+                                         ('recoTracks_generalTracks__RECO', 'std::vector<reco::Track>', 'generalTracks'),
+                                         ('recoTrackExtras_generalTracks__RECO', 'std::vector<reco::TrackExtra>', 'generalTracks'),
+                                         ('recoVertexs_offlinePrimaryVertices__RECO', 'std::vector<reco::Vertex>', 'offlinePrimaryVertices'),
+                                         ('recoGenParticles_genParticles__DIGI', 'std::vector<reco::GenParticle>', 'genParticles'))),
+                         ('MINI', MINI, (('patPackedCandidates_packedPFCandidates__PAT', 'std::vector<pat::PackedCandidate>', 'packedPFCandidates'),
+                                         ('patPackedCandidates_lostTracks__PAT', 'std::vector<pat::PackedCandidate>', 'lostTracks'),
+                                         ('recoVertexs_offlineSlimmedPrimaryVertices__PAT', 'std::vector<reco::Vertex>', 'offlineSlimmedPrimaryVertices'),
+                                         ('recoGenParticles_prunedGenParticles__PAT', 'std::vector<reco::GenParticle>', 'prunedGenParticles'),
+                                         ('patPackedGenParticles_packedGenParticles__PAT', 'std::vector<pat::PackedGenParticle>', 'packedGenParticles'),
+                                         ('patJets_patJetsPuppi__PAT', 'std::vector<pat::Jet>', 'patJetsPuppi'),
+                                         ('patJets_slimmedJetsPuppi__PAT', 'std::vector<pat::Jet>', 'slimmedJetsPuppi'),
+                                         ('patJets_slimmedJets__PAT', 'std::vector<pat::Jet>', 'slimmedJets'),
+                                         ('patPhotons_slimmedPhotons__PAT', 'std::vector<pat::Photon>', 'slimmedPhotons')))):
+    for name, type_, label in rows:
+        r = [x for x in S[tier] if x['name'] == name][0]; n = count(path, type_, label)
+        print('%-46s %5d %9d %8s %9d %8s %9.0f' % (name, n, r['ev'], '%.0f' % (r['ev'] / n) if n else '-', r['zip'], '%.1f' % (r['zip'] / n) if n else '-', r['comp']))
+for e in Events(MINI):
+    for label in ('slimmedJetsPuppi', 'slimmedJets', 'patJetsPuppi'):
+        h = Handle('std::vector<pat::Jet>'); e.getByLabel(label, h); j = h.product()[0]
+        names = [j.getPairDiscri()[i].first for i in range(j.getPairDiscri().size())]
+        print('%-16s jet 0: %3d discriminators (%4d characters of names), %d userFloats, %2d daughters, %d correction levels'
+              % (label, len(names), sum(len(x) for x in names), j.userFloatNames().size(), j.numberOfDaughters(), j.availableJECLevels().size()))
+EOF
 ```
 
-`schedMods.py` collects `path.moduleNames()` for every path of `process.schedule` and `task.moduleNames()` for the tasks
-associated to it (`patTask` and those of `associatePatAlgosToolsTask`). `covFiles.py`, `covEvent.py` and `covClamp.py`
-open the two tables with ROOT from the release's external area and look a value up as
-`CovarianceParameterization::meanValue` does (`TH3D` `covariance_<i>_<j>_{pixel,noPixel}_parametrization`, bins of
-`pt`, `|eta|` and the number of hits clamped to 2..32; the `pixel` table if the candidate has pixel hits), with the
-`pt()`, `eta()`, `numberOfHits()`, `numberOfPixelHits()` of the packed candidate, and divide by it the element of
-`pseudoTrack().covariance()` (unpacked with version 1, as the file says).
-
-The comparison (`diff r3mods/X.py p2mods/X.py`, `<` = 2025, `>` = Phase-2):
+prints (35 to 60 s)
 
 ```
-packedPFCandidates DIFF (2 lines):  covarianceVersion 1 -> 0 ; storeTiming False -> True
-  unchanged: minPtForTrackProperties 0.95, minPtForChargedHadronProperties 3.0, minPtForLowQualityTrackProperties 0.0,
-             covariancePackingSchemas (8, 264, 520, 776, 0), inputVertices offlineSlimmedPrimaryVertices,
-             vertexAssociator primaryVertexAssociation:original, PuppiSrc puppi, PuppiNoLepSrc puppiNoLep,
-             timeMap "", timeMapErr ""
-lostTracks DIFF: covarianceVersion 1 -> 0
-primaryVertexAssociation SAME (assignment: maxDzForPrimaryAssignment 0.1, maxDzSigForPrimaryAssignment 5,
-             maxDzErrorForPrimaryAssignment 0.05, maxDtSigForPrimaryAssignment 3, useTiming False, useVertexFit True,
-             vertices offlinePrimaryVertices, particles particleFlow, qualityForPrimary 2)
-offlineSlimmedPrimaryVertices SAME (src offlinePrimaryVertices); offlineSlimmedPrimaryVertices4D SAME
-             (src offlinePrimaryVertices4D; scheduled only in Phase-2)
-unsortedOfflinePrimaryVertices DIFF: maxEta 2.4 -> 4.0; + vertexTimeParameters algorithm 'fromTracksPID' (both collections)
-particleFlowBlock DIFF: Phase-2 adds TrackTimingImporter (timeValueMap tofPID:t0, timeErrorMap tofPID:sigmat0,
-             timeQualityMap mtdTrackQualityMVA:mtdQualMVA, timeQualityThreshold 0.5)
-puppi, puppiNoLep, packedpuppi, packedpuppiNoLep DIFF (DeltaZCut 0.3 -> 0.1, EtaMinUseDeltaZ 2.4 -> 4.0, algos;
-             chapter 22); no parameter with "tim" in the Phase-2 puppi dump
-SAME: selectedPatJets (cut 'pt > 15'), selectedPatJetsPuppi ('pt > 10'), slimmedJets, slimmedJetsPuppi, slimmedMETs,
-      slimmedMETsPuppi, prunedGenParticles, packedGenParticles, slimmedGenJets, packedPFCandidateToGenAssociation,
-      selectedPatElectrons (cut ''), selectedPatPhotons (cut ''), slimmedElectrons, slimmedPhotons, slimmedMuons,
-      slimmedTaus, isolatedTracks, offlineSlimmedPrimaryVerticesWithBS, slimmedSecondaryVertices, patTrigger
-      (l1tAlgBlkInputTag gtStage2Digis, l1tExtBlkInputTag gtStage2Digis, stageL1Trigger 2), slimmedElectronsHGC,
-      selectedPatElectronsHGC ('!isEB && pt >= 10.'), selectedPatPhotonsHGC ('!isEB && pt >= 15.')
-selectedPatMuons DIFF: Phase-2 cut adds "|| muonID('ME0MuonArbitrated') || muonID('GEMMuonArbitrated')"
-reducedEgamma DIFF: preshowerEcalHits reducedEcalRecHitsES -> "" (not used in the text)
-patElectrons / patPhotons: electronSource reducedEgamma:reducedGedGsfElectrons, photonSource reducedEgamma:reducedGedPhotons
-patElectronsHGC: cleanedEcalDrivenGsfElectronsHGC ; patPhotonsHGC: photonsHGC
-gtStage2Digis: L1TRawToDigi, FedIds 1404 (SAME, scheduled in both)
-scheduled only in Phase-2: slimmedElectronsHGC, slimmedPhotonsHGC, offlineSlimmedPrimaryVertices4D, tofPID,
-      mtdTrackQualityMVA, trackExtenderWithMTD
+RECO file: 4102 products, edmEventSize 64246.3 kB compressed; 23 of them printed as 1.475e+06 (40461.2 kB), 4102 with no compressed bytes of their own
+   RECOSIM, the rules on our file: 650 products; numbers 18346.1 kB, compressed 5516.3 kB; edmEventSize 20050.5 kB uncompressed, 7048.7 kB compressed
+      of them HBHEChannelInfosSorted_hbhereco__RECO, there only by hbhereco.saveInfos: numbers 3894.0 kB, compressed 768.3 kB, edmEventSize 770.7 kB
+   RECOSIM of a standard job: 649 products; numbers 14452.1 kB, compressed 4748.0 kB; edmEventSize 16153.9 kB uncompressed, 6277.9 kB compressed; header of the tree 411.2 kB
+   RECOSIM products with fewer than 100 bytes of numbers: 368; compressed 110.6 kB; edmEventSize 958.4 kB, 2.13 to 4.50 kB each
+   RECOSIM products printed as 1.475e+06: TrackingRecHitsOwned_generalTracks__RECO 143.9 kB, HBHEChannelInfosSorted_hbhereco__RECO 770.7 kB, SiStripClusteredmNewDetSetVector_siStripClusters__RECO 1136.0 kB, recoTrackExtras_generalTracks__RECO 974.2 kB
+   largest RECOSIM products by numbers [kB]: SiStripClusteredmNewDetSetVector_siStripClusters__RECO 2284.4, recoTrackExtras_generalTracks__RECO 1472.7, TrackingRecHitsOwned_generalTracks__RECO 1365.0, recoPFCandidates_particleFlow__RECO 956.5, recoPFBlocks_particleFlowBlock__RECO 869.0, recoTracks_generalTracks__RECO 679.1, recoPFClusters_particleFlowClusterPS__RECO 609.5, SiPixelClusteredmNewDetSetVector_siPixelClusters__RECO 572.6, SimTracks_g4SimHits__SIMFULL 483.4, EcalRecHitsSorted_ecalPreshowerRecHit_EcalRecHitsES_RECO 475.5, recoPFClusters_particleFlowClusterHCAL__RECO 430.9, CaloTowersSorted_towerMaker__RECO 424.6
+MINI file: 146 products, edmEventSize 856.3 kB compressed; 0 of them printed as 1.475e+06 (0.0 kB), 146 with no compressed bytes of their own
+   MINIAODSIM, the rules on our file: 136 products; numbers 636.5 kB, compressed 216.7 kB; edmEventSize 1316.1 kB uncompressed, 812.5 kB compressed
+   MINIAODSIM of a standard job: 136 products; numbers 636.5 kB, compressed 216.7 kB; edmEventSize 1316.1 kB uncompressed, 812.5 kB compressed; header of the tree 40.5 kB
+   MINIAODSIM products with fewer than 100 bytes of numbers: 67; compressed 21.3 kB; edmEventSize 194.6 kB, 2.14 to 13.63 kB each
+   MINIAODSIM products printed as 1.475e+06: 
+   largest MINIAODSIM products by numbers [kB]: patPackedCandidates_packedPFCandidates__PAT 189.4, patJets_slimmedJetsPuppi__PAT 70.5, patPackedGenParticles_packedGenParticles__PAT 47.2, patJets_slimmedJetsAK8__PAT 38.9, patJets_slimmedJets__PAT 27.5, Run3ScoutingParticles_hltScoutingPFPacker__HLT 25.4, patTriggerObjectStandAlones_slimmedPatTrigger__PAT 22.4, Run3ScoutingTracks_hltScoutingTrackPacker__HLT 19.1, FEDRawDataCollection_hltFEDSelectorL1__HLT 17.8, patElectrons_slimmedElectrons__PAT 17.2, patMuons_slimmedMuons__PAT 12.6, recoGenParticles_prunedGenParticles__PAT 11.3
+   not in MINIAODSIM (kept by the book): recoBaseTagInfosOwned_patJets_tagInfos_PAT, recoBaseTagInfosOwned_patJetsPuppi_tagInfos_PAT, CaloTowers_patJets_caloTowers_PAT, CaloTowers_patJetsPuppi_caloTowers_PAT, patJets_patJets__PAT, patJets_patJetsPuppi__PAT, recoGenJets_patJets_genJets_PAT, recoGenJets_patJetsPuppi_genJets_PAT, recoPFCandidates_patJets_pfCandidates_PAT, recoPFCandidates_patJetsPuppi_pfCandidates_PAT
+by kind, standard job [kB]               numbers              compressed     edmEventSize compr.
+                                RECOSIM MINIAODSIM      RECOSIM MINIAODSIM      RECOSIM MINIAODSIM
+PF candidates                    2041.1      195.1        179.8       48.7        223.3       84.9
+jets                              352.8      156.1         97.0       54.4        232.7      240.8
+MET                                 2.1        2.0          3.8        1.9         24.5        7.9
+tracks and hits                  6940.3        8.8       2914.5        7.8       3134.6       45.0
+e/gamma                            98.4       29.6         35.2       11.9        116.5       39.6
+calorimeter                      3117.1        3.2        954.8        9.0       1118.2       75.5
+muons                              30.8       13.0         28.8        6.8        148.8       26.1
+taus                               57.3        9.5         16.3        3.5         65.8        9.6
+vertices                          112.5       11.3         21.8       11.2         52.3       42.7
+generator and simulation         1336.5       77.7        339.6       17.6        368.3       57.4
+trigger                           194.8      124.5         62.7       36.0        200.4      125.9
+other                             168.4        5.7         93.7        8.1        592.5       57.1
+all                             14452.1      636.5       4748.0      216.7       6277.9      812.5
+MINIAODSIM / RECOSIM: numbers 4.4 %, compressed 4.6 %, edmEventSize compressed 12.9 %
+   the same against RECOSIM as the rules keep it in our file: numbers 3.5 %, compressed 3.9 %, edmEventSize compressed 11.5 %
+product                                            n   numbers per obj.    compr. per obj. edmEvSize
+recoPFCandidates_particleFlow__RECO             2667    956510      359    112030     42.0    114152
+recoTracks_generalTracks__RECO                  1957    679098      347    195736    100.0    197774
+recoTrackExtras_generalTracks__RECO             1957   1472650      753    972085    496.7    974203
+recoVertexs_offlinePrimaryVertices__RECO          50     47086      942      6525    130.5      8687
+recoGenParticles_genParticles__DIGI             1846    384115      208     39760     21.5     41882
+patPackedCandidates_packedPFCandidates__PAT     2667    189362       71     46253     17.3     78042
+patPackedCandidates_lostTracks__PAT               67      5574       83      2046     30.5      4180
+recoVertexs_offlineSlimmedPrimaryVertices__PAT    50      4677       94      4469     89.4     15286
+recoGenParticles_prunedGenParticles__PAT         114     11261       99      6424     56.4     21285
+patPackedGenParticles_packedGenParticles__PAT    605     47201       78      7763     12.8     21187
+patJets_patJetsPuppi__PAT                         11     14285     1299      2238    203.5      4204
+patJets_slimmedJetsPuppi__PAT                      9     70518     7835     21543   2393.7     93920
+patJets_slimmedJets__PAT                           9     27498     3055     18975   2108.3     89372
+patPhotons_slimmedPhotons__PAT                     0        13        -       235        -      2273
+slimmedJetsPuppi jet 0: 125 discriminators (6323 characters of names), 1 userFloats,  5 daughters, 3 correction levels
+slimmedJets      jet 0:  34 discriminators (1707 characters of names), 4 userFloats, 17 daughters, 4 correction levels
+patJetsPuppi     jet 0:   7 discriminators ( 171 characters of names), 1 userFloats,  5 daughters, 3 correction levels
 ```
 
-The `MINIAODSIM` output commands (118 in 2025, 119 in Phase-2):
+The 2025 and the Phase-2 configurations (the two red boxes, and the red boxes of Steps 2 and 3): the effective
+configurations of the default 2025 and Phase-2 RECO+PAT jobs, written by `cmsDriver.py --no_exec` into a scratch
+directory (nothing runs; the same two commands as in `chapter_24_JEC.md`), one Python process per configuration; the
+md5 of `dumpPython()` of each slimming module, its key parameters, the `MINIAODSIM` output commands, and where the 75
+Phase-2 Level-1 commands of `_appendPhase2Digis` end up:
+
+```bash
+S=/tmp/$USER/mini28; mkdir -p $S
+cmsDriver.py step3 -s RAW2DIGI,RECO,RECOSIM,PAT --conditions auto:phase2_realistic_T33 --era Phase2C17I13M9 \
+  --geometry ExtendedRun4D110 --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
+  --filein file:dummy.root --python_filename $S/p2_cfg.py --no_exec > $S/p2_driver.log 2>&1
+cmsDriver.py step3 -s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT --conditions auto:phase1_2025_realistic --era Run3_2025 \
+  --geometry DB:Extended --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
+  --filein file:dummy.root --python_filename $S/r3_cfg.py --no_exec > $S/r3_driver.log 2>&1
+for c in p2 r3; do echo "== $c"; python3 - $S/${c}_cfg.py $S/${c}_mini_out.txt <<'EOF'
+import sys, hashlib, importlib.util
+# one effective configuration (cmsDriver --no_exec; nothing runs): the slimming modules and the MINIAODSIM output commands
+spec = importlib.util.spec_from_file_location('cfg', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); p = m.process
+def mod(l):
+    x = getattr(p, l, None)
+    return getattr(x, 'cpu', x) if x is not None and type(x).__name__.startswith('SwitchProducer') else x
+for l in ['packedPFCandidates', 'lostTracks', 'primaryVertexAssociation', 'offlineSlimmedPrimaryVertices', 'selectedPatJets', 'selectedPatJetsPuppi',
+          'slimmedJets', 'slimmedJetsPuppi', 'slimmedJPTJets', 'slimmedCaloJets', 'slimmedMETs', 'slimmedMETsPuppi', 'prunedGenParticles', 'packedGenParticles', 'slimmedGenJets',
+          'selectedPatElectrons', 'selectedPatPhotons', 'selectedPatMuons', 'slimmedElectrons', 'slimmedPhotons', 'patTrigger', 'slimmedElectronsHGC', 'slimmedPhotonsHGC',
+          'selectedPatElectronsHGC', 'selectedPatPhotonsHGC', 'offlineSlimmedPrimaryVertices4D']:
+    x = mod(l); print('%-32s %s' % (l, hashlib.md5(x.dumpPython().encode()).hexdigest()[:8] if x is not None else 'absent'))
+pk = mod('packedPFCandidates'); lt = mod('lostTracks')
+print('packedPFCandidates covarianceVersion %d storeTiming %s timeMap %s; lostTracks covarianceVersion %d' % (pk.covarianceVersion.value(), pk.storeTiming.value(), pk.timeMap.getModuleLabel() or 'empty', lt.covarianceVersion.value()))
+print('primaryVertexAssociation useTiming %s' % mod('primaryVertexAssociation').assignment.useTiming.value())
+print('cuts: selectedPatJets "%s", selectedPatJetsPuppi "%s", selectedPatElectrons "%s", selectedPatPhotons "%s"' % (mod('selectedPatJets').cut.value(), mod('selectedPatJetsPuppi').cut.value(), mod('selectedPatElectrons').cut.value(), mod('selectedPatPhotons').cut.value()))
+for l in ('selectedPatElectronsHGC', 'selectedPatPhotonsHGC'):
+    if mod(l) is not None: print('   %s "%s" (src %s)' % (l, mod(l).cut.value(), mod(l).src.value()))
+if mod('patElectronsHGC') is not None: print('   patElectronsHGC from %s, patPhotonsHGC from %s' % (mod('patElectronsHGC').electronSource.value(), mod('patPhotonsHGC').photonSource.value()))
+pt = mod('patTrigger'); print('patTrigger: stageL1Trigger %d, l1tAlgBlkInputTag %s' % (pt.stageL1Trigger.value(), pt.l1tAlgBlkInputTag.value()))
+oc = list(p.MINIAODSIMoutput.outputCommands); fe = list(p.FEVTDEBUGHLToutput.outputCommands)
+open(sys.argv[2], 'w').write('\n'.join(oc) + '\n')
+print('MINIAODSIM output commands: %d; FEVTDEBUGHLT: %d' % (len(oc), len(fe)))
+import L1Trigger.Configuration.L1Trigger_EventContent_cff as L1
+class O: outputCommands = []
+o = O(); L1._appendPhase2Digis(o)
+print('the %d Phase-2 L1 commands (_appendPhase2Digis): in FEVTDEBUGHLT %d, in MINIAODSIM %d' % (len(o.outputCommands), sum(1 for c in o.outputCommands if c in fe), sum(1 for c in o.outputCommands if c in oc)))
+sched = set()
+for path in p.schedule: sched |= set(path.moduleNames())
+for t in p.schedule._tasks: sched |= set(t.moduleNames())
+print('scheduled: ' + ', '.join('%s %s' % (l, l in sched) for l in ('slimmedElectronsHGC', 'slimmedPhotonsHGC', 'offlineSlimmedPrimaryVertices4D', 'slimmedJPTJets')))
+EOF
+done; diff $S/r3_mini_out.txt $S/p2_mini_out.txt
+```
+
+prints
 
 ```
-diff r3_miniaod_out.txt p2_miniaod_out.txt
+== p2
+packedPFCandidates               feab14be
+lostTracks                       3bfa8472
+primaryVertexAssociation         873e5f16
+offlineSlimmedPrimaryVertices    d18c9474
+selectedPatJets                  7a8309ff
+selectedPatJetsPuppi             c573d046
+slimmedJets                      4505c16b
+slimmedJetsPuppi                 d1a127a4
+slimmedJPTJets                   40001a2e
+slimmedCaloJets                  eb505808
+slimmedMETs                      78ce815b
+slimmedMETsPuppi                 45ab84bf
+prunedGenParticles               38dda647
+packedGenParticles               e542d4db
+slimmedGenJets                   1d59b73f
+selectedPatElectrons             a71e58f8
+selectedPatPhotons               8879d74f
+selectedPatMuons                 6604dbc4
+slimmedElectrons                 6b7a11f0
+slimmedPhotons                   57ec298e
+patTrigger                       7f810b1f
+slimmedElectronsHGC              719555a7
+slimmedPhotonsHGC                e19c3839
+selectedPatElectronsHGC          408c0a6e
+selectedPatPhotonsHGC            18dbbc44
+offlineSlimmedPrimaryVertices4D  0db6b241
+packedPFCandidates covarianceVersion 0 storeTiming True timeMap empty; lostTracks covarianceVersion 0
+primaryVertexAssociation useTiming False
+cuts: selectedPatJets "pt > 15", selectedPatJetsPuppi "pt > 10", selectedPatElectrons "", selectedPatPhotons ""
+   selectedPatElectronsHGC "!isEB && pt >= 10." (src patElectronsHGC)
+   selectedPatPhotonsHGC "!isEB && pt >= 15." (src patPhotonsHGC)
+   patElectronsHGC from cleanedEcalDrivenGsfElectronsHGC, patPhotonsHGC from photonsHGC
+patTrigger: stageL1Trigger 2, l1tAlgBlkInputTag gtStage2Digis
+MINIAODSIM output commands: 119; FEVTDEBUGHLT: 1022
+the 75 Phase-2 L1 commands (_appendPhase2Digis): in FEVTDEBUGHLT 75, in MINIAODSIM 0
+scheduled: slimmedElectronsHGC True, slimmedPhotonsHGC True, offlineSlimmedPrimaryVertices4D True, slimmedJPTJets True
+== r3
+packedPFCandidates               23d2f8a7
+lostTracks                       9981b55a
+primaryVertexAssociation         873e5f16
+offlineSlimmedPrimaryVertices    d18c9474
+selectedPatJets                  7a8309ff
+selectedPatJetsPuppi             c573d046
+slimmedJets                      4505c16b
+slimmedJetsPuppi                 d1a127a4
+slimmedJPTJets                   40001a2e
+slimmedCaloJets                  eb505808
+slimmedMETs                      78ce815b
+slimmedMETsPuppi                 45ab84bf
+prunedGenParticles               38dda647
+packedGenParticles               e542d4db
+slimmedGenJets                   1d59b73f
+selectedPatElectrons             a71e58f8
+selectedPatPhotons               8879d74f
+selectedPatMuons                 062bb5ad
+slimmedElectrons                 6b7a11f0
+slimmedPhotons                   57ec298e
+patTrigger                       7f810b1f
+slimmedElectronsHGC              719555a7
+slimmedPhotonsHGC                e19c3839
+selectedPatElectronsHGC          408c0a6e
+selectedPatPhotonsHGC            18dbbc44
+offlineSlimmedPrimaryVertices4D  0db6b241
+packedPFCandidates covarianceVersion 1 storeTiming False timeMap empty; lostTracks covarianceVersion 1
+primaryVertexAssociation useTiming False
+cuts: selectedPatJets "pt > 15", selectedPatJetsPuppi "pt > 10", selectedPatElectrons "", selectedPatPhotons ""
+   selectedPatElectronsHGC "!isEB && pt >= 10." (src patElectronsHGC)
+   selectedPatPhotonsHGC "!isEB && pt >= 15." (src patPhotonsHGC)
+   patElectronsHGC from cleanedEcalDrivenGsfElectronsHGC, patPhotonsHGC from photonsHGC
+patTrigger: stageL1Trigger 2, l1tAlgBlkInputTag gtStage2Digis
+MINIAODSIM output commands: 118; FEVTDEBUGHLT: 776
+the 75 Phase-2 L1 commands (_appendPhase2Digis): in FEVTDEBUGHLT 1, in MINIAODSIM 0
+scheduled: slimmedElectronsHGC False, slimmedPhotonsHGC False, offlineSlimmedPrimaryVertices4D False, slimmedJPTJets True
 108,109c108,110
 < keep L1CaloRegions_caloLayer1Digis_*_*
 < keep *_caloLayer1Digis_CICADAScore_*
@@ -311,172 +442,577 @@ diff r3_miniaod_out.txt p2_miniaod_out.txt
 > keep *_slimmedElectronsHGC_*_*
 > keep *_slimmedPhotonsHGC_*_*
 > keep *_offlineSlimmedPrimaryVertices4D_*_*
-both keep: *_l1extraParticles_*_*, L1GlobalTriggerReadoutRecord_gtDigis_*_*, GlobalExtBlkBXVector_simGtExtUnprefireable_*_*,
-  *_gtStage2Digis__*, *_gmtStage2Digis_Muon_*, *_caloStage2Digis_{Jet,Tau,EGamma,EtSum}_*,
-  patPackedTriggerPrescales_patTrigger_{,l1max,l1min}_*
-Phase-2 L1 commands of _appendPhase2Digis (L1Trigger_EventContent_cff.py): 75; in Phase-2 FEVTDEBUGHLT: 75; in Phase-2
-  MINIAODSIM: 0 (among them keep *_l1tGTProducer_*_*, keep *_l1tGTAlgoBlockProducer_*_*,
-  keep *_l1tTTTracksFromTrackletEmulation_*_*, keep *_l1tTTTracksFromExtendedTrackletEmulation_*_*)
 ```
 
-The two reference tables (`covFiles.txt`; external `data-DataFormats-PatCandidates/V01-01-00`, the link
-`$CMSSW_RELEASE_BASE/external/el9_amd64_gcc12/data/DataFormats/PatCandidates`; the only files in its `data/` are
-`CovarianceParameterization_version0.root` and `CovarianceParameterization_version1.root`):
+The Phase-2 data content, `MINIAOD`, against `MINIAODSIM` (Step 1, red 1):
 
-```
-both versions: axis pt 40 bins 0.1..500 (log), |eta| 20 bins 0..2.5, nHits 22 bins 3..25
-schemas used by packedPFCandidates (covariancePackingSchemas 8, 264, 520, 776, 0), same in both versions:
-  schema 8   (0,0) logPack ratioToRef 16 levels [-2.5, 2.5]   (4,4) logPack ratioToRef 16384 levels [-4, 4]
-  schema 264 (0,0) logPack ratioToRef 16 levels [-2, 2]       (4,4) 16384 levels [-5.996, 4.004]
-  schema 520 (0,0) logPack ratioToRef  2 levels [-3, 3]       (4,4)   256 levels [-4, 4]
-  schema 776 (0,0) logPack ratioToRef  2 levels [-2, 2]       (4,4)   256 levels [-6.996, 4.004]
-  schema 0   (4,4) float16 realValue x 10000 (fallback when the table value is 0)
-logPack: unpack = exp(lmin + |i|/levels * (lmax - lmin)) * table  (liblogintpack.h lines 62-72); 2 levels in [-3,3]
-  -> ratio exp(-3) = 0.0498 or exp(0) = 1; 16384 levels in [-4,4] -> steps of 8/16384 = 4.9e-4 in ln (0.05 %)
+```bash
+python3 - <<'EOF'
+import FWCore.ParameterSet.Config as cms
+from Configuration.Eras.Era_Phase2C17I13M9_cff import Phase2C17I13M9
+# the MiniAOD contents of the Phase-2 era: collision data (MINIAOD) against simulation (MINIAODSIM)
+p = cms.Process('C', Phase2C17I13M9); p.load('Configuration.EventContent.EventContent_cff')
+for name in ('MINIAODEventContent', 'MINIAODSIMEventContent'):
+    oc = list(getattr(p, name).outputCommands)
+    print('%-24s %3d commands; HGC e/gamma: %s; 4D vertices: %s' % (name, len(oc), [c for c in oc if 'HGC' in c], [c for c in oc if 'Vertices4D' in c]))
+EOF
 ```
 
-The numbers of our event (`miniNumbers.txt`, `covEvent.txt`, `covClamp.txt`, `egNumbers.txt`):
+prints
 
 ```
-packedPFCandidates 2667 (charged 1635, neutral 1032); with track details 1635, all covarianceVersion 1
-covarianceSchema: 8: 341, 264: 16, 520: 1238, 776: 40 ; |eta| > 2.5: 173 (32 of schema 8, 141 of schema 520), max 2.932
-stored qoverp^2 / table(v1):  schema 520: 1.0 x 1035, 0.0498 x 202, table 0 (schema 0 fallback) x 1
-                              schema 776: 1.0 x 29, 0.1353 x 11
-                              schema 8: 14 distinct values (0.7316 x 116, 1.0 x 94, ...); 8 at e^-2.5, 7 at the top
-stored dsz^2 / table(v1):     schema 8: min 0.018 (= e^-4) median 0.635 max 54.57 (= e^(4 - 8/16384));
-                              at the lower edge 1, at the upper edge 6 (7 of 341)
-table v0 / table v1 at our candidates (10 % / median / 90 %):
-                              qoverp^2 schema 520: 0.44 / 0.85 / 1.13 ; dsz^2 schema 8: 1.01 / 1.83 / 2.74
-timeError() = -1 for 2667 of 2667; dtimeAssociatedPV() != 0: 0; vertices with tError > 0: 0; PV0 t = 0, tError = 0
-pvAssociationQuality of the 1635 charged: 7 (UsedInFitTight) 976, 6 (UsedInFitLoose) 46, 5 (CompatibilityDz) 166,
-                              4 (CompatibilityBTag) 5, 1 (OtherDeltaZ) 373, 0 (NotReconstructedPrimary) 69
-offlineSlimmedPrimaryVertices 50; PV0 z = 3.1140 cm (ndof 122.2); nearest vertices to PV0: 0.0654, 0.0917, 0.1664 cm
-                              -> 2 within 1 mm, 3 within 2 mm, 9 within 1 cm
-offlineBeamSpot: z0 0.4037 cm, sigmaZ 3.5945 cm
-puppiWeight: 0 x 2543, 1 x 98, between x 26; 20 distinct values; smallest non-zero 0.3216 (= 82/255)
-lostTracks 67, covarianceVersion 1
-slimmedElectrons 3: pt 12.50 eta -1.565 isEB 0 (passes '!isEB && pt >= 10'); pt 6.30 eta 0.395 isEB 1;
-                    pt 3.94 eta 1.861 isEB 0 (fails); slimmedPhotons 0
-edmEventSize: patPackedCandidates_packedPFCandidates__PAT 226758 B uncompressed, 78042 B compressed -> 29.3 B / candidate
+MINIAODEventContent       95 commands; HGC e/gamma: []; 4D vertices: []
+MINIAODSIMEventContent   119 commands; HGC e/gamma: ['keep *_slimmedElectronsHGC_*_*', 'keep *_slimmedPhotonsHGC_*_*']; 4D vertices: ['keep *_offlineSlimmedPrimaryVertices4D_*_*']
 ```
 
-The beam spots (`conddb list`, `conddb dump`; as in chapter 17) and the density at the centre of a Gaussian:
+## Step 2: the packed PF candidates
+
+```mermaid
+flowchart LR
+  pf["particleFlow (2667)"] --> pk["packedPFCandidates<br/>PATPackedCandidateProducer<br/>PhysicsTools/PatAlgos"]
+  pva["primaryVertexAssociation:original<br/>(chapter 17)"] --> pk
+  sv["offlineSlimmedPrimaryVertices"] --> pk
+  pup["puppi, puppiNoLep<br/>(chapters 22, 27)"] --> pk
+  cov["CovarianceParameterization_version1.root<br/>(external data-DataFormats-PatCandidates)"] --> pk
+  pk --> out["pat::PackedCandidate (2667)<br/>DataFormats/PatCandidates"]
+  gt["generalTracks (1957)"] --> lt["lostTracks<br/>PATLostTracks<br/>PhysicsTools/PatAlgos"]
+  pf --> lt
+  lt --> lto["lostTracks (67)"]
+```
+
+### The commands
+
+No new command. Release lines: `DataFormats/PatCandidates/src/PackedCandidate.cc` (19-22 the packing of pt, eta, phi,
+mass: `MiniFloatConverter::float32to16`, `int16_t` over 6 and 3.2; 60-83 `unpack`, 62-66 the phi shift "to break
+degeneracies in angular separations"; 85-93 `packCovariance`; 428-433 `setPuppiWeight`, 431 `packedPuppiweight_ =
+std::numeric_limits<uint8_t>::max() * p;`, 432 `packedPuppiweightNoLepDiff_ = std::numeric_limits<int8_t>::max() *
+(p_nolep - p);`, 435-442 the getters; 474-484 `packTimeError` "minimum value 0.002 = 2ps", "maximum value 0.5 ns",
+"constant *relative* precision of about 2%"; 515-530 the time packing);
+`DataFormats/PatCandidates/interface/PackedCandidate.h` (624-646 the hit masks; 716-731 `fromPV`; 736-743 the
+qualities; 777-780 `dzError`; 977-991 `PackedCovariance`; 993-1013 `time`, `dtime`, `dtimeAssociatedPV`, relative to
+`vertexRef()->t()`; 1073-1074 `packedTime_`, `packedTimeError_`; 1108-1122 `covarianceParameterization()`, 1114-1119
+`call_once` and "Attempting to load multiple covariance version in same process. This is not supported.");
+`PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc` (37 `qualityMap`; 236 the loop over all candidates;
+283-290 one packed candidate per PF candidate, the quality; 293-321 the covariance schemas; 332-335 the neutrals; 346-352
+the isolated charged hadrons; 372-388 the HCAL depth fractions, only for `pfCandidateTypesForHcalDepth`; 397-403 the
+PUPPI weights; 405-417 `storeTiming`); `PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py` (21
+`covarianceVersion = cms.int32(0), #so far: 0 is Phase0, 1 is Phase1`; 26-28 `storeTiming = False`; 31-32 `phase1Pixel`
+sets 1; 34-39 `run2_HCAL_2018`: `[130,11,22,211,13]`, endcap only; 41-45 `run3_common`: `pfCandidateTypesForHcalDepth =
+[], # For now, no PF cand type is considered for addition of Hcal depth energy frac`; 47-48 `phase2_timing` sets
+`storeTiming = True`); `PhysicsTools/PatAlgos/plugins/PATLostTracks.cc` (162-180 the tracks of PF candidates; 182-203
+those of secondary vertices and V0s; 222-224 a track is kept if it is of a vertex, or unused and passes the cuts;
+265-269 `passTrkCuts`: pT, hits and pixel hits, or a quality of `qualsToAutoAccept`, or `passThroughCut`);
+`DataFormats/PatCandidates/src/CovarianceParameterization.cc` (14-49 `pack`, 43-44 `logPack` with `pack16log`; 81-84
+the file `CovarianceParameterization_version%d.root`; 103-117 method, target, bit (the number of levels), params read
+from it; 151-178 `meanValue`, hits clamped to 2..32; 180-195 `pack`); `DataFormats/Math/interface/liblogintpack.h` (27-43
+`pack16log`, 62-72 `unpack16log`); `Configuration/Eras/python/Era_Run2_2017_cff.py` (32 `phase1Pixel`);
+`Configuration/Eras/python/Era_Phase2_cff.py` (23 `Run3_noMkFit.copyAndExclude([phase1Pixel, ...])`). The tables:
+`$CMSSW_RELEASE_BASE/external/$SCRAM_ARCH/data/DataFormats/PatCandidates/data/` (external
+`data-DataFormats-PatCandidates/V01-01-00`: `CovarianceParameterization_version0.root`, `_version1.root`,
+`README.md`).
+
+### Our analysis code
+
+The PUPPI weights, our b jet, the HCAL depths, the time and the dropped tracks (the yellow box, the takeaway, the
+numbers of the step):
+
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root 15_CaloHit/out/step7_RECO_15_CaloHit.root <<'EOF'
+import sys, math, collections, ROOT
+sys.path.insert(0, 'common')
+from recoCommon import Event, dr
+# Step 2: the packed candidates against the PF candidates, matched one to one as mini_28_MiniAOD.py does (same pdgId,
+# smallest dR + |dpT|/pT, below 0.05): the PUPPI weights stored against those of the RECO job, the daughters of our b jet,
+# the HCAL depth fractions of RECO, the time fields
+mini, reco = Event(sys.argv[1]), Event(sys.argv[2])
+pf = reco.get('vector<reco::PFCandidate>', 'particleFlow')
+pk = mini.get('vector<pat::PackedCandidate>', 'packedPFCandidates')
+wm = reco.get('edm::ValueMap<float>', 'puppi'); wn = reco.get('edm::ValueMap<float>', 'puppiNoLep')
+w = [wm.get(wm.begin().id(), i) for i in range(pf.size())]
+wnl = [wn.get(wn.begin().id(), i) for i in range(pf.size())]
+by = collections.defaultdict(list)
+for i, c in enumerate(pf): by[c.pdgId()].append(i)
+used, pairs = set(), []
+for j, p in enumerate(pk):
+    best, bd = None, 9.
+    for i in by[p.pdgId()]:
+        if i in used: continue
+        d = dr(pf[i].eta(), pf[i].phi(), p.eta(), p.phi()) + abs(pf[i].pt() - p.pt()) / max(pf[i].pt(), 1e-3)
+        if d < bd: best, bd = i, d
+    if best is not None and bd < 0.05: used.add(best); pairs.append((best, j))
+print('matched %d of %d packed candidates' % (len(pairs), pk.size()))
+tr = sum(1 for i, j in pairs if abs(pk[j].puppiWeight() - math.floor(255 * w[i]) / 255.) < 1e-6)
+rd = sum(1 for i, j in pairs if abs(pk[j].puppiWeight() - math.floor(255 * w[i] + 0.5) / 255.) < 1e-6)
+print('puppiWeight: stored = floor(255 w)/255 (truncated) for %d; = the nearest multiple of 1/255 (rounded) for %d' % (tr, rd))
+mid = [(i, j) for i, j in pairs if 0 < w[i] < 1]
+print('   RECO weights 0: %d, 1: %d, between: %d; for those between, stored - RECO: mean %.5f, min %.5f, max %.5f (1/255 = %.5f)' % (
+    sum(1 for x in w if x == 0), sum(1 for x in w if x == 1), len(mid), sum(pk[j].puppiWeight() - w[i] for i, j in mid) / len(mid),
+    min(pk[j].puppiWeight() - w[i] for i, j in mid), max(pk[j].puppiWeight() - w[i] for i, j in mid), 1 / 255.))
+print('   RECO weights above 254/255 and below 1: %d, all stored as 254/255 = %.6f: %s' % (sum(1 for x in w if 254 / 255. < x < 1), 254 / 255.,
+    all(abs(pk[j].puppiWeight() - 254 / 255.) < 1e-6 for i, j in pairs if 254 / 255. < w[i] < 1)))
+print('puppiWeightNoLep: stored - RECO |max| %.5f; differs from puppiWeight in RECO for %d candidates' % (
+    max(abs(pk[j].puppiWeightNoLep() - wnl[i]) for i, j in pairs), sum(1 for i, j in pairs if wnl[i] != w[i])))
+print('sum of weight x pT over all candidates: RECO %.3f GeV, stored %.3f GeV' % (sum(w[i] * pf[i].pt() for i, j in pairs),
+    sum(pk[j].puppiWeight() * pk[j].pt() for i, j in pairs)))
+jets = mini.get('vector<pat::Jet>', 'slimmedJetsPuppi')
+b = [j for j in jets if j.hadronFlavour() == 5 and abs(j.eta()) < 2.5][0]
+LV = ROOT.Math.LorentzVector('ROOT::Math::PxPyPzE4D<double>')
+s0, s1, s2 = LV(0, 0, 0, 0), LV(0, 0, 0, 0), LV(0, 0, 0, 0)
+inv = {j: i for i, j in pairs}
+for k in range(b.numberOfDaughters()):
+    d = b.daughterPtr(k); i = inv[d.key()]; v = LV(d.px(), d.py(), d.pz(), d.energy())
+    s0 += v; s1 += v * d.puppiWeight(); s2 += LV(pf[i].px(), pf[i].py(), pf[i].pz(), pf[i].energy()) * w[i]
+    print('   daughter %2d: pdgId %4d pT %6.3f GeV, RECO weight %.6f, stored %.6f' % (k, d.pdgId(), d.pt(), w[i], d.puppiWeight()))
+print('our b jet (slimmedJetsPuppi): raw pT %.3f GeV, %d daughters; their sum: unweighted %.3f, x stored weight %.3f, '
+      'PF candidates x RECO weight %.3f GeV' % (b.correctedP4('Uncorrected').pt(), b.numberOfDaughters(), s0.pt(), s1.pt(), s2.pt()))
+dep = collections.Counter(abs(c.pdgId()) if c.pdgId() else 0 for c in pf if any(x > 0 for x in c.hcalDepthEnergyFractions()))
+print('RECO PF candidates with HCAL depth fractions: %d (by |pdgId|: %s); in MiniAOD: product packedPFCandidates:hcalDepthEnergyFractions %s' % (
+    sum(dep.values()), dict(dep.most_common()), 'present' if mini.get('edm::ValueMap<pat::HcalDepthEnergyFractions>', ('packedPFCandidates', 'hcalDepthEnergyFractions')) else 'absent'))
+print('time: timeError() = %s for %d of %d packed candidates; dtimeAssociatedPV() != 0 for %d' % (
+    sorted(set(p.timeError() for p in pk)), sum(1 for p in pk if p.timeError() == -1), pk.size(), sum(1 for p in pk if p.dtimeAssociatedPV() != 0)))
+tk = reco.get('vector<reco::Track>', 'generalTracks'); lt = mini.get('vector<pat::PackedCandidate>', 'lostTracks')
+inpf = set(c.trackRef().key() for c in pf if c.charge() != 0 and c.trackRef().isNonnull())
+HP = ROOT.reco.TrackBase.qualityByName('highPurity')
+lost = set()
+for l in lt:
+    m = [k for k, t in enumerate(tk) if k not in inpf and abs(t.eta() - l.eta()) < 1e-3 and abs(t.pt() - l.pt()) < 0.01 * t.pt()]
+    if m: lost.add(m[0])
+drop = [k for k in range(tk.size()) if k not in inpf and k not in lost]
+print('generalTracks %d: in PF candidates %d, lostTracks %d (matched %d), dropped %d: highPurity %d, pT max %.2f GeV, sum pT %.2f GeV' % (
+    tk.size(), len(inpf), lt.size(), len(lost), len(drop), sum(1 for k in drop if tk[k].quality(HP)),
+    max(tk[k].pt() for k in drop), sum(tk[k].pt() for k in drop)))
+EOF
+```
+
+prints
 
 ```
-150X_mcRun4_realistic_v1      BeamSpotObjectsRcd BeamSpotObjects_HLLHC_z4p3cm_t193ns_14TeV_nominal_mc     sigmaZ 4.25743 cm
-150X_mcRun3_2025_realistic_v1 BeamSpotObjectsRcd BeamSpotObjects_Realistic25ns_13p6TeVCollisions_Winter25_mc_v1  sigmaZ 3.59449 cm
-200 / (sqrt(2 pi) * 4.25743) = 18.74 per cm -> x 0.2 cm = 3.75 collisions in +-1 mm
- 64 / (sqrt(2 pi) * 3.59449) =  7.10 per cm -> x 0.2 cm = 1.42 collisions in +-1 mm
+matched 2667 of 2667 packed candidates
+puppiWeight: stored = floor(255 w)/255 (truncated) for 2667; = the nearest multiple of 1/255 (rounded) for 2653
+   RECO weights 0: 2543, 1: 98, between: 26; for those between, stored - RECO: mean -0.00219, min -0.00392, max -0.00002 (1/255 = 0.00392)
+   RECO weights above 254/255 and below 1: 6, all stored as 254/255 = 0.996078: True
+puppiWeightNoLep: stored - RECO |max| 0.00391; differs from puppiWeight in RECO for 31 candidates
+sum of weight x pT over all candidates: RECO 331.901 GeV, stored 331.708 GeV
+   daughter  0: pdgId  211 pT  0.472 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  1: pdgId  211 pT 13.211 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  2: pdgId   11 pT 12.500 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  3: pdgId  211 pT  3.637 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  4: pdgId -211 pT  6.957 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  5: pdgId  211 pT  2.094 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  6: pdgId -211 pT 11.055 GeV, RECO weight 1.000000, stored 1.000000
+   daughter  7: pdgId   22 pT  2.342 GeV, RECO weight 0.999472, stored 0.996078
+   daughter  8: pdgId   22 pT  2.275 GeV, RECO weight 0.999996, stored 0.996078
+   daughter  9: pdgId   22 pT  2.379 GeV, RECO weight 0.999848, stored 0.996078
+   daughter 10: pdgId   22 pT  1.949 GeV, RECO weight 1.000000, stored 1.000000
+   daughter 11: pdgId   22 pT  1.433 GeV, RECO weight 0.999947, stored 0.996078
+   daughter 12: pdgId   22 pT  3.857 GeV, RECO weight 0.999960, stored 0.996078
+   daughter 13: pdgId   22 pT  5.762 GeV, RECO weight 0.999998, stored 0.996078
+our b jet (slimmedJetsPuppi): raw pT 69.652 GeV, 14 daughters; their sum: unweighted 69.662, x stored weight 69.592, PF candidates x RECO weight 69.652 GeV
+RECO PF candidates with HCAL depth fractions: 2023 (by |pdgId|: {211: 1151, 1: 693, 2: 106, 130: 69, 13: 4}); in MiniAOD: product packedPFCandidates:hcalDepthEnergyFractions absent
+time: timeError() = [-1.0] for 2667 of 2667 packed candidates; dtimeAssociatedPV() != 0 for 0
+generalTracks 1957: in PF candidates 1635, lostTracks 67 (matched 67), dropped 255: highPurity 0, pT max 1.77 GeV, sum pT 110.26 GeV
 ```
 
-The claims of section 28.5 and where they were checked (`R` = `$CMSSW_RELEASE_BASE/src`):
-- The default Phase-2 version and its global tag: as in chapter 15 (`doc/chapter/chapter_15_CaloHit.md`, section 4.5);
-  the MiniAOD of our event written by the PAT job of chapter 24.
-- 15 numbers, 8 stored: `R/DataFormats/PatCandidates/interface/PackedCandidate.h` lines 977-991 (`PackedCovariance`, 8
-  `uint16_t`); `R/DataFormats/PatCandidates/src/PackedCandidate.cc` lines 85-93 (`packCovariance`, elements (0,0),
-  (1,1), (2,2), (3,3), (4,4), (3,4), (1,4), (2,3)); ratio to the table of the same pT, |eta|, hits:
-  `R/DataFormats/PatCandidates/src/CovarianceParameterization.cc` lines 151-178 (`meanValue`, hits clamped 2..32 at
-  153-157, bins 158-160), 180-195 (`pack`, `ref == 0` -> schema 0 at 185-187), 14-49 (`CompressionElement::pack`,
-  `ratioToRef`); `PackedCandidate.h` lines 1016-1023 (the lookup with `pt()`, `eta()`, `numberOfHits()`,
-  `numberOfPixelHits()` of the candidate); logarithmic packing `R/DataFormats/Math/interface/liblogintpack.h` lines 27-43
-  and 62-72; "2 to 16384 steps": the levels of the schemas above.
-- The table chosen by `covarianceVersion`: `CovarianceParameterization.cc` lines 81-84 (file
-  `DataFormats/PatCandidates/data/CovarianceParameterization_version%d.root`); `PackedCandidate.h` lines 1108-1122;
-  `R/PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py` line 21 (`covarianceVersion = cms.int32(0), #so
-  far: 0 is Phase0, 1 is Phase1`, quoted), lines 31-32 (`phase1Pixel.toModify(packedPFCandidates, covarianceVersion =1
-  )`), no other modifier of it in the file; `R/Configuration/Eras/python/Era_Run2_2017_cff.py` lines 4 and 32
-  (`phase1Pixel` in `Run2_2017`); `R/Configuration/Eras/python/Era_Phase2_cff.py` line 23
-  (`Run3_noMkFit.copyAndExclude([phase1Pixel,trackingPhase1,...])`); effective: the dumps above (also `lostTracks`).
-  `R/PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc` lines 286 and 293-321 (version and schemas set per
-  candidate: `covariancePackingSchemas_[0]` for pT > `minPtForTrackProperties` or whitelisted secondary-vertex tracks with
-  pixel hits, `[1]` without, `[2]`/`[3]` below, `[4]` photons).
-- External version and its content: the `PatCandidates` link in `$CMSSW_RELEASE_BASE/external/el9_amd64_gcc12/data/DataFormats`
-  -> `data-DataFormats-PatCandidates/V01-01-00`; its `data/` directory lists the two files only. Axes: `covFiles.txt`.
-- Phase-2 vertices take tracks up to |eta| = 4.0: `R/RecoVertex/PrimaryVertexProducer/python/OfflinePrimaryVertices_cfi.py`
-  lines 137-140; `unsortedOfflinePrimaryVertices` DIFF above; chapter 17, section 17.5. 173 of 1635 beyond 2.5, max 2.932:
-  `miniNumbers.txt`.
-- dz^2 in 0.05 % steps between e^-4 and e^4 times the table (schema 8), 7 of 341 at an edge; q/p^2 of schema 520 equal to
-  the table (1035) or e^-3 times it (202): the schema table above, `covEvent.txt`, `covClamp.txt`; `dzError()` =
-  sqrt(m(4,4)): `PackedCandidate.h` lines 777-780; schema 8 also for secondary-vertex tracks below 0.95 GeV:
-  `PATPackedCandidateProducer.cc` lines 293-295 (`whiteList`); in `miniNumbers.txt` 357 candidates have schema 8 or
-  264 and 354 have pT or ptTrk above 0.95 GeV: 3 secondary-vertex tracks below it.
-- "parameterized" quoted from `PackedCandidate.h` lines 787-788 (`/// Return reference to a pseudo track made with
-  candidate kinematics, /// parameterized error for eta,phi,pt and full IP covariance`).
-- Tables v0 / v1 at our candidates: `covEvent.txt` (10 %, median, 90 %); "80 %" = between the 10 % and 90 % quantiles.
-- One table per process: `PackedCandidate.h` lines 1114-1121 (`std::call_once`, the exception quoted verbatim).
-- `storeTiming`: `packedPFCandidates_cfi.py` lines 26-28 (defaults False, `timeMap`/`timeMapErr` empty), 47-48
-  (`phase2_timing.toModify(packedPFCandidates, storeTiming = cms.bool(True))`); `phase2_timing` in the Phase-2 era:
-  `Era_Phase2_cff.py` line 24; effective: dump above. The copy of the PF time: `PATPackedCandidateProducer.cc` lines
-  140-146 (`timeFromValueMap_` only if both maps are given) and 405-417 (`cand.isTimeValid()` -> `setTime(cand.time(),
-  cand.timeError())`). The PF time: `R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py` lines 80-105 and the
-  effective `particleFlowBlock` dump (`tofPID:t0`, threshold 0.5); `R/RecoParticleFlow/PFProducer/src/PFAlgo.cc` lines
-  3189-3191 (charged hadrons); no time for candidates made of clusters: chapter 21, section 21.5.
-- Time relative to the vertex: `PackedCandidate.h` line 1013 (`setTime` -> `setDTimeAssociatedPV(aTime -
-  vertexRef()->t(), ...)`), 994-1009 (`time()`, `timeError()`), 1158-1163 (constants); `PackedCandidate.cc` lines
-  459-471, 474-484 (comments quoted: `minimum value 0.002 = 2ps (packed as 1)`, `maximum value 0.5 ns (packed as
-  255)`, `constant *relative* precision of about 2%`), 515-530 (`timeError * 2^EXPO_TIME_WITHERROR (~1.6% if
-  EXPO_TIME_WITHERROR = -6)`, `about 260 sigmas`; beyond, the no-error log packing).
-- The vertex of the packed candidates: `packedPFCandidates_cfi.py` line 5 (`inputVertices offlineSlimmedPrimaryVertices`);
-  `offlineSlimmedPrimaryVertices` SAME (src `offlinePrimaryVertices`); `R/PhysicsTools/PatAlgos/plugins/PATVertexSlimmer.cc`
-  line 59 (`reco::Vertex(v.position(), co, v.t(), v.chi2(), v.ndof(), 0)`, with `co = v.covariance4D()` line 51);
-  `fromTracksPID`: `R/RecoVertex/Configuration/python/RecoVertex_cff.py` lines 87-90 (`phase2_timing_layer`, in the era,
-  `Era_Phase2_cff.py` line 24); `offlineSlimmedPrimaryVertices4D`:
-  `R/PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py` lines 224-226,
-  `R/PhysicsTools/PatAlgos/python/slimming/slimming_cff.py` lines 115-118,
-  `R/PhysicsTools/PatAlgos/python/slimming/offlineSlimmedPrimaryVertices4D_cfi.py` line 4; "no packed candidate points
-  to them": `inputVertices` is the only vertex collection of `PATPackedCandidateProducer` used for the references
-  (lines 218-221, 254-260, 284).
-- The association: `R/CommonTools/RecoAlgos/python/primaryVertexAssociation_cfi.py` lines 4-9 (clone of
-  `sortedPFPrimaryVertices`, no Phase-2 modifier); `R/CommonTools/RecoAlgos/plugins/PrimaryVertexSorter.h` lines 366-369
-  (0.1 cm, 5, 0.05 cm, 3) and 377 (`useTiming` false), 340 (`sortedPFPrimaryVertices`); effective: SAME in the dumps;
-  `R/CommonTools/RecoAlgos/src/PrimaryVertexAssignment.cc` lines 20-31 (highest track weight), 78-79 (`UsedInFit`),
-  85-108 (nearest by significance), 114-122 (the window; `useTime` false since `useTiming_` false, lines 45-50),
-  133-134 (`PrimaryDz`); the mapping to the packed qualities `PATPackedCandidateProducer.cc` line 37 (`qualityMap =
-  {1, 0, 1, 1, 4, 4, 5, 6}`) and 285-290 (`UsedInFitTight` if weight > 0.5); `fromPV()`: `PackedCandidate.h` lines
-  716-731, the qualities 736-743. CHS on MiniAOD reads `fromPV`: chapter 17, section 17.5 (the `pfCHS` cut, SAME).
-  1022 = 976 + 46 (qualities 7 and 6), 166 (quality 5): `miniNumbers.txt`.
-- The vertices of our event: `miniNumbers.txt`; the first is the signal: chapter 17 (`chapter_17_Vertex.tex` lines 63
-  and 233). The beam spots and the densities: the block above and chapter 17, section 17.5 (same numbers); the Gaussian
-  is stated in the text as an assumption.
-- PUPPI weights: `PackedCandidate.cc` lines 428-442 (`uint8_t` x 255, `int8_t` difference x 127);
-  `PATPackedCandidateProducer.cc` lines 397-403; counts `miniNumbers.txt`; the Phase-2 tune: chapter 22, section 22.5;
-  "no time input": no time parameter in the `puppi` dump (chapter 17, section 17.5, says the same).
-- The 2025 file has no time: `miniNumbers.txt`.
-- The content: the `diff` above; `MicroEventContent_cff.py` lines 220-226 (`phase2_hgcal`, `phase2_timing` additions),
-  `R/L1Trigger/Configuration/python/L1Trigger_EventContent_cff.py` lines 105-112 (CICADA, comment quoted, modifier
-  `stage2L1Trigger_2024`); `R/PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` lines 489-493 (comment quoted:
-  `# EGamma objects from HGCal are not yet in GED` / `# so add companion collections for Phase-II MiniAOD production`),
-  lines 107-108 (`phase2_muon`, the muon cut); `R/RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py` lines 46 and 97
-  (cuts); sources of the PAT e/gamma: the dumps above. Our electrons: `egNumbers.txt`.
-- "Everything else ... the same": the SAME list above (all scheduled in both).
-- One packed candidate per PF candidate: `PATPackedCandidateProducer.cc` line 236 (loop over all `cands`), 283-284 and
-  332-333 (one `push_back` in each branch); 29 bytes: `edmEventSize` (78042 / 2667 = 29.3).
-- Phase-2 fills the time fields "empty in our file": `PackedCandidate.h` lines 1073-1074 (`packedTime_`,
-  `packedTimeError_` members of every candidate) and `miniNumbers.txt` (all zero/-1 in 2025).
-- The trigger: `MicroEventContent_cff.py` lines 63-65 (prescales), 66-76 (comments quoted: `# old L1 trigger`, `# stage
-  2 L1 trigger`); `R/PhysicsTools/PatAlgos/python/triggerLayer1/triggerProducer_cfi.py` lines 9 (`l1tAlgBlkInputTag`)
-  and 37 (`stage2L1Trigger.toModify(patTrigger, stageL1Trigger = 2)`); `patTrigger` SAME; `l1min`/`l1max` produced by
-  `R/PhysicsTools/PatAlgos/plugins/PATTriggerProducer.cc` lines 383-384 and 784-808 (L1 prescale of each HLT path from
-  the prescale provider); `gtStage2Digis` FED 1404: dump; the L1 of our event: chapter 12 (stage-2). The Phase-2 L1
-  commands: `L1Trigger_EventContent_cff.py` lines 183-265 (`# adding phase2 trigger`, `_appendPhase2Digis`, applied
-  to `L1TriggerFEVTDEBUG` by `phase2_muon` at line 265); counted by calling `_appendPhase2Digis` on an empty list and
-  intersecting with the two output modules of the Phase-2 configuration (75 / 75 / 0).
+The track errors against the two tables of the release (red 1):
 
-Not verified, and not claimed: how and on which tracks the two covariance tables were derived, and whether a table for
-the Phase-2 tracker is foreseen (only the comment `0 is Phase0, 1 is Phase1` and the file contents are read); how far
-the errors of Phase-2 tracks lie from the version-0 table, and how many would be clipped (no Phase-2 job: the text
-compares only the two tables at the positions of our 2025 candidates); that the number of hits of Phase-2 tracks stays
-within the table (axis 3..25) and within the packed hit counters (`trackPixelHitsMask = 7`, `PackedCandidate.h` lines
-624-646); the hit pattern of the pseudo-track rebuilt from a packed candidate, which lays the hits on the layers of the
-Phase-1 tracker (``TIB (4 layers), then TOB (6 layers), then TEC (9) and then TID(3)'', `PackedCandidate.cc` lines
-296-324), against the Phase-2 tracker geometry (not checked); the fraction of Phase-2 candidates with a valid time; how
-the collisions of HL-LHC are distributed along z (the HLLHC vertex generator is a crab-crossing model, chapter 17; the
-Gaussian of the offline beam spot width is an assumption, said so in the text) and the meaning of `t193ns` in the tag
-name; what `gtStage2Digis` would contain in a Phase-2 event (whether the raw data of Phase-2 has the stage-2 FED 1404);
-the per-event size of a Phase-2 MiniAOD (no Phase-2 file; the text gives only the bytes per candidate of our file);
-whether Phase-2 `slimmedElectrons` contains any object outside the barrel (only the comment "not yet in GED" and the
-sources are read; the text says "with that cut" for our two endcap electrons).
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root <<'EOF'
+import sys, os, collections, ROOT
+sys.path.insert(0, 'common')
+from recoCommon import Event
+# the track errors of the packed candidates against the two reference tables of the release (external
+# data-DataFormats-PatCandidates: CovarianceParameterization_version0/1.root), looked up as
+# CovarianceParameterization::meanValue does (bins of pt, |eta|, hits clamped to 2..32; the pixel table if pixel hits)
+D = os.path.join(os.environ['CMSSW_RELEASE_BASE'], 'external', os.environ['SCRAM_ARCH'], 'data', 'DataFormats', 'PatCandidates', 'data')
+print('tables:', os.path.realpath(D).split('/cms/')[1], sorted(os.listdir(D)))
+T = {v: ROOT.TFile.Open(os.path.join(D, 'CovarianceParameterization_version%d.root' % v)) for v in (0, 1)}
+NAME = ['qoverp', 'lambda', 'phi', 'dxy', 'dsz']
+def table(v, i, pixel, pt, eta, nh):
+    h = T[v].Get('covariance_%s_%s_%s_parametrization' % (NAME[i], NAME[i], 'pixel' if pixel else 'noPixel'))
+    x = h.GetXaxis().FindBin(pt); y = h.GetYaxis().FindBin(abs(eta)); z = h.GetZaxis().FindBin(min(max(nh, 2), 32))
+    return h.GetBinContent(x, y, z)
+h = T[1].Get('covariance_qoverp_qoverp_pixel_parametrization')
+for v in (0, 1):
+    a = T[v].Get('covariance_qoverp_qoverp_pixel_parametrization')
+    print('version %d: pt %d bins %.1f..%.0f, |eta| %d bins %.1f..%.1f, hits %d bins %.0f..%.0f' % (v, a.GetNbinsX(), a.GetXaxis().GetXmin(), a.GetXaxis().GetXmax(),
+          a.GetNbinsY(), a.GetYaxis().GetXmin(), a.GetYaxis().GetXmax(), a.GetNbinsZ(), a.GetZaxis().GetXmin(), a.GetZaxis().GetXmax()))
+for s in (8, 520):
+    for el in ('00', '44'):
+        f = 'schemas/%d/%s/' % (s, el)
+        p = T[1].Get(f + 'param')
+        print('schema %3d (%s,%s): method %d target %d bits %d params %s' % (s, el[0], el[1], T[1].Get(f + 'method').GetVal(), T[1].Get(f + 'target').GetVal(),
+              T[1].Get(f + 'bit').GetVal(), [round(p[k], 3) for k in range(p.GetNoElements())]))
+mini = Event(sys.argv[1])
+pk = mini.get('vector<pat::PackedCandidate>', 'packedPFCandidates')
+trk = [p for p in pk if p.hasTrackDetails()]
+print('with track details %d, covarianceVersion %s, schemas %s' % (len(trk), sorted(set(p.covarianceVersion() for p in trk)),
+      dict(collections.Counter(p.covarianceSchema() for p in trk))))
+far = [p for p in trk if abs(p.eta()) > 2.5]
+print('|eta| > 2.5: %d (schema %s), max |eta| %.3f' % (len(far), dict(collections.Counter(p.covarianceSchema() for p in far)), max(abs(p.eta()) for p in trk)))
+r520 = collections.Counter(); rv = {0: [], 4: []}; r8 = []
+for p in trk:
+    pix = p.numberOfPixelHits() > 0; nh = p.numberOfHits(); c = p.pseudoTrack()
+    if p.covarianceSchema() == 520:
+        t = table(1, 0, pix, p.pt(), p.eta(), nh)
+        r520[round(c.covariance(0, 0) / t, 4) if t else 'table 0'] += 1
+        if t: rv[0].append(table(0, 0, pix, p.pt(), p.eta(), nh) / t)
+    if p.covarianceSchema() == 8:
+        t = table(1, 4, pix, p.pt(), p.eta(), nh)
+        r8.append(c.covariance(4, 4) / t); rv[4].append(table(0, 4, pix, p.pt(), p.eta(), nh) / t)
+print('schema 520, stored qoverp^2 / table v1:', ', '.join('%s x %d' % kv for kv in r520.most_common()))
+r8.sort()
+print('schema 8, stored dsz^2 / table v1: min %.4f, median %.3f, max %.2f; at e^-4 (0.0183): %d, at e^+4 (54.6): %d' % (
+    r8[0], r8[len(r8) // 2], r8[-1], sum(1 for x in r8 if x < 0.0184), sum(1 for x in r8 if x > 54.5)))
+for k, lab in ((0, 'qoverp^2 schema 520'), (4, 'dsz^2 schema 8')):
+    a = sorted(rv[k]); n = len(a)
+    print('table v0 / v1 at our candidates, %s: 10%% %.2f, median %.2f, 90%% %.2f' % (lab, a[n // 10], a[n // 2], a[9 * n // 10]))
+EOF
+```
 
-The per-module dumps (`p2mods/`, `r3mods/`), the schedule and output-command lists and the helper scripts named above
-(`dumpOut.py`, `schedMods.py`, `covFiles.py`, `covTables.py`, `covEvent.py`, `covClamp.py`, `miniNumbers.py`,
-`egNumbers.py`) were made in a scratch directory and are not kept.
+prints
+
+```
+tables: data-DataFormats-PatCandidates/V01-01-00/DataFormats/PatCandidates/data ['CovarianceParameterization_version0.root', 'CovarianceParameterization_version1.root', 'README.md']
+version 0: pt 40 bins 0.1..500, |eta| 20 bins 0.0..2.5, hits 22 bins 3..25
+version 1: pt 40 bins 0.1..500, |eta| 20 bins 0.0..2.5, hits 22 bins 3..25
+schema   8 (0,0): method 2 target 1 bits 16 params [-2.5, 2.5]
+schema   8 (4,4): method 2 target 1 bits 16384 params [-4.0, 4.0]
+schema 520 (0,0): method 2 target 1 bits 2 params [-3.0, 3.0]
+schema 520 (4,4): method 2 target 1 bits 256 params [-4.0, 4.0]
+with track details 1635, covarianceVersion [1], schemas {776: 40, 520: 1238, 264: 16, 8: 341}
+|eta| > 2.5: 173 (schema {520: 141, 8: 32}), max |eta| 2.932
+schema 520, stored qoverp^2 / table v1: 1.0 x 1035, 0.0498 x 202, table 0 x 1
+schema 8, stored dsz^2 / table v1: min 0.0183, median 0.635, max 54.57; at e^-4 (0.0183): 1, at e^+4 (54.6): 6
+table v0 / v1 at our candidates, qoverp^2 schema 520: 10% 0.44, median 0.85, 90% 1.14
+table v0 / v1 at our candidates, dsz^2 schema 8: 10% 1.01, median 1.83, 90% 2.74
+```
+
+## Step 3: slimmed jets, MET, generator particles and vertices
+
+```mermaid
+flowchart LR
+  pj["patJets (127)"] --> spj["selectedPatJets<br/>PATJetSelector, pt &gt; 15"] --> sj["... slimmedJets (9)<br/>PATJetSlimmer"]
+  pjp["patJetsPuppi (11)"] --> spjp["selectedPatJetsPuppi<br/>pt &gt; 10"] --> sjp["... slimmedJetsPuppi (9)"]
+  gp["genParticles (1846)"] --> gp1["prunedGenParticlesWithStatusOne"] --> pr["prunedGenParticles (114)<br/>GenParticlePruner<br/>PhysicsTools/HepMCCandAlgos"]
+  gp1 --> pg["packedGenParticles (605)<br/>PATPackedGenParticleProducer"]
+  pv["offlinePrimaryVertices (50)"] --> sv["offlineSlimmedPrimaryVertices (50)<br/>PATVertexSlimmer"]
+  cj["ak4CaloJets"] --> scj["slimmedCaloJets (28)<br/>CaloJetSlimmer, pt&gt;20"]
+  jpt["JetPlusTrackZSPCorJetAntiKt4 (52)"] --> sjpt["slimmedJPTJets (0)<br/>JPTJetSlimmer"]
+  scj --> sjpt
+  ele["gedGsfElectrons (3)"] --> se["slimmedElectrons (3)"]
+  met["pfMet, puppi MET (chapter 27)"] --> sm["slimmedMETs, slimmedMETsPuppi"]
+```
+
+### The commands
+
+No new command. Release lines: `PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py` (104 `selectedPatJets.cut =
+"pt > 15"`; 105 the cut of `selectedPatMuons`; 107-108 `phase2_muon` adds the ME0 and GEM muon IDs; 424
+`selectedPatJetsPuppi.cut = "pt > 10"`); `PhysicsTools/HepMCCandAlgos/plugins/GenParticlePruner.cc` (198-199 every
+flag set to the default; 200-233 the rules in order, `flags_[i] = keepOrDrop` for every match, then the daughters
+(`kAll`: `keep++`, `kFirst`: `keep+`) and the mothers (`++keep`, `+keep`)); `PhysicsTools/PatAlgos/plugins/PATVertexSlimmer.cc`
+(51 `covariance4D()`; 52-58 `reduceMantissaToNbits<10>` for `i > 0`; 59 `reco::Vertex(v.position(), co, v.t(),
+v.chi2(), v.ndof(), 0)`); `PhysicsTools/PatAlgos/plugins/JPTJetSlimmer.cc` (45-46 the selection; 47-48 "Add specific :
+only reference to CaloJet collection. It is necessary for recalibration JPTJet at MiniAod."; 49-58 the search of the
+calo jet in `srcCalo`, `deltaR2 <= 0.001`; 60-71 `if (icalo < 0) {` ... `jptJets->push_back(newJPTJet);` `}`, no else;
+84-90 `fillDescriptions`, default `cut = "pt>20"`); `PhysicsTools/PatAlgos/python/slimming/slimmedJPTJets_cfi.py` (4-5
+`src = JetPlusTrackZSPCorJetAntiKt4`, `srcCalo = slimmedCaloJets`; 6 `cut = "pt>25 && abs(eta) < 2.2"`);
+`PhysicsTools/PatAlgos/python/slimming/slimmedCaloJets_cfi.py` (4 `src = ak4CaloJets`, 5 `cut = "pt>20"`);
+`RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py` (46 `selectedPatElectronsHGC` `cut = "!isEB && pt >= 10."`, 97
+`selectedPatPhotonsHGC` `cut = "!isEB && pt >= 15."`). The 33 rules of `prunedGenParticles`: `params_28_MiniAOD.txt`,
+lines 126-158 (rules 4-6 at lines 129-131).
+
+### Our analysis code
+
+The JPT jets, the electrons against the HGCAL cut, the vertices, the MET and the b quarks (the yellow and red boxes, the
+numbers of the step):
+
+```bash
+python3 - 24_JEC/out/step8_MINIAOD_24_JEC.root 15_CaloHit/out/step7_RECO_15_CaloHit.root <<'EOF'
+import sys, ROOT
+sys.path.insert(0, 'common')
+from recoCommon import Event, dr
+# Step 3: the JPT jets of RECO against slimmedJPTJets, the electrons against the cut of the Phase-2 HGCAL companions,
+# the vertices (tracks, time, covariance), the MET
+mini, reco = Event(sys.argv[1]), Event(sys.argv[2])
+jpt = reco.get('vector<reco::JPTJet>', 'JetPlusTrackZSPCorJetAntiKt4')
+calo = mini.get('vector<reco::CaloJet>', 'slimmedCaloJets')
+sel = [j for j in jpt if j.pt() > 25 and abs(j.eta()) < 2.2]
+print('JetPlusTrackZSPCorJetAntiKt4: %d JPT jets, %d pass "pt>25 && abs(eta) < 2.2"; slimmedCaloJets (pt>20): %d jets' % (jpt.size(), len(sel), calo.size()))
+for j in sel:
+    c = j.getCaloJetRef().get()
+    found = [k for k, cj in enumerate(calo) if dr(cj.eta(), cj.phi(), c.eta(), c.phi()) ** 2 <= 0.001]
+    print('   JPT pT %6.2f eta %6.3f: its calo jet pT %6.2f, in slimmedCaloJets: %s' % (j.pt(), j.eta(), c.pt(), 'yes (index %d)' % found[-1] if found else 'no'))
+print('slimmedJPTJets: %d JPT jets, %d calo jets' % (mini.get('vector<reco::JPTJet>', 'slimmedJPTJets').size(), mini.get('vector<reco::CaloJet>', 'slimmedJPTJets').size()))
+for e in mini.get('vector<pat::Electron>', 'slimmedElectrons'):
+    print('slimmedElectrons: pT %6.2f eta %6.3f isEB %d -> "!isEB && pt >= 10.": %s' % (e.pt(), e.eta(), e.isEB(), not e.isEB() and e.pt() >= 10))
+print('slimmedPhotons: %d' % mini.get('vector<pat::Photon>', 'slimmedPhotons').size())
+pv = reco.get('vector<reco::Vertex>', 'offlinePrimaryVertices'); sv = mini.get('vector<reco::Vertex>', 'offlineSlimmedPrimaryVertices')
+rel = [max(abs(s.covariance(a, b) / v.covariance(a, b) - 1) for a in range(3) for b in range(a, 3) if v.covariance(a, b) != 0) for v, s in zip(pv, sv)]
+print('vertices: %d -> %d; tracks %d -> %d; t of the slimmed: %s, tError %s; covariance: vertex 0 relative change %.1e, vertices 1-%d at most %.1e (2^-11 = %.1e)' % (
+    pv.size(), sv.size(), sum(v.tracksSize() for v in pv), sum(s.tracksSize() for s in sv), sorted(set(s.t() for s in sv)), sorted(set(s.tError() for s in sv)),
+    rel[0], sv.size() - 1, max(rel[1:]), 2 ** -11))
+print('offlineSlimmedPrimaryVertices4D: %s' % ('present' if mini.get('vector<reco::Vertex>', 'offlineSlimmedPrimaryVertices4D') else 'absent'))
+for lab in ('slimmedMETs', 'slimmedMETsPuppi'):
+    m = mini.get('vector<pat::MET>', lab)[0]
+    print('%s: pT %.2f GeV, raw %.2f GeV' % (lab, m.pt(), m.uncorPt()))
+pr = mini.get('vector<reco::GenParticle>', 'prunedGenParticles')
+bq = [p for p in pr if abs(p.pdgId()) == 5]
+print('prunedGenParticles %d: b quarks %d (%s), of which hard process %d' % (pr.size(), len(bq), ', '.join('%d st %d pT %.1f' % (p.pdgId(), p.status(), p.pt()) for p in bq[:12]), sum(1 for p in bq if p.isHardProcess())))
+EOF
+```
+
+prints
+
+```
+JetPlusTrackZSPCorJetAntiKt4: 52 JPT jets, 3 pass "pt>25 && abs(eta) < 2.2"; slimmedCaloJets (pt>20): 28 jets
+   JPT pT  81.31 eta -1.563: its calo jet pT  64.19, in slimmedCaloJets: yes (index 1)
+   JPT pT  31.24 eta  0.421: its calo jet pT  30.49, in slimmedCaloJets: yes (index 5)
+   JPT pT  26.52 eta  0.669: its calo jet pT  25.49, in slimmedCaloJets: yes (index 10)
+slimmedJPTJets: 0 JPT jets, 0 calo jets
+slimmedElectrons: pT  12.50 eta -1.565 isEB 0 -> "!isEB && pt >= 10.": True
+slimmedElectrons: pT   6.30 eta  0.395 isEB 1 -> "!isEB && pt >= 10.": False
+slimmedElectrons: pT   3.94 eta  1.861 isEB 0 -> "!isEB && pt >= 10.": False
+slimmedPhotons: 0
+vertices: 50 -> 50; tracks 1115 -> 0; t of the slimmed: [0.0], tError [0.0]; covariance: vertex 0 relative change 0.0e+00, vertices 1-49 at most 8.9e-04 (2^-11 = 4.9e-04)
+offlineSlimmedPrimaryVertices4D: absent
+slimmedMETs: pT 42.50 GeV, raw 60.80 GeV
+slimmedMETsPuppi: pT 24.14 GeV, raw 42.95 GeV
+prunedGenParticles 114: b quarks 13 (-5 st 23 pT 113.2, 5 st 23 pT 113.2, -5 st 44 pT 119.7, 5 st 44 pT 112.6, -5 st 44 pT 118.6, 5 st 44 pT 122.8, 5 st 52 pT 106.0, 5 st 52 pT 91.6, -5 st 52 pT 118.6, -5 st 62 pT 116.4, 5 st 62 pT 91.7, 5 st 71 pT 91.7), of which hard process 2
+```
+
+(The list of b quarks shows the first 12 of the 13.)
+
+## The output file
+
+The chapter writes no ROOT file. It reads, from `24_JEC/out/step8_MINIAOD_24_JEC.root` (146 products: 136 of
+`MINIAODSIM` and the 10 of `patJets` and `patJetsPuppi` kept by the book) and from
+`15_CaloHit/out/step7_RECO_15_CaloHit.root` (4102 products), these products:
+
+| product (type, label) | file | what it is |
+|---|---|---|
+| `pat::PackedCandidate packedPFCandidates` | MiniAOD | the 2667 packed PF candidates (Step 2) |
+| `pat::PackedCandidate lostTracks` | MiniAOD | the 67 tracks of no PF candidate kept (Step 2) |
+| `pat::Jet slimmedJets`, `slimmedJetsPuppi` | MiniAOD | 9 + 9 jets (Step 3) |
+| `pat::Jet patJets`, `patJetsPuppi` | MiniAOD | the 127 + 11 jets before the selection, kept by the book (Step 3, ledger) |
+| `reco::JPTJet`, `reco::CaloJet slimmedJPTJets`; `reco::CaloJet slimmedCaloJets` | MiniAOD | 0 and 0; 28 (Step 3, yellow) |
+| `reco::GenParticle prunedGenParticles`; `pat::PackedGenParticle packedGenParticles`; `reco::GenJet slimmedGenJets` | MiniAOD | 114; 605; 27 (Step 3) |
+| `reco::Vertex offlineSlimmedPrimaryVertices` | MiniAOD | the 50 vertices, without tracks (Step 3) |
+| `pat::Electron slimmedElectrons`, `pat::Photon slimmedPhotons`, `pat::MET slimmedMETs`, `slimmedMETsPuppi` | MiniAOD | 3, 0, 1, 1 (Step 3) |
+| `reco::PFCandidate particleFlow`; `edm::ValueMap<float> puppi`, `puppiNoLep` | RECO | the 2667 PF candidates and their weights (Step 2) |
+| `reco::Track generalTracks`; `reco::Vertex offlinePrimaryVertices` | RECO | 1957 tracks; 50 vertices with 1115 tracks (Steps 2, 3) |
+| `reco::JPTJet JetPlusTrackZSPCorJetAntiKt4` | RECO | the 52 JPT jets (Step 3, yellow) |
+| `reco::GenParticle genParticles`; `reco::GenJet ak4GenJetsNoNu` | RECO | 1846 particles; 27 jets (ledger) |
+
+The full lists: `edmDumpEventContent` on the two files, or `out/size_reco_28_MiniAOD.txt` and
+`out/size_mini_28_MiniAOD.txt`.
+
+## The numbers
+
+The files: `28_MiniAOD/out/mini_28_MiniAOD.txt` (N, with its section number), `28_MiniAOD/out/ledger_28_MiniAOD.txt`
+(L), `28_MiniAOD/out/params_28_MiniAOD.txt` (P), `28_MiniAOD/out/size_reco_28_MiniAOD.txt` and
+`size_mini_28_MiniAOD.txt` (E); the blocks above: the Step 1 block (S1), the configuration block (C) and the data
+content block (D) of Step 1, the Step 2 block (S2), the covariance block (V), the Step 3 block (S3); the earlier
+chapters where named.
+
+### What this chapter is about, From the previous chapter
+
+- 14.5 MB and 0.64 MB, 4.4 %: S1 (14452.1 and 636.5 kB). The energy to 2e-5: N section 2 (45764.357 -> 45765.294 GeV).
+- Figure 28.1 (`fig:28_chain`): particleFlow 2667, generalTracks 1957, patJets 127, patJetsPuppi 11, genParticles 1846,
+  offlinePrimaryVertices 50, packedPFCandidates 2667, track details 1635, lostTracks 67, slimmedJets 9,
+  slimmedJetsPuppi 9, prunedGenParticles 114, packedGenParticles 605, offlineSlimmedPrimaryVertices 50: N sections 2
+  and 3, L section 1; the thresholds 15 and 10 GeV: P.
+- The RECO job writes `FEVTDEBUGHLT` + `keepReco` + `hbhereco.saveInfos`: `chapter_15_CaloHit.tex` section
+  `sec:15_reco` and `15_CaloHit/run_15_CaloHit.sh`. 127 CHS and 11 PUPPI jets: L section 1. 995 collisions, 64 in bx
+  0, bunch crossings -12 to +3: chapters 10 and 11.
+
+### Step 1: the event content
+
+- Product names, keep/drop, last match wins: `EventContent_cff.py` 442-456 and 952-959 (Step 1 commands); the grey
+  box: `MicroEventContent_cff.py` 20-22.
+- 118 commands in `MINIAODSIM` for `Run3_2025`: C (`MINIAODSIM output commands: 118`). 4102 and 146 products; 650
+  match `RECOSIM` (S1 "the rules on our file", N section 1, L section 2); `HBHEChannelInfosSorted_hbhereco` 3894.0 kB
+  of numbers, 768.3 kB compressed (S1 "of them"); kept by `keep *_hbhereco_*_*`:
+  `RecoLocalCalo/Configuration/python/RecoLocalCalo_EventContent_cff.py` line 51; there because of
+  `hbhereco.saveInfos`: `15_CaloHit/run_15_CaloHit.sh` line 53 and section `sec:15_reco`. 649 of a standard job and 136
+  in `MINIAODSIM`, the 10 products kept by the book: S1.
+- 14 452 kB of numbers and 4748 kB compressed, 636.5 and 216.7 kB, 4.4 and 4.6 %: S1 ("of a standard job" and the
+  ratio line). Table 28.1 (`tab:28_content`) and figure 28.2 (`fig:28_content`): S1, the "by kind, standard job"
+  columns "numbers" and "compressed".
+- 6940 -> 8.8 kB (tracks and hits), 3117 -> 3.2 kB (calorimeter), 2041 -> 195 kB (PF candidates), 353 -> 156 kB
+  (jets), 195 -> 125 kB (trigger): S1. The strip and pixel clusters 2284 and 573 kB, track extras 1473 kB, track hits
+  1365 kB, the tracks 679 kB and 347 bytes each, the PF blocks 869 kB, `particleFlow` 956.5 kB and 359 bytes each,
+  `packedPFCandidates` 189.4 kB and 71 bytes each: S1 (largest products and the per-object table). `slimmedJetsPuppi`
+  70.5 kB, 7.8 kB per jet; 125 discriminators, 6323 characters per jet, 57 kB for the nine (9 x 6323 = 56.9 kB); 7 for
+  `patJetsPuppi`: S1. The trigger products kept (scouting, trigger objects): S1, largest MINIAODSIM products.
+- Takeaway: 10 057 kB = 6940.3 + 3117.1 (S1).
+
+### Step 1, yellow: a file of one event measures the description of its products (release CMSSW_15_0_5)
+
+- `EdmEventSize.cc` 113 (divided by the number of events), 51-53 and 60-66 (the branch object counted for a branch
+  without compressed bytes of its own): Step 1 commands. "the top branch of every product of our two files": S1 ("4102
+  with no compressed bytes of their own", "146 with no compressed bytes of their own"). The header of the tree, 40.5 kB
+  (MiniAOD) and 411.2 kB (RECO) compressed for all branch descriptions: S1. The flush every 900 events of MiniAOD:
+  `EventContent_cff.py` 954 and `PoolOutputModule.cc` 504-509.
+- 812.5 kB against 216.7 kB, 6277.9 against 4748.0 kB, 12.9 % against 4.6 %: S1. 11.5 % and 7048.7 kB: L section 2
+  and S1 (second ratio line); 770.7 kB of the HBHE infos: S1 and E (`770710`). `slimmedPhotons` 13 bytes of numbers,
+  235 compressed, 2.27 kB (2273 bytes): S1 per-object table and E. The 67 products under 100 bytes of numbers, 194.6
+  kB: S1. 29 bytes (78 042 / 2667 = 29.3), 17 (46 253 / 2667 = 17.3) and 71 bytes: S1 per-object table.
+
+### Step 1, yellow: sizes from a megabyte on are printed as 1.475e+06 (release CMSSW_15_0_5)
+
+- `EdmEventSize.h` 40-41, `EdmEventSize.cc` 156: Step 1 commands. 23 products in exponent form, 40 461.2 kB of the
+  64 246.3 kB: S1. The history: `mini_28_MiniAOD.py` read the columns with `v[1].isdigit()` and `int()` until 14
+  December 2026 (fixed by the coordinator of the book to `v[1][0].isdigit()` and `float()`, lines 110-113 of the
+  script now). The four RECOSIM products printed in exponent form and their 3024.8 kB (143.9 + 770.7 + 1136.0 + 974.2):
+  S1. The old values, 646 products, 4023.9 kB, 20.2 % (and the tracks and hits 880.5 kB): N section 1 and L section 2
+  before the fix (backups of the coordinator, `pages_backup/28_MiniAOD/mini_28_MiniAOD.txt` and
+  `ledger_28_MiniAOD.txt`); 650 - 4 = 646 and 7048.7 - 3024.8 = 4023.9. The new values, 650, 7048.7 kB, 11.5 %: N
+  section 1 and L section 2 now.
+
+### Step 1, red: Phase-2 MiniAOD: e/gamma of the HGCAL and vertices with a time, in the simulation content only (release CMSSW_15_0_5)
+
+- `MicroEventContent_cff.py` 220-226, `miniAOD_tools.py` 489-493, `offlineSlimmedPrimaryVertices4D_cfi.py` 4,
+  `L1Trigger_EventContent_cff.py` 103-115: Step 1 commands.
+- 119 against 118 commands, the three added and the two CICADA lines removed: C (the `diff` at the end, and
+  `MINIAODSIM output commands: 119` / `118`). The three modules scheduled in Phase-2 only: C (`scheduled:`). The
+  Phase-2 `MINIAOD` with 95 commands and none of the three: D. The 4D vertices: `chapter_17_Vertex.tex`, red box of
+  section `sec:17_fit`.
+- This is the statement that `chapter_29_NanoAOD.tex` cites (it cited `sec:28_phase2`, which is gone): its label is now
+  `sec:28_content`.
+
+### Step 1, red: the Phase-2 Level-1 trigger is not in MiniAOD (release CMSSW_15_0_5)
+
+- `MicroEventContent_cff.py` 62-76, `triggerProducer_cfi.py` 9 and 37, `L1Trigger_EventContent_cff.py` 183-262 and
+  259-260: Step 1 commands. `patTrigger` the same in both configurations, `stageL1Trigger 2`, `gtStage2Digis`: C. The
+  75 commands, 75 in the Phase-2 `FEVTDEBUGHLT`, 0 in its `MINIAODSIM`: C (`the 75 Phase-2 L1 commands`).
+
+### Step 2: the packed PF candidates
+
+- `PackedCandidate.cc` 19-22, `PATPackedCandidateProducer.cc` 236 and 293-321, `PATLostTracks.cc` 224 and 265-269:
+  Step 2 commands. The parameters: P (`packedPFCandidates`, `lostTracks`). The HCAL depths: `packedPFCandidates_cfi.py`
+  41-45, `MicroEventContent_cff.py` 137-139; 2023 RECO candidates: S2.
+- The grey box: 2^-10, 2^-11 = 4.9e-4; 6/32767 = 1.83e-4; 3.2/32767 = 9.77e-5; the shift, at most 0.1 x 3.2/32767 =
+  9.8e-6, `PackedCandidate.cc` 62-66. 4.83e-4, 9.2e-5, 5.8e-5: N section 2 (4.832e-04, 9.155e-05, 5.792e-05).
+- 2667 one for one, median 1.68e-4, 45 764.36 -> 45 765.29 GeV, +0.94 GeV: N section 2. 1635 with track details;
+  schemas 341, 16, 1238, 40; 352 above 0.95 GeV; 6 isolated: N section 2. 1957 tracks, 1635 in candidates, 67 lost,
+  255 dropped, all below 1.8 GeV (1.77), none of high purity: S2 (last line). 20 values, 2543, 98, 26: N section 2. 14
+  daughters, 7 charged and 1 photon at weight 1, six photons at 0.9961, 69.592 and 69.652 GeV: S2.
+- Figure 28.3 (`fig:28_packed`): `mini_28_MiniAOD_packed_run1_event1.png` (page 2 of `mini_28_MiniAOD.pdf` as PNG: 2667 markers, Rule E2).
+- Takeaway: 71 and 359 bytes: S1; 5e-4 and 2e-5: N section 2.
+
+### Step 2, yellow: the PUPPI weights are cut down, not rounded (release CMSSW_15_0_5)
+
+- `PackedCandidate.cc` 431-432: Step 2 commands. A `float` converted to `uint8_t` drops its fraction (the C++
+  floating-integral conversion truncates toward zero). 2667 truncated, 2653 rounded; 26 between 0 and 1: mean -0.00219,
+  min -0.00392; six weights above 254/255 stored as 0.996078; the photons 0.999472 to 0.999998, 0.3 to 0.4 % (1 -
+  0.996078/0.999472 = 0.34 %, 1 - 0.996078/0.999998 = 0.39 %); NoLep |max| 0.00391; 69.592 against 69.652 GeV;
+  331.708 against 331.901 GeV: S2.
+
+### Step 2, red: the track errors of a Phase-2 candidate are packed against the table of the old pixel detector (release CMSSW_15_0_5)
+
+- `PackedCandidate.cc` 85-93, `CovarianceParameterization.cc` 151-195, `liblogintpack.h` 27-43,
+  `packedPFCandidates_cfi.py` 21 and 31-32, `Era_Run2_2017_cff.py` 32, `Era_Phase2_cff.py` 23, `PackedCandidate.h`
+  1114-1119: Step 2 commands. The version 0 in the Phase-2 `packedPFCandidates` and `lostTracks`: C
+  (`covarianceVersion 0` / `1`).
+- 2 to 16 384 steps; schema 8: 16 384 levels on [-4, 4] for (4,4); schema 520: 2 levels on [-3, 3] for (0,0); the
+  external with versions 0 and 1 only; both tables to |eta| = 2.5: V. 1035 and 202 of 1238 (1.0 x 1035, 0.0498 =
+  e^-3 x 202, one with a table value 0): V. 173 of 1635 beyond 2.5, up to 2.932: V. 0.44 to 1.14 (10 % and 90 %
+  quantiles, median 0.85): V. The Phase-2 tracker to |eta| = 4: section `sec:17_clustering` of chapter 17. The
+  b-tagging side: `chapter_25_BTag.tex`, red box of Step 1.
+
+### Step 2, red: a time in each Phase-2 candidate, and nothing links it to the 4D vertices (release CMSSW_15_0_5)
+
+- `packedPFCandidates_cfi.py` 47-48, `PATPackedCandidateProducer.cc` 405-417, `PackedCandidate.h` 993-1013,
+  `PackedCandidate.cc` 474-484 and 515-530: Step 2 commands. `storeTiming True` and the empty `timeMap` in Phase-2: C.
+  The vertices found in z alone with a time after the fit: `chapter_17_Vertex.tex`, red box of `sec:17_fit`;
+  `fromPV()` without the time: its red box of `sec:17_assoc`; PUPPI without time: `chapter_22_PUMit.tex`, red box of
+  `sec:22_class`. `timeError()` -1 for 2667: S2.
+
+### Step 3: slimmed jets, MET, generator particles and vertices
+
+- `slimmedMETs` 42.50 GeV (60.80 raw), `slimmedMETsPuppi` 24.14 GeV: S3. JPT jets explained here (jet plus tracks).
+- The parameters: P (`selectedPatJets`, `selectedPatJetsPuppi`, `slimmedJets`, `slimmedJetsPuppi`, `slimmedGenJets`,
+  `prunedGenParticles` with its 33 rules, `packedGenParticles` `maxRapidity 6`, `offlineSlimmedPrimaryVertices`);
+  `slimmedCaloJets_cfi.py` 5, `slimmedJPTJets_cfi.py` 6, `GenParticlePruner.cc` 198-233, `PATVertexSlimmer.cc` 52-59:
+  Step 3 commands.
+- 127 -> 9, 118 dropped with 426.3 GeV corrected and 1541.9 GeV raw; 11 -> 9, 17.5 GeV; 27 generator jets, 3.2 to
+  115.9 GeV; 1846 -> 114 + 605 of 634 stable; the B- with 3 daughters (-12, 11, 10421), the B+ with 5, the neutrino
+  37.46 GeV; 50 vertices, 1115 tracks -> 0; electrons 3/3, muons 4/6, photons 0/0, taus 2/47: N section 3. The 13 b
+  quarks, 2 of the hard process; the covariance of vertex 0 unchanged, the others within 8.9e-4; 28 calorimeter jets:
+  S3.
+- Figure 28.4 (`fig:28_slim`): `mini_28_MiniAOD.pdf` page 3.
+
+### Step 3, yellow: slimmedJPTJets keeps the JPT jets it was meant to link, and drops the others (release CMSSW_15_0_5)
+
+- `JPTJetSlimmer.cc` 47-48, 49-58, 60-71; `slimmedJPTJets_cfi.py` 6; `slimmedCaloJets_cfi.py` 5;
+  `MicroEventContent_cff.py` 16: Step 1 and Step 3 commands. `slimmedJPTJets` scheduled and the same in 2025 and
+  Phase-2: C. 52 JPT jets, 3 pass, 81.31 GeV at eta -1.563 from a calo jet of 64.19 GeV, 31.24 and 26.52 GeV, all three
+  calo jets in `slimmedCaloJets`, `slimmedJPTJets` empty: S3. The JPT version of our b jet: its eta matches our b jet
+  (PUPPI daughters around eta -1.56, `fig:28_event`).
+
+### Step 3, red: the HGCAL e/gamma come with cuts that the 2025 ones do not have (release CMSSW_15_0_5)
+
+- `slimmedEgammaHGC_cff.py` 46 and 97, `miniAOD_tools.py` 107-108: Step 3 commands. The cuts, the sources
+  `patElectronsHGC`, `patPhotonsHGC` and the empty cuts of `selectedPatElectrons` and `selectedPatPhotons` in both
+  configurations; `patElectronsHGC` from `cleanedEcalDrivenGsfElectronsHGC`, `patPhotonsHGC` from `photonsHGC`; the
+  modules the same in both (md5): C.
+- The three electrons, 12.50 GeV at eta -1.565 (not barrel, passes), 6.30 at 0.395 (barrel), 3.94 at 1.861 (not
+  barrel, fails): S3. The 12.50 GeV electron is that of a photon conversion: `chapter_18_Lepton.tex`, section
+  `sec:18_gsf`; it is a daughter of our PUPPI b jet (S2, daughter 2).
+
+### Ledger and display
+
+- Table 28.2 (`tab:28_ledger`): L section 1 (counts and pT sums); the first size line: L section 2 (7048.7 and 812.5
+  kB, 11.5 %; 114.2 and 78.0 kB, 29.3 bytes per candidate); the other two: S1 (14 452.1 and 636.5 kB, 4.4 %; 4748.0 and
+  216.7 kB, 4.6 %; 956.5 and 189.4 kB, 359 and 71 bytes). The "Found" text: 4.4 % (S1), 11.5 % (L section 2).
+- 1.5e-5: (2893.40 - 2893.36)/2893.36 (L: 2893.355 -> 2893.398 in N section 2). 92.8, 44.9, 94.6, 98.1 %: L section 1.
+  The dropped tracks soft and of low quality: S2 (last line).
+- Figure 28.5 (`fig:28_event`): `out/mini_28_MiniAOD_event_run1_event1.png` (page 4 of the PDF, kept as PNG: a dense
+  display).
+
+### Moved, condensed or dropped from the V1 chapter
+
+- The V1 section "MiniAOD, ingredient by ingredient" (`sec:28_numbers`, three subsections) became the three steps,
+  with the labels of its subsections: `sec:28_content` (Step 1), `sec:28_packed` (Step 2), `sec:28_slim` (Step 3).
+  The V1 table "at a glance" (`tab:28_glance`) was dropped (the same numbers as the steps and the ledger; its size
+  line, 20.2 %, came from the `isdigit` bug), as `chapter_24_JEC` dropped `tab:24_glance`.
+- Labels kept: `ch:28_MiniAOD`, `fig:28_chain`, `sec:28_content`, `tab:28_content`, `fig:28_content`, `sec:28_packed`,
+  `fig:28_packed`, `sec:28_slim`, `fig:28_slim`, `tab:28_ledger`, `fig:28_event`. Removed: `sec:28_numbers` (its
+  content is in the steps), `sec:28_ledger` (B4 has no label), `sec:28_phase2` (the section is gone, its problems are
+  red boxes), `tab:28_glance`. New: none. `chapter_29_NanoAOD.tex` (line 193 at the time of writing) cites
+  `sec:28_phase2` for the Phase-2 MiniAOD content (HGCAL e/gamma, 4D vertices): it should cite `sec:28_content`.
+- Figures: `fig:28_content` was the PNG of page 1. Page 1 is right since the coordinator fixed the script and remade
+  the outputs (14 December 2026), but it shows the `edmEventSize` compressed sizes of the 650 products, the measure that
+  Step 1, yellow 1, warns against for a file of one event (there the MiniAOD jets, 240.8 kB, come out larger than the
+  RECO jets, 232.7 kB, and "other" holds the 770.7 kB of the HBHE infos). The text compares the bytes of the numbers of
+  a standard job, so the figure stays in TikZ, drawn from S1. `fig:28_slim` is now page 3 of `mini_28_MiniAOD.pdf` (Rule
+  E1); `fig:28_packed` (2667 markers, a large scatter plot) and `fig:28_event` stay PNG (Rule E2).
+- "Open problems for Phase-2" went into the red boxes: P1 (the covariance table of version 0) into Step 2, red 1,
+  condensed (the 7 of 341 schema-8 ratios at an edge of the range and the v0/v1 numbers of dsz, 1.01 to 2.74, median
+  1.83, are in V and no longer in the text); P2 (the time) into Step 2, red 2, condensed to what MiniAOD stores: the
+  association rules (`PrimaryVertexAssignment.cc` 78-79 and 114-122, `PrimaryVertexSorter.h` 366-368 and 377), the
+  1022 + 166 associations, the neighbours of vertex 0 at 0.65 and 0.92 mm and the 3.7 against 1.4 collisions in
+  +-1 mm are now pointers to the red boxes of chapter 17 (`sec:17_fit`, `sec:17_assoc`), which treat them; P3 split:
+  the content (HGC e/gamma, 4D vertices, CICADA, 119 against 118) into Step 1, red 1, the cuts of the HGCAL
+  companions and the modules that stay the same into Step 3, red; the bytes per packed candidate of P3 ("29 bytes
+  each") moved to Step 1, yellow 1, as the example of what not to quote; P4 (the trigger) into Step 1, red 2. The V1
+  opening sentence of the section is Rule D6 and the first paragraph of this companion.
+- New boxes (not in V1): Step 1 grey (the last rule decides), yellow 1 (one-event sizes), yellow 2 (the exponent
+  format); Step 2 grey (a number in 16 bits), yellow (PUPPI weights truncated); Step 3 yellow (`slimmedJPTJets`).
+- Corrected against V1: the RECO job writes `FEVTDEBUGHLT` plus `keepReco`, not `RECOSIM` (V1 section "The event
+  content"); the RECO file has 4102 products, not 4079, and `RECOSIM` 650 products, not 646 (649 in a standard job);
+  the sizes compared are now the bytes of the numbers and the compressed baskets (4.4 and 4.6 %) instead of
+  `edmEventSize` (V1: 20.2 % from 4023.9 kB, made by the `isdigit` bug; 11.5 % from 7048.7 kB since the fix); "29 bytes
+  per packed candidate" is the `edmEventSize` value (now 71 bytes of numbers, 17 compressed); the tracks and hits of
+  RECOSIM, 880.5 kB in V1, are 3134.6 kB in `edmEventSize`; the v0/v1 ratio
+  of the q/p error reaches 1.14 at the 90 % quantile (V1: 1.13); `lostTracks` also accepts any track of high purity
+  (`qualsToAutoAccept`; V1 named only the pT, hits and pass-through cuts).
+- Fixed since, by the coordinator of the book (14 December 2026): `test/28_MiniAOD/mini_28_MiniAOD.py` read the
+  `edmEventSize` columns as integers (`v[1].isdigit()`, line 110) and dropped the 23 products printed in exponent form;
+  it reads them as floats now, and `mini_28_MiniAOD.txt`, `ledger_28_MiniAOD.txt` (tag `reco_kB=7048.7`),
+  `vectors_28_MiniAOD.txt`, `mini_28_MiniAOD.pdf` and its PNGs were remade from it (the `edmEventSize` and parameter
+  outputs were not rerun). The page titles of `test/28_MiniAOD/miniPages_28_MiniAOD.py` ("28.3.1", "28.3.2", "28.3.3",
+  the V1 numbering) are now "Step 1:", "Step 2:", "Step 3:". `chapter_29_NanoAOD.tex` cited `sec:28_phase2`; the
+  coordinator repoints it to `sec:28_content`.
+- Found wrong elsewhere (not edited here): `test/28_MiniAOD/run_28_MiniAOD.sh` header lines 3-7 (the V1 layout
+  "28.3.1 ...", "Rule L2"), 14, 31 and 33 ("Rule H", "Rule E" in their V1 meaning).

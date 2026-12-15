@@ -1,128 +1,122 @@
-% chapter_27_MET.tex -- chapter 27 of the JitJet book: the missing transverse momentum of PF and PUPPI, the Type-1
-% correction and the MET filters. Kind of stage: adds and removes energy (E+-). Layout (Rule L2): the five sections of
-% Rule B, B3 in one subsection per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/24_JEC/out/step8_MINIAOD_24_JEC.root, test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number comes from test/27_MET/out/ (met_27_MET.txt, ledger_27_MET.txt, params_27_MET.txt, laser_27_MET.log,
-% the PNG pages of met_27_MET.pdf); the companion doc/chapter/chapter_27_MET.md lists them.
+% chapter_27_MET.tex -- Chapter 27, MET: the missing transverse momentum of PF and PUPPI, the Type-1 correction, the
+% significance and the MET filters. Written under ConstitutionV2.txt: B1, B2, four steps (B3, one blue box each), B4
+% ([E+-]). ONE sample: the mixed event (Rule D4). The MET was made by the RECO job of chapter 15 and the PAT job of
+% chapter 24; inputs (Rule D2): test/24_JEC/out/step8_MINIAOD_24_JEC.root, test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
+% Script: test/27_MET/run_27_MET.sh (the small job laser_27_MET_cfg.py, met_27_MET.py, metPages_27_MET.py); numbers from
+% test/27_MET/out/ (met_27_MET.txt, ledger_27_MET.txt, params_27_MET.txt, laser_27_MET.log, met_27_MET.pdf and its PNG
+% pages), the scripts inlined in the companion and the release; every number, script and release line is in
+% doc/chapter/chapter_27_MET.md.
 
 \chapter{\Epm{} 27 -- MET: the missing transverse momentum, the ledger of the invisible}
 \label{ch:27_MET}
 
-\begin{sloppypar}
 \section{What this chapter is about}
 
 Before the collision the protons move along the beam: the momentum across it is zero, and so is the sum of the
 transverse momenta of everything the collision makes. What the detector does not see shows up as an imbalance of what
 it does see: the \emph{missing transverse momentum}, $\vec{p}_{\mathrm{T}}^{\,\mathrm{miss}}=-\sum\vec{p}_{\mathrm{T}}$
-over all particles, and its size, the MET. In our event one particle escapes, the antineutrino of the $B^-$ decay
-(chapter~\ref{ch:06_Decay}): $37.46\GeV$ at $\phi=-2.098$. That is the true MET. The detector also loses what it measures
-badly, sees what does not belong to the signal, and is blind beyond $\abseta\approx5$: each of these adds to the
-imbalance.
+over all particles, and its size, the MET. In our event one particle escapes, the antineutrino of the semileptonic
+$B^-$ decay of chapter~\ref{ch:06_Decay}: $37.46\GeV$ at $\phi=-2.098$, inside our $b$ jet. That is the true MET. It is
+the neutrino that chapter~\ref{ch:26_BReg} tries to put back into the $b$ jet; here the same neutrino is seen from the
+other side, as the imbalance of everything else (Rule G2-3). The detector also loses what it measures badly, sees what
+does not belong to the signal, and is blind beyond $\abseta\approx5$: each of these adds to the imbalance.
 
-The chapter builds the MET of our event four ways. The \emph{raw PF MET} sums all 2667 particle-flow candidates of
-chapter~\ref{ch:21_PFCand}; the \emph{PUPPI MET} weights them first with the PUPPI of chapter~\ref{ch:22_PUMit}; the
-\emph{Type-1} correction propagates the jet energy corrections of chapter~\ref{ch:24_JEC} to the MET. These add and
+The chapter builds the MET of our event in four steps (figure~\ref{fig:27_chain}). The \emph{raw PF MET} sums all 2667
+particle-flow candidates of chapter~\ref{ch:21_PFCand}; the \emph{PUPPI MET} weights them first with the PUPPI of
+chapter~\ref{ch:22_PUMit}; the \emph{Type-1} correction propagates the jet energy corrections of
+chapter~\ref{ch:24_JEC} to the MET, and the \emph{significance} says how far from zero the result is. These add and
 remove energy: the chapter carries the tag \Epm{}. Last, the \emph{MET filters} judge whether the MET of the event can
-be trusted at all. Figure~\ref{fig:27_chain} shows the chain, table~\ref{tab:27_glance} the result.
+be trusted at all.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
   box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt, text width=2.7cm}]
 \node[box, fill=black!8] (pf) at (0,0) {\code{particleFlow}, 2667 candidates (ch.~\ref{ch:21_PFCand})};
-\node[box, fill=blue!8] (raw) at (3.9,1.0) {\code{pfMet}: $-\sum\vec{p}_{\mathrm{T}}$\\ 60.80\,GeV};
-\node[box, fill=red!8] (pup) at (3.9,-1.0) {\code{pfMetPuppi}: $-\sum w\,\vec{p}_{\mathrm{T}}$\\ 42.95\,GeV};
-\node[box, fill=blue!8] (t1) at (7.8,1.0) {Type-1 \code{slimmedMETs}\\ 42.50\,GeV};
-\node[box, fill=red!8] (t1p) at (7.8,-1.0) {Type-1 \code{slimmedMETsPuppi}\\ 24.14\,GeV};
+\node[box, fill=blue!8] (raw) at (3.9,1.0) {\textbf{1} \code{pfMet}: $-\sum\vec{p}_{\mathrm{T}}$\\ 60.80\,GeV};
+\node[box, fill=red!8] (pup) at (3.9,-1.0) {\textbf{2} \code{pfMetPuppi}: $-\sum w\,\vec{p}_{\mathrm{T}}$\\ 42.95\,GeV};
+\node[box, fill=blue!8] (t1) at (7.8,1.0) {\textbf{3} Type-1 \code{slimmedMETs}\\ 42.50\,GeV};
+\node[box, fill=red!8] (t1p) at (7.8,-1.0) {\textbf{3} Type-1 \code{slimmedMETsPuppi}\\ 24.14\,GeV};
 \node[box, fill=orange!20] (jec) at (5.85,2.75) {jets above $15\GeV$ with their JEC (ch.~\ref{ch:24_JEC})};
 \node[box, fill=green!12] (w) at (0,-2.4) {\code{puppiNoLep} weights (ch.~\ref{ch:22_PUMit})};
 \node[box, fill=magenta!10] (gen) at (11.6,1.0) {\code{genMetTrue}\\ 37.46\,GeV};
-\node[box, fill=yellow!20] (flag) at (11.6,-1.0) {27 MET flags: 26 pass};
+\node[box, fill=yellow!20] (flag) at (11.6,-1.0) {\textbf{4} 27 MET flags: 26 pass};
 \draw[->] (pf) |- (raw); \draw[->] (pf) |- (pup); \draw[->] (w) -| (pup);
 \draw[->] (raw) -- (t1); \draw[->] (pup) -- (t1p); \draw[->] (jec) -| (t1); \draw[->] (jec) -| (t1p);
 \draw[<->, dashed] (t1) -- (gen);
 \end{tikzpicture}
-\caption{The MET of the event: minus the vector sum of the PF candidates, with or without the PUPPI weights; the
-corrections of the jets propagated (Type-1); the true MET of the generator; the flags of the PAT job.}
+\caption{The four steps of the chapter (bold numbers): minus the vector sum of the PF candidates, without (1) and with
+(2) the PUPPI weights; the corrections of the jets propagated (3); the flags of the PAT job (4); against the true MET
+of the generator.}
 \label{fig:27_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The MET at a glance (\code{met\_27\_MET.txt}, \code{ledger\_27\_MET.txt}); the true MET is $37.46\GeV$ at
-$\phi=-2.098$.}
-\label{tab:27_glance}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
-\toprule
-ingredient & what it is & our event \\
-\midrule
-raw MET & $-\sum\vec{p}_{\mathrm{T}}$ of all PF candidates & $60.80\GeV$ at $\phi=-2.478$; $29.48\GeV$ from the true vector \\
-PUPPI MET & the same sum weighted by PUPPI, leptons at weight 1 & $42.95\GeV$ at $-2.234$; $7.73\GeV$ from the true vector \\
-Type-1 & jets above $15\GeV$: their correction propagated & PF $42.50\GeV$ (9 jets), PUPPI $24.14\GeV$ (5 jets) \\
-MET filters & 27 flags against fake MET & 26 pass; \code{Flag\_ecalLaserCorrFilter} fails \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/27_MET/run_27_MET.sh}), the event of chapters~\ref{ch:11_DIGI}
-to~\ref{ch:26_BReg}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:27_numbers} has one subsection per ingredient; the ledger of
-section~\ref{sec:27_ledger} compares every MET with the true one.
-
 \section{From the previous chapter}
 
-The MET is made in two jobs that have already run. The RECO job of chapter~\ref{ch:15_CaloHit} makes \code{pfMet}
-and, with a PUPPI of its own, \code{pfMetPuppi}; the PAT job of chapter~\ref{ch:24_JEC} applies the Type-1 correction,
-writes \code{slimmedMETs} and \code{slimmedMETsPuppi} into MiniAOD and runs the MET flags. The inputs are the PF
-candidates (chapter~\ref{ch:21_PFCand}), the PUPPI weights (chapter~\ref{ch:22_PUMit}) and the corrected jets
-\code{patJets} and \code{patJetsPuppi} with their correction levels (chapter~\ref{ch:24_JEC}); the truth,
-\code{genMetTrue}, was made from \code{genParticles} in the DIGI job of chapter~\ref{ch:11_DIGI}. The script
-\path{met_27_MET.py} reads the MiniAOD \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} and the RECO file
-\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} with FWLite and makes every MET again from its inputs: each
+The MET is made in two jobs that have already run, on the event of chapters~\ref{ch:11_DIGI} to~\ref{ch:26_BReg}: our
+collision with the 995 pileup collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own. The RECO job of
+chapter~\ref{ch:15_CaloHit} makes \code{pfMet} and, with a PUPPI of its own, \code{pfMetPuppi}
+(\path{RecoMET/Configuration/python/RecoPFMET_cff.py}, lines 4--10); the PAT job of chapter~\ref{ch:24_JEC} applies the
+Type-1 correction, computes the significance, writes \code{slimmedMETs} and \code{slimmedMETsPuppi} into MiniAOD and
+runs the MET flags. The inputs are the PF candidates (chapter~\ref{ch:21_PFCand}), the PUPPI weights
+(section~\ref{sec:22_puppi}) and the jets with their correction levels, 127 CHS and 11 PUPPI jets
+(chapter~\ref{ch:24_JEC}). The truth, \code{genMetTrue}, was made from the \code{genParticles} of the signal by the
+mixed DIGI job of chapter~\ref{ch:11_DIGI} (process \code{DIGI}): neither the RECO nor the PAT configuration contains
+it. The script \path{met_27_MET.py} reads the MiniAOD \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} and the RECO
+file \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} with FWLite and makes every MET again from its inputs: each
 agrees with the stored one. One small job, \path{laser_27_MET_cfg.py}, runs the filter that our event fails again, with
 its reasons printed.\footnote{All numbers of this chapter are in \path{test/27_MET/out/}: \path{met_27_MET.txt} (the
-numbers of the subsections), \path{ledger_27_MET.txt}, \path{laser_27_MET.log} (the small job),
-\path{params_27_MET.txt} (the parameters of the MET modules, as the jobs ran them); the companion lists them.}
+numbers of the steps), \path{ledger_27_MET.txt}, \path{laser_27_MET.log} (the small job), \path{params_27_MET.txt}
+(the parameters of the MET modules, as the jobs ran them), and the outputs of the scripts of the companion, which lists
+them.}
 
-\section{The MET, ingredient by ingredient}
-\label{sec:27_numbers}
-
-\subsection{Raw MET: minus the sum of all particles}
+\section{Step 1: the raw MET, minus the sum of all particles}
 \label{sec:27_raw}
 
-\textbf{What it does.} \code{pfMet} (\code{PFMETProducer}) adds the transverse momenta of all PF candidates and
-reverses the sum; it also stores their scalar sum, \code{sumEt}. Nothing is selected and nothing is weighted: the
-pileup is in, and every mismeasured particle is in. The truth is made the same way on the generator:
-\code{genMetTrue} is minus the sum of the visible stable particles of the signal, which by momentum conservation is the
-sum of the invisible ones. \code{genMetCalo} also leaves out the muons, which the calorimeters do not stop, and all
-particles beyond $\abseta=5$.
+The momentum of the two colliding partons along the beam is unknown: they carry unknown fractions of their protons,
+and the remnants escape along the beam pipe. Across the beam it is known to be zero. The MET is therefore a vector in
+the transverse plane, two numbers, $p_x^{\mathrm{miss}}$ and $p_y^{\mathrm{miss}}$, and its scalar companion
+\code{sumEt}, the scalar sum of what was seen. Nothing is selected and nothing is weighted in the raw MET: the pileup is
+in, and every mismeasured particle is in.
 
-\textbf{The parameters} (\path{params_27_MET.txt}): \code{pfMet}: \code{src = particleFlow},
-\code{globalThreshold = 0}, \code{applyWeight = False}. \code{genMetTrue}: \code{src = genParticlesForMETAllVisible},
-which ignores the ids 12, 14, 16 and those of invisible particles beyond the Standard Model
-(\path{RecoMET/Configuration/python/GenMETParticles_cff.py}, lines 37--53), \code{onlyFiducialParticles = False};
-\code{genMetCalo}: \code{src = genCandidatesForMET} (also id 13), \code{onlyFiducialParticles = True}, that is
-$\abseta<5$ (\path{RecoMET/METAlgorithms/src/GenSpecificAlgo.cc}, line 49).
+\begin{plainwords}[Missing momentum is a balance]
+The MET is not measured: it is what is left when everything measured is added up. Every particle that is lost, mismeasured or added
+moves it. A true MET appears only if the rest of the event is measured well enough that the imbalance cannot be
+explained by the measurement: the significance of Step~3 asks exactly that.
+\end{plainwords}
 
-\textbf{The numbers of the event} (table~\ref{tab:27_groups}, figure~\ref{fig:27_raw}). Our event has one neutrino,
-the $\bar\nu_e$ of the $B^-$, and minus the sum of the 633 visible stable particles is exactly it: \code{genMetTrue} is
-$37.46\GeV$ at $\phi=-2.098$. The 83 particles beyond $\abseta=5$ carry $30.86\GeV$ of \pt{} but, spread in $\phi$, only
-$6.63\GeV$ as a vector: without them, \code{genMetCalo} is $35.36\GeV$ at $-1.925$. The raw PF MET is $60.80\GeV$ at
-$\phi=-2.478$, as made again from the 2667 candidates, 1.62 times the truth and $29.48\GeV$ from it as a vector. Its
-\code{sumEt} is $2904\GeV$, against $491\GeV$ for the visible particles of the signal: the pileup brings more than
-$2400\GeV$ of scalar transverse momentum, almost all of which cancels in the vector sum. Table~\ref{tab:27_groups} splits
-the sum. The charged candidates not assigned to a pileup vertex (\code{fromPV()}~$>0$) give $85\GeV$ at $\phi=1.28$,
-nearly opposite to the true MET: they hold our $b$ jet ($\phi=-2.08$) but not our $\bar b$ jet, which at $\eta=-3.75$ is beyond the tracker. That
-jet is in the HF group, $140\GeV$ at $-2.36$, together with 1300 GeV of pileup. The raw MET is the balance of the two
-$b$ jets, measured by different detectors, and of the pileup. The nine jets of section~\ref{sec:27_type1} give
-$35.58\GeV$ of it, everything else (the \emph{unclustered} part) $34.39\GeV$ at $-1.950$. The calorimeters alone
-(\code{caloMet}) give $66.31\GeV$ at $-2.414$.
+\textbf{The truth.} \code{genMetTrue} (\code{GenMETProducer}) is minus the sum of the visible stable particles of the
+signal; by momentum conservation it is the sum of the invisible ones. Its input, \code{genParticlesForMETAllVisible},
+ignores the ids 12, 14, 16 and those of invisible particles beyond the Standard Model
+(\path{RecoMET/Configuration/python/GenMETParticles_cff.py}, lines 37--53), with \code{onlyFiducialParticles = False}.
+Our event has one neutrino, the $\bar\nu_e$ of the $B^-$ ($\pt=37.46\GeV$, $\eta=-1.588$, $E=95.51\GeV$), and minus the
+sum of the 633 visible stable particles is exactly it: $37.46\GeV$ at $\phi=-2.098$. \code{genMetCalo} also ignores the
+muons (id 13), which the calorimeters do not stop, and keeps only $\abseta<5$ (\path{GenSpecificAlgo.cc}, line 49): the
+83 particles beyond $\abseta=5$ carry $30.86\GeV$ of \pt{} but, spread in $\phi$, only $6.63\GeV$ as a vector, and
+\code{genMetCalo} is $35.36\GeV$ at $-1.925$.
 
-\begin{table}[!htb]
+\textbf{The raw PF MET.} \code{pfMet} (\code{PFMETProducer}, \code{src = particleFlow}, \code{globalThreshold = 0},
+\code{applyWeight = False}) adds the four-momenta of all candidates and reverses the sum
+(\path{RecoMET/METAlgorithms/src/METAlgo.cc}, lines 20--27). For our event it is $60.80\GeV$ at $\phi=-2.478$, as made
+again from the 2667 candidates, 1.62 times the truth and $29.48\GeV$ from it as a vector. Its \code{sumEt} is
+$2904\GeV$, against $491\GeV$ for the visible particles of the signal: the pileup brings more than $2400\GeV$ of scalar
+transverse momentum, almost all of which cancels in the vector sum. Table~\ref{tab:27_groups} splits the sum, and the
+groups add head to tail (figure~\ref{fig:27_raw}): $p_x^{\mathrm{miss}}=24.14+15.50+25.96-13.72-99.76=-47.88\GeV$,
+$p_y^{\mathrm{miss}}=81.45-2.44+18.93-37.22-98.20=-37.48\GeV$, $60.8\GeV$ at $\phi=-2.478$.
+
+The charged candidates not assigned to a pileup vertex (\code{fromPV()}~$>0$, section~\ref{sec:17_assoc}) give
+$85\GeV$ at $\phi=1.28$, nearly opposite to the true MET: they hold our $b$ jet ($\phi=-2.08$) but not our $\bar b$ jet,
+which at $\eta=-3.76$ is beyond the tracker. That jet is in the HF group, $140\GeV$ at $-2.36$, together with
+$1300\GeV$ of scalar pileup. The raw MET is the balance of the two $b$ jets, measured by different detectors, and of the
+pileup. The nine jets of the Type-1 correction (Step~3) give $35.58\GeV$ of it at $-2.986$, everything else (the
+\emph{unclustered} part) $34.39\GeV$ at $-1.950$. The calorimeters alone (\code{caloMet}, from the towers of
+chapter~\ref{ch:23_RecoJet}) give $66.31\GeV$ at $-2.414$.
+
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{The raw PF MET by groups of candidates (\code{met\_27\_MET.txt}, sections 1 and 2; packed candidates of
-MiniAOD; \code{fromPV()}~$=0$: assigned to a pileup vertex): number, scalar sum of \pt, and minus their vector sum, without and with the
-weights of \code{puppiNoLep}; \pt{} in GeV.}
+\caption{The raw MET by groups of candidates (\code{met\_27\_MET.txt}, sections 1 and 2; packed candidates of MiniAOD;
+\code{fromPV()}~$=0$: assigned to a pileup vertex; HF: the HF candidates of chapter~\ref{ch:21_PFCand}): number, scalar
+sum of \pt, and minus their vector sum, without and with the weights of \code{puppiNoLep} (Step 2); \pt{} in GeV.}
 \label{tab:27_groups}
 \begin{tabular}{@{}l r r r r r r r@{}}
 \toprule
@@ -140,86 +134,140 @@ all: the raw MET & 2667 & 2893.40 & 60.81 & $-2.477$ & 342.67 & 43.03 & $-2.233$
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{27_MET/out/met_27_MET_raw_run1_event1.png}
-\caption{The raw PF MET in the transverse plane (\code{met\_27\_MET\_raw\_run1\_event1.png}): minus the vector sum of
-each group of candidates, head to tail; the black arrow is their sum, the magenta one the true MET.}
+\includegraphics[page=1,width=0.92\textwidth]{27_MET/out/met_27_MET.pdf}
+\caption{The raw PF MET in the transverse plane (\code{met\_27\_MET.pdf}, page 1): minus the vector sum of each group
+of candidates, head to tail; the black arrow is their sum, the magenta one the true MET.}
 \label{fig:27_raw}
 \end{figure}
 
-\subsection{PUPPI MET}
+\begin{takeaway}
+The raw MET is minus the vector sum of all 2667 PF candidates: $60.80\GeV$ for a true $37.46\GeV$. It is a balance of
+large vectors, $85\GeV$ of charged particles of the primary collision against $140\GeV$ in the HF, where our $\bar b$
+jet lies: the $2400\GeV$ of scalar pileup cancel almost entirely, the mismeasurement of the two $b$ jets in different
+detectors does not. Its direction is $0.38\,$rad from the neutrino's.
+\end{takeaway}
+
+\begin{pitfall}[\code{sumEt} is not the scalar sum of \pt, and the generator sums another thing]
+\code{pfMet} sums $E_{\mathrm T}=E\sin\theta$ (\path{METAlgo.cc}, line 45: \code{cand->et()}), which for a massive
+candidate is more than its \pt: our \code{sumEt} is $2904.38\GeV$, the scalar sum of the \pt{} of the same 2667
+candidates $2893.36\GeV$. \code{genMetTrue} has \code{usePt = True} and sums \pt{} (\path{GenSpecificAlgo.cc}, lines
+55--59). A script that recomputes \code{sumEt} from \code{pt()} misses $11\GeV$ here, and the \code{sumEt} of
+reconstruction and of generator, set side by side as in the ledger, are two different quantities.
+\end{pitfall}
+
+\begin{phasetwo}[the raw MET is kept as it is, and sums a new list]
+In the default Phase-2 RECO and PAT job (\code{Run4D110}, era \code{Phase2C17I13M9}, \code{auto:phase2\_realistic\_T33}),
+compared with ours module by module (\code{dumpPython()}, in the companion), 336 of the 338 modules whose label names
+the MET are identical, \code{pfMet} and \code{caloMet} among them: \code{pfMet} is minus the vector sum of
+\code{particleFlow} in both. The list it sums is not the same: in Phase-2 \code{particleFlowTmp} is a
+\code{PFCandidateListMerger} of the barrel candidates and of \code{pfTICL}, the candidates that TICL builds in the HGCAL
+(section~\ref{sec:21_chg}), and it runs only there. Nothing in the MET configuration knows that the endcap candidates
+come from another reconstruction, nor that the collisions are three times more: in 2025 the raw MET already carries all
+$2400\GeV$ of scalar pileup of our event.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 2: the PUPPI MET}
 \label{sec:27_puppi}
 
-\textbf{What it does.} \code{pfMetPuppi} is the same sum with each candidate weighted by its PUPPI weight $w$, the
-probability of chapter~\ref{ch:22_PUMit} that it comes from the primary collision. The weights are not those of the
-jets but of a second PUPPI, \code{puppiNoLep}: a clone of \code{puppi} in which every electron and muon gets the weight
-1 (\path{CommonTools/PileupAlgos/plugins/PuppiProducer.cc}, lines 197 and 209;
-\path{CommonTools/PileupAlgos/src/PuppiContainer.cc}, lines 308--310), so that no lepton of the hard process, whose
-momentum the MET needs in full, is weighted down. A further estimate is stored with \code{slimmedMETs}: DeepMET, a
-neural network that reads the packed candidates of MiniAOD and gives a weight to each.
+\code{pfMetPuppi} is the same sum with each candidate weighted by its PUPPI weight $w$, the probability of
+section~\ref{sec:22_puppi} that it comes from the primary collision (\code{applyWeight = True},
+\code{srcWeights = puppiNoLep}). The weights are not those of the jets but of a second PUPPI, \code{puppiNoLep}, a
+clone of \code{puppi} with \code{puppiNoLep = True} (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines
+107--109): every charged electron and muon is given the identity 3 (\path{PuppiProducer.cc}, lines 197 and 270--271)
+and then the weight 1 (\path{PuppiContainer.cc}, lines 308--310), so that no lepton of the hard process, whose momentum
+the MET needs in full, is weighted down.
 
-\textbf{The parameters}: \code{pfMetPuppi}: \code{src = particleFlow}, \code{applyWeight = True},
-\code{srcWeights = puppiNoLep}. \code{puppiNoLep}: the parameters of \code{puppi} (chapter~\ref{ch:22_PUMit}) with
-\code{puppiNoLep = True} (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 107--109).
+Of the 2667 candidates, 2538 get the weight 0, 103 the weight 1, 26 a weight in between; the weighted \code{sumEt} is
+$343\GeV$ of $2904\GeV$. The charged pileup is gone (table~\ref{tab:27_groups}), and so are 574 of the 600 charged
+candidates that no vertex claims (\code{fromPV()}~$=1$), which CHS keeps (section~\ref{sec:22_chs}). Of the HF, 131 of
+$1301\GeV$ remain, but its vector sum hardly changes ($129\GeV$): what remains is our $\bar b$ jet. The raw PUPPI MET is
+$42.95\GeV$ at $\phi=-2.234$, $7.73\GeV$ from the true vector (made again from the packed weights of MiniAOD, which are
+rounded: $43.03\GeV$). Six candidates are leptons: the $12.50\GeV$ electron of our $b$ jet, the electron of a photon conversion (section~\ref{sec:18_gsf}), has the
+weight 1 in both PUPPIs; an electron of $6.30\GeV$ at $\eta=0.40$, in truth a $K^-$ of pileup
+(section~\ref{sec:18_gsf}), and four muons of 0.8 to $1.5\GeV$ have 0 in the PUPPI of the jets and 1 in \code{puppiNoLep}. With the weights of the jets the MET would
+be $45.06\GeV$.
 
-\textbf{The numbers of the event} (table~\ref{tab:27_groups}, figure~\ref{fig:27_puppi}). Of the 2667 candidates, 2538
-get the weight 0, 103 the weight 1, 26 a weight in between; the weighted \code{sumEt} is $343\GeV$ of $2904\GeV$. The
-charged pileup is gone, and so are 574 of the 600 charged candidates that no vertex claims (\code{fromPV() = 1}),
-which CHS keeps. Of the HF, 131 of $1301\GeV$ remain, but the vector sum hardly changes ($129\GeV$): what remains is
-our $\bar b$ jet. The raw PUPPI MET is $42.95\GeV$ at $\phi=-2.234$ (made again from the packed weights, which are
-rounded: $43.03\GeV$): $7.73\GeV$ from the true vector. Six candidates are leptons: the $12.50\GeV$ electron of our
-$b$ jet (the conversion leg of chapter~\ref{ch:25_BTag}) has the weight 1 in both PUPPIs; an electron of $6.30\GeV$ at
-$\eta=0.40$ and four muons of 0.8 to $1.5\GeV$ have 0 in the PUPPI of the jets and 1 in \code{puppiNoLep}. With the
-weights of the jets the MET would be $45.06\GeV$. DeepMET gives $32.37\GeV$ at $-2.844$ (response tune) and
-$26.62\GeV$ at $2.996$ (resolution tune): $25.9$ and $37.0\GeV$ from the true vector, both off in direction.
+A further estimate is stored with \code{slimmedMETs}: \emph{DeepMET}, a neural network that reads the packed
+candidates of MiniAOD (for each: \pt, $p_x$, $p_y$, $\eta$, mass, the distances of its track to the vertex, the PUPPI
+weight of the jets, charge, type and \code{fromPV()}; \path{DeepMETProducer.cc}, lines 84--94) and gives a weight to each. It comes in two tunes, one trained for the response, one for the resolution. For our event they
+give $32.37\GeV$ at $\phi=-2.844$ and $26.62\GeV$ at $2.996$: $25.9$ and $37.0\GeV$ from the true vector, both off in
+direction (figure~\ref{fig:27_puppi}).
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{27_MET/out/met_27_MET_puppi_run1_event1.png}
-\caption{The raw PUPPI MET group by group (\code{met\_27\_MET\_puppi\_run1\_event1.png}), with the raw PF MET (grey
-dashed) and the two DeepMET estimates (teal).}
+\includegraphics[page=2,width=0.92\textwidth]{27_MET/out/met_27_MET.pdf}
+\caption{The raw PUPPI MET group by group (\code{met\_27\_MET.pdf}, page 2), with the raw PF MET (grey dashed) and the
+two DeepMET estimates (teal).}
 \label{fig:27_puppi}
 \end{figure}
 
-\subsection{Type-1: the jet corrections propagated}
+\begin{takeaway}
+Weighting each candidate by PUPPI takes the scalar sum from $2904$ to $343\GeV$ and brings the MET from $60.80$ to
+$42.95\GeV$, now $7.73\GeV$ from the neutrino as a vector, the closest of all the estimates of this chapter. The PUPPI of
+the MET keeps every lepton at weight 1; the HF still holds our $\bar b$ jet, and its mismeasurement stays in.
+\end{takeaway}
+
+\begin{pitfall}[DeepMET of 2025 is the network of 2018]
+Both DeepMET modules of our 2025 job read models trained for 2018: \code{deepmet\_v1\_2018} (the default of
+\path{DeepMETProducer.cc}, line 136) and \code{deepmet\_resp\_v1\_2018}
+(\path{RecoMET/METPUSubtraction/python/deepMETProducer_cff.py}, lines 7--10). The data package of the release
+(\path{data-RecoMET-METPUSubtraction} V01-03-00) has models for 2016, 2018 and Phase-2 only, and no modifier of Run~3
+changes them: the networks weight the candidates of a 2025 detector at 64 collisions as they learnt on a Run-2
+detector. Our event shows it in direction: $0.75$ and $1.19\,$rad from the neutrino. The network also reads at most
+4500 candidates and stops without a word (lines 97--98, ``\code{// output a warning?}''); our event has 2667.
+\end{pitfall}
+
+\begin{phasetwo}[DeepMET is the only part of the MET that Phase-2 changes]
+The two DeepMET producers are the 2 of the 338 MET modules that differ in the Phase-2 job: \code{phase2\_common} gives
+them \code{deepmet\_v1\_phase2} and \code{deepmet\_resp\_v1\_phase2} and lets them read up to 12\,500 candidates
+instead of 4500 (\path{deepMETProducer_cff.py}, lines 12--22). The candidates they weight change too:
+\code{puppiNoLep}, the PUPPI of the MET, is a clone of \code{puppi} and takes its Phase-2 regions and cuts
+(\path{Puppi_cff.py}, lines 74--102; section~\ref{sec:22_puppi}). \code{pfMetPuppi} itself is identical. What a Phase-2
+event of 200 collisions would make of the 12\,500 limit, and of the PUPPI MET, no Phase-2 job of the book tells.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: Type-1, the jet corrections propagated, and the significance}
 \label{sec:27_type1}
 
-\textbf{What it does.} The raw MET is made of candidates whose energy the jet energy corrections of
-chapter~\ref{ch:24_JEC} say is wrong: a jet measured at 87\,\% of its true \pt{} adds 13\,\% of it to the MET. The
-Type-1 correction puts it back: for every jet with corrected $\pt>15\GeV$ and an electromagnetic fraction of at most
-0.9 (above, it is likely an electron or a photon, corrected elsewhere), the MET gets
-$-(\vec{p}_{\mathrm{T}}^{\,\mathrm{L123}}-\vec{p}_{\mathrm{T}}^{\,\mathrm{L1}})$: the response correction, not the
-offset. The offset L1 is the pileup inside the jet, and the MET keeps it, as it keeps the pileup everywhere else. For
-the PUPPI jets there is no offset level, and the whole correction goes into the MET.
+The raw MET is made of candidates whose energy the jet energy corrections of chapter~\ref{ch:24_JEC} say is wrong: a jet
+measured at 87\,\% of its true \pt{} adds 13\,\% of it to the MET. The Type-1 correction puts it back: for every jet
+with corrected $\pt>15\GeV$ and an electromagnetic fraction of at most 0.9 (above, it is likely an electron or a photon,
+corrected elsewhere), the MET gets $-(\vec{p}_{\mathrm{T}}^{\,\mathrm{L123}}-\vec{p}_{\mathrm{T}}^{\,\mathrm{L1}})$: the
+response correction, not the offset. The offset \code{L1FastJet} is the pileup inside the jet (section~\ref{sec:24_l1}),
+and the MET keeps it, as it keeps the pileup everywhere else. For the PUPPI jets the offset level is the formula 1
+(section~\ref{sec:24_puppi}), and the whole correction goes into the MET.
 
-\textbf{The parameters} (\code{patPFMetT1T2Corr}, \code{patPFMetT1T2CorrPuppi};
-\path{JetMETCorrections/Type1MET/interface/PFJetMETcorrInputProducerT.h}): \code{type1JetPtThreshold = 15},
-\code{skipEM = True} with \code{skipEMfractionThreshold = 0.9}, \code{skipMuons = True} (the muons
-\code{isGlobalMuon | isStandAloneMuon} of a jet are taken out before; our jets have none),
-\code{jetCorrLabel = L3Absolute}, \code{offsetCorrLabel = L1FastJet} (CHS) or empty (PUPPI),
-\code{jetCorrLabelRes = L2L3Residual} (data only). The jets: \code{jetSelectorForMet}, \code{pt>15 \&\& abs(eta)<9.9}
-on \code{basicJetsForMet} (\code{PATJetCleanerForType1MET} on \code{patJets}, with the same parameters);
-\code{cleanedPatJets} looks for electrons and muons within $\Delta R=0.5$ but removes no jet
-(\code{requireNoOverlaps = False}).
+\textbf{Where it is made.} The value stored in \code{slimmedMETs} is \code{patMETs} on \code{pfMetT1}
+(\path{PhysicsTools/PatAlgos/python/producersLayer1/metProducer_cfi.py}, line 8): \code{pfMet} plus the correction
+\code{corrPfMetType1}, a \code{PFJetMETcorrInputProducer} on the RECO jets \code{ak4PFJetsCHS} with the corrector chain
+of the global tag. Its parameters are in the package \path{JetMETCorrections/Type1MET}
+(\path{python/correctionTermsPfMetType1Type2_cff.py}, lines 34--46): \code{type1JetPtThreshold = 15},
+\code{skipEM = True} at 0.9, \code{skipMuons} for \code{isGlobalMuon | isStandAloneMuon} (our nine jets have none). The
+template (\path{interface/PFJetMETcorrInputProducerT.h}) skips the electromagnetic jets (lines
+178--180), takes the muons out (185--196), compares the corrected \pt{} with the threshold (207) and adds the difference
+(230--232); in data it switches to \code{L2L3Residual} (160--161). The PUPPI value comes from its clone on
+\code{ak4PFJetsPuppi}. The same template runs a second time on the PAT jets (\code{patPFMetT1T2Corr}, with
+\code{basicJetsForMet}, \code{jetSelectorForMet} and \code{cleanedPatJets}, \code{params\_27\_MET.txt}) for the
+variations below.
 
-\textbf{The numbers of the event} (table~\ref{tab:27_type1}, figure~\ref{fig:27_type1}). Of the 127 CHS jets, nine
-enter. Together they move the MET by $21.72\GeV$ at $\phi=1.128$, from $60.80$ to $42.50\GeV$ at $\phi=-2.708$, the
-value of \code{slimmedMETs} to the last digit. Our $b$ jet moves it by $9.0\GeV$: it is corrected up, and the MET along
-it goes down. But four of the nine are jets of 23 to $38\GeV$ raw at $\eta\approx-2.6$ and $-3.6$, mostly pileup: the
-L1 removes about half of each, the L2L3 scales the rest up by 1.2 to 1.4, and the MET moves by 4 to $8\GeV$ for each.
-Their generator jets have 3.7 to $5.6\GeV$, or there is none; the three jets of the nine without a generator jet move
-the MET by $7.6\GeV$. Of the 11 PUPPI
-jets, five enter, and the MET moves by $19.46\GeV$, from $42.95$ to $24.14\GeV$ at $\phi=-2.079$ (stored: the same).
-Two of the five are jets of $7.45$ and $7.23\GeV$ raw at $\eta=-2.66$ and $-2.71$ that the \code{L2Relative} of their
-bin, a constant 2.308 below $8\GeV$, lifts to $17.2$ and $16.7\GeV$, above the threshold: they move the MET by $9.7$ and
-$9.5\GeV$, one has no generator jet, the other one of $3.7\GeV$. The PF MET also stores variants: Type-1 with the
-$xy$ correction $38.96\GeV$, Type-0+1 (the pileup of charged hadrons subtracted) $56.45\GeV$, with smeared jets
-$56.58\GeV$; the shifts by the jet energy scale ($43.24$, $41.78\GeV$), the jet resolution ($55.61$, $40.95\GeV$) and
-the unclustered energy ($46.57$, $39.40\GeV$). The significance $S$ (the MET in units of its expected resolution) is
-1.169 for PF and 0.896 for PUPPI: no sign of a real MET by itself.
+\textbf{Our event} (table~\ref{tab:27_type1}, figure~\ref{fig:27_type1}). Our CHS $b$ jet has $73.62\GeV$ raw at
+$\phi=-2.077$; \code{L1FastJet} leaves $69.99\GeV$ (factor 0.9506), the full correction $79.03\GeV$ (1.0734,
+section~\ref{sec:24_pat}), and the MET gets $-(79.03-69.99)=-9.04\GeV$ along the jet: $(+4.38,+7.91)\GeV$. The jet is corrected up, and the MET
+along it goes down. Of the 127 CHS jets, nine enter; together they move the MET by $21.72\GeV$ at $\phi=1.128$, from
+$60.80$ to $42.50\GeV$ at $\phi=-2.708$, the value of \code{slimmedMETs} to the last digit. But four of the nine are
+jets of 23 to $38\GeV$ raw at $\eta\approx-2.6$ and $-3.6$, mostly pileup: the L1 removes about half of each, the L2L3
+scales the rest up by 1.22 to 1.44, and the MET moves by 4 to $8\GeV$ for each. Their generator jets have 3.7 to
+$5.6\GeV$, or there is none; the three jets of the nine without a generator jet move the MET by $7.6\GeV$. Of the 11
+PUPPI jets, five enter, and the MET moves by $19.46\GeV$, from $42.95$ to $24.14\GeV$ at $\phi=-2.079$ (stored: the
+same). The PF MET also stores variants: Type-1 with the $xy$ correction $38.96\GeV$, Type-0+1 (the pileup of charged
+hadrons subtracted) $56.45\GeV$, with smeared jets $56.58\GeV$; the shifts by the jet energy scale ($43.24$,
+$41.78\GeV$), the jet resolution ($55.61$, $40.95\GeV$) and the unclustered energy ($46.57$, $39.40\GeV$).
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{3.5pt}
 \caption{The jets of the Type-1 correction (\code{met\_27\_MET.txt}, section 3): raw and corrected \pt{} (GeV), the
 offset and the full correction as fractions of raw, the shift of the MET (GeV) and the generator jet (GeV).}
@@ -247,67 +295,200 @@ PUPPI & 0 & 124.47 & 126.74 & $-3.753$ & & 1.018 & $-1.21$ & $-1.92$ & 115.9 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{27_MET/out/met_27_MET_type1_run1_event1.png}
-\caption{From the raw MET (dashed) to the Type-1 MET (full), jet by jet (\code{met\_27\_MET\_type1\_run1\_event1.png}):
-PF with the CHS jets (blue), PUPPI (red), the true MET (magenta).}
+\includegraphics[page=3,width=0.92\textwidth]{27_MET/out/met_27_MET.pdf}
+\caption{From the raw MET (dashed) to the Type-1 MET (full), jet by jet (\code{met\_27\_MET.pdf}, page 3): PF with the
+CHS jets (blue), PUPPI (red), the true MET (magenta).}
 \label{fig:27_type1}
 \end{figure}
 
-\subsection{MET filters}
+\textbf{The significance.} A MET of $42\GeV$ means little without its resolution. \code{patMETs} and
+\code{patMETsPuppi} (\code{computeMETSignificance = True}) build the $2\times2$ covariance $C$ of the MET
+(\path{RecoMET/METAlgorithms/src/METSignificance.cc}). Every jet above $15\GeV$ that is not within $\Delta R<0.4$ of an
+electron, photon or muon adds its resolution in \pt{} and in $\phi$ (lines 112--163), read from the global tag (record
+\code{JetResolutionRcd}, labels \code{AK4PFchs\_pt} and \code{AK4PFchs\_phi}, \code{AK4PFPuppi\_\ldots} for PUPPI) at
+the \pt, $\eta$ and $\rho$ of the jet, with $\rho=\code{fixedGridRhoAll}=37.673\GeV$; the one in \pt{} is scaled by a
+factor per region of $\eta$, 1.39 to 1.28 (\path{RecoMET/METProducers/python/METSignificanceParams_cfi.py}, lines
+12--20). All other candidates form a \emph{pseudo-jet} that adds $0.2586^2+0.6173^2\sum\pt$ to both diagonal terms
+(lines 165--172). Then $S=\vec{p}_{\mathrm{T}}^{\,\mathrm{miss}\,\top}C^{-1}\vec{p}_{\mathrm{T}}^{\,\mathrm{miss}}$
+(lines 183--195). For \code{slimmedMETs} seven CHS jets enter (the $b$ jet does not: below), the other candidates add up
+to $2561.65\GeV$, and the pseudo-jet makes 63\,\% of the trace of $C$ ($1952.4$ of $3092.9\GeV^2$); $S=1.169$. For
+\code{slimmedMETsPuppi} four jets enter, the weighted rest is $169.54\GeV$, and $S=0.896$. Redone from the jets and the
+payloads (in the companion), both covariances and both values of $S$ come out to the last stored digit. $S$ is a
+$\chi^2$ with two degrees of freedom, the \emph{square} of the distance of the MET from zero in units of its resolution:
+$\sqrt{1.169}=1.08$. Our MET, which is real, is one standard deviation from nothing.
+
+\begin{takeaway}
+Type-1 replaces, jet by jet, the raw response by the corrected one and leaves the pileup offset in the MET: nine CHS jets
+move the PF MET from $60.80$ to $42.50\GeV$, five PUPPI jets the PUPPI MET from $42.95$ to $24.14\GeV$. The jets that
+move it are not only our $b$ jets: four CHS jets at $\eta=-2.6$ and $-3.6$, mostly pileup, and two soft PUPPI jets
+lifted over the threshold move it as much. The significance, $S=1.17$ and $0.90$, says that the neutrino of our event cannot be told
+from a fluctuation.
+\end{takeaway}
+
+\begin{pitfall}[two soft PUPPI jets, multiplied by 2.3, make half of the Type-1 PUPPI correction]
+The threshold of 15\,GeV is on the \emph{corrected} \pt{} (\path{PFJetMETcorrInputProducerT.h}, line 207). Two PUPPI
+jets of $7.45$ and $7.23\GeV$ raw at $\eta=-2.66$ and $-2.71$ take the constant 2.308 that the 2025 \code{L2Relative} of
+\code{AK4PFPuppi} gives below $8\GeV$ in their bin (section~\ref{sec:24_puppi}), reach $17.19$ and $16.68\GeV$, and
+enter. They move the PUPPI MET by $9.74$ and $9.45\GeV$, together $12.65$ of the $19.46\GeV$ of the correction; one has
+no generator jet, the other one of $3.7\GeV$. Without them the Type-1 PUPPI MET would be $36.30\GeV$ at $\phi=-2.196$,
+for a true $37.46\GeV$ at $-2.098$; with them it is $24.14\GeV$. The Type-1 cut decides on the constant, not on the jet.
+\end{pitfall}
+
+\begin{pitfall}[the resolutions of the significance: 2018, and those of CHS for PUPPI]
+The jet resolutions of our 2025 global tag are \code{JR\_Summer19UL18\_JRV2\_MC\_\ldots}, inserted on 5 November 2020:
+by their name, the legacy simulation of 2018. The labels \code{AK4PFPuppi\_pt} and \code{AK4PFPuppi\_phi} point to tags of
+their own name, but to the very payloads of \code{AK4PFchs} (the same hashes, \code{4256c808} and \code{2304d216}; the
+scale factors too, \code{be052d2c}; \code{conddb list}): the significance of \code{slimmedMETsPuppi} gives a PUPPI jet
+the resolution of a CHS jet. The factors that scale them, 1.39 to 1.28 per region of $\eta$, and the pseudo-jet,
+$0.6173\sqrt{\sum\pt}$, sit under the comment ``\code{\#Run II MC, based on 80X}'' (\path{METSignificanceParams_cfi.py},
+lines 18--20). Nothing of the significance of 2025 was fitted on Run-3 events.
+\end{pitfall}
+
+\begin{pitfall}[an electron of 6\,GeV takes a jet of 28\,GeV out of the covariance]
+A jet is left out of the covariance if any electron, photon or muon lies within $\Delta R<0.4$, whatever its \pt{}
+(\path{METSignificance.cc}, lines 198--207; the electrons and photons of PAT have no cut), but only the leptons above
+$10\GeV$ take their own candidates out of the pseudo-jet (lines 68--75). Our $b$ jet ($79.03\GeV$) is left out for its
+own electron of $12.50\GeV$ at $\Delta R=0.014$, the CHS jet of $28.51\GeV$ at $\eta=0.42$ for the electron of
+$6.30\GeV$ of Step~2, a $K^-$ of pileup, at 0.024. Their candidates, $61.43$ and $32.26\GeV$ of \pt{} besides the electron above $10\GeV$, are counted
+in the pseudo-jet: $23.4$ and $12.3\GeV^2$ per axis instead of $(60.5, 189.4)$ and $(69.0, 6.1)\GeV^2$ as jets. With the
+two jets as jets $S$ would be 1.045 instead of 1.169. A jet with a soft lepton inside, as every semileptonic $b$ jet, is
+taken for the lepton.
+\end{pitfall}
+
+\begin{phasetwo}[the significance of Phase-2 reads resolutions of 2016 that stop at $\rho=44.3\GeV$]
+\code{patMETs} and \code{patMETsPuppi} are identical in the Phase-2 job; the resolutions are not. The Phase-2 global
+tag has \code{JR\_Spring16\_25nsV6\_MC\_\ldots}, inserted on 5 July 2016. Both payloads are tables in $\eta$ (26 bins)
+and in $\rho$; the seven 2025 bins of $\rho$ end at $90\GeV$, the five Phase-2 ones at $44.31\GeV$. A
+jet outside all bins finds no entry (\path{CondFormats/JetMETObjects/src/JetResolutionObject.cc}, lines 386--414), and
+then ``\code{if (!record) return 1;}'' (\path{JetMETCorrections/Modules/src/JetResolution.cc}, lines 28--34): a resolution
+of 100\,\% in \pt{} and of one radian in $\phi$. At our $\rho$ the Phase-2 payloads give $S=1.287$ and 1.130 for the
+CHS and PUPPI MET. Above $44.31\GeV$ the jets' share of the trace of $C$ jumps from 835 to $45\,592\GeV^2$, and $S$
+falls to 0.072 and 0.021: an event with a real MET would look like one without. If \code{fixedGridRhoAll} grew in
+proportion to the number of collisions (an assumption, as in section~\ref{sec:24_l1}), it would pass $44.3\GeV$ at about
+75 collisions per crossing, and at 200 it would be near $118\GeV$, beyond the $90\GeV$ of the 2025 table as well.
+\end{phasetwo}
+
+\begin{phasetwo}[the corrections of Phase-2 move our jets by less than half a per cent, the Type-1 PUPPI MET by $12\GeV$]
+The Type-1 modules are identical in the Phase-2 job; the jet corrections behind them are the Run-3 payloads
+\code{Winter22Run3} (section~\ref{sec:24_pat}). Redone from the raw jets of our MiniAOD at
+$\code{fixedGridRhoFastjetAll}=39.565\GeV$, they give a CHS Type-1 MET of $46.33\GeV$ instead of $42.50\GeV$ (a tenth
+jet, at $\eta=-2.15$, crosses the threshold: $16.70$ instead of $14.93\GeV$) and a PUPPI Type-1 MET of $35.93\GeV$
+instead of $24.14\GeV$. The PUPPI difference is the two soft jets above: in their bin the Phase-2 \code{L2Relative} has
+its constant, 1.491, below $14\GeV$; they become $11.10$ and $10.77\GeV$ and stay below the threshold. Our $b$ jets
+move by less than half a per cent (section~\ref{sec:24_pat}); the MET moves through jets of $7\GeV$, at the low end of the payloads. At 200
+collisions per crossing more soft jets of pileup could sit near $15\GeV$, and no parameter of the Type-1 modules selects
+them out.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 4: the MET filters}
 \label{sec:27_filters}
 
-\textbf{What it does.} A MET can be fake: a muon of the beam halo crossing the calorimeter, a noisy HCAL or HF cell, a
-dead ECAL region that hides energy, a crystal with a wrong calibration, a failed tracking. Each MET flag is a path
-\code{Flag\_\ldots} of the PAT job that runs one filter looking for one such failure; the decisions go into the
-\code{TriggerResults} of the process \code{PAT} in MiniAOD, and the analysis chooses which to require. The PAT job
-runs 27 (\code{allMetFilterPaths}, \path{PhysicsTools/PatAlgos/python/slimming/metFilterPaths_cff.py}, lines 47--50).
-The one our event fails is \code{Flag\_ecalLaserCorrFilter}. The ECAL crystals darken with radiation, and the energy of
-a crystal is multiplied by a \emph{laser correction} that restores what the lost transparency hides; the filter fails an
-event that has a crystal above $10\GeV$ whose correction is out of its window.
+A MET can be fake: a muon of the beam halo crossing the calorimeter, a noisy HCAL or HF cell, a dead ECAL region that
+hides energy, a crystal with a wrong calibration, a failed tracking. Each \emph{MET flag} is a path \code{Flag\_\ldots} of
+the PAT job that runs one filter looking for one such failure; the decisions go into the \code{TriggerResults} of the
+process \code{PAT} in MiniAOD, and the analysis chooses which to require. The PAT job schedules 27
+(\code{allMetFilterPaths}, \path{PhysicsTools/PatAlgos/python/slimming/metFilterPaths_cff.py}, lines 15--50; a 28th,
+\code{Flag\_trackingFailureFilter}, is defined and not scheduled): two for HCAL noise, six for the beam halo, one for the
+HCAL laser, five for the ECAL, one for the vertices, four for the tracking, seven for bad PF candidates and muons, one
+for noisy HF cells. Their names carry their history: \code{2015}, \code{2016}, \code{Summer16}, \code{53X}.
 
-\textbf{The parameters} (\path{RecoMET/METFilters/python/ecalLaserCorrFilter_cfi.py}, lines 6--13):
-\code{EBRecHitSource = reducedEcalRecHitsEB}, \code{EERecHitSource = reducedEcalRecHitsEE}, \code{EBLaserMIN = 0.3},
-\code{EBLaserMAX = 2.0}, \code{EELaserMIN = 0.3}, \code{EELaserMAX = 20.0}, \code{EBEnegyMIN = EEEnegyMIN = 10} (GeV).
-The correction is read from the global tag at the time of the event
-(\path{RecoMET/METFilters/plugins/EcalLaserCorrFilter.cc}, lines 88 and 114); one rec-hit out of the window fails the
-event (lines 90, 116). The laser payload of our global tag is
+The one our event fails is \code{Flag\_ecalLaserCorrFilter}. The ECAL crystals darken with radiation, and the energy of a
+crystal is multiplied by its \emph{laser correction} for the time of the event (section~\ref{sec:15_ecalcalib}). The
+filter fails an event with one rec-hit whose energy is above $10\GeV$ and whose laser correction is outside $[0.3, 2]$
+in the barrel or $[0.3, 20]$ in the endcaps (\path{RecoMET/METFilters/python/ecalLaserCorrFilter_cfi.py}, lines 6--13;
+\path{RecoMET/METFilters/plugins/EcalLaserCorrFilter.cc}, lines 88--90 and 114--116), on the reduced rec-hits of the
+RECO file, with the laser payload of our global tag,
 \code{EcalLaserAPDPNRatios\_TL470fb\_moy\_2025\_outliers\_cleaned\_3sigma\_mc}.
 
-\textbf{The numbers of the event} (figure~\ref{fig:27_filters}). 26 of the 27 flags pass. The small job,
-\path{laser_27_MET_cfg.py}, prints the laser correction of all 801 rec-hits the RECO file keeps. In the barrel they
-range from 1.15 to 2.51 (296 rec-hits, 14 above 2, none of them above $10\GeV$); in the endcaps from 1.21 to 103 (505,
-59 above 20). Three rec-hits exceed $10\GeV$. One, $13.64\GeV$ with a correction of 2.01, is in a PF cluster inside our
-$b$ jet ($\eta=-1.64$). The two others fail the filter: crystal $ix=41$, $iy=43$ of EE$-$ ($\eta=-2.883$, $\phi=-2.473$) with
-$13.86\GeV$ and a correction of 103.3, and crystal $ix=47$, $iy=38$ ($\eta=-2.813$, $\phi=-1.845$) with $10.38\GeV$
-and 75.6. Their signals are multiplied by 103 and 76, and so is their noise; their times are $-17.9$ and $-9.5\,$ns,
-where a particle of the collision gives 0. Neither reached the MET: the PF thresholds of their crystals (chapter~\ref{ch:19_PFCluster}) are $31.19$
-and $17.39\GeV$, so neither became a PF rec-hit, joined a cluster or a candidate. The flag condemns the MET of our event
-for two crystals the MET never contained. An analysis that requires it loses the event; one that does not keeps a MET
-that these crystals did not touch.
+26 of the 27 flags pass. The PAT job stores only the decision; the small job \path{laser_27_MET_cfg.py} runs the same
+filter again in debug mode and prints the laser correction of all 801 rec-hits the RECO file keeps
+(figure~\ref{fig:27_filters}). In the barrel they range from 1.15 to 2.51 (296 rec-hits, 14 above 2, none of them above
+$10\GeV$); in the endcaps from 1.21 to 103 (505, 59 above 20). Three rec-hits exceed $10\GeV$. One, $13.64\GeV$ with a
+correction of 2.01, is the crystal of section~\ref{sec:15_ecalcalib}, in a PF cluster of our $b$ jet ($\eta=-1.64$).
+The two others fail the filter: crystal $ix=41$, $iy=43$ of EE$-$ ($\eta=-2.883$, $\phi=-2.473$) with $13.86\GeV$ and a
+correction of 103.3, and crystal $ix=47$, $iy=38$ ($\eta=-2.813$, $\phi=-1.845$) with $10.38\GeV$ and 75.6. Their signals
+are multiplied by 103 and 76, and so is their noise; their times are $-17.9$ and $-9.5\ns$, where a particle of the
+collision gives 0; their transverse momenta are $1.55$ and $1.24\GeV$. Neither reached the MET: the PF thresholds of the
+two crystals (section~\ref{sec:19_pfrechit}) are $31.19$ and $17.39\GeV$, so neither became a PF rec-hit, and no PF
+cluster has a crystal within three of them.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{27_MET/out/met_27_MET_filters_run1_event1.png}
-\caption{The ECAL rec-hits of the event, laser correction against energy (\code{met\_27\_MET\_filters\_run1\_event1.png}):
+\includegraphics[width=0.92\textwidth]{27_MET/out/met_27_MET_filters_run1_event1.png}
+\caption{The 801 ECAL rec-hits of the event, laser correction against energy (\code{met\_27\_MET.pdf}, page 4, as PNG):
 barrel (blue), endcaps (red), the window of \code{ecalLaserCorrFilter}, the two crystals that fail it (circled); right:
 the 27 MET flags.}
 \label{fig:27_filters}
 \end{figure}
 
+\begin{takeaway}
+The MET flags are 27 decisions stored beside the MET, each the verdict of one filter on one way a MET can be fake; the
+analysis picks which to require. Our event fails one, the ECAL laser filter, for two endcap crystals of 10 and $14\GeV$
+with laser corrections of 76 and 103, which no PF rec-hit and no candidate used: the MET of the event was not touched by
+what condemns it.
+\end{takeaway}
+
+\begin{pitfall}[the laser filter of 2025 condemns events for crystals that particle flow never uses]
+The endcap window of \code{ecalLaserCorrFilter} ends at 20 (\path{ecalLaserCorrFilter_cfi.py}, line 11), and the laser
+payload of 2025 gives corrections up to 103: 59 of the 505 endcap rec-hits of our event are above 20. The cut is on the
+energy, $10\GeV$ (line 13; \path{EcalLaserCorrFilter.cc}, line 90), not on the transverse energy as in
+\code{ecalBadCalibFilter} (\path{EcalBadCalibFilter.cc}, lines 111--113): at $\abseta=2.8$ it is $1.2\GeV$ of \pt.
+Before their laser corrections our two crystals held $0.13$ and $0.14\GeV$. Our event fails for two such crystals, whose PF thresholds of 31 and
+$17\GeV$ kept them out of every PF cluster and candidate. An analysis of 2025 simulation that requires the flag loses
+the event; one that does not keeps a MET that these crystals did not touch.
+\end{pitfall}
+
+\begin{pitfall}[a flag for 35 crystals of Run~2]
+\code{Flag\_ecalBadCalibFilter} is an empty path by default (\path{metFilterPaths_cff.py}, line 26) and gets its filter
+from the modifier \code{run2\_common} (lines 66--67), which the era \code{Run3\_2025} inherits. The filter fails an event
+with more than $50\GeV$ of $E_{\mathrm T}$ in one of 35 endcap crystals, 18 in EE$-$ and 17 in EE$+$, listed under the
+same modifier (\path{RecoMET/METFilters/python/ecalBadCalibFilter_cfi.py}, lines 27--36). The list is not read from the
+conditions: a 2025 simulation, whose crystals are calibrated by its own payloads, is checked against crystals named for
+Run~2. Our event passes it.
+\end{pitfall}
+
+\begin{phasetwo}[five flags of Phase-2 check nothing and pass every event]
+Both configurations schedule the same 27 flags. \path{metFilterPaths_cff.py} replaces five paths by empty ones in
+Phase-2: \code{Flag\_trkPOG\_manystripclus53X} and \code{Flag\_trkPOG\_toomanystripclus53X} under
+\code{phase2\_common} (lines 61--64), \code{Flag\_HBHENoiseFilter}, \code{Flag\_HBHENoiseIsoFilter} and
+\code{Flag\_eeBadScFilter} under \code{phase2\_hgcal} (lines 69--72), and removes their modules from the task (lines
+105--106); \code{Flag\_trkPOGFilters} keeps one of its three filters. The HCAL noise flags lose their input as well:
+\code{phase2\_hcal} removes \code{hcalnoise}, the producer of the HCAL noise summary, from the RECO (\path{RecoMET/Configuration/python/RecoMET_cff.py}, lines 23 and 26--27), although
+the HCAL barrel stays (section~\ref{sec:15_mahi}). An empty path does not fail: \path{FWCore/Framework/src/Path.cc} sets
+``If the Path succeeds, these are the values we have at the end'', \code{state\_ = hlt::Pass}, and a path without modules
+ends there (lines 217--225). In our 2025 event these flags are true because their filters ran and found nothing; in
+Phase-2 they would be true for every event, because nothing runs.
+\end{phasetwo}
+
+\begin{phasetwo}[the ECAL flags watch an endcap that Phase-2 does not have, and none watches the HGCAL]
+The Phase-2 geometry builds \code{EcalBarrel} and three HGCAL parts, but no \code{EcalEndcap} and no
+\code{EcalPreshower} (\code{SelectedCalos} of \path{GeometryExtendedRun4D110Reco_cff.py} in
+\path{Configuration/Geometry}, lines 22--31). Of the 29 modules of the flags, one differs:
+\code{EcalDeadCellTriggerPrimitiveFilter} gets \code{doEEfilter = False} under \code{phase2\_hgcal} (lines 28--31 of its
+cfi) and skips its loop over the endcap (\path{EcalDeadCellTriggerPrimitiveFilter.cc}, lines 660--661).
+\code{ecalBadCalibFilter} keeps its 35 endcap crystals (\code{run2\_common} is chosen in the Phase-2 era too) and
+\code{ecalLaserCorrFilter} its endcap window; both still read \code{reducedEcalRecHitsEE}, which the Phase-2 job still
+schedules, for an endcap it does not build. The first can then never fire (\path{EcalBadCalibFilter.cc}, lines
+86--101), the second would check the barrel only, with the Phase-2 laser payload
+\code{EcalLaserAPDPNRatios\_TL1000\_upgrade\_8deg\_mc}. No module of
+\path{RecoMET/METFilters} reads the HGCAL, which in Phase-2 measures the endcap part of the MET: no flag watches its
+noise or its dead cells.
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:27_ledger}
 
 The ledger (table~\ref{tab:27_ledger}) compares each MET with the true one. \emph{Energy}: the Type-1 correction adds
 $37.56\GeV$ to the \code{sumEt} of PF ($2904$ to $2942\GeV$) and $33.12\GeV$ to that of PUPPI ($343$ to $376\GeV$);
-the visible particles of the signal have $491\GeV$. \emph{Found}: no MET finds the antineutrino in both size and
-direction. The raw PUPPI MET is the closest as a vector ($7.73\GeV$ away). The Type-1 PUPPI MET points the right way
-(0.02\,rad off) but has 0.644 of the size: the two lifted soft jets took $13\GeV$ of it. The Type-1 PF MET has nearly
-the right size (1.135) but is 0.61\,rad off. Figure~\ref{fig:27_event} shows the event.
+the visible particles of the signal have $491\GeV$ of scalar \pt. \emph{Found}: no MET finds the antineutrino in both
+size and direction. The raw PUPPI MET is the closest as a vector ($7.73\GeV$ away). The Type-1 PUPPI MET points the right
+way (0.02\,rad off) but has 0.644 of the size: the two lifted soft jets took $12.65\GeV$ of it (Step~3). The Type-1 PF MET
+has nearly the right size (1.135) but is 0.61\,rad off. Figure~\ref{fig:27_event} shows the event.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{5pt}
 \caption{The ledger of the MET (\code{ledger\_27\_MET.txt}): each MET against \code{genMetTrue} ($37.46\GeV$ at
 $\phi=-2.098$); \pt{} in GeV.}
@@ -330,121 +511,11 @@ DeepMET, resolution tune & 26.62 & 2.996 & 0.711 & $-1.190$ & 37.01 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{27_MET/out/met_27_MET_event_run1_event1.png}
+\includegraphics[width=0.92\textwidth]{27_MET/out/met_27_MET_event_run1_event1.png}
 \caption{The MET of the event (\code{met\_27\_MET\_event\_run1\_event1.png}): the PUPPI jets above $10\GeV$ as vectors
 (orange: our two $b$ jets), the raw (dashed) and Type-1 (full) MET of PF (blue) and PUPPI (red), and the true MET
 (magenta).}
 \label{fig:27_event}
 \end{figure}
-
-\FloatBarrier
-\end{sloppypar}
-\section{Open problems for Phase-2}
-\label{sec:27_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:24_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the RECO, PAT and NANO job of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the same job in
-the settings of our event (\code{Run3\_2025}, \code{150X\_mcRun3\_2025\_realistic\_v1}). The jet resolutions and the jet
-energy corrections of both global tags were written to text with the release's readers
-(\path{CondTools/JetMET/plugins/JetResolutionDBReader.cc} and \path{JetCorrectorDBReader.cc}). The MET significance and
-the Type-1 MET were then redone in Python from the jets of our MiniAOD (chapter~\ref{ch:24_JEC}): with the 2025
-payloads the redone values are those stored in \code{slimmedMETs} and \code{slimmedMETsPuppi}, digit for digit; then the
-Phase-2 payloads were put in their place. No Phase-2 job was run on the event. Of the 354 modules whose label names the
-MET, 352 are the same in both configurations. The MET keeps its definition: \code{pfMet} is minus the vector sum of all
-\code{particleFlow} candidates in both ($60.80\GeV$ from the 2667 candidates of our event, section~\ref{sec:27_raw});
-in Phase-2 that list also holds the candidates that TICL builds in the HGCAL (\code{particleFlowTmp} merges
-\code{particleFlowTmpBarrel} and \code{pfTICL}, section~\ref{sec:19_phase2}). The two modules that differ are the
-DeepMET producers: a neural network estimates the MET from the packed candidates of MiniAOD, and its two results are
-stored in \code{slimmedMETs} ($32.4$ and $26.6\GeV$ for our event). Phase-2 replaces the model of 2018
-(\path{deepmet_v1_2018}) by \path{deepmet_v1_phase2} and lets it read up to 12\,500 candidates instead of 4500
-(\path{RecoMET/METPUSubtraction/python/deepMETProducer_cff.py}, lines 12--22). Apart from the flags and the PUPPI
-weights (below), it is the only part of the MET that Phase-2 changes.
-
-\textbf{Phase-2 keeps the 27 MET flags of 2025, but five of them check nothing and pass every event.} A MET flag is a
-path \code{Flag\_\ldots} of the PAT job: it runs one filter, and its decision is stored in the \code{TriggerResults} of
-MiniAOD for the analysis to read (section~\ref{sec:27_filters}). Both configurations have the same 27 flags, and 28 of
-the 29 modules they use (\code{metFilterPathsTask}) are the same. But \path{PhysicsTools/PatAlgos/python/slimming/metFilterPaths_cff.py} replaces
-five paths by empty ones: the two counters of tracker clusters \code{Flag\_trkPOG\_manystripclus53X} and
-\code{Flag\_trkPOG\_toomanystripclus53X} under \code{phase2\_common} (lines 61--64), and \code{Flag\_HBHENoiseFilter},
-\code{Flag\_HBHENoiseIsoFilter} and \code{Flag\_eeBadScFilter} under \code{phase2\_hgcal} (lines 69--72). The HCAL noise
-flags lose their input as well: \code{phase2\_hcal} removes \code{hcalnoise}, the producer of the HCAL noise summary,
-from the RECO (\path{RecoMET/Configuration/python/RecoMET_cff.py}, lines 23 and 26--27), although the HCAL barrel stays
-(section~\ref{sec:15_phase2}). An empty path does not fail. \path{FWCore/Framework/src/Path.cc} sets ``If the Path
-succeeds, these are the values we have at the end'', \code{state\_ = hlt::Pass}, and a path without modules ends there
-(lines 217--225). In our 2025 event these three flags are true because their filters ran and found nothing; in Phase-2
-they would be true for every event, because nothing runs. The ECAL flags that remain look partly at an endcap that
-Phase-2 no longer has: its geometry builds \code{EcalBarrel} and three HGCAL parts, but no \code{EcalEndcap} and no
-\code{EcalPreshower} (\code{SelectedCalos},
-\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31).
-\code{EcalDeadCellTriggerPrimitiveFilter} is the one filter module that differs: \code{doEEfilter = False} under
-\code{phase2\_hgcal} (\path{RecoMET/METFilters/python/EcalDeadCellTriggerPrimitiveFilter_cfi.py}, lines 28--31), and its
-map of dead channels then holds barrel crystals only
-(\path{RecoMET/METFilters/plugins/EcalDeadCellTriggerPrimitiveFilter.cc}, lines 627--661). \code{ecalBadCalibFilter} is
-switched on by the modifier \code{run2\_common} (\path{metFilterPaths_cff.py}, lines 26 and 66--67), which the Phase-2 era
-inherits through \code{Run3} and \code{Run2\_2018}. It looks for 35 crystals with a bad calibration, all of them in the
-ECAL endcap, 18 in EE$-$ and 17 in EE$+$ (\path{RecoMET/METFilters/python/ecalBadCalibFilter_cfi.py}, lines 27--36): in
-Phase-2 it can never fire. \code{ecalLaserCorrFilter}, the same in both, is the one flag that our event fails in 2025:
-two crystals of EE$-$, with $13.9$ and $10.4\GeV$, have laser corrections of 103 and 76, above the limit 20 that the
-filter allows in the endcap (\path{ecalLaserCorrFilter_cfi.py}, lines 8--13). In Phase-2 these crystals do not exist,
-and the filter would check the barrel only. Evaluated at the 296 barrel crystals kept in our event
-(\code{reducedEcalRecHitsEB}), the laser payload of the Phase-2 global tag,
-\code{EcalLaserAPDPNRatios\_TL1000\_upgrade\_8deg\_mc}, gives corrections from 1.32 to 1.70, inside the barrel window
-0.3--2.0. No module of \path{RecoMET/METFilters} reads the HGCAL, which in Phase-2 measures the endcap part of the MET:
-no flag watches its noise or its dead cells.
-
-\textbf{The MET significance of Phase-2 reads jet resolutions of 2016 that stop at $\rho=44.3\GeV$; above, every jet
-enters with a resolution of 100\,\%.} The significance $S$ of \code{slimmedMETs} says how far the MET is from zero in
-units of its expected resolution. \code{patMETs} and \code{patMETsPuppi} (\code{computeMETSignificance = True}, the
-same in both dumps) build the $2\times2$ covariance of the MET from two parts
-(\path{RecoMET/METAlgorithms/src/METSignificance.cc}). Every jet above $15\GeV$ that is not within $\Delta R<0.4$ of an
-electron, photon or muon adds its resolution in \pt{} and in $\phi$ (lines 112--163). The resolutions are read from the
-global tag (record \code{JetResolutionRcd}, labels \code{AK4PFchs\_pt} and \code{AK4PFchs\_phi}, \code{AK4PFPuppi\_\ldots}
-for PUPPI) at the \pt{}, $\eta$ and $\rho$ of the jet, with $\rho$ = \code{fixedGridRhoAll}, and the one in \pt{} is
-scaled by a factor per region of $\eta$. All other PF candidates add $0.2586^2 + 0.6173^2\sum\pt$ to both diagonal
-terms (lines 165--172). The factors are the same in both configurations, under the comment ``Run II MC, based on 80X''
-(\path{RecoMET/METProducers/python/METSignificanceParams_cfi.py}, lines 18--20). The resolutions are not: the Phase-2
-global tag has \code{JR\_Spring16\_25nsV6\_MC\_\ldots}, inserted on 5 July 2016, ours
-\code{JR\_Summer19UL18\_JRV2\_MC\_\ldots}, inserted on 5 November 2020 (\code{conddb list}; in ours the PUPPI labels point
-to the very payloads of CHS). Both are tables in $\eta$ (26 bins up to $\abseta=4.7$) and in $\rho$. The seven 2025
-bins of $\rho$ end at $90\GeV$, the five Phase-2 ones at $44.31\GeV$. A jet outside all bins finds no entry
-(\path{CondFormats/JetMETObjects/src/JetResolutionObject.cc}, lines 386--414), and then ``\code{if (!record) return 1;}''
-(\path{JetMETCorrections/Modules/src/JetResolution.cc}, lines 28--34): a resolution of 100\,\% in \pt{} and of one
-radian in $\phi$. Our event has $\code{fixedGridRhoAll}=37.67\GeV$, inside both tables. Redone, seven CHS jets enter
-(the $b$ jet does not: a reconstructed electron of $12\GeV$ lies at $\Delta R=0.014$ from its axis), the other
-candidates add up to $2562\GeV$ and make 63\,\% of the diagonal of the covariance, and $S$ is 1.169 for \code{slimmedMETs} and 0.896
-for \code{slimmedMETsPuppi}, the values stored. With the Phase-2 payloads at the same $\rho$ they would be 1.287 and
-1.130. Above $44.31\GeV$ the share of the jets in the diagonal would jump from 835 to $45\,600\GeV^2$, and $S$ would
-fall to 0.072 and 0.021: an event with a real MET would look like one without. If \code{fixedGridRhoAll} grew in
-proportion to the number of collisions (an assumption, as in section~\ref{sec:24_phase2}), it would pass $44.3\GeV$ at
-about 75 collisions per crossing, from our $37.7\GeV$ at 64; at 200 it would be near $118\GeV$, beyond the $90\GeV$ of
-the 2025 table as well.
-
-\textbf{The Phase-2 corrections move our jets by less than half a per cent, but the Type-1 PUPPI MET by $12\GeV$.}
-The Type-1 correction (section~\ref{sec:27_type1}) adds to the raw MET the corrections of the jets,
-$-\sum(\vec{p}_{\mathrm{T}}^{\,\mathrm{L123}}-\vec{p}_{\mathrm{T}}^{\,\mathrm{L1}})$, over the jets whose corrected
-\pt{} is above $15\GeV$ and whose electromagnetic fraction is at most 0.9
-(\path{JetMETCorrections/Type1MET/interface/PFJetMETcorrInputProducerT.h}, lines 179 and 207--232;
-\path{JetMETCorrections/Type1MET/python/correctionTermsPfMetType1Type2_cff.py}, lines 34--46). For PUPPI jets the
-``L1'' level is the formula 1 (section~\ref{sec:24_phase2}), so their whole correction goes into the MET. These modules
-are the same in both configurations; only the payloads change, and in Phase-2 they are the Run-3 corrections
-\code{Winter22Run3} (section~\ref{sec:24_phase2}). Redone from the jets of our MiniAOD at $\rho=39.565\GeV$ with the
-2025 payloads, nine CHS jets give $42.50\GeV$ and five PUPPI jets $24.14\GeV$, the values stored. With the Phase-2
-payloads the CHS Type-1 MET would be $46.33\GeV$ (a tenth jet, at $\eta=-2.15$, would cross the threshold: $16.7$
-instead of $14.9\GeV$), and the PUPPI Type-1 MET $35.93\GeV$ instead of $24.14\GeV$. The MET of the generator,
-\code{genMetTrue}, is $37.46\GeV$. The PUPPI difference comes from two soft jets at $\eta=-2.66$ and $-2.71$, with a raw
-\pt{} of $7.45$ and $7.23\GeV$; one has no matched generator jet, the other a generator jet of $3.7\GeV$. In their bin,
-$-2.853<\eta<-2.650$, the 2025 \code{L2Relative} of \code{AK4PFPuppi} is a constant, 2.308, below $8\GeV$: the jets
-become $17.2$ and $16.7\GeV$, pass the threshold, and move the MET by $9.7$ and $9.5\GeV$. The Phase-2 payload has its
-constant, 1.491, below $14\GeV$: $11.1$ and $10.8\GeV$, below the threshold. Our two $b$ jets move by less than half a
-per cent (section~\ref{sec:24_phase2}); the MET moves through jets of $7\GeV$, at the low end of the payloads. At 200
-collisions per crossing more soft jets of pileup could sit near $15\GeV$, and no parameter of the Type-1 modules selects
-them out: of the nine CHS jets of our Type-1, three have no matched generator jet, and they alone move the MET by
-$7.6\GeV$. The PUPPI weights that build such jets would also change: \code{puppiNoLep}, the PUPPI of the MET, is a clone
-of \code{puppi} (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 107--109) and takes its Phase-2 regions and
-cuts (lines 74--102, section~\ref{sec:22_phase2}). What they would make of our soft jets was not evaluated.
-\end{sloppypar}

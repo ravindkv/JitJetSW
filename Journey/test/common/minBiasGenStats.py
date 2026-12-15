@@ -7,7 +7,7 @@
 # pT, ak4 gen jets above 10 GeV, number of protons LHCTransport carried to the PPS, smeared vertex z and t;
 # then the summary of the sample: process shares, species of the stable particles, |eta| and pT distributions, the
 # multiplicity against the number of interactions, the diffractive masses. With --event N the stable particles of
-# event N are listed. The companion doc/chapter/chapter_08_PU.md (sections 3 and 4.3) explains every column.
+# event N are listed. The companion doc/chapter/chapter_08_PU.md ("Step 2") explains every column.
 import sys, math, collections, statistics
 from DataFormats.FWLite import Events, Handle
 

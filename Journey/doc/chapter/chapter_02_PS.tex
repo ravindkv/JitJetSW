@@ -1,85 +1,116 @@
-% chapter_02_PS.tex -- JitJet chapter 02: the parton shower. \input by doc/JitJetSW.tex (Rule D).
-% Every number is from test/02_PS/out/ (ledger_02_PS.txt, genPartAnalyzer_02_PS.log, step1_GEN_02_PS.log) or
-% test/01_ME/out/ and test/04_MPI/out/ for the comparisons; the companion doc/chapter/chapter_02_PS.md lists them in full.
+% chapter_02_PS.tex -- Chapter 02, PS: the parton shower of the ONE event (ISR + FSR, MPI and hadronisation off).
+% Written under ConstitutionV2.txt: B1, B2, four steps (B3-1..6, one blue box each); [E0], so no B4.
+% Script: test/02_PS/run_02_PS.sh; numbers from test/02_PS/out/ (step1_GEN_02_PS.log, ledger_02_PS.txt,
+% genPartAnalyzer_02_PS.log, showerStats_02_PS.txt, xsec_GEN_02_PS.log, FWLite on step1_GEN_02_PS.root) and, for the
+% comparisons, test/01_ME/out/ and test/04_MPI/out/; every number and every release file is listed in
+% doc/chapter/chapter_02_PS.md ("The numbers").
 \chapter{\Ezero{} 02 -- PS: the parton shower dresses the $b$ quark with gluons}
 \label{ch:02_PS}
 
 \section{What this chapter is about}
 
-In chapter 01 the event was the bare matrix element: an antiquark and a quark in, a $b$ and a $\bar b$ out, each with
-$\pt = 113.2\GeV$, fourteen entries in the record and nothing else. A quark that is kicked to $113\GeV$ does not stay
-alone: it radiates gluons, as an accelerated electron radiates photons, and the gluons radiate further gluons or split
-into quark pairs. Pythia8 computes this radiation with its \emph{parton shower}: a chain of $1\to2$ branchings
-($q\to qg$, $g\to gg$, $g\to q\bar q$) ordered in the transverse momentum of the emission, started at the scale of the
-hard process and stopped at a cut-off of about half a GeV, below which perturbation theory is no longer trusted and
-the hadronisation of chapter 05 takes over. There are two showers. The \emph{initial-state radiation} (ISR) is
-emitted by the incoming $\bar u$ and $u$ before they collide and is generated backwards from the hard process towards
-the protons, guided by the parton distribution functions. The \emph{final-state radiation} (FSR) is emitted by the
-outgoing $b$ and $\bar b$ after the collision. This chapter switches on exactly these two steps,
-\code{PartonLevel:ISR} and \code{PartonLevel:FSR}, and leaves multiparton interactions, hadronisation and decays off,
-so that the final state is still made of partons.
+In chapter~01 the event was the bare matrix element: an antiquark and a quark in, a $b$ and a $\bar b$ out, each with
+$\pt = 113.2\GeV$. A quark that is kicked to $113\GeV$ does not stay alone: it radiates gluons, as an accelerated
+electron radiates photons, and the gluons radiate further gluons or split into quark pairs. Pythia8 computes this
+radiation with its \emph{parton shower}, a chain of $1\to2$ branchings ($q\to qg$, $g\to gg$, $g\to q\bar q$) ordered in
+transverse momentum, started at the scale of the hard process and stopped at a cut-off of about $0.6\GeV$, below which
+perturbation theory is no longer trusted and the hadronisation of chapter~05 takes over. There are two showers: the
+\emph{initial-state radiation} (ISR) of the incoming $\bar u$ and $u$, and the \emph{final-state radiation} (FSR) of
+the outgoing $b$ and $\bar b$. This chapter switches on exactly these two, \code{PartonLevel:ISR} and
+\code{PartonLevel:FSR}, and leaves the multiparton interactions, the hadronisation and the decays off, so that the final
+state is still made of partons. The shower neither adds nor removes energy, it regroups it (tag \Ezero): the event keeps
+its $13600\GeV$, and the momentum of the $b$ is shared among the $b$ and its radiation.
 
-What happens to our event is small in size and large in meaning. The record grows from 14 to 34 entries; the shower
-branches five times, all on the $b$ side: one $b\to bg$, three $g\to gg$ and one $g\to d\bar d$. The $b$ quark that
-leaves the shower carries $46.9\GeV$ instead of $113.2\GeV$; the six partons of its system together still carry
-$113.6\GeV$, all within $\Delta R = 0.31$ of the quark. The $\bar b$ does not radiate at all and the ISR evolution
-produces no emission, although it is switched on: 1000 events with the same settings show that this happens in only
-2.2\% of them. The first lesson of the journey is written in these numbers: the momentum of the hard process
-is carried by the jet, not by the quark, and the jet exists before any hadron does.
+The chapter has four steps (figure~\ref{fig:02_PS_chain}): the evolution that both showers share, its coupling, its
+starting scale and its cut-offs (step~1); the ISR, which was switched on and emitted nothing in our event, a draw that
+1000 events of the same settings show in $2.2\%$ of the cases (step~2); the FSR, five branchings all on the $b$ side,
+after which the $b$ carries $46.9\GeV$ instead of $113.2\GeV$ while the six partons of its system still carry
+$113.6\GeV$ within $\Delta R = 0.31$ of the quark (step~3); and the beam remnants that Pythia8 attaches after the
+shower, with the record of 34 entries that CMSSW stores (step~4). The first lesson of the journey is written in these
+numbers: the momentum of the hard process is carried by the jet, not by the quark, and the jet exists before any hadron.
 
-\begin{plainwords}[The parton shower in plain words]
-The hard process is calculated at one scale, $\ptHat = 113\GeV$. Between that scale and the hadron scale of
-$1\GeV$ there are two orders of magnitude in which the strong coupling is still perturbative, and where the
-probability of emitting a gluon of transverse momentum $\pt$ grows like $\alpha_s\,\mathrm{d}\pt^2/\pt^2$: soft and
-collinear gluons are emitted copiously. The shower generates them one by one, from the hardest down, each emission
-taking its momentum from the parton that radiates and from a \emph{recoiler}, the colour partner of the radiator
-(a dipole). Every emission is kept in the record, together with a new copy of every parton whose momentum changed.
-Nothing is created or lost: the energy of the event stays $13600\GeV$, the momentum of the $b$ is shared among the
-$b$ and its radiation.
-\end{plainwords}
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=3.35cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the evolution:\\coupling, scales, cut-offs};
+\node[box, right=0.45cm of s1] (s2) {\textbf{2} initial-state\\radiation (ISR)};
+\node[box, right=0.45cm of s2] (s3) {\textbf{3} final-state\\radiation (FSR)};
+\node[box, right=0.45cm of s3] (s4) {\textbf{4} beam remnants\\and the record};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+\node[mod, below=1mm of s1] {generator (Pythia8)\\CP5 + defaults};
+\node[mod, below=1mm of s2] {generator (Pythia8)\\SimpleSpaceShower};
+\node[mod, below=1mm of s3] {generator (Pythia8)\\SimpleTimeShower};
+\node[mod, below=1mm of s4] {BeamRemnants, genParticles,\\ak4GenJets};
+\end{tikzpicture}
+\caption{The four steps of the chapter, with the Pythia8 parts and CMSSW modules that make them. Pythia8 runs ISR and
+FSR interleaved in one sequence of decreasing \pt{} (step~1); they are told apart here, as the companion does.}
+\label{fig:02_PS_chain}
+\end{figure}
 
 \section{From the previous chapter}
 
-The input of this chapter is the configuration of chapter 01 with two switches turned on: the only differences
-between \code{test/01\_ME/step1\_GEN\_01\_ME\_cfg.py} and \code{test/02\_PS/step1\_GEN\_02\_PS\_cfg.py} are
-\code{PartonLevel:ISR = on}, \code{PartonLevel:FSR = on} and the file names. The same fragment, the same tune, the
-same random seed (\code{initialSeed = 123456789} of the \code{generator} engine in
-\code{IOMC/RandomEngine/python/IOMC\_cff.py}) and the same beam energy mean that Pythia8 draws the same hard process:
-the incoming $\bar u$ with $x_1 = 2.174\times10^{-3}$ and $u$ with $x_2 = 0.3901$, $\sqrt{\hat s} = 396.1\GeV$,
-$\ptHat = 113.2\GeV$, the $b$ at $\eta = -1.44$, $\phi = -2.15$ and the $\bar b$ at $\eta = -3.75$, $\phi = 0.99$ are
-identical in the two logs and ledgers, and the first page of the analyzer PDF, the display of the hard process, is
-the same picture as in chapter 01.
+The input of this chapter is the configuration of chapter~01 with two switches turned on: the only differences between
+\path{test/01_ME/step1_GEN_01_ME_cfg.py} and \path{test/02_PS/step1_GEN_02_PS_cfg.py} are \code{PartonLevel:ISR = on},
+\code{PartonLevel:FSR = on} and the file names. The same fragment, the same tune, the same random seed (123456789 for
+the \code{generator}) and the same beam energy mean that Pythia8 draws the same hard process: the incoming $\bar u$
+with $x_1 = 2.174\times10^{-3}$ and $u$ with $x_2 = 0.3901$, $\sqrt{\hat s} = 396.1\GeV$, $\ptHat = 113.2\GeV$, the $b$
+at $\eta = -1.44$, $\phi = -2.15$ and the $\bar b$ at $\eta = -3.75$, $\phi = 0.99$ are identical in the two logs and
+ledgers, and the analyzer prints the same line for the hard process (its display is the one of chapter~01 and is not
+drawn again).
 
-What changes is everything that comes after the hard process. The shower adds 15 entries with the status codes
-51--53 and raises the final state from 6 to 11 partons. The beam remnants, which Pythia8 builds only after the
-showers, are drawn with a different random sequence: in chapter 01 the proton of the $\bar u$ left a $ud_1$ diquark,
-a $u$ of $132.8\GeV$ and a $u$ of $9.1\GeV$ at $\eta = 3.36$; here it leaves a $ud_0$ diquark and two $u$ quarks of
-$415\GeV$ and $552\GeV$ beyond $\abseta = 7$. This is the first sign of a caveat that matters for the whole
-book, stated plainly in section~\ref{sec:02_PS_numbers}: the hard process is the same event in chapters 01 to 06,
-the emissions of the shower are not.
+What changes is everything that comes after the hard process. The shower adds 15 entries with the status codes 51--53
+and raises the final state from 6 to 11 partons, and the beam remnants, which Pythia8 builds only after the showers,
+come out different from those of chapter~01 (step~4). This is the first sign of a fact that matters for the whole
+book: the hard process is the same event in chapters 01 to 06, the emissions after it are not.
 
-\section{The numbers of the event}
-\label{sec:02_PS_numbers}
+\section{Step 1: the shower evolution, its coupling and its cut-offs}
+\label{sec:02_PS_evolution}
 
-\paragraph{The shower that Pythia8 ran.} Table~\ref{tab:02_PS_settings} lists the settings that govern the two
-showers, from the settings table that Pythia 8.311 prints at the start of \code{step1\_GEN\_02\_PS.log} (it prints
-only the parameters that differ from its defaults) and from the Pythia8 documentation for the rest. The shower
-model is the default \emph{simple shower} of Pythia8 (\code{PartonShowers:model = 1}; the FSR class
-\code{SimpleTimeShower} is named in the warning of the log, its ISR counterpart is \code{SimpleSpaceShower}), a \pt-ordered dipole shower:
-emissions are generated in decreasing \pt, each from a radiator--recoiler pair that shares a colour line. The CP5
-tune sets the strong coupling of both showers to $\alpha_s(M_Z) = 0.118$ with two-loop running, the value of the
-PDF set \code{NNPDF31\_nnlo\_as\_0118}, instead of the Pythia8 default $0.1365$ with one-loop running; a smaller
-coupling means fewer and softer emissions. The starting scale of both showers is the factorisation scale of the
-hard process, $\sqrt{Q^2} = 113.3\GeV$ (the Info listing of the log: \code{Max pT scale for ISR = 1.133e+02, FSR =
-1.133e+02}). The FSR stops at \code{TimeShower:pTmin}; its default $0.5\GeV$ is too low for the two-loop coupling and
-Pythia8 raised it itself: \code{Warning in SimpleTimeShower::init: pTmin too low, raised to 0.611}. The ISR is
-regularised by \code{SpaceShower:pT0Ref = 2.0} ($2.0\GeV$), a Pythia8 default that the tune does not touch.
+\begin{plainwords}[The parton shower]
+The hard process is calculated at one scale, $\ptHat = 113\GeV$. Between that scale and the hadron scale of $1\GeV$
+there are two orders of magnitude in which the strong coupling is still perturbative, and where the probability of
+emitting a gluon of transverse momentum \pt{} grows like $\alpha_s\,\mathrm{d}\pt^2/\pt^2$: soft and collinear gluons
+are emitted copiously. The shower generates them one by one, from the hardest down, each emission taking its momentum
+from the parton that radiates and from a \emph{recoiler}, the colour partner of the radiator (together a
+\emph{dipole}). Every emission is kept in the record, together with a new copy of every parton whose momentum changed.
+Nothing is created or lost: the energy of the event stays $13600\GeV$.
+\end{plainwords}
 
-\begin{table}[htbp]
+The shower of the release is the default \emph{simple shower} of Pythia8 (\code{PartonShowers:model = 1}), a
+\pt-ordered dipole shower made of two classes, \code{SimpleSpaceShower} for the ISR and \code{SimpleTimeShower} for the
+FSR (named in the warning of the log). The probability that a parton branches at a scale between \pt{} and
+$\pt+\mathrm{d}\pt$ is $\frac{\alpha_s(\pt^2)}{2\pi}P(z)\,\mathrm{d}z\,\frac{\mathrm{d}\pt^2}{\pt^2}$, with $P(z)$ the
+splitting function of the branching and $z$ the share of the momentum kept by one daughter. The probability that
+\emph{nothing} happens between the starting scale and \pt{} is the Sudakov factor $\Delta(\pt) = \exp(-\int
+\mathrm{d}P)$; the shower draws a random number $r$ and solves $\Delta(\pt) = r$ for the scale of the next branching,
+then starts again from there with the new set of partons. ISR and FSR are not run one after the other: every parton
+that can radiate proposes its next scale, and the highest one wins (with the multiparton interactions of chapter~04
+competing in the same list when they are on). Three settings decide what comes out (table~\ref{tab:02_PS_settings}).
+
+\paragraph{The coupling.} The CP5 tune sets the coupling of both showers to $\alpha_s(M_Z) = 0.118$ with two-loop
+running, the value of the PDF set \code{NNPDF31\_nnlo\_as\_0118} and of the matrix element of chapter~01 ($0.114$ at
+$113.3\GeV$), instead of the Pythia8 default $0.1365$ with one-loop running. A smaller coupling means fewer and softer
+emissions. These are the only shower parameters of CP5, and they are the same in the 2017 file our fragment imports and
+in its $13.6\TeV$ copy, which differs only by two cross sections (chapter~01).
+
+\paragraph{The starting scale.} Both showers start at the factorisation scale of the hard process,
+$\sqrt{Q^2} = \sqrt{\ptHat^2+m_b^2} = 113.3\GeV$ (the Info listing of the log: \code{Max pT scale for ISR = 1.133e+02,
+FSR = 1.133e+02}). This is the choice of the defaults \code{SpaceShower:pTmaxMatch = 0} and \code{TimeShower:pTmaxMatch =
+1} for a hard process with quarks in the final state: an emission harder than the hard process would make a $2\to3$
+process that the matrix element did not compute, and could be counted twice (the subject of chapter~03).
+
+\paragraph{The cut-offs.} The FSR stops at \code{TimeShower:pTmin}; its default $0.5\GeV$ is too low for the two-loop
+coupling and Pythia8 raised it itself: \code{Warning in SimpleTimeShower::init: pTmin too low, raised to 0.611} (step~3).
+The ISR is damped smoothly below $\pt^0 = 2.0\GeV$ and stopped at \code{SpaceShower:pTmin} $= 0.2\GeV$ (step~2). The
+FSR of our event therefore spans $113.3\GeV$ down to $0.611\GeV$, a factor 185 in \pt.
+
+\begin{table}[htb]
 \centering\footnotesize
 \caption{The settings of the two showers in this run, from the Pythia8 settings table of
-\code{test/02\_PS/out/step1\_GEN\_02\_PS.log} (``Now'' and ``Default'' columns) and, for the parameters left at
-their default, from the Pythia 8.311 documentation (\code{share/Pythia8/xmldoc}). ``CP5'' is
+\code{test/02\_PS/out/step1\_GEN\_02\_PS.log} (``Now'' and ``Default'' columns, changed parameters only) and, for the
+parameters left at their default, from the Pythia 8.311 documentation (\code{share/Pythia8/xmldoc}). ``CP5'' is
 \code{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings\_cfi.py}.}
 \label{tab:02_PS_settings}
 \begin{tabular}{lll}
@@ -92,140 +123,251 @@ parameter & this run (set by) & Pythia8 default \\
 \code{TimeShower:alphaSvalue}, \code{alphaSorder} & 0.118, 2 (CP5) & 0.1365, 1 \\
 \code{SpaceShower:alphaSvalue}, \code{alphaSorder} & 0.118, 2 (CP5) & 0.1365, 1 \\
 \code{TimeShower:pTmin} & $0.5\GeV$, raised to $0.611\GeV$ at init & $0.5\GeV$ \\
-\code{SpaceShower:pT0Ref}, \code{ecmPow} & $2.0\GeV$, 0 (default) & $2.0\GeV$, 0 \\
+\code{SpaceShower:pT0Ref}, \code{ecmPow}, \code{pTmin} & $2.0\GeV$, 0, $0.2\GeV$ (default) & $2.0\GeV$, 0, $0.2\GeV$ \\
 \code{PDF:pSet} & \code{LHAPDF6:NNPDF31\_nnlo\_as\_0118} (CP5) & 13, NNPDF2.3 LO \\
 starting scale of ISR and FSR (Info listing) & $113.3\GeV = \sqrt{Q^2}$ of the hard process & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{How to read the record.} Pythia8 marks every entry of the event record with a status code that says in
-which step it was produced; CMSSW copies the code into the \code{genParticles} collection. The hard process uses
-21 (incoming) and 23 (outgoing); the ISR uses 41--49 (41 incoming on the space-like branch, 43 outgoing produced by a
-branching, 44 outgoing shifted by a branching); the FSR uses 51--59: 51 is an outgoing parton produced by a branching,
-52 is a \emph{copy} of a parton whose momentum changed because it was the recoiler of a branching, 53 the same for
-an incoming parton. A parton is therefore never modified in place: when the $b$ radiates, the record keeps the
-original $b$ (status 23), adds the $b$ and the gluon after the branching (status 51) and, each time the $b$ is the
-recoiler of a later branching, a new copy (status 52). The analyzer follows the ``last copy'' of the $b$ through the
-chain. The final-state partons are copied once more with status 1 after the beam remnants are attached (the
-primordial transverse momentum of the incoming partons is added at that step: the $\bar b$ goes from $113.221$ to
-$114.048\GeV$ without having radiated).
+\begin{takeaway}
+The shower is a sequence of random emissions ordered in \pt, from the scale of the hard process ($113.3\GeV$ for our
+event) down to a cut-off of $0.6\GeV$; its strength is the coupling, $0.118$ at $M_Z$ with two-loop running in CP5,
+the same as in the matrix element. Every emission takes its momentum from partons that are already there: the shower
+regroups the energy of the event, it never adds to it.
+\end{takeaway}
 
-\begin{table}[htbp]
+\begin{pitfall}[the shower-uncertainty weights wait for a Run-3 update]
+The shower uncertainties of a CMS sample are event weights that Pythia8 computes while it showers: the block
+\path{Configuration/Generator/python/PSweightsPythia/PythiaPSweightsSettings_cfi.py} switches on
+\code{UncertaintyBands:doVariations} (default off) and lists 44 variations, among them the renormalisation scale of
+ISR and FSR multiplied by 2 and 1/2. Below a threshold no variation is made: lines 50--51 set
+\code{UncertaintyBands:FSRpTmin2Fac} and \code{ISRpTmin2Fac} to 20, five times the Pythia8 default of 4
+(\path{Variations.xml}, lines 81--93), so that an ISR branching below $\sqrt{20}\times2.0 = 8.9\GeV$ ($4\GeV$ with
+the default) carries no uncertainty at all. Line 51 says why: ``for consistency with UL and P8.240 set to 20, to be
+optimized and changed for Run 3 re-MC'' (UL: the ultra-legacy samples of Run~2; P8.240: Pythia 8.240). In
+CMSSW\_15\_0\_5, a 2025 release with Pythia 8.311, value and comment are unchanged: a Run-3 sample that takes its
+shower weights from this block (six fragments of the release do; ours does not) gets the threshold of Run~2.
+\end{pitfall}
+
+\begin{phasetwo}[two shower couplings among the Phase-2 samples]
+Of the 52 \code{14TeV} fragments of the Phase-2 workflows counted in chapter~01, 12 import
+\path{Pythia8CUEP8M1Settings_cfi.py} instead of CP5. That block sets \code{Tune:pp 14}, \code{Tune:ee 7} and three MPI
+numbers (lines 5--9) and nothing of the showers, so these samples shower with the Monash values of Pythia8:
+$\alpha_s(M_Z) = 0.1365$ with one-loop running, $16\%$ more than the $0.118$ of CP5 at $M_Z$, and with one-loop running
+the FSR keeps its cut-off of $0.5\GeV$ instead of $0.611\GeV$ (step~3). The jets of a CUETP8M1 sample and of a CP5
+sample in the same Phase-2 validation come from two different showers, and the release has no $14\TeV$ tune that
+would decide between them.
+\end{phasetwo}
+
+\section{Step 2: the initial-state radiation, switched on and silent}
+\label{sec:02_PS_isr}
+
+The ISR is generated \emph{backwards}. Pythia8 starts from the two incoming partons of the hard process at
+$113.3\GeV$ and asks, at decreasing \pt, whether each of them came from the branching of a parton at a larger momentum
+fraction, $x/z$; the probability of such a step contains the ratio of the parton densities $f(x/z,\pt^2)/f(x,\pt^2)$,
+so that the evolution ends on the PDFs of the protons (\path{SpacelikeShowers.xml}: a ``transverse-momentum-ordered
+backwards evolution''). Each ISR branching writes a new incoming parton (status 41) and an outgoing one (status 43),
+which can radiate in turn as FSR. Instead of a sharp cut-off, the emission rate is multiplied by
+$\pt^2/(\pt^{0\,2}+\pt^2)$ and the coupling is taken at $\pt^{0\,2}+\pt^2$, with $\pt^0 = \code{pT0Ref}\,
+(E_\mathrm{cm}/\code{ecmRef})^{\code{ecmPow}}$. With the defaults $2.0\GeV$, $7000\GeV$ and $0$ this is $2.0\GeV$ at
+any energy, and the damping factor is $36/40 = 0.90$ at $6\GeV$, $4/8 = 0.50$ at $2\GeV$ and $1/5 = 0.20$ at $1\GeV$; no
+ISR branching is made below $0.2\GeV$.
+
+\paragraph{Our event: no ISR.} The Info listing counts \code{ISR = 0}. The initial-state shower was on:
+\code{PartonLevel:ISR = on} is the Pythia8 default, which is why the settings table of the log (changes only) does not
+list it, and the log prints its starting scale. The record agrees: no entry has a status 41--49, and the incoming $u$
+reaches the hard process from its beam remnant through two status-53 copies, which the FSR made (step~3). To see how
+unusual this is, \path{run_02_PS.sh} runs the 1000-event job of chapter~01 with the settings of this chapter and keeps
+the events (\path{xsec_GEN_02_PS.root}), and \path{genShowerStats.py} counts their branchings
+(\path{showerStats_02_PS.txt}, figure~\ref{fig:02_PS_isr}). Its first event is ours (ISR 0, FSR 5). A shower of these
+settings makes on average 3.3 ISR and 14.0 FSR branchings (the FSR count includes the radiation of the ISR partons,
+which our event has none of). Only 22 of the 1000 events ($2.2\%$) have no ISR branching, and ours is one of them: a
+rare draw, not a switch left off. The large $x_2 = 0.39$ of the $u$ is not the reason: of the 72 events in which the
+larger $x$ exceeds 0.3, one has no ISR ($1.4\%$), no more than on average.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.95cm, y=0.0135cm]
+\draw[->] (0,0) -- (10.5,0) node[right, font=\small] {ISR branchings};
+\draw[->] (0,0) -- (0,260) node[above, font=\small] {events};
+\foreach \y in {100,200} \draw (0.1,\y) -- (-0.1,\y) node[left, font=\scriptsize] {\y};
+\histbar{0}{22}\histbar{1}{101}\histbar{2}{203}\histbar{3}{220}\histbar{4}{226}
+\histbar{5}{133}\histbar{6}{69}\histbar{7}{23}\histbar{8}{2}\histbar{9}{1}
+\foreach \x in {0,...,9} \node[below, font=\small] at (\x+0.5,0) {\x};
+\draw[-{Stealth[length=2mm]}, thick, red!75!black] (-0.3,55) -- (0.4,26);
+\node[left, font=\scriptsize, red!75!black, align=right] at (-0.3,55) {our event:\\none (22 of 1000)};
+\node[font=\scriptsize, anchor=north east, align=right] at (10.6,262) {1000 events, the settings of this chapter\\mean 3.34 ISR branchings per event};
+\end{tikzpicture}
+\caption{The number of ISR branchings (status-43 entries) per event in the 1000 events of
+\code{test/02\_PS/out/xsec\_GEN\_02\_PS.root}, from \code{showerStats\_02\_PS.txt}; the first event is the event of the book,
+in the bin 0.}
+\label{fig:02_PS_isr}
+\end{figure}
+
+\begin{takeaway}
+The ISR was on and did not emit: the outcome of a shower is a random draw, and $2.2\%$ of the events of these settings
+have no ISR branching at all. One event shows what can happen, many events what usually happens: 3.3 ISR branchings on
+average, damped below $\pt^0 = 2\GeV$ and evolved backwards from the hard process towards the protons.
+\end{takeaway}
+
+\begin{phasetwo}[the ISR cut-off does not follow the energy]
+The ISR damping $\pt^0 = \code{pT0Ref}\,(E_\mathrm{cm}/\code{ecmRef})^{\code{ecmPow}}$ keeps the Pythia8 defaults
+$2.0\GeV$, $7000\GeV$ and $0$ (\path{SpacelikeShowers.xml}, lines 271--301), which no file of
+\path{Configuration/Generator/python} changes: it is $2.0\GeV$ at 7, 13.6 and $14\TeV$ alike. The documentation advises
+to ``coordinate with how the same issue is handled in multiparton interactions'' (lines 240--243), and the MPI cut-off
+of CP5 does scale with the energy (chapter~01), but \code{SpaceShower:samePTasMPI} stays off. At the HL-LHC the soft
+ISR of the signal and of each of the 200 pileup collisions is damped by this untouched default; a Phase-2 tune would
+have to fit \code{SpaceShower:pT0Ref} together with the MPI, and the release has none.
+\end{phasetwo}
+
+\section{Step 3: the final-state radiation of the $b$ quark}
+\label{sec:02_PS_fsr}
+
+The FSR starts from the colour flow of the hard process. In $u\bar u\to b\bar b$ through a gluon the colour of the
+incoming $u$ goes to the $b$ and the anticolour of the $\bar u$ to the $\bar b$ (the colour columns of the Pythia8
+listing: 102 for the $u$ and the $b$, 101 for the $\bar u$ and the $\bar b$), so the radiating dipoles are $b$--$u$ and
+$\bar b$--$\bar u$: an emission of the $b$ takes its recoil from the incoming $u$, or later from a parton of the shower
+it is colour-connected to. The record keeps every step with the status codes of Pythia8: 51 for a parton produced by a
+branching, 52 for a copy of an outgoing recoiler with its changed momentum, 53 for a copy of an incoming recoiler. A
+parton is never modified in place: when the $b$ radiates, the record keeps the original $b$ (status 23), adds the $b$
+and the gluon after the branching (status 51) and, each time the $b$ is the recoiler of a later branching, a new copy
+(status 52). The analyzer follows the ``last copy'' of the $b$ through the chain.
+
+\begin{table}[htb]
 \centering\footnotesize
-\caption{The five FSR branchings of the event, read from the \code{genParticles} of
-\code{test/02\_PS/out/step1\_GEN\_02\_PS.root} with FWLite (the full record is in the companion). Index = position
-in the collection; the recoiler is the colour partner that absorbs the recoil and is copied with status 52 (outgoing)
-or 53 (incoming). The last column is the vector sum of the \pt{} of the two daughters.}
+\caption{The five FSR branchings of the event, read with FWLite from the \code{genParticles} of the file of the
+chapter, \code{step1\_GEN\_02\_PS.root} (the full record is in the companion). Index = position in the
+collection; the recoiler is the colour partner that absorbs the recoil and is copied with status 52 (outgoing) or 53
+(incoming). The last column is the transverse momentum of the first daughter relative to the direction of the two
+daughters together, in the laboratory.}
 \label{tab:02_PS_chain}
 \begin{tabular}{@{}c@{\hspace{6pt}}l@{\hspace{6pt}}r@{\hspace{6pt}}l@{\hspace{6pt}}r@{\hspace{6pt}}l@{\hspace{6pt}}r@{}}
 \toprule
-branching & radiator (idx, st) & $\pt$ [GeV] & daughters (idx, st) & $\pt$ [GeV] & recoiler (idx $\to$ copy, st) & $|\sum\vec\pt|$ \\
+branching & radiator (idx, st) & $\pt$ [GeV] & daughters (idx, st) & $\pt$ [GeV] & recoiler (idx $\to$ copy, st) & rel.\ $k_\mathrm{T}$ \\
 \midrule
-1 & $b$ (5, 23) & 113.22 & $b$ (6, 51), $g$ (7, 51) & 47.70, 65.58 & incoming $u$ (3 $\to$ 8, 53) & 113.22 \\
-2 & $g$ (7, 51) & 65.58 & $g$ (9, 51), $g$ (10, 51) & 61.70, 4.11 & incoming $u$ (8 $\to$ 11, 53) & 65.58 \\
-3 & $g$ (10, 51) & 4.11 & $d$ (12, 51), $\bar d$ (13, 51) & 2.46, 7.66 & $g$ (9 $\to$ 14, 52) & 10.07 \\
-4 & $g$ (14, 52) & 55.60 & $g$ (15, 51), $g$ (16, 51) & 51.94, 5.02 & $\bar d$ (13 $\to$ 17, 52) & 56.95 \\
-5 & $g$ (15, 51) & 51.94 & $g$ (18, 51), $g$ (19, 51) & 43.12, 9.65 & $b$ (6 $\to$ 20, 52) & 52.76 \\
+1 & $b$ (5, 23) & 113.22 & $b$ (6, 51), $g$ (7, 51) & 47.70, 65.58 & incoming $u$ (3 $\to$ 8, 53) & 4.27 \\
+2 & $g$ (7, 51) & 65.58 & $g$ (9, 51), $g$ (10, 51) & 61.70, 4.11 & incoming $u$ (8 $\to$ 11, 53) & 1.32 \\
+3 & $g$ (10, 51) & 4.11 & $d$ (12, 51), $\bar d$ (13, 51) & 2.46, 7.66 & $g$ (9 $\to$ 14, 52) & 0.61 \\
+4 & $g$ (14, 52) & 55.60 & $g$ (15, 51), $g$ (16, 51) & 51.94, 5.02 & $\bar d$ (13 $\to$ 17, 52) & 0.53 \\
+5 & $g$ (15, 51) & 51.94 & $g$ (18, 51), $g$ (19, 51) & 43.12, 9.65 & $b$ (6 $\to$ 20, 52) & 0.71 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{The five branchings.} Table~\ref{tab:02_PS_chain} is the shower of this event. The Info listing of the
-log counts it: \code{Number of MPI = 1, ISR = 0, FSRproc = 5} (the one ``MPI'' is the hard process itself). The
-first branching is the hardest, as the \pt{} ordering demands: the $b$ of $113.22\GeV$ emits a gluon of $65.58\GeV$
-and keeps $47.70\GeV$; the two together have the \pt{} of the original $b$ to the last digit and an invariant mass
-of $11.6\GeV$, and they are $\Delta R = 0.156$ apart. This is a collinear emission, not a wide-angle one: the gluon
-carries more \pt{} than the quark but flies in the same direction. The gluon then splits into two gluons, the softer
-of which splits into a $d\bar d$ pair, and the harder gluon splits twice more. The recoil of the first two branchings
-is taken by the incoming $u$, the colour partner of the $b$ in the $u\bar u\to b\bar b$ colour flow: its energy
-moves from $2652.93$ to $2656.06\GeV$, that is $x_2$ from $0.39014$ to $0.39060$ (the two status-53 entries). The
-other three recoils go to the shower partons themselves (status 52). The $b$ is recoiler of the last branching and
-ends at $46.88\GeV$ (index 20, status 52, the copy the analyzer reports) and at $47.04\GeV$ in its status-1 copy.
+\paragraph{The five branchings.} Table~\ref{tab:02_PS_chain} is the shower of this event; the Info listing counts it,
+\code{Number of MPI = 1, ISR = 0, FSRproc = 5} (the one ``MPI'' is the hard process itself). The first branching is
+the hardest, as the \pt{} ordering demands: the $b$ of $113.22\GeV$ emits a gluon of $65.58\GeV$ and keeps
+$47.70\GeV$, the two together having the \pt{} of the original $b$ to the last digit. It is a collinear emission, and
+a worked example shows what that means. The $b$ keeps $z = 0.39$ of the energy ($99.4$ of $254.1\GeV$), and the two
+partons are $0.0706$\,rad ($4.0^\circ$) apart, $\Delta R = 0.156$ at this $\eta$. Their invariant mass follows from the
+angle: $m^2 = m_b^2 + 2E_bE_g(1-\beta_b\cos\theta) = 23.0 + 112.4\GeV^2 = (11.6\GeV)^2$, and the gluon has only
+$4.3\GeV$ of transverse momentum relative to the direction of the pair, against $65.6\GeV$ relative to the beam: the
+\pt{} that orders the shower is measured relative to the radiator, and the large \pt{} of the gluon with respect to
+the beam is inherited from the $b$. The four later branchings have $0.5$ to $1.3\GeV$ (the ordering variable of
+Pythia8 is defined in the rest frame of the radiating dipole, so these laboratory values need not be strictly
+ordered). The gluon splits into two gluons, the softer of which splits into a $d\bar d$ pair, and the harder gluon
+splits twice more. The recoil of the first two branchings is taken by the incoming $u$: its energy moves from
+$2652.93$ to $2656.06\GeV$, that is $x_2$ from $0.39014$ to $0.39060$ (the two status-53 entries). The other three
+recoils go to the partons of the shower. The $b$ is the recoiler of the last branching and ends at $46.88\GeV$ (index
+20, status 52, the copy the analyzer reports) and at $47.04\GeV$ in its status-1 copy.
 
 \paragraph{Where the momentum went.} The six final-state partons of the $b$ side ($b$, three gluons, $d$, $\bar d$:
-indices 24 to 29) have a vector \pt{} of $113.56\GeV$, a scalar sum of $113.75\GeV$, an energy of $256.9\GeV$ and
-an invariant mass of $13.8\GeV$; the farthest of them, the $\bar d$ of $6.3\GeV$, is $\Delta R = 0.311$ from the
-$b$, the gluon of $43.2\GeV$ is at $0.161$. A cone of $\Delta R < 0.4$ around the $b$, what a jet of radius 0.4
-would collect, contains them all and measures $113.6\GeV$, as before the shower (the cone rows of
-table~\ref{tab:02_PS_ledger}): the shower did not change the jet, it changed what the jet is made of. The analyzer sees it
-from the other side: its ``net $b+\bar b$'' is the vector sum of the two \emph{quarks} and jumps from
-$0.0$ to $66.4\GeV$, with a scalar sum of $160.1\GeV$ instead of $226.4\GeV$. That imbalance is the radiation
-that is still in the record, six entries lower; the vector sum of the $b$ system and the $\bar b$ is $0.6\GeV$, all
-of it the primordial $k_\mathrm{T}$ added with the beam remnants (the recoil taken by the incoming $u$ is
-longitudinal: the shower copies of the $b$ system balance the $\bar b$ exactly).
+indices 24 to 29) have a vector \pt{} of $113.56\GeV$, a scalar sum of $113.75\GeV$, an energy of $256.9\GeV$ and an
+invariant mass of $13.8\GeV$; the farthest of them, the $\bar d$ of $6.3\GeV$, is $\Delta R = 0.311$ from the $b$, the
+gluon of $43.2\GeV$ is at $0.161$. A cone of $\Delta R < 0.4$ around the $b$, what a jet of radius 0.4 would collect,
+contains them all and measures $113.6\GeV$, as before the shower (figure~\ref{fig:02_PS_display}): the shower did not
+change the jet, it changed what the jet is made of. The analyzer sees it from the other side: its ``net $b+\bar b$''
+is the vector sum of the two \emph{quarks} and jumps from $0.0$ to $66.4\GeV$, with a scalar sum of $160.1\GeV$
+instead of $226.4\GeV$. That imbalance is the radiation, which is still in the record; the vector sum of the $b$ system
+and the $\bar b$ is $0.6\GeV$, all of it the primordial $k_\mathrm{T}$ of the beam remnants (step~4).
 
-\begin{table}[htbp]
-\centering\small
-\caption{The ledger of the stage: the generator record before (\code{test/01\_ME/out/ledger\_01\_ME.txt},
-\code{genPartAnalyzer\_01\_ME.log}) and after the shower (\code{test/02\_PS/out/ledger\_02\_PS.txt},
-\code{genPartAnalyzer\_02\_PS.log}). $E$ and \pt{} are sums over the final-state (status 1) particles of the region;
-the whole event is $13600\GeV$ in both. The $b$ and $\bar b$ rows are the last quark copies the analyzer follows
-(status 23 before, status 52 and 23 after); the $b$ system row is the vector sum of the status-1 $b$, alone before
-and with its five radiated partons after. The cone rows sum, by geometry instead of ancestry, the status-1 particles
-(no neutrinos) within $\Delta R < 0.4$ of the last copy of the quark, what a jet of radius 0.4 would collect
-(\code{genLedger.py}); the $\bar b$ cone changes only by the primordial $k_\mathrm{T}$ of the re-drawn beam remnants.
-The differences are computed before rounding.}
-\label{tab:02_PS_ledger}
-\begin{tabular}{lrrr}
-\toprule
-quantity & before (01, ME) & after (02, PS) & difference \\
-\midrule
-entries in \code{genParticles} & 14 & 34 & $+20$ \\
-\quad hard process (status 21--29) & 4 & 4 & 0 \\
-\quad FSR (status 51--59) & 0 & 15 & $+15$ \\
-\quad ISR (status 41--49) & 0 & 0 & 0 \\
-\quad beam remnants (status 61--69) & 2 & 2 & 0 \\
-\quad beam protons (status 4) & 2 & 2 & 0 \\
-\quad final state (status 1) & 6 & 11 & $+5$ \\
-\midrule
-final-state energy, all [GeV] & 13600.0 & 13600.0 & 0.0 \\
-final-state scalar \pt, all [GeV] & 228.6 & 230.7 & $+2.0$ \\
-$\abseta < 2.5$: $n$ / $E$ / \pt{} [GeV] & 1 / 253.1 / 113.6 & 6 / 256.9 / 113.7 & $+5$ / $+3.8$ / $+0.2$ \\
-$3.0 < \abseta < 5.2$: $n$ / $E$ / \pt{} [GeV] & 2 / 2423.7 / 113.0 & 1 / 2413.9 / 114.0 & $-1$ / $-9.8$ / $+1.1$ \\
-$\abseta > 5.5$: $n$ / $E$ / \pt{} [GeV] & 3 / 10923.1 / 2.1 & 4 / 10929.2 / 2.9 & $+1$ / $+6.0$ / $+0.8$ \\
-visible ($\abseta < 5.2$): $n$ / $E$ [GeV] & 3 / 2676.9 & 7 / 2670.8 & $+4$ / $-6.0$ \\
-\midrule
-$b$ quark \pt{} [GeV] & 113.2 & 46.9 & $-66.3$ \\
-$\bar b$ quark \pt{} [GeV] & 113.2 & 113.2 & 0.0 \\
-$b$ system ($b$ + radiation) vector \pt{} [GeV] & 113.6 & 113.6 & 0.0 \\
-$b$ cone $\Delta R < 0.4$: $n$ / vector \pt{} [GeV] & 1 / 113.6 & 6 / 113.6 & $+5$ / 0.0 \\
-$\bar b$ cone $\Delta R < 0.4$: $n$ / vector \pt{} [GeV] & 1 / 112.3 & 1 / 114.0 & 0 / $+1.7$ \\
-net $|\vec\pt(b) + \vec\pt(\bar b)|$ [GeV] & 0.0 & 66.4 & $+66.4$ \\
-scalar $\pt(b) + \pt(\bar b)$ [GeV] & 226.4 & 160.1 & $-66.3$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{No ISR, and a silent $\bar b$: checked with 1000 events.} The ISR row of table~\ref{tab:02_PS_ledger}
-reads 0, and the Info listing says \code{ISR = 0}. The initial-state shower was on: \code{PartonLevel:ISR = on} is
-the Pythia8 default, which is why the settings table of the log (changes only) does not list it, and the log prints
-its starting scale (\code{Max pT scale for ISR = 1.133e+02}). The record agrees: no entry has a status 41--49, and the
-incoming $u$ reaches the hard process from its beam remnant through its two status-53 recoil copies only. To see how
-unusual the event is, \path{run_02_PS.sh} runs the 1000-event job of chapter 01 with the settings of this chapter and
-keeps the events (\path{xsec_GEN_02_PS.root}); \path{genShowerStats.py} counts the branchings
-(\path{showerStats_02_PS.txt}). Its first event is ours (ISR 0, FSR 5). A shower of these settings has on average
-3.3 ISR and 14.0 FSR branchings (the FSR count includes the radiation of the ISR partons, which our event has none
-of). Only 22 of the 1000 events (2.2\%) have no ISR branching, and ours is one of them: a rare draw, not a switch left
-off. The large $x_2 = 0.39$ of the $u$ is not the reason: of the 72 events in which the larger $x$ exceeds 0.3, one
-has no ISR (1.4\%), no more than on average. The silent $\bar b$, on the other hand, is common: in every shower each
-emission is a random draw against the Sudakov factor, and in 35.4\% of the events the $\bar b$ emits no gluon (the
-$b$: 35.5\%, both: 12.4\%). The same job gives the cross section again, $348.2\pm6.1$ pb, the $348.6\pm6.0$ pb of
-chapter 01 within the errors: the shower moves momentum around, it does not change how often the hard process happens.
+\paragraph{The silent $\bar b$.} The $\bar b$ did not radiate at all. This is common: in the 1000 events of step~2 the
+$\bar b$ emits no gluon in $35.4\%$ of the events (the $b$ in $35.5\%$, both in $12.4\%$), one gluon in $52.2\%$; each
+emission is a random draw against the Sudakov factor, and a quark at $113\GeV$ with a cut-off at $0.6\GeV$ escapes
+without any in a third of the cases. Our $b$ emitted once ($b\to bg$); the other four branchings are of its gluon and
+of the gluon's descendants.
 
 \begin{figure}[!tb]
 \centering
 \includegraphics[width=\textwidth]{02_PS/out/genPartAnalyzer_02_PS.pdf}
 \caption{The $\eta$--$\phi$ display of the event after the shower (\code{GenPartAnalyzer}, the page of
-\code{test/02\_PS/out/genPartAnalyzer\_02\_PS.pdf}; the marker size
-grows with $\log\pt$; the hard process is the display of chapter 01): the $b$ at $46.9\GeV$ with its five radiated partons
-(green triangles), the untouched $\bar b$ and the vector sum $b+\bar b$ of $66.4\GeV$ (magenta star). Dashed: the
-cones $\Delta R < 0.4$ (analyzer option \code{coneR}) with their \pt; the inset magnifies the $b$ cone, whose
-partons are too close to be told apart on this scale. The partons are drawn at the end of the shower, before the
-primordial $k_\mathrm{T}$: the $b$ cone holds exactly the $113.2\GeV$ of the hard-process $b$ here, $113.6\GeV$ in
-the status-1 copies of the ledger.}
+\code{test/02\_PS/out/genPartAnalyzer\_02\_PS.pdf}; the marker size grows with $\log\pt$; the hard process is the display
+of chapter~01): the $b$ at $46.9\GeV$ with its five radiated partons (green triangles), the untouched $\bar b$ and the
+vector sum $b+\bar b$ of $66.4\GeV$ (magenta star). Dashed: the cones $\Delta R < 0.4$ (analyzer option \code{coneR})
+with their \pt; the inset magnifies the $b$ cone, whose partons are too close to be told apart on this scale. The
+partons are drawn at the end of the shower, before the primordial $k_\mathrm{T}$: the $b$ cone holds exactly the
+$113.2\GeV$ of the hard-process $b$ here, $113.6\GeV$ in the status-1 copies.}
 \label{fig:02_PS_display}
 \end{figure}
+
+\begin{takeaway}
+The momentum of the hard process is carried by the jet, not by the quark: the $b$ keeps $46.9$ of its $113.2\GeV$,
+five partons within $\Delta R = 0.31$ carry the rest, and a cone of radius 0.4 collects $113.6\GeV$, as before the
+shower. The emissions are collinear: the hardest gluon has $65.6\GeV$ with respect to the beam but only $4.3\GeV$ with
+respect to the $b$. The jet exists before any hadron does.
+\end{takeaway}
+
+\begin{pitfall}[the FSR cut-off is raised in silence]
+Pythia8 tunes the final-state shower together with the hadronisation on $e^+e^-$ data (\path{Tunes.xml}, lines
+22--25), and CP5 keeps the hadronisation of such a tune (\code{Tune:ee 7}, Monash: the CP5 file sets no
+\code{StringZ}, \code{StringPT} or \code{StringFlav} parameter) while it replaces its FSR coupling, $0.1365$ at one
+loop, by $0.118$ at two loops. With two-loop running Pythia8 refuses the documented cut-off \code{TimeShower:pTmin =
+0.5}: ``pTmin too low, raised to 0.611'' (line 108 of the log). The settings table, which lists only what a user
+changed, shows neither value, so every Run-3 CP5 sample, our event included, stops its FSR at $0.611\GeV$ while its
+configuration says nothing about it, and a variation of \code{TimeShower:pTmin} downwards does nothing. A check with
+the Pythia8 of the release (companion): with the CP5 coupling, 0.4, 0.55 and $0.6\GeV$ give the same warning and
+$0.62\GeV$ none; with one-loop running (the Monash $0.1365$, or $0.118$) $0.5\GeV$ is kept.
+\end{pitfall}
+
+\section{Step 4: the beam remnants and the record after the shower}
+\label{sec:02_PS_record}
+
+After the showers Pythia8 attaches the beam remnants, as in chapter~01 (step~3): the incoming partons get their
+primordial $k_\mathrm{T}$ (status 61), the outgoing system takes the opposite kick, and the final-state partons are
+copied once more with status 1. The $\bar b$ thus goes from $113.221$ to $114.048\GeV$ without having radiated. The
+remnants are built after the shower, with the random numbers that the shower left: in chapter~01 the proton of the
+$\bar u$ left a $ud_1$ diquark, a $u$ of $132.8\GeV$ and a $u$ of $9.1\GeV$ at $\eta = 3.36$; here it leaves a $ud_0$
+diquark of $5817.7\GeV$ and two $u$ quarks of $415\GeV$ and $552\GeV$ beyond $\abseta = 7$, and the other proton a
+$ud_0$ diquark of $4143.9\GeV$.
+
+The record that CMSSW stores (\code{genParticles}, built from the vertex-smeared HepMC record \code{generatorSmeared},
+now 34 particles at 22 vertices instead of 14 at 7) holds 34 entries: the 2 beam protons, the 4 entries of the hard
+process, 15 of the FSR (10 with status 51, 3 with 52, 2 with 53), 2 incoming partons with primordial $k_\mathrm{T}$ and
+11 final-state partons. Table~\ref{tab:02_PS_regions} compares the final state with that of chapter~01, region by
+region of the detector. The five new partons sit in the tracker region next to the $b$, which gains $3.8\GeV$:
+$3.1\GeV$ that the incoming $u$ brought in to absorb the recoil of the first two branchings (step~3), the rest a
+different primordial $k_\mathrm{T}$. Beyond that the shower moved no energy between the regions; the re-drawn remnants
+did: the $u$ of $9.1\GeV$ at $\eta = 3.36$ is gone, so the forward region holds the $\bar b$ alone, and the remnants
+beyond $\abseta = 5.5$ gained one entry and $6.0\GeV$. The GEN step of \code{cmsDriver.py} already clusters these partons:
+\code{ak4GenJets} (chapter~01, step~4) holds a jet of $113.56\GeV$ at $\eta = -1.46$ with mass $13.8\GeV$ made of the
+six partons of the $b$ side, and the $\bar b$ alone as a jet of $114.05\GeV$ (\code{ak8GenJets} the same): parton jets,
+not yet the jets of the book (chapter~07).
+
+\begin{table}[htb]
+\centering\small
+\caption{The final state (status 1) before (\code{test/01\_ME/out/ledger\_01\_ME.txt}) and after the shower
+(\code{test/02\_PS/out/ledger\_02\_PS.txt}), by region of the detector; $E$ and \pt{} are sums over the particles of the
+region. The differences are computed before rounding.}
+\label{tab:02_PS_regions}
+\begin{tabular}{lrrr}
+\toprule
+quantity & chapter 01 (ME) & chapter 02 (PS) & difference \\
+\midrule
+entries in \code{genParticles} / final state & 14 / 6 & 34 / 11 & $+20$ / $+5$ \\
+final-state energy / scalar \pt{} [GeV] & 13600.0 / 228.6 & 13600.0 / 230.7 & 0.0 / $+2.0$ \\
+$\abseta < 2.5$: $n$ / $E$ / \pt{} [GeV] & 1 / 253.1 / 113.6 & 6 / 256.9 / 113.7 & $+5$ / $+3.8$ / $+0.2$ \\
+$3.0 < \abseta < 5.2$: $n$ / $E$ / \pt{} [GeV] & 2 / 2423.7 / 113.0 & 1 / 2413.9 / 114.0 & $-1$ / $-9.8$ / $+1.1$ \\
+$\abseta > 5.5$: $n$ / $E$ / \pt{} [GeV] & 3 / 10923.1 / 2.1 & 4 / 10929.2 / 2.9 & $+1$ / $+6.0$ / $+0.8$ \\
+visible ($\abseta < 5.2$): $n$ / $E$ [GeV] & 3 / 2676.9 & 7 / 2670.8 & $+4$ / $-6.0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What the shower does not change.} The energy of the event is $13600.0\GeV$ before and after, and the 1000
+events of step~2 give the cross section again, $348.2\pm6.1$~pb, the $348.6\pm6.0$~pb of chapter~01 within the errors.
+The shower is \emph{unitary}: at every scale the probabilities to emit and not to emit add up to one, so it
+redistributes momentum without changing how often the hard process happens.
 
 \begin{plainwords}[Why this shower is not the shower of chapters 04 to 06]
 Pythia8 does not run ISR, FSR and multiparton interactions one after the other; it runs them \emph{interleaved} in
@@ -239,85 +381,9 @@ chapter and the later ones; chapters 04, 05 and 06 are identical to each other a
 what a shower does, isolated; the shower that the detector will see is the one of chapter 04.
 \end{plainwords}
 
-\section{Ledger and display}
-
-Table~\ref{tab:02_PS_ledger} closes the ledger and figure~\ref{fig:02_PS_display} shows the result. The shower added twenty entries and five final-state partons, all of
-them in the tracker region $\abseta < 2.5$ next to the $b$; it moved no energy between the regions beyond what the
-re-drawn beam remnants did (the $u$ of $9.1\GeV$ at $\eta = 3.36$ of chapter 01 is gone, the forward region now
-holds the $\bar b$ alone; the remnants beyond $\abseta = 5.5$ gained one entry and $6\GeV$). The energy of the
-event is conserved to the first decimal and the visible energy changes by $6\GeV$ out of $2671$. The one large number
-of the table, $-66.3\GeV$ on the $b$ quark, is not a loss: the $b$ system and $b$ cone rows show it was moved to the
-five partons that now share the jet with the quark.
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-
-The shower of this chapter is steered by two python files of the release, both imported by the fragment
-\path{Configuration/GenProduction/python/BBbar_14TeV_TuneCP5_cfi.py}, and by the Pythia8 defaults they leave
-alone. What follows is the state of \code{CMSSW\_15\_0\_5}, the release of this book, as read in
-\code{\$CMSSW\_RELEASE\_BASE/src} and in its Pythia8 8.311 (not the development branch of CMSSW), and what it
-means for the HL-LHC.
-
-\paragraph{CP5 showers: a tune of the directory \code{MCTunes2017}, extrapolated.}
-\path{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings_cfi.py} starts from \code{Tune:pp 14} and
-\code{Tune:ee 7} (the Monash 2013 tune of Pythia8, \path{Tunes.xml}); for the showers it changes only the
-coupling, setting \code{SpaceShower:alphaSvalue} and \code{TimeShower:alphaSvalue} to 0.118 with
-\code{alphaSorder=2}. The directory name is the only date the release gives. The energy dependence of the tune
-is the single parameter \code{MultipartonInteractions:ecmPow = 0.03344} in the formula
-$\pt^0 = \pt^{0,\mathrm{ref}}\,(E_\mathrm{cm}/E_\mathrm{cm}^\mathrm{ref})^{\mathrm{ecmPow}}$ with
-\code{pT0Ref = 1.41} and the reference energy at its Pythia8 default \code{MultipartonInteractions:ecmRef =
-7000} GeV (not set in the file): the cut-off is $1.442\GeV$ at $13.6\TeV$ and $1.443\GeV$ at $14\TeV$, a change
-of one per mille, so for the formula going from Run 3 to the HL-LHC energy is harmless. This parameter enters
-chapter 04, not this one: for the ISR the regularisation is \code{SpaceShower:pT0Ref = 2.0} with
-\code{SpaceShower:ecmPow = 0.0} and \code{samePTasMPI = off}, Pythia8 defaults (\path{SpacelikeShowers.xml})
-that no file of \path{Configuration/Generator/python} sets, so the ISR cut-off has no energy dependence at all.
-The FSR cut-off \code{TimeShower:pTmin = 0.5} is set by no file either, and Pythia8 overrides it at
-initialisation (``pTmin too low, raised to 0.611'', in every Pythia8 log of this book, line 108 of
-\path{step1_GEN_02_PS.log}). At the HL-LHC, where 200 pileup collisions add their own soft radiation to the
-event, the cut-offs that decide how many soft partons the signal itself radiates are untuned defaults.
-
-\paragraph{The ``Run 3'' copy of CP5 only changed two cross sections.} The release also has
-\path{Configuration/Generator/python/MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py}. Its \code{diff} against the
-2017 file is two lines: \code{SigmaTotal:sigmaEl = 22.08} and \code{SigmaTotal:sigmaTot = 101.037} instead of
-$21.89$ and $100.309$ (the total and elastic $pp$ cross sections used with \code{SigmaTotal:mode = 0}, which fixes
-them by hand instead of letting Pythia8 compute them for the actual energy). Every shower, MPI and colour-reconnection
-parameter is byte-identical. Our fragment, like all 40 \code{*14TeV*} fragments of
-\path{Configuration/Generator/python/} that use CP5 (\path{TTbar_14TeV_TuneCP5_cfi.py},
-\path{MinBias_14TeV_pythia8_TuneCP5_cfi.py}, \path{QCD_Pt_80_120_14TeV_TuneCP5_cfi.py}, \ldots), imports the
-2017 file; none of them imports the Run 3 one (0 of 40), and there is no \code{MCTunes} directory for 14 TeV or
-Phase-2. The Phase-2 pileup of the release validation is built from exactly these fragments:
-\path{Configuration/PyReleaseValidation/python/relval_steps.py} uses \code{MinBias\_14TeV\_pythia8\_TuneCP5} with
-\code{AVE\_200\_BX\_25ns} for the \code{Run4} datasets. So the 200 minimum-bias collisions of a Phase-2 relval event, and
-the showers of a CP5 signal, run with the 2017 file, including the total cross section that the 13.6 TeV copy
-replaced. Twelve of the 52 \code{14TeV} fragments of the upgrade workflows (\code{upgradeFragments} in
-\path{upgradeWorkflowComponents.py}) do not use CP5 at all but \path{Pythia8CUEP8M1Settings_cfi.py} (tune
-CUETP8M1), which changes three MPI numbers of Monash and none of the showers: they shower with the Monash
-coupling, $\alpha_s = 0.1365$ at first order, the default printed next to 0.118 in the settings table of our log.
-
-\paragraph{The shower-uncertainty weights carry a note that says it.}
-\path{Configuration/Generator/python/PSweightsPythia/PythiaPSweightsSettings_cfi.py} is the block that
-adds the ISR/FSR $\mu_R$ variations as event weights; it is not included in our fragment, and in only 2 of the
-40 14 TeV CP5 fragments (it switches \code{UncertaintyBands:doVariations} on, default off in
-\path{Variations.xml}). It ends with \code{UncertaintyBands:ISRpTmin2Fac = 20} (Pythia8 default 4) and the comment ``for consistency with
-UL and P8.240 set to 20, to be optimized and changed for Run 3 re-MC''. In \code{CMSSW\_15\_0\_5} the value is
-still 20 with that comment, and the file has no Phase-2 variant.
-
-\paragraph{Pythia8CommonSettings has no version at all.}
-\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py} holds eight lines imported by 262 files of
-the same directory, Run 2, Run 3 and Phase-2 alike: \code{Beams:setProductionScalesFromLHEF} = off,
-\code{Tune:preferLHAPDF} = 2, \code{Main:timesAllowErrors} = 10000, \code{Check:epTolErr} = 0.01 (the energy--momentum
-conservation tolerance, loosened by a factor 100 from the Pythia8 default $10^{-4}$, visible in the settings table
-of the log), \code{SLHA:minMassSM} = 1000, \code{ParticleDecays:limitTau0} = on, \code{ParticleDecays:tau0Max} = 10 and
-\code{ParticleDecays:allowPhotonRadiation} = on. None of them concerns the shower directly; \code{limitTau0} (default
-off) with \code{tau0Max = 10} (in mm/c, the Pythia8 default) will matter in chapters 06 and 09, because it decides
-which particles decay in Pythia8 and which are handed to Geant4, that is, which decays the Phase-2 detector
-simulation has to do itself. The file carries no date and \code{cvmfs} carries no git history, so I could not
-establish from the release when it was last changed; its content is the same for the 13 TeV and the 14 TeV
-fragments in the same directory.
-
-\paragraph{What the event itself says.} In this event the $\bar b$ at $\eta = -3.75$ radiated nothing, as happens
-in 35.4\% of the 1000 events of \path{showerStats_02_PS.txt}. On average it radiates, and its gluons stay close
-to it, at $\abseta > 3$. The $b$ at $\eta = -1.44$ radiated five partons within $\Delta R \le 0.31$; their number
-and their energy sharing are what a jet algorithm, a $b$ tagger or a jet-mass measurement sees, and they are
-governed by $\alpha_s^\mathrm{FSR} = 0.118$ and \code{TimeShower:pTmin} of table~\ref{tab:02_PS_settings}.
-Neither has a 14 TeV value in the release, and chapters 04 and 07 will show how much of the jet they make.
+\begin{takeaway}
+The shower conserves what is global: the $13600\GeV$ of the event, the hard process and its cross section. It changes
+the content: 34 entries instead of 14, eleven final partons, a $b$ jet of six partons that the GEN step already
+clusters. Every switch changes the random numbers drawn after the hard process (the remnants here, the whole shower in
+chapter~04): the hard process is the same event from chapter~01 to 06, the radiation is not.
+\end{takeaway}

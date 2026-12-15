@@ -1,6 +1,6 @@
 """vertexAssoc_17_Vertex_cfg.py: the sorting of the primary vertices and the association of the tracks to them, run
-again on the RECO file of chapter 15 with the modules of the release, to write what the RECO job computes and does not
-keep: the score of each vertex and, for each track, its vertex and the quality of the assignment.
+again on the RECO file of chapter 15 with the modules of the release, to write next to what the RECO job keeps the inputs it
+does not keep: the score of each vertex and, for each track, its vertex and the quality of the assignment.
 
     cmsRun vertexAssoc_17_Vertex_cfg.py inputFiles=file:step7_RECO_15_CaloHit.root outputFile=assoc_17_Vertex.root \\
         eventsToProcess=1:1:1
@@ -14,7 +14,7 @@ Modules (RecoVertex/Configuration/python/RecoVertex_cff.py under the era Run3_20
   pvJME    = the settings of primaryVertexAssociationJME (CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py: the
              assignment, qualityForPrimary, the jets ak4PFJets, the vertices goodOfflinePrimaryVertices, the
              association to the vertices in their original order), the rules that CHS and PUPPI apply to the charged
-             particles; here applied to the tracks (the particle-flow candidates are made in chapter 20)
+             particles; here applied to the tracks (the particle-flow candidates are made in chapter 21)
 Nothing of the RECO file is changed: the products are written to a new file (process VTX17).
 """
 import FWCore.ParameterSet.Config as cms

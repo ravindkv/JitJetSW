@@ -1,423 +1,283 @@
-% chapter_10_SIM.tex -- chapter 10 of the JitJet book: the full Geant4 physics, stage by stage; the signal, the library
-% and the mixing at SimHit level. Every number comes from test/10_SIM/out/ (ledger_10_SIM.txt, simAnalyzer_<stage>_10_SIM.log,
-% simHits_{signal,pileup,mixed}_10_SIM.log, step3_MIX_10_SIM.log, extras_10_SIM.txt, the PNG pages; the energies per
-% subdetector and the followed primaries of the SimHitAnalyzer are in its logs) and from the FWLite extras listed in
-% doc/chapter/chapter_10_SIM.md, section 4.
+% chapter_10_SIM.tex -- Chapter 10, SIM: the full Geant4 physics switched on step by step; the signal, the library and
+% the mixing at SimHit level. Written under ConstitutionV2.txt: B1, B2, six steps (one blue box each), B4 ([E--]).
+% Script: test/10_SIM/run_10_SIM.sh; numbers from test/10_SIM/out/ (ledger_10_SIM.txt, simAnalyzer_<stage>_10_SIM.log,
+% simHits_{signal,pileup,mixed}_10_SIM.log, extras_10_SIM.txt, the PNG pages) and from the FWLite blocks of the
+% companion; every number and every release file is listed in doc/chapter/chapter_10_SIM.md ("The numbers").
 
 \chapter{\Emm{} 10 -- SIM: the 571 primaries bend, decay, shower and leave hits; the library and the mixing}
 \label{ch:10_SIM}
 
 \section{What this chapter is about}
 
-Chapter~\ref{ch:09_G4} ran Geant4 with nothing switched on: the 571 primaries flew straight, lost no energy and
-only marked the sensors they crossed. This chapter switches the physics on, one ingredient at a time, until the
-\code{SIM} step is the one the production runs, and then does the same for the pileup. At the end of it the event
-is what the detector \emph{received}: every place where a particle of the event, or of one of the 995 collisions
-around it, left energy in a sensitive volume. What the detector makes of that energy, a signal of its electronics,
-is chapter~\ref{ch:11_DIGI}. The ingredients, in the order in which they are added (figure~\ref{fig:10_chain}):
+Chapter~\ref{ch:09_G4} ran Geant4 with nothing switched on: the 571 primaries flew straight, lost no energy and only
+marked the sensors they crossed. This chapter switches the physics on, one ingredient at a time, until the \code{SIM}
+step is the one the production runs, and then does the same for the pileup. At the end the event is what the detector
+\emph{received}: every place where a particle of our collision, or of one of the 995 collisions around it, left energy
+in a sensitive volume. Of the $6923\GeV$ handed to Geant4 the sensitive volumes record only a small part, hence the tag
+\Emm: the rest goes into the absorbers of the sampling calorimeters, into nuclei, neutrinos and slow neutrons, and out
+along the beam. What the electronics make of the recorded energy is chapter~\ref{ch:11_DIGI}.
 
-\begin{enumerate}
-\item \textbf{the magnetic field} of the $3.8$\,T solenoid bends the charged particles: the fast ones a little,
-the slow ones into spirals that never leave the tracker sideways;
-\item \textbf{the decays in flight} (\code{G4DecayPhysics}) turn the pions, kaons, $K^0_S$ and $\Lambda$ that the
-generator left alone into their daughters, somewhere in the detector;
-\item \textbf{the electromagnetic physics} (ionisation, multiple scattering, bremsstrahlung, pair production,
-Compton scattering) gives the tracker hits an energy loss, converts photons in the material of the tracker and makes
-photons and electrons shower in the ECAL;
-\item \textbf{the hadronic physics} (\code{FTFP\_BERT}: elastic and inelastic nuclear interactions) makes the
-hadrons interact with nuclei, shower in the calorimeters and be absorbed before the muon chambers;
-\item \textbf{the pileup library}: the 1000 minimum-bias collisions of chapter~\ref{ch:08_PU} go through the same
-full Geant4;
-\item \textbf{the mixing}: the \code{MixingModule} of the \code{DIGI} step, run here without its digitisers,
-overlays on the signal 995 of them in the 16 bunch crossings $-12$ to $+3$ of the Run-3 production: 746 before ours,
-64 in it, 185 after. No Geant4 runs in this step: the signal (10a) and the library (10b) are simulated separately,
-and their overlay (10a+10b) is an illustration of what the digitisers of chapter~\ref{ch:11_DIGI} receive. The
-production, which premixes at the digi level, never holds the SimHits of a signal and of its pileup together (box in
-subsection~\ref{sec:10_library}).
-\end{enumerate}
+The six steps (figure~\ref{fig:10_chain}) are the four ingredients of the physics list, each run as its own Geant4 job
+on the transport-only file of chapter~\ref{ch:09_G4}: the magnetic field (step~1), the decays in flight (step~2), the
+electromagnetic physics (step~3) and the hadronic physics, which completes the production \code{SIM} step (step~4);
+then the hits of that full simulation, detector by detector (step~5); and the pileup, the 1000 minimum-bias collisions
+of chapter~\ref{ch:08_PU} through the same Geant4 and their overlay on the signal by the \code{MixingModule} (step~6).
+This is the last place in the book where every hit still knows which collision made it.
 
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
   box/.style={draw, rounded corners=2pt, minimum height=12mm, text width=2.6cm, align=center, inner sep=2pt},
   tr/.style={box, fill=black!5}, sig/.style={box, fill=green!12}, pu/.style={box, fill=blue!10}, mx/.style={box, fill=red!12}]
-\node[tr]  (t) at (0,0)    {transport only\\{\tiny\ttfamily chapter 9}\\{\tiny 557 at the boundary}};
+\node[tr]  (t) at (0,0)     {transport only\\{\tiny\ttfamily chapter 9}\\{\tiny 557 at the boundary}};
 \node[sig] (b) at (3.35,0)  {+ field\\{\tiny\ttfamily stage B}\\{\tiny 7019 sensor crossings}};
-\node[sig] (d) at (6.7,0)  {+ decays\\{\tiny\ttfamily stage B\_Decay}\\{\tiny 41 decays}};
-\node[sig] (e) at (10.05,0)  {+ EM physics\\{\tiny\ttfamily stage B\_Decay\_EM}\\{\tiny 230 conversions}};
-\node[sig] (h) at (13.4,0) {+ hadronic = full\\{\tiny\ttfamily signal (10a)}\\{\tiny 1355 secondaries}};
-\node[tr]  (l0) at (0,-2.6)   {the library\\{\tiny\ttfamily chapter 9, transport}\\{\tiny 1000 collisions}};
-\node[pu]  (l)  at (3.35,-2.6) {full Geant4\\{\tiny\ttfamily pileup (10b)}\\{\tiny 464\,653 SimTracks}};
+\node[sig] (d) at (6.7,0)   {+ decays\\{\tiny\ttfamily stage B\_Decay}\\{\tiny 41 decays}};
+\node[sig] (e) at (10.05,0) {+ EM physics\\{\tiny\ttfamily stage B\_Decay\_EM}\\{\tiny 230 conversions}};
+\node[sig] (h) at (13.4,0)  {+ hadronic = full\\{\tiny\ttfamily signal (10a)}\\{\tiny 1355 secondaries}};
+\node[tr]  (l0) at (0,-2.6)     {the library\\{\tiny\ttfamily chapter 9, transport}\\{\tiny 1000 collisions}};
+\node[pu]  (l)  at (3.35,-2.6)  {full Geant4\\{\tiny\ttfamily pileup (10b)}\\{\tiny 464\,653 SimTracks}};
 \node[mx]  (m)  at (10.05,-2.6) {MixingModule\\{\tiny\ttfamily mix, AVE\_60\_BX\_25ns}\\{\tiny bx $-12..3$: 746/64/185}};
-\node[mx]  (c)  at (13.4,-2.6) {CrossingFrames\\{\tiny\ttfamily (10a+10b)}\\{\tiny 2\,106\,681 tracker hits}};
+\node[mx]  (c)  at (13.4,-2.6)  {CrossingFrames\\{\tiny\ttfamily (10a+10b)}\\{\tiny 2\,106\,681 tracker hits}};
 \draw[->] (t) -- (b); \draw[->] (b) -- (d); \draw[->] (d) -- (e); \draw[->] (e) -- (h);
 \draw[->] (l0) -- (l); \draw[->] (l) -- node[above, font=\tiny] {995 collisions, read in sequence} (m);
 \draw[->] (h.south) -- ++(0,-0.45) -| (m.north); \draw[->] (m) -- (c);
 \draw[->] (c.south) -- ++(0,-0.45) node[below, font=\scriptsize, text=black!60] {chapter 11: digitisation};
-\foreach \l/\x in {field/3.35, decay/6.7, em/10.05, had/13.4} \node[font=\scriptsize, text=black!60] at (\x,0.85) {\ref*{sec:10_\l}};
-\node[font=\scriptsize, text=black!60] at (3.35,-1.75) {\ref*{sec:10_library}};
-\node[font=\scriptsize, text=black!60] at (10.05,-3.75) {\ref*{sec:10_mixing}, \ref*{sec:10_pileup}};
-\node[font=\scriptsize, text=black!60, anchor=west] at (13.45,-0.95) {\ref*{sec:10_stations}};
+\foreach \n/\x in {1/3.35, 2/6.7, 3/10.05, 4/13.4} \node[font=\scriptsize, text=black!60] at (\x,0.85) {step \n};
+\node[font=\scriptsize, text=black!60, anchor=west] at (13.45,-0.95) {step 5};
+\node[font=\scriptsize, text=black!60] at (3.35,-1.75) {step 6};
+\node[font=\scriptsize, text=black!60] at (10.05,-3.75) {step 6};
 \end{tikzpicture}
-\caption{The chapter as a chain. Top: the signal run four times on top of the transport-only file of
-chapter~\ref{ch:09_G4}, one physics ingredient more each time (process name \code{SIMFULL}, one file per stage);
-the last stage is the full \code{SIM} step. Bottom: the 1000 library collisions through the same full Geant4, and the
-\code{MixingModule}, which overlays 995 of them on the signal. The grey numbers are the subsections of
-section~\ref{sec:10_numbers}.}
+\caption{The chapter as a chain. Top: the signal run four times on the transport-only file of
+chapter~\ref{ch:09_G4}, one physics ingredient more each time (one file per stage, in typewriter the stage name of the
+script); the last stage is the full \code{SIM} step. Bottom: the 1000 library collisions through the same full
+Geant4, and the \code{MixingModule}, which overlays 995 of them on the signal.}
 \label{fig:10_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The chapter at a glance: what each subsection of section~\ref{sec:10_numbers} adds to the event, and how
-much of it there is in our event (\code{ledger\_10\_SIM.txt}, \code{extras\_10\_SIM.txt}).}
-\label{tab:10_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{6.1cm}@{}}
-\toprule
- & subsection & what it adds & in our event \\
-\midrule
-\ref{sec:10_field} & the magnetic field & the charged particles bend; the slow ones spiral & 114 of the 159 charged primaries of the tracker region cannot reach the barrel ECAL; 7019 sensor crossings instead of 6734 \\
-\ref{sec:10_decay} & decays in flight & $\pi^\pm$, $K^\pm$, $K^0_S$, $\Lambda$ decay where they happen to & 41 decays, 66 daughters; the $K^0_S$ of the $b$ jet decays 2\,m from the vertex \\
-\ref{sec:10_em} & electromagnetic physics & energy loss, conversions, bremsstrahlung, electromagnetic showers & 230 conversions; a $44\GeV$ photon puts two thirds of its shower in one crystal \\
-\ref{sec:10_had} & hadronic physics & nuclear interactions, hadronic showers, invisible energy & 386 stored secondaries of 142 nuclear interactions; a quarter of the charged hadrons interact in the tracker \\
-\ref{sec:10_stations} & the signal station by station & the hits of the full simulation per detector & $10\,272$ tracker hits, $12\,804$ ECAL and 1353 HCAL cells, no muon hit \\
-\ref{sec:10_library} & the pileup library & 1000 minimum-bias collisions, full physics & library event 747, a diffractive one: 136 tracker hits, $1.1\GeV$ in the ECAL \\
-\ref{sec:10_mixing} & the mixing & 995 collisions in 16 bunch crossings, shifted in time & $149\,894$ pileup primaries; their vertices spread over $\pm13\cm$ \\
-\ref{sec:10_pileup} & where the pileup goes & the hits of the mixture per detector & the signal is 0.5\,\% of the tracker hits; every crystal of the barrel and the endcaps is hit \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Subsections 1 to 4 follow the signal through the four stages. The script runs it four times on top of the
-transport-only file (\code{B}, \code{B\_Decay}, \code{B\_Decay\_EM} and the full list, called \code{signal}), and the
-\code{SimAnalyzer} pages of each stage show what each ingredient did to the same 571 particles. Each of these
-subsections has the same four parts: \emph{what it does} (the physics in plain words), \emph{the parameters} (where
-the release sets them), \emph{the numbers of the event}, and a picture. Subsection~5 looks at the full simulation
-detector by detector, with the \code{SimHitAnalyzer}. Subsections 6 to 8 are the pileup at the same level: the
-library (sample 10b), the mixing, and the mixed event (sample 10a+10b). This is the only place in the book where one
-can still see which hit came from which collision; chapter~\ref{ch:11_DIGI} digitises exactly this mixture.
-
-\textbf{What the script runs, and how long it takes.} Table~\ref{tab:10_cost} lists the jobs of
-\path{test/10_SIM/run_10_SIM.sh} with their wall-clock times (one thread each on a shared lxplus machine with a load
-average of 5 to 27, so they vary by tens of per cent). Most of the time goes to the library, the 1000 collisions
-through the full Geant4; the mixing only copies objects and shifts their times. The pictures of the mixture (10a+10b),
-an illustration, come next: the \code{SimHitAnalyzer} draws each of its $2.1$ million tracker hits as a marker in three
-views, and again for the station \code{ALL}. Written into a PDF this takes about a minute for the tracker and for
-\code{ALL}, and the PNGs of the book are rendered from the PDF pages in half a minute; ROOT's own PNG paints every marker once more, $1.5$\,ms each,
-and when the analyzer still made it the mixture took 4\,h\,39\,min. \code{ANALYZE=0} skips all the pages and keeps what
-chapter~\ref{ch:11_DIGI} needs, the SIM files and the playback record.
-
-\begin{table}[!htb]
-\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{The jobs of \code{run\_10\_SIM.sh} and their wall-clock time, from the time stamps of the logs (the four
-stages of 12 November 2026, the rest of 21 November 2026). The library runs in the background next to the four
-stages; the pages wait for it.}
-\label{tab:10_cost}
-\begin{tabular}{@{}lll@{}}
-\toprule
-job & configuration & time \\
-\midrule
-the four stages (signal) & \path{step2_SIM_<stage>_10_SIM_cfg.py} & 52 to 71\,s each, the event itself 12\,s \\
-the library (10b) & \path{step2_SIM_pileup_10_SIM_cfg.py} & 33\,min: 76\,s start-up, 1.9\,s per collision \\
-\code{SimAnalyzer}, per stage & \path{common/simAnalyzer_cfg.py} & 6 to 10\,s \\
-\code{SimHitAnalyzer} (10a), (10b) & \path{common/simHitAnalyzer_cfg.py} & 17\,s, 13\,s \\
-the mixing, \code{ANALYZE=0} & \path{step3_MIX_10_SIM_cfg.py} & 10\,s \\
-\quad with its pages & the same & 3.5\,min (with ROOT's own PNGs 4\,h\,39\,min) \\
-the ledger, the extras & \path{simLedger.py}, \path{simExtras_10_SIM.py} & 1\,s, 8\,s \\
-\midrule
-the chapter from scratch & \path{run_10_SIM.sh} & 38\,min (\code{ANALYZE=0}: 35\,min) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{plainwords}[What Geant4 does with a particle]
-Geant4 moves every particle in steps. At each step it asks the physics list which process happens next (a
-decay, an interaction, a photon conversion, nothing but a bend in the field) and draws the step length from the
-cross sections of the material. A new particle created on the way is a \emph{secondary}; it is tracked in turn,
-and kept as a \code{SimTrack} only if it is worth storing (the \code{StackingAction} and the persistency thresholds
-of the sensitive detectors decide). When a step is inside a \emph{sensitive detector}, the detector records it:
-the tracker and the muon chambers write a \code{PSimHit} per crossing of a sensor (entry and exit point, energy
-loss, time of flight, the track that made it); the calorimeters add every energy deposit of a step to a
-\code{PCaloHit} per cell and per particle that entered the calorimeter. A hit therefore knows its \emph{primary},
-the generator particle that started the chain, and the analyzers colour every hit by the kind of that primary.
-Nothing is digitised here: a \code{PCaloHit} is a deposited energy in GeV (in the HF, a number of photoelectrons
-of the shower library), not yet a signal of the electronics.
-\end{plainwords}
-
-\begin{plainwords}[Which particles are kept: production cuts and persistency]
-Two thresholds keep the simulation finite. A \emph{production cut} decides whether a soft secondary is created
-at all: an electron or a photon is created only above an energy that Geant4 derives, material by material, from a
-range cut, 1\,mm in the ECAL and in the dead material of the tracker, $0.1$\,mm in the strip sensors, $10\,\mu$m
-in the pixel sensors, $5\,\mu$m in the photodiodes of the ECAL (the \code{ProdCuts.xml} files of \path{Geometry/*SimData},
-table~\ref{tab:10_prodcuts}); below it, the energy is
-deposited along the step. A \emph{persistency} rule decides which of the tracked particles are written out: all primaries, the decay
-products and conversions of a primary (\code{SaveAllPrimaryDecayProductsAndConversions = True}), a particle that leaves
-a tracker hit with more than $0.2\GeV$ (\code{TrackerSD.EnergyThresholdForPersistencyInGeV}) and one that enters a
-calorimeter with more than $1\GeV$ (\code{CaloSD.EminTrack}), so that the hits can name it. Everything else is tracked
-and forgotten: the thousands of particles of a shower are only in the energy of the hits.
-\end{plainwords}
-
 \section{From the previous chapter}
 
-Two files enter (Rule E), both with the process name \code{SIM} of the transport-only Geant4 of
-chapter~\ref{ch:09_G4}: the signal, \path{test/09_G4/out/step2_G4_signal_09_G4.root}, 571 primaries of the 634
-stable particles with $6923\GeV$ and $471.7\GeV$ of \pt{}, 557 of them reaching the tracker/calorimeter boundary,
-6734 tracker crossings with zero energy loss and 459 HF cells of the shower library; and the library,
-\path{step2_G4_pileup_09_G4.root}, the 1000 collisions, of which library events 747 to 810 are the 64 in-time
-collisions with 8786 primaries and 18 forward protons handed over at the Roman pots.\footnote{The numbers of this chapter are in
-\path{test/10_SIM/out/ledger_10_SIM.txt} (the output of \code{common/simLedger.py}), in the five
-\path{simAnalyzer_<stage>_10_SIM.log}, in \path{simHits_signal_10_SIM.log}, \path{simHits_pileup_10_SIM.log},
-\path{simHits_mixed_10_SIM.log} (the latter extracted from the mixing job log \path{step3_MIX_10_SIM.log}) and in
-\path{extras_10_SIM.txt} (the FWLite script \path{test/10_SIM/simExtras_10_SIM.py}); the few other ones (time-of-flight
-windows, the library totals, the generator status of the pileup primaries) were read with FWLite and are listed in the
-companion, section~4.} Every stage reads the signal file again and runs the
-\code{SIM} step on it under a new process name, \code{SIMFULL}, with the output command \code{drop *\_*\_*\_SIM}:
-the transport-only products are not copied, so each file holds the generator record of
-chapters~\ref{ch:06_Decay}--\ref{ch:07_GenJet} and one set of simulation products, those of its own physics. The
-hand-over is the same in every stage, 571 primaries from the same smeared vertex $(0.028, -0.017, 3.11)\cm$ and
-the same 29 generator vertices; what changes is everything after the first step. The \code{SimHitAnalyzer} counts
-8804 primaries in the 64 in-time collisions, because it counts every \code{SimTrack} with a generator link:
-the 8786 primaries of chapter~\ref{ch:09_G4} and its 18 forward protons of $3.3$ to $6.8\TeV$ that the beam-line
-transport hands to Geant4 at $z=\pm203$\,m (subsection~\ref{sec:10_library}). The two
-objects to follow are unchanged: the $b$ system, 8 of its 9 stable particles handed over, $56.8\GeV$ of \pt{} at
-$(\eta,\phi) = (-1.55, -2.09)$ (the antineutrino, $37.5\GeV$ of \pt{}, is gone), and the $\bar b$ system, 16 of 16,
-$114.2\GeV$ at $(-3.75, 1.01)$, pointing at the HF.
+Two files of chapter~\ref{ch:09_G4} enter, both written by the transport-only Geant4 (process \code{SIM}). The signal,
+\path{test/09_G4/out/step2_G4_signal_09_G4.root}: 571 primaries out of the 634 stable particles, $6923\GeV$ of energy
+and $471.7\GeV$ of \pt, 557 of them reaching the tracker/calorimeter boundary, 6734 sensor crossings with zero energy
+loss, and 1511 photoelectrons in 459 HF cells (the first line of table~\ref{tab:10_stages}). The library,
+\path{step2_G4_pileup_09_G4.root}: the 1000 minimum-bias collisions of chapter~\ref{ch:08_PU}, of which library events
+747 to 810 are the 64 in-time collisions (\code{SKIP = 746}, \code{NPU = 64}). The two objects to follow are unchanged:
+the $b$ system, 8 of its 9 stable particles handed over (the antineutrino is not), $56.8\GeV$ of \pt{} at
+$(\eta,\phi) = (-1.55, -2.09)$, and the $\bar b$ system, 16 of 16, $114.2\GeV$ at $(-3.75, 1.01)$, pointing at the HF.
 
-Every job of this chapter runs, like chapter~\ref{ch:09_G4}, with the 2025 settings of the release
-(\code{auto:phase1\_2025\_realistic}, \code{Run3\_2025}): the geometry and the field map are those of 2024,
-and nothing in \code{g4SimHits} or in the \code{MixingModule} depends on the year. When the chapter was moved to
-2025 (with a library of 250 collisions and the three crossings $-1$ to $+1$), the four stages, the library and the
-mixture came out as with the 2024 settings, hit for hit, and so did the draw (companion, section~4); the 1000
-collisions of today begin with those 250, unchanged. Only the drawing moves: the analyzers place a tracker hit, recorded in the frame
-of its module, with the reconstruction geometry, which applies the tracker alignment of the global tag, and the
-2025 alignment (\code{TrackerAlignment\_Run3MC\_2025\_EOY\_v1}) puts the modules $10\,\mu$m away from those of
-2024 in the median, the TEC $0.3$\,mm: invisible in the displays, and no number of the chapter changes.
+Every stage reads the signal file again and runs the \code{SIM} step on it under the process name \code{SIMFULL}, with
+the output command \code{drop *\_*\_*\_SIM}: each file holds the generator record and one set of simulation products,
+those of its own physics; the hand-over (571 primaries from the vertex $(0.028, -0.017, 3.11)\cm$) is the same in all
+of them. The jobs use the 2025 settings (\code{auto:phase1\_2025\_realistic}, \code{Run3\_2025}); nothing in
+\code{g4SimHits} or in the \code{MixingModule} depends on the year, and the 2024 settings gave the same files hit for
+hit (companion, ``The numbers'').
 
-\section{The numbers of the event}
-\label{sec:10_numbers}
-
-Table~\ref{tab:10_stages} is the ledger of the physics, ingredient by ingredient; subsections~1 to 4 read it line by
-line. Two columns run through all of it: the number of primaries that reach the tracker/calorimeter boundary
-(\code{CaloTrkProcessing} stores the crossing point and momentum in the \code{SimTrack}; a primary that decays,
-converts or interacts before does not count), which falls from 557 to 310, and the $b$ system at that boundary, whose
-\pt{} falls from $56.8$ to $24.4\GeV$. Neither number means that energy is lost: it means that more and more of the
-energy reaches the calorimeters carried by secondaries.
-
-\begin{table}[htb]
-\centering\scriptsize\setlength{\tabcolsep}{2.2pt}
-\caption{The Geant4 physics switched on stage by stage, for the signal event (\code{ledger\_10\_SIM.txt}, from the
-\code{SimAnalyzer} logs; the first line is the transport-only run of chapter~\ref{ch:09_G4}): primaries reaching
-the tracker/calorimeter boundary (of 571), secondaries kept as \code{SimTrack}s by creator process, tracker and
-muon-chamber \code{PSimHit}s with their summed energy loss, calorimeter cells with a \code{PCaloHit} and the energy
-per subdetector (GeV; HO omitted, at most $0.003\GeV$; HF in photoelectrons of the shower library), and the $b$
-system: \pt{} of its primaries at the boundary and its ECAL energy, in GeV.}
-\label{tab:10_stages}
-\begin{tabular}{lrrrrrrrrrrrrr}
-\toprule
-stage & boundary & \multicolumn{2}{c}{secondaries} & \multicolumn{2}{c}{\code{PSimHit}s} & $\sum dE$ & cells & EB & EE & HB & HE & HF & $b$: \pt{}, $E_{\rm ECAL}$ \\
- & & all & decay/EM/had & tracker & muon & [GeV] & & & & & & & \\
-\midrule
-transport (09)        & 557 & 0    & 0/0/0         & 6734   & 0   & 0    & 459    & 0    & 0     & 0    & 0    & 1511 & 56.8, 0 \\
-+ field (\code{B})    & 552 & 0    & 0/0/0         & 7019   & 0   & 0    & 454    & 0    & 0     & 0    & 0    & 1533 & 56.6, 0 \\
-+ decays              & 507 & 66   & 66/0/0        & 7304   & 0   & 0    & 451    & 0    & 0     & 0    & 0    & 1607 & 48.7, 0 \\
-+ EM physics          & 378 & 733  & 67/666/0      & 7339   & 522 & 1.17 & 8467   & 46.8 & 190.5 & 0.15 & 1.34 & 1599 & 26.0, 77.9 \\
-+ hadronic (\code{signal}) & 310 & 1355 & 196/773/386 & 10\,272 & 0 & 2.33 & 14\,157 & 68.0 & 293.7 & 0.22 & 1.66 & 1849 & 24.4, 63.6 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{The magnetic field}
+\section{Step 1: the magnetic field bends the charged particles}
 \label{sec:10_field}
 
-\textbf{What it does.} A particle of charge $\pm1$ and transverse momentum \pt{} in a field $B$ along the beam
-moves on a helix whose projection on the transverse plane is a circle of radius
+A particle of charge $\pm1$ and transverse momentum \pt{} in a field $B$ along the beam moves on a helix whose
+projection on the transverse plane is a circle of radius
 \[ R\,[\mathrm{m}] = \frac{\pt\,[\mathrm{GeV}]}{0.3\,B\,[\mathrm{T}]} = 0.88\,\mathrm{m}\times\pt\,[\mathrm{GeV}]
 \quad\text{at } B=3.8\,\mathrm{T}, \]
-while its momentum along the beam is untouched. A track that starts on the beam axis can get no further from it
-than the diameter $2R$, so it reaches the front face of the barrel ECAL, at $r=1.29$\,m, only if
-$\pt > 0.3\times3.8\times1.29/2 = 0.735\GeV$. Below that it is a \emph{looper}: it circles around the beam while
-drifting along it, and leaves the tracker through one of its ends, not through its side. A fast track is only
-deflected: at radius $r$ its azimuth has turned by $\sin\Delta\phi = r/2R$, and over the $1.1$\,m of the tracker its
-path departs from a straight line by the \emph{sagitta} $s = L^2/8R$. This small curvature, measured by the tracker
-to a few tens of micrometres, is how the reconstruction will measure the momentum of a charged particle.
+while its momentum along the beam is untouched. A track that starts on the beam axis gets no further from it than
+$2R$, so it reaches the barrel ECAL, at $r=1.29$\,m, only if $\pt > 0.3\times3.8\times1.29/2 = 0.735\GeV$. Below that
+it is a \emph{looper}: it circles around the beam while drifting along it and leaves the tracker through one of its
+ends. A fast track is only deflected: at radius $r$ its azimuth has turned by $\sin\Delta\phi = r/2R$, and over the
+$1.1$\,m of the tracker it departs from a straight line by the \emph{sagitta} $s = L^2/8R$. This small curvature,
+measured by the tracker, is how the reconstruction will measure the momentum of a charged particle.
 
-\textbf{The parameters.} The transport-only run of chapter~\ref{ch:09_G4} had \code{UseMagneticField = False};
-stage \code{B} switches it on and keeps everything else of that run, the transport-only physics list and
-\code{TrackerSD.ZeroEnergyLoss = True}. The field is the map \code{MFGeometry\_160812} at $3.8$\,T of the global tag
-(chapter~\ref{ch:09_G4}). Geant4 cannot follow a curved path exactly; it replaces it by chords and checks the error
-against the parameters of \code{MagneticField.ConfGlobalMFM} in \path{SimG4Core/Application/python/g4SimHits_cfi.py}:
-a chord may miss the true path by $2\,\mu$m (\code{DeltaChord = 0.002} mm; $1\,\mu$m in the tracker), a step ends
-within $1\,\mu$m of where it should (\code{DeltaOneStep = 0.001} mm; $0.1\,\mu$m in the tracker), and particles
-below $15\MeV$ (\code{EnergyThSimple = 0.015} GeV) are moved with coarser tolerances ($0.1$\,mm).
+\begin{plainwords}[What Geant4 does with a particle]
+Geant4 moves every particle in steps. At each step it asks the physics list which process happens next (a decay, an
+interaction, a photon conversion, nothing but a bend in the field) and draws the step length from the cross sections
+of the material. A new particle created on the way is a \emph{secondary}; it is tracked in turn, and written out as a
+\code{SimTrack} only if a rule asks for it (the primaries, the decay products and conversions of a primary, a particle
+that leaves a tracker hit above $0.2\GeV$ or enters a calorimeter above $1\GeV$, step~5); all others are tracked and
+forgotten. When a step is inside a \emph{sensitive detector}, the detector records it: the tracker and the muon
+chambers write a \code{PSimHit} per crossing of a sensor (entry and exit point, energy loss, time of flight, track);
+the calorimeters add the energy of every step to a \code{PCaloHit} per cell, time slice and incoming particle. A hit
+therefore names a track, and through the stored tracks its \emph{primary}, the generator particle that started its
+chain. Nothing is digitised here: a
+\code{PCaloHit} is a deposited energy in GeV (in the HF, a count of the shower library), not a signal of the
+electronics.
+\end{plainwords}
 
-\textbf{The numbers of the event.} Most charged particles of a $pp$ event are slow. Of the 277 charged primaries of
-the signal, 159 are in the tracker region, $\abseta<2.5$, and 114 of those have $\pt<0.735\GeV$, the median being
-$0.48\GeV$ (\code{extras\_10\_SIM.txt}, section 1): almost three quarters of the charged particles that the tracker sees can
-never reach the barrel calorimeter. In the barrel, $\abseta<1.48$, there are 54 of them, and 53 still reach the
-tracker/calorimeter boundary, at the end of the tracker, after spiralling along the beam; that is why the column
-``boundary'' of table~\ref{tab:10_stages} hardly moves, 552 instead of 557. The five that are lost are four very
-soft pions, $0.03$ to $0.2\GeV$ at $2.5<\abseta<5.4$, which spiral along the beam line and never cross the boundary,
-and one $\pi^-$ of $0.45\GeV$ at $\eta=-1.01$. The loopers make themselves seen in the tracker: they cross the same layers several times,
-and the sensor crossings grow from 6734 to 7019, 276 of the 285 new ones from the charged primaries below
-$0.735\GeV$ (2756 crossings instead of 2480); the neutral primaries make exactly the 3283 crossings they made without
-field.
+\textbf{The parameters.} The transport-only run had \code{UseMagneticField = False}; stage \code{B} sets it to
+\code{True} (its default, line 87 of \path{SimG4Core/Application/python/g4SimHits_cfi.py}) and keeps everything else of
+that run, the transport-only physics list and \code{TrackerSD.ZeroEnergyLoss = True}. The field is the map of the
+global tag, \code{MFGeometry\_160812} with \code{MFConfig\_160812\_Run2\_3\_8T}. Geant4 cannot follow a curved path
+exactly: the stepper \code{CMSTDormandPrince45} replaces it by chords, with the tolerances of
+\code{MagneticField.ConfGlobalMFM} (lines 142--177). A chord may miss the true path by $2\,\mu$m (\code{DeltaChord},
+line 160); a step must end within $1\,\mu$m of where it should (\code{DeltaOneStep}, line 157), within $0.1\,\mu$m
+(\code{DeltaOneStepTracker}, line 158) for a particle above $0.2\GeV$ (\code{EnergyThTracker}) inside the
+``tracker'' cylinder $r<8$\,m, $|z|<11$\,m (lines 153--155), which is all of CMS; particles below $15\MeV$
+(\code{EnergyThSimple}, line 168) are moved with a chord tolerance of $0.1$\,mm (\code{DeltaChordSimple}). The
+choice is made per track by \code{CMSFieldManager::ConfigureForTrack}
+(\path{SimG4Core/MagneticField/src/CMSFieldManager.cc}, lines 140--153 and 186--191).
 
-\emph{A worked example: the followed $\pi^+$.} The leading charged hadron of the $b$ jet, the $\pi^+$ that the
-\code{SimHitAnalyzer} follows, has $\pt=13.31\GeV$ at $\eta=-1.545$: $R=13.31/(0.3\times3.8)=11.7$\,m. It crosses the
-boundary at $r=123.3\cm$, $z=-272.8\cm$, with its azimuth turned by $0.0518$\,rad, $6.4\cm$ along the circle,
-against $\arcsin(1.233/(2\times11.7))=0.0528$\,rad for a uniform $3.8$\,T: averaged over its path, the field of
-the map is 2\,\% weaker than at the centre. Over $1.1$\,m its sagitta is $1.1^2/(8\times11.7)=1.3\cm$. The $b$
-system as a whole arrives with $56.6$ instead of $56.8\GeV$ of \pt{}: the vector sum of eight tracks that no longer
-point exactly where they were aimed (figure~\ref{fig:10_field}).
+\textbf{The numbers of the event} (\code{extras\_10\_SIM.txt}, section 1). Most charged particles of a $pp$ event are
+slow. Of the 277 charged primaries, 159 are in the tracker region, $\abseta<2.5$, and 114 of those have
+$\pt<0.735\GeV$, the median being $0.48\GeV$: almost three quarters of the charged particles that the tracker sees
+can never reach the barrel calorimeter. In the barrel, $\abseta<1.48$, there are 54 of them, and 53 still reach the
+tracker/calorimeter boundary, at the end of the tracker, after spiralling along the beam; that is why the number of
+primaries at the boundary hardly moves, 552 instead of 557. The five that are lost are four pions of $0.03$ to
+$0.2\GeV$ at $2.5<\abseta<5.4$, which spiral along the beam line, and one $\pi^-$ of $0.45\GeV$ at $\eta=-1.01$. The
+loopers show in the tracker: they cross the same layers several times, and the sensor crossings grow from 6734 to
+7019, 276 of the 285 new ones from the charged primaries below $0.735\GeV$; the neutral primaries make exactly the
+3283 crossings they made without field.
+
+\emph{A worked example: the $\pi^+$ of the $b$ jet.} Its leading charged hadron has $\pt=13.31\GeV$ at
+$\eta=-1.545$: $R=13.31/(0.3\times3.8)=11.7$\,m. It crosses the boundary at $r=123.3\cm$, $z=-272.8\cm$, its
+azimuth turned by $0.0518$\,rad ($6.4\cm$ along the circle), against $\arcsin(1.233/(2\times11.7))=0.0528$\,rad for a
+uniform $3.8$\,T: averaged over its path the field of the map is 2\,\% weaker than at the centre. Over $1.1$\,m its
+sagitta is $1.1^2/(8\times11.7)=1.3\cm$. The $b$ system arrives with $56.6$ instead of $56.8\GeV$ of \pt: the vector
+sum of eight tracks that no longer point exactly where they were aimed (figure~\ref{fig:10_field}).
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.48\textwidth,trim=0 0 168 0,clip]{10_SIM/out/simAnalyzer_B_10_SIM_page-2.png}\hfill
 \includegraphics[width=0.48\textwidth,trim=0 0 168 0,clip]{10_SIM/out/simAnalyzer_B_10_SIM_page-4.png}
-\caption{Stage \code{B}, the field alone (\code{simAnalyzer\_B\_10\_SIM\_page-2.png}, \code{\_page-4.png}, the
-legend panel cropped). Left: the 552 primaries at the tracker/calorimeter boundary, the grey line of each going back
-to its direction at the vertex; open markers, the 19 that do not get there. The $b$ system (red) is at
-$(\eta,\phi)=(-1.56,-2.06)$, the $\bar b$ system (blue) at $(-3.75,1.01)$. Right: the 7019 sensor crossings, by
-subdetector; the short vertical strings are loopers, crossing the same layer again and again at nearly the same
-$\eta$.}
+\caption{Stage \code{B}, the field alone (\code{simAnalyzer\_B\_10\_SIM\_page-2.png}, \code{\_page-4.png}, legends
+cropped). Left: the 552 primaries at the tracker/calorimeter boundary, the grey line of each going back to its
+direction at the vertex; open markers, the 19 that do not get there. The $b$ system (red) is at $(-1.56,-2.06)$, the
+$\bar b$ system (blue) at $(-3.75,1.01)$. Right: the 7019 sensor crossings by subdetector; the short vertical strings
+are loopers, crossing the same layer again and again at nearly the same $\eta$.}
 \label{fig:10_field}
 \end{figure}
 
-\subsection{Decays in flight}
+\begin{takeaway}
+In $3.8$\,T a charged particle needs $\pt > 0.735\GeV$ to reach the barrel calorimeter, and almost three quarters of
+the charged particles in the tracker of our event (114 of 159) are below it: they spiral along the beam and cross the
+same layers again (285 more sensor crossings). The field changes where the energy arrives, not how much there is:
+the $b$ system reaches the boundary with $56.6$ of its $56.8\GeV$ of \pt, its fast tracks bent by a few centimetres,
+a sagitta of $1.3\cm$ for the $13\GeV$ pion, which the tracker will turn into a momentum.
+\end{takeaway}
+
+\begin{pitfall}[the tracker chord tolerance is never read]
+\code{ConfGlobalMFM} asks for a chord tolerance of $1\,\mu$m in the tracker (\code{DeltaChordTracker = 0.001}\,mm,
+line 161 of \path{g4SimHits_cfi.py}) and $2\,\mu$m elsewhere (\code{DeltaChord = 0.002}\,mm, line 160), but
+\path{SimG4Core/MagneticField/src/CMSFieldManager.cc} fills its tracker value from the wrong parameter, line~62
+\code{m\_dChordTracker = p.getParameter<double>("DeltaChord")}, and hands it to the tracker chord finder (line 210);
+no other file of \path{SimG4Core} reads \code{DeltaChordTracker}. Every track of our event above $0.2\GeV$ is
+therefore stepped with $2\,\mu$m, and a study that tightens \code{DeltaChordTracker} changes nothing at all: change
+\code{DeltaChord} (which also acts outside the tracker cylinder) or fix line 62.
+\end{pitfall}
+
+\section{Step 2: the decays in flight}
 \label{sec:10_decay}
 
-\textbf{What it does.} Pythia8 decayed every hadron with $c\tau<10\mm$ (chapter~\ref{ch:09_G4}); the long-lived
-ones are left to Geant4, which decays them where they happen to decay. A particle of mass $m$, momentum $p$ and
-proper lifetime $\tau$ flies on average $\beta\gamma c\tau = (p/m)\,c\tau$ before it decays, and the actual
-distance is drawn from an exponential with that mean. The proper decay lengths make the classes: $c\tau=7.8$\,m for
-a $\pi^\pm$ and $3.7$\,m for a $K^\pm$ (most of them leave the tracker before decaying), $2.7\cm$ for a $K^0_S$ and
-$7.9\cm$ for a $\Lambda$ (at a few GeV they decay inside the tracker, a \emph{displaced vertex} of two tracks). The
-daughters are drawn from the decay tables of Geant4; a neutrino daughter is created and killed at once
-(\code{TrackNeutrino = False}).
+Pythia8 decayed every hadron with $c\tau<10\mm$ (chapter~\ref{ch:06_Decay}); the long-lived ones are left to
+Geant4, which decays them where they happen to decay. A particle of mass $m$, momentum $p$ and proper lifetime $\tau$
+flies on average $\beta\gamma c\tau = (p/m)\,c\tau$ before it decays, and the actual distance is drawn from an
+exponential with that mean. The proper decay lengths make the classes: $c\tau=7.8$\,m for a $\pi^\pm$ and $3.7$\,m for
+a $K^\pm$ (most of them leave the tracker before decaying), $2.7\cm$ for a $K^0_S$ and $7.9\cm$ for a $\Lambda$ (at a
+few GeV they decay inside the tracker, a \emph{displaced vertex} of two tracks).
 
 \textbf{The parameters.} Stage \code{B\_Decay} takes the production list, \code{FTFP\_BERT\_EMM}, with its
-electromagnetic and hadronic constructors switched off (\code{Physics.EMPhysics = False}, \code{HadPhysics =
-False}), so that \code{G4DecayPhysics} is the only process besides the transport; the tracker still records crossings
-with zero energy loss.
+electromagnetic and hadronic constructors switched off (\code{Physics.EMPhysics = False}, \code{HadPhysics = False}):
+the plugin \path{SimG4Core/PhysicsLists/plugins/FTFPCMS_BERT_EMM.cc} registers \code{G4DecayPhysics} whatever the two
+switches say, so the decays are the only process besides the transport. The daughters come from the decay tables of
+Geant4; they are kept as \code{SimTrack}s because they are decay products of a primary
+(\code{SaveAllPrimaryDecayProductsAndConversions = True}, line 316 of \path{g4SimHits_cfi.py}), except the neutrinos,
+which are created and killed at once (\code{TrackNeutrino = False}, line 308).
 
-\textbf{The numbers of the event.} 41 decays leave 66 daughters stored as \code{SimTrack}s (the file
-\code{extras\_10\_SIM.txt},
-section 2). Twelve pions and three kaons decay to a muon (and an unstored neutrino); ten $K^0_S$ decay, seven to two charged
-pions, three to two neutral ones whose $\pi^0$ decay at once to photons (seven $\pi^0\to\gamma\gamma$); seven $\Lambda$ or $\bar\Lambda$ and two
-$\bar\Sigma$ decay to a nucleon and a pion. The decay points are spread through the tracker: 10 in the beam pipe, 12
-in the pixel volume, 18 among the strips, one in the calorimeters. Every decayed primary stops counting as a primary at the boundary,
-which falls from 552 to 507.
+\textbf{The numbers of the event} (\code{extras\_10\_SIM.txt}, section 2). 41 decays leave 66 daughters. Twelve pions
+and three kaons decay to a muon; ten $K^0_S$ decay, seven to two charged pions, three to two $\pi^0$ whose photons
+appear at once (seven $\pi^0\to\gamma\gamma$ vertices); seven $\Lambda$ or $\bar\Lambda$ and two $\bar\Sigma$ decay to
+a nucleon and a pion. The decay points are spread through the tracker: 10 in the beam pipe, 12 in the pixel volume, 18
+among the strips, one in the calorimeters. A decayed primary stops counting at the boundary, which falls from 552 to
+507.
 
 \emph{A worked example: the $K^0_S$ of the $b$ jet.} One of the eight primaries of the $b$ system is a $K^0_S$ of
 $E=20.6\GeV$ ($\pt=7.96\GeV$). With $m=0.498\GeV$, $\beta\gamma=41$ and its mean flight is $41\times2.68\cm=1.1$\,m.
-It decayed at $r=80.2\cm$, $z=-188.5\cm$, $2.08$\,m from the vertex, almost two mean flights (a 15\,\% chance),
-among the endcap disks of the tracker, into $\pi^+\pi^-$ (figure~\ref{fig:10_decay}, the two red markers). The $b$
-system reaches the boundary with 7 of its 8 primaries and $48.7\GeV$ instead of $56.6$: the two pions carry the rest,
-but as secondaries.
+It decayed at $r=80.2\cm$, $z=-188.5\cm$, $2.08$\,m from the vertex, almost two mean flights (a 15\,\% chance), among
+the endcap disks of the tracker, into $\pi^+\pi^-$ (figure~\ref{fig:10_decay}, the two red markers). The $b$ system
+reaches the boundary with 7 of its 8 primaries and $48.7\GeV$ instead of $56.6\GeV$: the two pions carry the rest, as
+secondaries.
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.54\textwidth,trim=0 0 168 0,clip]{10_SIM/out/simAnalyzer_B_Decay_10_SIM_page-3.png}
-\caption{Stage \code{B\_Decay} (\code{simAnalyzer\_B\_Decay\_10\_SIM\_page-3.png}, legend cropped): the 66 secondaries,
-all decay products, at the direction of their production; marker size grows with \pt{}. Red: the two pions of the
-$K^0_S$ of the $b$ system, $7.96\GeV$ of \pt{} together. The grey dots are the primaries.}
+\caption{Stage \code{B\_Decay} (\code{simAnalyzer\_B\_Decay\_10\_SIM\_page-3.png}, legend cropped): the 66
+secondaries, all decay products, at the direction of their production; marker size grows with \pt. Red: the two pions
+of the $K^0_S$ of the $b$ system, $7.96\GeV$ of \pt{} together. The grey dots are the primaries.}
 \label{fig:10_decay}
 \end{figure}
 
-\subsection{Electromagnetic physics}
+\begin{takeaway}
+Geant4 decays the long-lived hadrons where the exponential law puts them, anywhere in the detector: 41 decays in our
+event, 40 of them inside the tracker, among them the $K^0_S$ of the $b$ jet, $2.08$\,m from the vertex. A decay
+conserves the energy but moves it to new tracks that start away from the collision (displaced vertices, kinks of a
+pion turning into a muon); the reconstruction must find them there, and a jet algorithm that clusters only tracks from
+the primary vertex loses them.
+\end{takeaway}
+
+\section{Step 3: the electromagnetic physics: energy loss, conversions, showers}
 \label{sec:10_em}
 
-\textbf{What it does.} Five processes act on charged particles and photons. \emph{Ionisation}: a charged particle
-loses energy to the electrons of the material, continuously, and now and then knocks one out with enough energy to
-be a particle of its own (a $\delta$ ray). \emph{Multiple scattering}: many small deflections by the nuclei, which
-blur the direction. \emph{Bremsstrahlung}: an electron radiates a photon in the field of a nucleus. \emph{Pair
-production}: a photon converts into an $e^+e^-$ pair, also in the field of a nucleus. \emph{Compton scattering} of a
-photon on an electron, and at the lowest energies the photoelectric effect. The first two give the tracker hits their
-energy loss and the tracks their wiggles; the last three, in dense material, build the electromagnetic shower.
+Five processes act on charged particles and photons. \emph{Ionisation}: a charged particle loses energy to the
+electrons of the material, continuously, and now and then knocks one out with enough energy to be a particle of its own
+(a $\delta$ ray). \emph{Multiple scattering}: many small deflections by the nuclei, which blur the direction.
+\emph{Bremsstrahlung}: an electron radiates a photon in the field of a nucleus. \emph{Pair production}: a photon
+converts into an $e^+e^-$ pair, also in the field of a nucleus. \emph{Compton scattering} of a photon on an electron,
+and at the lowest energies the photoelectric effect. The first two give the tracker hits their energy loss and the
+tracks their wiggles; the last three, in dense material, build the electromagnetic shower.
 
 \begin{plainwords}[Radiation length, shower, Moli\`ere radius]
 The \emph{radiation length} $X_0$ of a material is the distance over which an electron keeps $1/e$ of its energy to
 bremsstrahlung; a high-energy photon converts after $\frac97X_0$ on average, so that a slab of $t$ radiation lengths
-converts a fraction $1-e^{-7t/9}$ of the photons. A photon or electron of energy $E$ entering a dense material starts
-a cascade: every $X_0$ or so the number of particles doubles and their energy halves, until the energy per
-particle reaches the \emph{critical energy} $E_c$, where ionisation wins and the shower dies out. The maximum is
-at a depth of about $\ln(E/E_c)\,X_0$, and the shower is narrow: 90\,\% of its energy is inside a cylinder of one
-\emph{Moli\`ere radius} $R_M$. For the lead tungstate of the ECAL, $X_0=0.89\cm$, $R_M\approx2\cm$, $E_c\approx9\MeV$:
-a crystal, 22 to $23\cm$ long (about $25X_0$) and $2.2\cm$ wide in the barrel ($2.9\cm$ in the endcap), contains a
-shower in depth and catches most of it across in itself and its neighbours. For a $44\GeV$ photon the maximum is
-$\ln(44\,000/9)\approx8.5$ radiation lengths, $7.6\cm$, deep.
+converts a fraction $1-e^{-7t/9}$ of the photons. A photon or electron entering a dense material starts a cascade:
+every $X_0$ or so the number of particles doubles and their energy halves, until the energy per particle reaches the
+\emph{critical energy} $E_c$, where ionisation wins and the shower dies out. The maximum is at a depth of about
+$\ln(E/E_c)\,X_0$, and 90\,\% of the energy is inside a cylinder of one \emph{Moli\`ere radius} $R_M$. For the lead
+tungstate of the ECAL, $X_0=0.89\cm$, $R_M\approx2\cm$, $E_c\approx9\MeV$: a crystal, 22 to $23\cm$ long (about
+$25X_0$) and $2.2\cm$ wide in the barrel ($2.9\cm$ in the endcap), contains a shower in depth and catches most of it
+across in itself and its neighbours. For a $44\GeV$ photon the maximum is $\ln(44\,000/9)\approx8.5\,X_0$, $7.6\cm$,
+deep.
 \end{plainwords}
 
-\textbf{The parameters.} Stage \code{B\_Decay\_EM} adds \code{EMPhysics = True} to the previous stage and lets the
-tracker record the energy loss (\code{ZeroEnergyLoss} back to its default, \code{False}); the constructor is the CMS
-one, \code{CMSEmStandardPhysics} of \code{FTFP\_BERT\_EMM} (\path{SimG4Core/PhysicsLists/plugins/FTFPCMS_BERT_EMM.cc}). The production cuts of the box
-above apply from here on, region by region (table~\ref{tab:10_prodcuts}); particles are tracked down to
-\code{G4TrackingCut = 0.025}\,MeV, and the ECAL keeps a \code{PCaloHit} only above $15$\,keV in the barrel and
-$10$\,keV in the endcap (\code{CaloSD.EminHits}, in MeV).
+\textbf{The parameters.} Stage \code{B\_Decay\_EM} adds \code{EMPhysics = True} and lets the tracker record the energy
+loss (\code{ZeroEnergyLoss} back to \code{False}). The constructor is \code{CMSEmStandardPhysics}
+(\path{SimG4Core/PhysicsLists/src/CMSEmStandardPhysics.cc}): multiple scattering with a range factor of $0.2$ and the
+\code{fMinimal} step limit everywhere (lines 56--57), a finer Urban model (range factor $0.04$, \code{UseSafety}) in the
+sampling calorimeters, the \code{HcalRegion} and the \code{HGCalRegion} (lines 112--113, 142--152). A secondary
+electron or photon is created only above a \emph{production cut}, a range that Geant4 converts, material by material,
+into an energy; below it the energy is deposited along the step. The ranges are set per region by the
+\code{*ProdCuts.xml} files of the geometry: $1\mm$ in the ECAL crystals and in the dead material of the tracker,
+$0.1\mm$ in the strip sensors, $10\,\mu$m in the pixel sensors (\path{Geometry/TrackerSimData/data/PhaseI/trackerProdCuts.xml},
+lines 13--16, 63--66, 86--89), $5\,\mu$m in the photodiodes of the barrel ECAL
+(\path{Geometry/EcalSimData/data/EcalProdCuts.xml}, lines 6--17), $1\cm$ outside every region (\code{DefaultCutValue},
+line 192 of \path{g4SimHits_cfi.py}); the companion lists all the regions. Particles are then tracked down to
+\code{G4TrackingCut = 0.025}\,MeV (line 195), and the ECAL keeps a \code{PCaloHit} only above $15$\,keV in the barrel
+and $10$\,keV in the endcap (\code{CaloSD.EminHits}, line 385).
 
-\begin{table}[!htb]
-\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{The production cuts of the 2024 geometry, as ranges for photons and for electrons and positrons: the regions
-(\code{CMSCutsRegion}) of the nine \code{*ProdCuts.xml} files that \code{cmsExtendedGeometry2024.xml} includes, and
-the volumes they select; outside every region \code{DefaultCutValue = 1.0}\,cm of \code{g4SimHits\_cfi.py} applies.
-In a gas a range is a long distance: the $8.5$\,m for photons in the RPC gas is, by the comment of the file, a
-threshold of $10$\,keV.}
-\label{tab:10_prodcuts}
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.4cm}ll@{}}
-\toprule
-region & volumes & $\gamma$ & $e^-$ / $e^+$ \\
-\midrule
-\code{BeamPipe}; \code{\ldots Outside}, \code{\ldots Vacuum} & the beryllium tube at the centre; the rest, the vacuum & $0.01$; $1\mm$ & $0.01$; $1\mm$ \\
-\code{TrackerPixelSensRegion} & the pixel sensors & $0.01\mm$ & $0.01\mm$ \\
-\code{TrackerSensRegion} & the strip sensors & $0.1\mm$ & $0.1\mm$ \\
-\code{Tracker(Pixel)DeadRegion} & the rest of the tracker: supports, cables, cooling & $1\mm$ & $1\mm$ \\
-\code{EcalRegion} & the crystals and their housing & $1\mm$ & $1\mm$ \\
-\code{APDRegion} & the photodiodes of the barrel ECAL & $0.005\mm$ & $0.005\mm$ \\
-\code{Preshower(Sens)Region} & the preshower; its silicon & $1$; $0.1\mm$ & $1$; $0.1\mm$ \\
-\code{HcalRegion} & \code{CALO}, the HF (\code{VCAL}), the HO (\code{MBAT}, \code{MBBT}) & $1\mm$ & $1\mm$ \\
-\code{Muon} & \code{MUON}, where no other region applies & $100\mm$ & $10\mm$ \\
-\code{MuonIron} & the yoke and the magnet & $1\mm$ & $1\mm$ \\
-\code{MuonChamber} & the chambers around their gas & $1\mm$ & $0.002\mm$ \\
-\code{MuonSensitive\_DT-CSC} & the gas of the DT and CSC chambers & $25\mm$ & $1\mm$ / $2.5$\,m \\
-\code{MuonSensitive\_RPC} & the gas of the RPC chambers & $8.5$\,m & $8\mm$ / $2.5$\,m \\
-\code{Quad/BHM/ZDCRegion} & forward quadrupoles and shielding, BHM, ZDC & $10\mm$; ZDC $1\mm$ & $1\mm$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textbf{The numbers of the event} (section 3 of \code{extras\_10\_SIM.txt} and the \code{SimAnalyzer} log of the
+stage). The stage creates 666 electromagnetic secondaries: 430 electrons and positrons of 230 conversions, 213 bremsstrahlung
+photons, 20 $\delta$ rays and 3 Compton electrons. The conversions are where the material is: one in the beam pipe, 16
+in the pixel volume, 121 among the strips, 41 between the tracker and the calorimeters, 4 in the preshower, 47 in the
+calorimeters, where the photons begin their showers. Of the 29 primary photons above $1\GeV$ in $\abseta<2.5$, 18
+converted inside the tracker in this stage and 15 in the full simulation (where they convert is a random draw): with
+$1-e^{-7t/9}=15/29$ to $18/29$, the photons crossed on average $t\approx0.9$ to $1.2\,X_0$ of tracker material, a
+rough estimate from 29 photons. The tracker and muon hits now carry an energy loss, $1.17\GeV$ in all, $0.15\MeV$ per
+crossing ($0.23\MeV$ in the full simulation; a minimum-ionising particle loses $0.12\MeV$ in $300\,\mu$m of silicon).
+The calorimeters fill: 8467 cells, $46.8\GeV$ in the EB, $190.5\GeV$ in the EE. Two things are odd, and both are the
+missing hadronic physics: 522 muon-chamber hits from charged hadrons that crossed the calorimeters like heavy muons,
+and $0.15\GeV$ of their ionisation in the HB; the $b$ system deposits $77.9\GeV$ in the ECAL, more than it will in the
+full simulation.
 
-\textbf{The numbers of the event.} The stage creates 666 secondaries (\code{extras\_10\_SIM.txt}, section 3): 430
-electrons and positrons of 230 conversions, 213 bremsstrahlung photons, 20 $\delta$ rays and 3 Compton electrons. The
-conversions are where the material is: one in the beam pipe, 16 in the pixel volume, 121 among the strips, 41
-between the tracker and the calorimeters, 4 in the preshower, and 47 in the calorimeters themselves, where the photons
-that crossed the tracker begin their showers (the conversion of a primary photon is stored wherever it happens; 187
-of the 230 are of a primary photon). Of the 29 primary photons of more than $1\GeV$ in $\abseta<2.5$, 18 converted
-inside the tracker in this stage and 15 in the full simulation, the point of a conversion being a random draw: with
-$1-e^{-7t/9}=15/29$ to $18/29$, the photons of this event crossed on average $t\approx0.9$ to $1.2\,X_0$ of tracker
-material, a rough estimate from 29 photons, 26 of them at $1<\abseta<2.5$. The tracker and muon hits now carry an
-energy loss, $1.17\GeV$ in all, $0.15\MeV$ per crossing on average ($0.23\MeV$ in the full simulation; a
-minimum-ionising particle loses $0.12\MeV$ in $300\,\mu$m of silicon, slow particles and $\delta$ rays more). The calorimeters fill: 8467 cells, $46.8\GeV$ in the EB and $190.5\GeV$ in the EE. Two things are odd in
-this stage, and both are the missing hadronic physics: 522 muon-chamber hits (DT 7, CSC 448, RPC 30, GEM 37) from
-charged hadrons that crossed the calorimeters like heavy muons, ionising all the way, and $0.15\GeV$ in the HB, their
-ionisation in 52 HB cells on the way out. The $b$ system deposits $77.9\GeV$ in the ECAL, more than it will
-in the full simulation.
-
-\emph{A worked example: one photon, two showers.} The photon of highest \pt{} that the \code{SimHitAnalyzer}
-follows belongs to the $b$ jet: $E=44.27\GeV$, $\pt=17.73\GeV$, $\eta=-1.566$, aimed at the endcap ECAL.
-Table~\ref{tab:10_photon} compares where its energy went in this stage and in the full simulation; the physics of a
-photon is the same in both, only the random numbers differ. Here it crossed the whole tracker unconverted and
-converted at $r=112\cm$, $z=-254\cm$, just behind it, in front of the endcap: a textbook shower, 97\,\% of its energy in the
-crystals, two thirds in one crystal, 90\,\% in six. In the full simulation it converted at $r=3.0\cm$, in the first
-pixel layer. The electron and the positron then crossed $1$\,m of tracker in the field: they were bent apart in
-$\phi$, radiated bremsstrahlung photons in the material, and left 171 tracker hits on the way. What reached the ECAL
-was a spray: 466 crystals, the hottest with a fifth of the energy, 90\,\% in 38 crystals, and 11\,\% that never
-reached a crystal. Same photon, same calorimeter: the tracker material in front decided the shape, and the
-reconstruction will have to collect the energy along $\phi$, where the field spread it.
+\emph{A worked example: one photon, two showers.} The photon of highest \pt{} that the analyzer follows belongs to the
+$b$ jet: $E=44.27\GeV$, $\pt=17.73\GeV$, $\eta=-1.566$, aimed at the endcap ECAL. Table~\ref{tab:10_photon} compares
+its two showers; the physics of a photon is the same in both stages, only the random numbers differ. Here it crossed
+the tracker unconverted and converted at $r=112\cm$, $z=-254\cm$, in front of the endcap: a textbook shower, 97\,\% of
+its energy in the crystals, two thirds in one crystal, 90\,\% in six. In the full simulation it converted at
+$r=3.0\cm$, in the first pixel layer; the electron and the positron crossed $1$\,m of tracker in the field, were bent
+apart in $\phi$, radiated photons in the material and left 171 tracker hits. What reached the ECAL was a spray: 466
+crystals, the hottest with a fifth of the energy, 90\,\% in 38 crystals, and 11\,\% that never reached a crystal.
 
 \begin{table}[!htb]
 \centering\small
 \caption{The followed photon of the $b$ jet ($E=44.27\GeV$, $\eta=-1.566$), its own deposits in the barrel and endcap
-crystals in two runs (\code{extras\_10\_SIM.txt}, section 6). In brackets: the fraction of its energy (third line),
-of its deposits (below).}
+crystals in two runs (\code{extras\_10\_SIM.txt}, section 6). In brackets: the fraction of its energy (third line), of
+its deposits (below).}
 \label{tab:10_photon}
 \begin{tabular}{@{}lrr@{}}
 \toprule
@@ -441,86 +301,89 @@ the five hottest & $38.11\GeV$ (89\,\%) & $18.56\GeV$ (47\,\%) \\
 cropped). Left: the 733 secondaries by creator process, green squares the conversions, orange triangles the
 bremsstrahlung photons, purple the decays; red, the 49 of the $b$ system. Right: the 8467 calorimeter cells, size
 growing with the energy; the $b$ system (red, $77.9\GeV$) is a dense block of EE crystals at $(-1.6,-2.1)$, the
-$\bar b$ system (blue) a block of HF cells at $\eta=-3.75$. The EB and EE are full of small isolated deposits: the
-photons of the event, each a small shower.}
+$\bar b$ system (blue) a block of HF cells at $\eta=-3.75$.}
 \label{fig:10_em}
 \end{figure}
 
-\subsection{Hadronic physics}
+\begin{takeaway}
+The electromagnetic physics turns the photons of the event into showers and the tracker into a converter: 230
+conversions, most of them in the strip tracker, where our photons met about one radiation length of material. The
+material in front decides the shape of a shower, not its physics: the same $44\GeV$ photon puts 90\,\% of its deposits
+in 6 crystals when it converts in front of the ECAL, and in 38 crystals, spread in $\phi$ by the field, with 11\,\%
+lost, when it converts in the first pixel layer. Collecting that energy is the task of the reconstruction.
+\end{takeaway}
+
+\begin{phasetwo}[a 30\,$\mu$m production cut in the whole HGCal]
+The Phase-2 endcap calorimeter, the HGCal, gets one production region, \code{HGCalRegion}, whose part selectors are the
+whole of \code{HGCal}, \code{HGCalEE}, \code{HGCalHEsil} and \code{HGCalHEmix}, absorbers included, with a range cut of
+$0.03\mm$ for electrons, positrons, photons and protons (\path{Geometry/HGCalSimData/data/hgcProdCutsv15.xml}, lines
+5--14, included by \path{cmsExtendedGeometryRun4D110XML_cfi.py} of the default geometry D110, line 119), against $1\mm$
+in the ECAL and HCAL regions (\path{EcalProdCuts.xml}, \path{HcalProdCuts/2030/v1/HcalProdCuts.xml} of the same
+geometry). Thin silicon needs a small cut; a lead, copper or steel plate does not, and there every secondary above a
+few tens of keV is created and tracked. Our event, simulated with $1\mm$ in the ECAL, already makes 773
+electromagnetic secondaries worth storing; at PU 200, with 1400 collisions per event, the cost of the small cut in the
+absorbers has to be measured, and the cut split between silicon and absorber if it does not pay.
+\end{phasetwo}
+
+\section{Step 4: the hadronic physics: the full simulation}
 \label{sec:10_had}
 
-\textbf{What it does.} A hadron also feels the nuclei through the strong force. In an \emph{elastic} collision it
-is only deflected. In an \emph{inelastic} one the nucleus breaks up: new pions, protons, neutrons and nuclear
-fragments come out, each of which can interact again, a \emph{hadronic shower}. It differs from an electromagnetic
-one in three ways. It is longer and wider. A part of it is electromagnetic: the $\pi^0$ produced in the interactions
-decay at once into two photons, which shower like any photon, and how large that part is fluctuates from one shower
-to the next. And a part of the energy is \emph{invisible}: it goes into breaking nuclei (binding energy), into slow
-neutrons and into neutrinos, and no sensitive volume ever sees it. A calorimeter therefore answers less to a hadron
-than to an electron of the same energy.
+A hadron also feels the nuclei through the strong force. In an \emph{elastic} collision it is only deflected. In an
+\emph{inelastic} one the nucleus breaks up: new pions, protons, neutrons and nuclear fragments come out, each of which
+can interact again, a \emph{hadronic shower}. It differs from an electromagnetic one in three ways. It is longer and
+wider. Part of it is electromagnetic: the $\pi^0$ produced in the interactions decay at once into two photons, which
+shower like any photon, and how large that part is fluctuates from one shower to the next. And part of the energy is
+\emph{invisible}: it goes into breaking nuclei, into slow neutrons and into neutrinos, and no sensitive volume sees
+it. A calorimeter therefore answers less to a hadron than to an electron of the same energy.
 
 \begin{plainwords}[Interaction length and sampling]
-The \emph{nuclear interaction length} $\lambda_I$ is the mean free path of a hadron before an inelastic
-interaction: about $20\cm$ in lead tungstate, twenty times its radiation length, and $16\cm$ in brass. An ECAL crystal
-is about one $\lambda_I$ deep: two hadrons in three start their shower already in the ECAL, and the rest of the
-shower develops in the HCAL behind it. The HB and HE are \emph{sampling} calorimeters: brass absorber plates with
-thin plastic scintillator tiles in between, and only the scintillator is sensitive. A \code{PCaloHit} of the HCAL is
-the energy deposited in the scintillator, after the Birks law that describes how the light of a scintillator
-saturates for densely ionising particles (\code{HCalSD.UseBirkLaw}), a few per cent of the energy of the shower. The
-digitisation of chapter~\ref{ch:11_DIGI} multiplies it back by a \emph{sampling factor}, about 125 in the HB and 186
-to 211 in the HE.
+The \emph{nuclear interaction length} $\lambda_I$ is the mean free path of a hadron before an inelastic interaction:
+about $20\cm$ in lead tungstate, twenty times its radiation length, and $16\cm$ in brass. An ECAL crystal is about one
+$\lambda_I$ deep: two hadrons in three start their shower already in the ECAL, and the rest of the shower develops in
+the HCAL behind it. The HB and HE are \emph{sampling} calorimeters: brass absorber plates with thin plastic
+scintillator tiles in between, and only the scintillator is sensitive. A \code{PCaloHit} of the HCAL is the energy
+deposited in the scintillator, a few per cent of the energy of the shower, after the \emph{Birks law}, which describes
+how the light of a scintillator saturates for densely ionising particles. The digitisation of
+chapter~\ref{ch:11_DIGI} multiplies it back by a \emph{sampling factor}, about 125 in the HB and 186 to 211 in the HE
+(\path{SimCalorimetry/HcalSimProducers/python/hcalSimParameters_cfi.py}, lines 66 and 85).
 \end{plainwords}
 
 \textbf{The parameters.} The stage \code{signal} adds \code{HadPhysics = True}: the full list \code{FTFP\_BERT\_EMM}
-of the production. Its hadronic part is two models joined in energy: the Bertini intranuclear cascade (\code{BERT})
-for slow hadrons, the Fritiof string model followed by a precompound nuclear de-excitation (\code{FTFP}) for fast ones;
+of the production. Its hadronic part is two models joined in energy: the Bertini intranuclear cascade (\code{BERT}) for
+slow hadrons, the Fritiof string model followed by a precompound nuclear de-excitation (\code{FTFP}) for fast ones;
 between \code{EminFTFP = 3} and \code{EmaxBERT = 6}\,GeV (12 for pions, \code{EmaxBERTpi}) the two are mixed
-(\path{g4SimHits_cfi.py}, \path{SimG4Core/PhysicsLists/plugins/FTFPCMS_BERT_EMM.cc}).
+(\path{g4SimHits_cfi.py}, lines 217--221). Two settings keep the showers affordable. The \code{StackingAction} plays
+\emph{Russian roulette} with the soft particles of the showers: a photon below $5\MeV$ (\code{RusRoGammaEnergyLimit},
+line 317) survives with probability $0.3$ and a neutron below $10\MeV$ (line 326) with $0.1$ in the ECAL, HCAL, preshower,
+muon-iron, forward and world regions (lines 318--334), and a survivor carries the weight $1/p$
+(\path{SimG4Core/Application/src/StackingAction.cc}, line 343). The HCAL tiles saturate by the Birks law with
+$C_1=0.0060$, $C_2=0.142$, $C_3=1.75$, ``from NIM 80 (1970) 239-244'' by the comment of \code{HCalSD} (lines
+427--432); the ECAL crystals have their own parametrisation (\code{ECalSD}, lines 403--409).
 
-\textbf{The numbers of the event.} 385 secondaries of inelastic and one of an elastic nuclear interaction; the 1355
-secondaries sit in 739 new \code{SimVertex}s (768 with the 29 of the generator). The decays rise from 67 to 196: the interactions make new unstable particles, the $\pi^0$ among
-them, whose photons shower and convert (773 electromagnetic secondaries). The stored hadronic secondaries are those of interactions in or near
-the tracker (\code{extras\_10\_SIM.txt}, section 4): 142 interaction vertices, 4 in the beam pipe, 13 in the pixel
-volume, 85 among the strips, 26 between the tracker and the calorimeters, 14 in the preshower and the calorimeters,
-producing 178 charged pions, 62 $\pi^0$, 60 neutrons and 58 protons, from 102 charged pions,
-10 protons, 10 neutrons and a few kaons. A quarter of the charged hadrons interact before the calorimeter: of the 73
-primary charged pions, kaons and protons with $\pt>0.5\GeV$ in $\abseta<2.5$, 19 (26\,\%) have a nuclear interaction
-inside the tracker, as if the tracker were $0.3\,\lambda_I$ thick for them. The interactions in the calorimeters are
-there too, but only in the energy of the cells (box ``Which particles are kept''). The tracker has 2933 hits more than in the EM stage, $10\,272$, 2232 of them from tracks not stored as
-\code{SimTrack}s (970 in the EM stage): the new ones are the soft products of the nuclear interactions in the pixel and
-strip material. The muon chambers
-are empty again, the hadrons being absorbed in the calorimeters; the HB and HE hold $0.22$ and $1.66\GeV$ of visible
-energy. Only 310 primaries reach the boundary intact (figure~\ref{fig:10_stage}).
+\textbf{The numbers of the event} (section 4 of \code{extras\_10\_SIM.txt} and the \code{SimAnalyzer} log of the
+stage). 385 secondaries of inelastic and one of an elastic interaction; the 1355 secondaries sit in 739 new \code{SimVertex}s.
+The decays rise from 67 to 196: the interactions make new unstable particles, the $\pi^0$ among them, whose photons
+shower and convert (773 electromagnetic secondaries). The stored hadronic secondaries are those of interactions in or
+near the tracker: 142 interaction vertices, 4 in the beam pipe, 13 in the pixel volume, 85 among the strips, 26
+between the tracker and the calorimeters, 14 in the preshower and the calorimeters, producing 178 charged pions, 62
+$\pi^0$, 60 neutrons and 58 protons, from 102 charged pions, 10 protons, 10 neutrons and a few kaons. A quarter of the
+charged hadrons interact before the calorimeter: of the 73 primary charged pions, kaons and protons with
+$\pt>0.5\GeV$ in $\abseta<2.5$, 19 (26\,\%) interact inside the tracker, as if it were $0.3\,\lambda_I$ thick for
+them. The interactions inside the calorimeters are there too, but only in the energy of the cells. The tracker has
+2933 hits more than in the EM stage, $10\,272$, of which 2232 come from tracks not stored as \code{SimTrack}s, the soft
+products of the nuclear interactions; the muon chambers are empty again, the hadrons being absorbed; the HB and HE hold
+$0.22$ and $1.66\GeV$ of visible energy. Only 310 primaries reach the boundary intact (figure~\ref{fig:10_stage}).
 
-\emph{A worked example: where the energy of the $b$ jet goes.} Table~\ref{tab:10_bbudget} follows the eight
-primaries of the $b$ system, $140.3\GeV$ of energy, into the calorimeters. The ECAL holds $63.6\GeV$, less than with
-EM physics alone ($77.9\GeV$): the two charged pions of $32.6$ and $26.6\GeV$ now interact instead of crossing it like
-muons, and much of their energy goes into the HCAL, into neutrons and nuclear fragments. The HCAL holds $0.386\GeV$ of
-visible energy in 122 cells, nearly all in the HE. Multiplied by the sampling factors of chapter~\ref{ch:11_DIGI},
-about 125 and 190, that is some $73\GeV$: the two calorimeters together give back roughly the $140\GeV$ of the jet,
-half in each, the closeness of the sum being partly luck, since a sampling factor is an average over showers. The
-$\bar b$ jet, $2421\GeV$ in 16 primaries at $\eta=-3.75$, puts $9.9\GeV$ into the ECAL on its way ($9.4\GeV$ in
-the edge of the EE) and 987 photoelectrons into the HF.
-
-\begin{table}[!htb]
-\centering\small
-\caption{The $b$ system in the full simulation: its primaries and their calorimeter deposits
-(\code{extras\_10\_SIM.txt}, section 5; the hits are attributed to the primary through the \code{SimTrack} and
-\code{SimVertex} parents, as the analyzers do). The antineutrino, $95.5\GeV$, was not handed over
-(chapter~\ref{ch:09_G4}).}
-\label{tab:10_bbudget}
-\begin{tabular}{@{}ll@{}}
-\toprule
-the 8 primaries, energy in GeV & $\gamma$ 44.3, $\pi^\pm$ 32.6, $\pi^\pm$ 26.6, $K^0_S$ 20.6, $e^-$ 10.9, $\gamma$ 4.1, 0.8, 0.4 \\
-handed to Geant4 & $140.3\GeV$ \\
-reaching the boundary as primaries & 3 of 8, $\pt=24.4\GeV$ \\
-\midrule
-ECAL: EB, EE, ES & $6.23\GeV$ (364 crystals), $57.32\GeV$ (895), $0.02\GeV$ (96 strips) \\
-ECAL, total & $63.58\GeV$ \\
-HCAL visible: HB, HE & $0.010\GeV$ (17 cells), $0.376\GeV$ (105 cells) \\
-HCAL $\times$ sampling factor (chapter~\ref{ch:11_DIGI}) & $\approx 0.010\times125+0.376\times190\approx73\GeV$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\emph{A worked example: where the energy of the $b$ jet goes} (\code{extras\_10\_SIM.txt}, section 5). Its eight
+primaries carry $140.3\GeV$: photons of 44.3, 4.1, 0.8 and $0.4\GeV$, pions of 32.6 and $26.6\GeV$, the $K^0_S$ of
+$20.6\GeV$ and an electron of $10.9\GeV$; three of them reach the boundary as primaries, with $24.4\GeV$ of \pt. The
+ECAL holds $63.6\GeV$ ($6.23\GeV$ in 364 EB crystals, $57.32\GeV$ in 895 EE crystals, $0.02\GeV$ in the preshower),
+less than with EM physics alone ($77.9\GeV$): the two pions now interact instead of crossing it like muons, and much of
+their energy goes into the HCAL and into neutrons and nuclear fragments. The HCAL holds $0.386\GeV$ of visible energy
+in 122 cells, nearly all in the HE. Multiplied by the sampling factors, $0.010\times125+0.376\times190\approx73\GeV$:
+the two calorimeters together give back roughly the $140\GeV$ of the jet, half in each, the closeness of the sum being
+partly luck, since a sampling factor is an average over showers. The $\bar b$ jet, $2421\GeV$ in 16 primaries at
+$\eta=-3.75$, puts $9.9\GeV$ into the edge of the ECAL on its way and 987 counts into the HF.
 
 \begin{figure}[!htb]
 \centering
@@ -531,60 +394,94 @@ bremsstrahlung), 386 hadronic; red: the $b$ system (133), blue: the $\bar b$ sys
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.495\textwidth}
 \includegraphics[width=\textwidth]{10_SIM/out/simAnalyzer_signal_10_SIM_page-10.png}
-\caption{the $26\,793$ \code{PCaloHit}s summed in $14\,157$ cells, marker size growing with the energy; red: the
-1452 cells of the $b$ system ($63.6\GeV$ in the ECAL), blue: the 671 of the $\bar b$ system (987 HF units).}
+\caption{the $26\,793$ \code{PCaloHit}s summed in $14\,157$ cells, marker size growing with the energy; red: the 1452
+cells of the $b$ system ($63.6\GeV$ in the ECAL), blue: the 671 of the $\bar b$ system (987 HF counts).}
 \end{subfigure}
-\caption{The signal through the full Geant4 physics, pages 8 and 10 of \code{simAnalyzer\_signal\_10\_SIM.pdf}
-(\code{\_page-08.png}, \code{\_page-10.png}); pages 1--5 are the generator stages, 6 the primaries, 7 the boundary
-crossing, 9 the tracker hits. The $b$ jet at $(\eta,\phi)=(-1.55,-2.09)$ is a dense block of conversions and
-ECAL cells; the $\bar b$ jet at $\eta=-3.75$ is a block of HF cells.}
+\caption{The signal through the full Geant4 physics (\code{simAnalyzer\_signal\_10\_SIM\_}\allowbreak\code{page-08.png} and \code{\_page-10.png}). The $b$ jet at $(\eta,\phi)=(-1.55,-2.09)$ is a dense block of
+conversions and ECAL cells; the $\bar b$ jet at $\eta=-3.75$ is a block of HF cells.}
 \label{fig:10_stage}
 \end{figure}
 
-\FloatBarrier
-\subsection{The signal station by station}
-\label{sec:10_stations}
+\begin{takeaway}
+With the hadronic physics the simulation is complete, and the energy of a hadron becomes hard to see: a quarter of
+the charged hadrons interact already in the tracker, the showers lose energy to nuclei and neutrons, and the HCAL
+records only the few per cent that reach its scintillator. Our $b$ jet, $140\GeV$ handed to Geant4, leaves
+$63.6\GeV$ in the ECAL and $0.386\GeV$ in the HCAL tiles; only the sampling factor of the digitisation, an average over
+many showers, turns the second number back into some $73\GeV$.
+\end{takeaway}
 
-\textbf{What it shows.} The \code{SimHitAnalyzer} takes the full simulation detector by detector (``stations'':
-tracker, ECAL, HCAL, muon system) and draws every hit at its place in the detector, in $r$--$z$, in $x$--$y$ and in
-$\eta$--$\phi$, coloured by the kind of the primary it descends from. The leading primary of every kind is labelled
-next to its hits and its calorimeter cells are circled; the hits are not joined into lines, since the hits of one
-primary come from its whole family of descendants, and tracks are made in the reconstruction
-(figure~\ref{fig:10_stations}): the $\pi^+$ of $13.3\GeV$ of \pt{} of the $b$ jet, the photon of
-subsection~\ref{sec:10_em}, the one electron of the event ($\pt=5.0\GeV$, $E=10.95\GeV$), and in the forward
-direction a $K^0_S$ of $15.7\GeV$ and a $\pi^+$ of $30.6\GeV$ of the $\bar b$ jet. The $K^0_S$ ($E=338.5\GeV$,
-$\eta=-3.77$) flies outside the acceptance of the tracker, but it hits a nucleus of the wall of the beam pipe at
-$r=2.2\cm$, $z=-43.7\cm$ (\code{extras\_10\_SIM.txt}, section 4), and the products of that interaction spray 203
-hits into the tracker endcap.
+\begin{phasetwo}[no Russian roulette in the HGCal]
+The roulette has an entry for the HGCal, \code{RusRoHGcalGamma = 1.3} and \code{RusRoHGcalNeutron = 1.1}
+(\path{g4SimHits_cfi.py}, lines 324 and 333), but these are not probabilities: \path{StackingAction.cc} plays only if
+the probability is below~1 (line 341, \code{prob < 1.0}) and registers the \code{HGCalRegion} only then (line 399).
+The values switch the roulette off: every photon below $5\MeV$ and every neutron below $10\MeV$ of an HGCal shower is
+tracked to its end, where the ECAL and HCAL keep only one photon in three and one neutron in ten. The effective
+configuration of the default Phase-2 era (\code{Phase2C17I13M9}, geometry D110, dumped in the companion) has the same
+values. Whether the HGCal needs every slow neutron (its silicon is sensitive to them) or can live with a roulette of
+probability below 1, as the ECAL and HCAL do, is a choice to make with the CPU budget of PU 200 in hand.
+\end{phasetwo}
 
-\textbf{The numbers of the event} (\code{simHits\_signal\_10\_SIM.log}). The \emph{tracker} has $10\,272$
-\code{PSimHit}s (PXB 929, PXF 973, TIB 1182, TID 975, TOB 1022, TEC 5191) from 293 of the 571 primaries. The TEC holds
-half of them, both jets being in the endcap directions, and the barrel layers count fewer hits the further out they
-are (PXB 397, 221, 179, 132 from layer 1 to 4; TOB 427 to 77): a barrel layer of the same length covers a smaller
-range of $\eta$ the larger its radius. By kind, 4999 hits descend from charged hadrons, 890 from neutral hadrons,
-2013 from photons (the conversion pairs; 171 from the followed photon alone), 138 from the one electron, 2232 from
-tracks without a stored ancestor. $10\,063$ are in the \code{LowTof} collections and
-209 in \code{HighTof} ($36$--$499\ns$ after the collision: loopers and slow secondaries). The \emph{ECAL} has $24\,262$
-hits in $12\,804$ cells (EB 5521, EE 6214, ES 1069) from 366 primaries: $162\GeV$ in 5287 cells dominated by photons,
-$144\GeV$ in 5343 by charged hadrons, $47.4\GeV$ by neutral hadrons, $7.1\GeV$ by electrons; the followed photon
-dominates 270 cells with $42.0\GeV$ and the followed $\pi^+$ 35 cells with $3.4\GeV$, a hadron that crossed the
-crystals without showering. Of the 7273 EB hits, 1862 ($3.3\GeV$ of the 68) come later than $25\ns$, the slow tail of
-the hadronic showers. The \emph{HCAL} has 2531 hits in 1353 cells (HB 173, HE 648, HO 1, HF 531) from 266 primaries;
-the HF $\pi^+$ of the $\bar b$ jet alone puts 809 of the 1849 photoelectrons into 19 HF cells. The \emph{muon
-chambers} have nothing: no particle of the signal reached them. In all, 512 of the 571 primaries left a hit; the 59
-others are neutrals that neither converted nor interacted, and forward particles beside the calorimeters.
+\begin{phasetwo}[Birks constants of 1970 for the HGCal tiles]
+The scintillator tiles of the HGCal hadronic section saturate with the constants of the HB tiles: \code{HGCScintSD}
+has \code{UseBirkLaw = True}, \code{BirkC3 = 1.75}, \code{BirkC2 = 0.142}, \code{BirkC1 = 0.0060}
+(\path{g4SimHits_cfi.py}, lines 568--574), the numbers of \code{HCalSD} with its comment ``Values of Birks constants
+from NIM 80 (1970) 239-244'' (lines 427--432). Their material, \code{materials:H\_Scintillator}
+(\path{hgcalHEmix/v17/hgcalHEmix.xml} of D110, lines 128 and 133), has in \path{materials.xml} (2021/v1, lines 1931
+and 3466) the composition and density of the HB plastic \code{materials:Scintillator} (C $0.915$, H $0.085$,
+$1.032$\,g/cm$^3$). No era modifier changes either: the tiles of the HL-LHC, read by silicon photomultipliers, are
+simulated as the plastic of the HB with a saturation measured in 1970; their own Birks constants must be measured
+and put in.
+\end{phasetwo}
+
+\section{Step 5: the hits of the signal, detector by detector}
+\label{sec:10_hits}
+
+The \code{SimHitAnalyzer} takes the full simulation detector by detector (``stations'': tracker, ECAL, HCAL, muon
+system) and draws every hit at its place, in $r$--$z$, in $x$--$y$ and in $\eta$--$\phi$, coloured by the kind of the
+primary it descends from (figure~\ref{fig:10_stations}). The leading primary of every kind is labelled next to its hits
+and its calorimeter cells are circled; the hits are not joined into lines, since the hits of one primary come from its
+whole family of descendants, and tracks are made in the reconstruction: the $\pi^+$ of step~1, the photon of step~3,
+the one electron of the event ($\pt=5.0\GeV$, $E=10.95\GeV$), and in the forward direction a $K^0_S$ of $15.7\GeV$
+and a $\pi^+$ of $30.6\GeV$ of the $\bar b$ jet. The $K^0_S$ ($E=338.5\GeV$, $\eta=-3.77$) flies outside the tracker
+acceptance, but it hits a nucleus of the beam pipe at $r=2.2\cm$, $z=-43.7\cm$, and the products spray 203 hits into
+the tracker endcap.
+
+\textbf{The parameters.} A hit names a stored track, so the persistency rules decide what the hits can point to:
+a particle is written out if it leaves a tracker hit with more than $0.2\GeV$ of kinetic energy
+(\code{TrackerSD.EnergyThresholdForPersistencyInGeV}, line 367 of \path{g4SimHits_cfi.py}) or enters a calorimeter
+with more than $1\GeV$ (\code{CaloSD.EminTrack}, line 382). A calorimeter hit is booked to the particle that entered
+the calorimeter; a tracker hit of a particle that is not written out names a track that does not exist. A tracker hit later than about $36\ns$ goes into the \code{HighTof} collections, the others into
+\code{LowTof}; a calorimeter hit is kept up to $500\ns$ in the ECAL and HCAL and $2000\ns$ in the ZDC
+(\code{CaloSD.TmaxHits}, line 387). The HF is not simulated photon by photon but from a shower library (box below):
+\code{HFShowerLibrary\_run3\_v7.root}, chosen by the \code{run3\_HFSL} modifier of the \code{Run3} era.
+
+\textbf{The numbers of the event} (\code{simHits\_signal\_10\_SIM.log}; the times from FWLite, companion). The
+\emph{tracker} has $10\,272$ \code{PSimHit}s (PXB 929, PXF 973, TIB 1182, TID 975, TOB 1022, TEC 5191) from 293 of the
+571 primaries. The TEC holds half of them, both jets being in the endcap directions, and the barrel layers count fewer
+hits the further out they are (PXB 397, 221, 179, 132 from layer 1 to 4): a barrel layer of the same length covers a
+smaller range of $\eta$ the larger its radius. By kind, 4999 hits descend from charged hadrons, 890 from neutral
+hadrons, 2013 from photons (the conversion pairs; 171 from the followed photon), 138 from the electron, 2232 from tracks
+without a stored ancestor. $10\,063$ are \code{LowTof} and 209 \code{HighTof} ($36$--$499\ns$: loopers and slow
+secondaries). The \emph{ECAL} has $24\,262$ hits in $12\,804$ cells (EB 5521, EE 6214, ES 1069) from 366 primaries:
+$162\GeV$ in the cells dominated by photons, $144\GeV$ by charged hadrons, $47.4\GeV$ by neutral hadrons, $7.1\GeV$ by
+electrons; the followed photon dominates 270 cells with $42.0\GeV$, the followed $\pi^+$ 35 cells with $3.4\GeV$, a
+hadron that crossed the crystals without showering. Of the 7273 EB hits, 1862 ($3.3$ of the $68.0\GeV$) come later
+than $25\ns$, the slow tail of the hadronic showers. The \emph{HCAL} has 2531 hits in 1353 cells (HB 173, HE 648, HO 1,
+HF 531) from 266 primaries; the HF $\pi^+$ of the $\bar b$ jet alone puts 809 of the 1849 HF counts into 19 cells. The
+\emph{muon chambers} have nothing. In all, 512 of the 571 primaries left a hit; the 59 others are neutrals that
+neither converted nor interacted, and forward particles beside the calorimeters.
 
 \begin{plainwords}[The HF shower library]
-The HF is steel with quartz fibres in it, and it sees the Cherenkov light that the charged particles of a shower
-make in the fibres: far too many photons to follow one by one in every event. CMS simulated such showers once,
-electromagnetic and hadronic ones at a set of energies, and stored the light captured in the fibres
-(section~\ref{sec:10_phase2}). When a photon, electron or hadron (not a muon) takes its first step in
-the HF, \code{HCalSD} (\code{getFromHFLibrary}) takes one stored shower from each of the two library energies
-around the particle's energy, keeps their photons in proportion, turns them to the particle's direction and
-position, applies the attenuation along the fibre, books each surviving photon as a photoelectron, a hit of
-``$1\GeV$'' in its cell, and kills the particle. The library is called by the sensitive detector, not by a
-physics process, which is why the HF answers already in the transport-only run of chapter~\ref{ch:09_G4} (first
-line of table~\ref{tab:10_stages}: 1511 photoelectrons in 459 cells).
+The HF is steel with quartz fibres in it, and sees the Cherenkov light that the charged particles of a shower make in
+the fibres: far too many photons to follow one by one in every event. CMS simulated such showers once, electromagnetic
+and hadronic ones at sixteen energies from 2 to $1000\GeV$, and stored the light captured in the fibres. When a
+photon, electron or hadron (not a muon) takes its first step in the HF, \code{HCalSD} (\code{getFromHFLibrary}) takes
+the stored showers of the two library energies around the particle's energy, turns them to its direction and
+position, applies the attenuation along the fibre, books each surviving photon as a hit of one count (``$1\GeV$'') in
+its cell, and kills the particle. The library is called by the sensitive detector, not by a physics process, which is
+why the HF answered already in the transport-only run of chapter~\ref{ch:09_G4} (1511 counts in 459 cells). Above
+$1000\GeV$ the top bin is used several times (\path{SimG4CMS/Calo/src/HFShowerLibrary.cc}, lines 560--568 and
+656--669); the hardest primary of our event aimed at the HF, the $\pi^+$ of $643\GeV$, stays below.
 \end{plainwords}
 
 \begin{figure}[!htbp]
@@ -593,124 +490,120 @@ line of table~\ref{tab:10_stages}: 1511 photoelectrons in 459 cells).
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/signal/TRK/simHits_signal_10_SIM_TRK_xy_run1_event1.png}\\[3pt]
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/signal/ECAL/simHits_signal_10_SIM_ECAL_rz_run1_event1.png}\hfill
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/signal/HCAL/simHits_signal_10_SIM_HCAL_rz_run1_event1.png}
-\caption{(10a) The signal station by station, legends cropped. Top: the tracker in $r$--$z$ and, for its barrel, in $x$--$y$; bottom: the ECAL and the HCAL in
-$r$--$z$. Black: hits of charged hadrons, purple: neutral hadrons, green: photons, orange: electrons, grey: no stored
-ancestor; grey dots and frames: the detector elements. The leading primary of each kind is labelled, its cells circled:
-the hits of the conversion pair of the photon (green) and of the electron (orange) cross the whole tracker towards the
-endcap at $z\approx-300\cm$; the products of the nuclear interaction of the $K^0_S$ in the beam pipe (purple) fan out into the TID and TEC; in the HCAL the $b$ jet reaches the HE
-around $z=-400\cm$ and the $\bar b$ jet the HF at $z=-1115\cm$.
-Files: \code{signal/<station>/}\allowbreak\code{simHits\_signal\_10\_SIM\_<station>\_<view>\_run1\_event1.png}.}
+\caption{(10a) The signal station by station, legends cropped. Top: the tracker in $r$--$z$ and, for its barrel, in
+$x$--$y$; bottom: the ECAL and the HCAL in $r$--$z$. Black: hits of charged hadrons, purple: neutral hadrons, green:
+photons, orange: electrons, grey: no stored ancestor; grey dots and frames: the detector elements. The conversion pair
+of the photon (green) and the electron (orange) cross the tracker towards the endcap at $z\approx-300\cm$; the products
+of the interaction of the $K^0_S$ in the beam pipe (purple) fan out into the TID and TEC; in the HCAL the $b$ jet
+reaches the HE around $z=-400\cm$ and the $\bar b$ jet the HF at $z=-1115\cm$. Files:
+\code{signal/<station>/}\allowbreak\code{simHits\_signal\_10\_SIM\_<station>\_<view>\_run1\_event1.png}.}
 \label{fig:10_stations}
 \end{figure}
 
-\subsection{The pileup library and one collision}
-\label{sec:10_library}
+\begin{takeaway}
+A SimHit is energy deposited in a sensitive volume, with the time it happened and the stored track behind it: the
+truth that the digitisation and the reconstruction will be compared with. Our signal leaves $10\,272$ tracker hits,
+$24\,262$ ECAL and 2531 HCAL hits; 512 of its 571 primaries are seen somewhere, none in the muon chambers. The
+calorimeters keep the energy of thousands of forgotten shower particles, booked to the particle that entered the
+calorimeter, and the HF answers from a library of showers simulated once instead of a Geant4 shower.
+\end{takeaway}
 
-\textbf{What it is.} The library (sample 10b) is the 1000 minimum-bias collisions of chapter~\ref{ch:08_PU}, handed
-over in chapter~\ref{ch:09_G4}, through the same full Geant4 with its own random seed (\code{PUSEED}$+2 = 20243$). It
-is simulated once, independently of the signal, and any number of signal events could take their pileup from it.
+\begin{phasetwo}[no hit threshold for the new calorimeters]
+\code{CaloSD} keeps a \code{PCaloHit} only above \code{EminHits = (0.015, 0.010, 0.0, 0.0, 0.0)}\,MeV, indexed by
+\code{HCNames = (EcalHitsEB, EcalHitsEE, EcalHitsES, HcalHits, ZDCHITS)} (\path{g4SimHits_cfi.py}, lines 384--387). The
+Phase-2 era keeps this list, although it no longer produces \code{EcalHitsEE} and \code{EcalHitsES}, and the HGCal is
+not in it: a collection that is not listed keeps a threshold of zero (\path{SimG4CMS/Calo/src/CaloSD.cc}, lines 43 and
+86--99). The HGCal sensitive detectors add \code{HGCSD.EminHit = 0.0} and \code{HGCScintSD.EminHit = 0.0} (lines
+549, 567) with time slices of $0.001\ns$ for silicon and scintillator (\code{HGCSD.TimeSliceUnit}, line 547, read by
+\path{HGCScintSD.cc} line 41), where the Run-3 ECAL slices by $1\ns$: every deposit of every step is kept, and only deposits
+within the same picosecond are merged. The 64 in-time collisions alone leave $3430\GeV$ in our ECAL (companion); at PU 200 the number of HGCal
+\code{PCaloHit}s per event is set by this zero, which no modifier changes.
+\end{phasetwo}
 
-\textbf{The numbers of the event.} The 1000 collisions give $150\,266$ primaries, which become $464\,653$
-\code{SimTrack}s with $2\,101\,876$ tracker hits, $1\,514\,223$ EB hits ($12\,088\GeV$), $2\,657\,171$ EE hits
-($44\,222\GeV$) and $458\,101$ HCAL hits, 226\,MB in all; they took 33 minutes, 2\,s each, the signal event alone 8
-to 12\,s, depending on the load of the shared machine. Library event 747, the first in-time collision, is the
-single-diffractive collision of chapters~\ref{ch:08_PU} and~\ref{ch:09_G4}: 22 primaries, one of them the proton of
-$6800\GeV$ handed over at $z=-203$\,m, 55 \code{SimTrack}s, 136 tracker hits (most of them in the disks and the
-TEC: the collision is forward), 173 ECAL hits in 131 cells (EB 60 cells with $0.23\GeV$, EE 61 with $0.86\GeV$, ES 10)
-and 90 HCAL hits in 72 cells (HB 1, HE 17, HF 54 with 98 photoelectrons); 18 of its 22 primaries left a hit. It is not a typical collision, the 64 in time have from 2 to 754 primaries, 84 in the
-median (section 7 of \code{extras\_10\_SIM.txt}), but it is the one the draw puts first into our crossing, and the
-book follows it from chapter~\ref{ch:08_PU} on. Eleven diffractive collisions (library events 12, 124, 179, 196, 502,
-632, 684, 774, 833, 879, 970; 774 is in time) give Geant4 nothing but one or two protons of $3.3$ to $6.8\TeV$ at
-$z=\pm203$\,m, and 318 of the 1000 hand over 360 such protons in all: the beam-line transport of the generator step
-(\code{LHCTransport}, read since \code{run3\_common} sets \code{g4SimHits.LHCTransport = True}) delivers them to the
-start of the forward proton spectrometer (\code{PPSRegionStart = 203},
-\path{SimTransport/PPSProtonTransport/python/CommonParameters_cfi.py}).
+\begin{phasetwo}[no MTD hit makes its track persistent]
+The timing layer of Phase-2, the MTD, keeps both thresholds of its sensitive detector, for writing a track out and for
+its history, at $10^9\GeV$, with the comment ``keep temporarily old behaviour'' (\code{MtdSD} in
+\path{g4SimHits_cfi.py}, lines 542--543), where \path{SimG4CMS/Forward/src/MtdSD.cc} says ``default must be 0.5'' and
+``default must be 0.05'' (lines 47--48). \path{TimingSD.cc} stores a track only if its kinetic energy exceeds that cut
+(lines 163--165): never. No particle is written out because of its MTD hit, and a hit of a particle that no other
+rule keeps names a track that does not exist; the time of flight that the MTD measures cannot be compared with the true track that made it. The
+tracker does it with $0.2\GeV$; the ``temporary'' $10^9$ is in the default Phase-2 configuration of the release.
+\end{phasetwo}
 
-\begin{plainwords}[The library, and what the production calls the premixing library]
-\code{step2\_SIM\_pileup\_10\_SIM.root} is a GEN-SIM library: minimum-bias collisions simulated once, to be overlaid
-on any number of signal events. Reading it, 995 collisions per signal event here, about 1000 in every Run-3
-production scenario (section~\ref{sec:10_phase2}), is why the production does not mix SimHits. Its \emph{premixing library} (\code{premix\_stage1}) is made by a job that mixes a full bunch-crossing
-train of minimum-bias collisions from a GEN-SIM library like this one and \emph{digitises} it, storing one premixed
-event, digis and all, per future signal event (data tier \code{PREMIX}); the signal job then digitises the signal
-alone and adds one premixed event to it, channel by channel (\code{premix\_stage2}, the \code{PreMixingModule},
-chapter~\ref{ch:11_DIGI}). This chapter stops one step earlier, at the SimHits of the library, because only there
-can the hits of the signal and of each collision still be told apart.
-\end{plainwords}
+\begin{phasetwo}[the HF fibres cannot age in Geant4]
+\code{HCalSD} can darken the HF fibres with a dose table (\code{HFDarkening}, \code{False} in every era,
+\path{g4SimHits_cfi.py} lines 448 and 456). The HL-LHC ageing of the release,
+\path{SLHCUpgradeSimulations/Configuration/python/aging.py}, sets only the luminosities of \code{HCalSD} (lines
+133--136, ``these lines need to be further activated by turning on 'complete' aging for HF'') and darkens the HF in
+the digitiser. The function that would switch the Geant4 darkening on, \code{hf\_complete\_aging} (lines 178--183), is
+called by no file of the release, and it sets \code{HFDarkening} as \code{cms.untracked.bool}, while
+\path{SimG4CMS/Calo/src/HCalSD.cc} reads it tracked (line 96): \path{FWCore/ParameterSet/src/ParameterSet.cc} throws
+\code{StatusMismatch} on that (lines 233--241). The showers of an HF at $3000$\,fb$^{-1}$ are those of new fibres,
+with the damage as one weight per channel in the digitiser.
+\end{phasetwo}
 
-\subsection{The mixing}
-\label{sec:10_mixing}
-
-\textbf{What it does.} The detector does not see one collision at a time. Every 25\,ns two bunches cross and about
-sixty collisions happen at once, at different points along the beam, and a detector whose signal lasts longer than
-25\,ns also still sees the collisions of the crossings before and after. The \code{MixingModule} builds that
-situation for every signal event. It draws the number of collisions of each bunch crossing, takes that many from the
-library, moves each to its bunch crossing by shifting the times of its \code{SimTrack}s, \code{SimVertex}s and hits by
-$25\ns\times\bx$, stamps every object with its bunch crossing and its collision (the \code{EncodedEventId}), and lays
-everything out in one \code{CrossingFrame} per collection, the signal objects first and the pileup behind them. Each
-collision keeps its own vertex, drawn in chapter~\ref{ch:08_PU} from the same luminous region as the signal. The
-digitisers of chapter~\ref{ch:11_DIGI} read the \code{CrossingFrame}s, not the signal collections.
-
-\textbf{The parameters.} \code{process.mix} of \code{cmsDriver.py -s DIGI} with the option
-\code{--pileup} \code{AVE\_60\_BX\_25ns,\{'N':~60,~'B':~(-12,~3)\}}: a Poisson draw of mean 60 per bunch crossing, 16
-bunch crossings, 25\,ns apart, from $-300$ to $+75\ns$, the window of every Run-3 production scenario of the release
-(section~\ref{sec:10_phase2}), the library read in sequence (\code{input.sequential = True}), the random engine of
-the module seeded with 12345. The job (\path{python/mixOnly_cff.py}) removes the digitisers and puts the
-\code{SimHitAnalyzer} on the \code{CrossingFrame}s.
-
-\textbf{The numbers of the event.} The draw gave 71, 68, 54, 59, 52, 61, 76, 59, 65, 59, 68 and 54 collisions to
-the twelve early crossings $\bx=-12$ to $-1$, 64 to ours and 63, 62 and 60 to the three late ones: library events
-1--746, 747--810 and 811--995 in that order, the draw of chapter~\ref{ch:08_PU}, made there at generator level with
-the same seed, and the script checks that the in-time collisions are those that chapters \ref{ch:08_PU} and
-\ref{ch:09_G4} used. (The first three crossings receive the 71, 68 and 54 collisions that the three crossings $-1$,
-0, $+1$ received when this chapter mixed only those: the draw runs from the earliest crossing on.) The 995 collisions
-bring $149\,894$ primaries ($114\,093$ early, 8804 in time, $26\,997$ late) and $463\,662$ \code{SimTrack}s. They are
-very unequal: from 1 primary (the PPS protons above) to 754, with a median of 90; per crossing the median runs from
-65 ($\bx=-7$) to 161 ($\bx=-5$), and our own crossing, with 84 and $137.6$ on average, is a quiet one (section 7 of
-\code{extras\_10\_SIM.txt}). Their vertices spread along the beam with an r.m.s. of $3.58\cm$, from $z=-12.4$ to
-$+12.9\cm$; 13 of the 984 vertices near the centre are within 1\,mm of the signal vertex at $z=3.11\cm$, one of them
-in our crossing (the remaining 11 of the 995 are the proton-only collisions at $z=\pm203$\,m).
-
-\begin{plainwords}[Why the DIGI job of the next chapter replays this draw]
-The number of collisions per bunch crossing is a Poisson draw with mean 60 from the random engine of the module
-\code{mix} (seed 12345), and the library is read in sequence, so the draw decides which library events are in time:
-747--810 here, the \code{SKIP = 746}, \code{NPU = 64} that chapters \ref{ch:08_PU} and \ref{ch:09_G4} used (the
-script checks it). The same module with the same seed \emph{with} the digitisers gives other numbers (with the three
-crossings $-1$ to $+1$, 65, 67 and 56 instead of 71, 68 and 54): \code{BMixingModule::produce} (\path{Mixing/Base/src/BMixingModule.cc}) calls
-\code{initializeEvent}, \code{addSignals}, \code{doPileUp} in that order, and \code{addSignals} runs the
-digitisers on the signal, which consume random numbers of the same engine before \code{PileUp::CalculatePileup}
-(\path{Mixing/Base/src/PileUp.cc}, called from \path{SimGeneral/MixingModule/plugins/MixingModule.cc}) draws
-the collisions. The mixing job therefore writes \path{step3_MIX_10_SIM.root}: the signal event again (the
-\code{CrossingFrame}s are transient, \code{drop *\_mix\_*\_*}) plus the \code{CrossingFramePlaybackInfoNew} of
-the module \code{mix}, process \code{MIX}: which library events went into which bunch crossing.
-Chapter~\ref{ch:11_DIGI} reads it with \code{process.mix.playback = True} and digitises exactly these 995 collisions.
-\end{plainwords}
-
-\subsection{Where the pileup goes}
+\section{Step 6: the pileup library and the mixing}
 \label{sec:10_pileup}
 
-\textbf{The numbers of the event} (\code{simHits\_mixed\_10\_SIM.log}, figure~\ref{fig:10_pileup}). Nothing at
-this level knows about time yet: every pileup hit carries its time, shifted by its bunch crossing from $-300$ to
-$+75\ns$, and all of them are in the \code{CrossingFrame}s. The twelve early crossings hold three quarters of the
-collisions, and so about three quarters of everything below; which of them a detector sees is decided by its
-electronics, in chapter~\ref{ch:11_DIGI}. In the \emph{tracker} the 995 collisions put $2\,096\,409$ hits next to the
-$10\,272$ of the signal: $1\,588\,361$ early, $125\,625$ in time, $382\,423$ late, that is 2129, 1963 and 2067 per
-collision; the signal is 0.49\,\% of the tracker hits of the sixteen bunch crossings, 7.6\,\% of those of its own.
-The innermost pixel layer has $89\,824$ hits, of which 397 are the signal's. In the \emph{ECAL} every crystal has a
-hit, the $61\,200$ of the barrel and the $14\,648$ of the endcaps, and so have $82\,999$ of the $137\,216$ preshower
-strips. The pileup dominates $158\,148$ cells with $56\,400\GeV$ ($52\,900$ early, 797 in time, $2730\GeV$ late)
-against the $12\,804$ cells and $362\GeV$ of the signal alone; the endcap crystals alone hold $44\,400\GeV$, 151
-times the signal's $294$. With the pileup on top, only 699 cells are still dominated by the signal, holding
-$150\GeV$; the other $12\,105$ cells of its showers now belong, by energy, to a pileup particle, most often an early
-one. The in-time collisions deposit $3430\GeV$ in the ECAL ($54\GeV$ per collision, FWLite on the library) but
-dominate only 6980 cells with $797\GeV$: the twelve earlier crossings outweigh them almost everywhere. The followed
-photon still dominates 37 crystals with $41.7\GeV$ (270 alone), the followed $\pi^+$ 2 with $2.8\GeV$ (35 alone): the
-core of a shower survives, its edges are lost. The \emph{HCAL} goes from 1353 to $15\,791$ cells (HB 6856 of 9072, HE
-5464 of 6768, HO 66, HF 3405 of 3456), 69 of them dominated by the signal and $13\,395$ by the early crossings
-(figure~\ref{fig:10_pileup}, olive); the HF $\pi^+$ of the $\bar b$ jet keeps 2 of its 19 cells. The \emph{muon
-chambers}, empty for the signal, have 838 hits (DT 70, CSC 710, RPC 9, GEM 49), most of them in the inner endcap
-stations: 639 early, 75 in time, 124 late. Of the 571 signal primaries, 353 still own a hit or a cell in the mixture,
-down from 512; in the ECAL 182 of 366, in the HCAL only 38 of 266, because the cells of the hadronic showers are
-shallow and a pileup deposit easily outweighs them.
+The detector does not see one collision at a time. Every 25\,ns two bunches cross and about sixty collisions happen at
+once, at different points along the beam, and a detector whose signal lasts longer than 25\,ns still sees the
+collisions of earlier crossings. The \emph{library} (sample 10b) is the 1000 minimum-bias collisions of
+chapter~\ref{ch:08_PU} through the same full Geant4, with their own seed (\code{PUSEED}$+2 = 20243$), simulated once,
+independently of the signal. The \code{MixingModule} builds the crossing for every signal event: it draws the number of
+collisions of each bunch crossing, takes that many from the library, moves each to its crossing by shifting the times
+of its \code{SimTrack}s, \code{SimVertex}s and hits by $25\ns\times\bx$, stamps every object with its crossing and
+collision (the \code{EncodedEventId}), and lays everything out in one \code{CrossingFrame} per collection, the signal
+first. Each collision keeps its own vertex, drawn in chapter~\ref{ch:08_PU}. The digitisers of
+chapter~\ref{ch:11_DIGI} read the \code{CrossingFrame}s, not the signal collections.
+
+\begin{plainwords}[The library and the premixing library]
+\code{step2\_SIM\_pileup\_10\_SIM.root} is a GEN-SIM library: minimum-bias collisions simulated once, to be overlaid on
+any number of signal events. Reading about a thousand of them per signal event is why the production does not mix
+SimHits. Its \emph{premixing library} (\code{premix\_stage1}) is made by a job that mixes a full train of crossings
+from a GEN-SIM library like this one and \emph{digitises} it, one premixed event per future signal event; the signal job
+then digitises the signal alone and adds a premixed event to it channel by channel (\code{premix\_stage2}). A premixed
+event keeps of the pileup SimHits only those of the muon chambers, so that the muon digitisers can run on signal and
+pileup together. This chapter stops one step earlier, at the SimHits of the library, because only there can the hits
+of the signal and of each collision still be told apart.
+\end{plainwords}
+
+\textbf{The parameters.} The module \code{mix} of a \code{cmsDriver.py -s DIGI} job, with the option \code{-{}-pileup}
+\code{AVE\_60\_BX\_25ns} (\path{Configuration/StandardSequences/python/Mixing.py}, line 162) and the dictionary
+values \code{N = 60}, \code{B = (-12, 3)}:
+a Poisson draw of mean 60 per bunch crossing, 16 crossings 25\,ns apart, from $-300$ to $+75\ns$, the window of the
+Run-3 production profiles (chapter~\ref{ch:08_PU}); the library read in sequence (\code{input.sequential = True}); the
+random engine of the module seeded with 12345 (\path{IOMC/RandomEngine/python/IOMC_cff.py}, line 33). The job
+(\path{python/mixOnly_cff.py}) removes the digitisers and puts the \code{SimHitAnalyzer} on the \code{CrossingFrame}s;
+it writes \path{step3_MIX_10_SIM.root}, the signal event with the \code{CrossingFramePlaybackInfoNew} of \code{mix}:
+which library events went into which crossing.
+
+\textbf{The numbers of the event} (\code{simHits\_pileup\_10\_SIM.log}, \code{simHits\_mixed\_10\_SIM.log},
+\code{extras\_10\_SIM.txt} sections 7--8). The 1000 collisions give $150\,266$ primaries and $464\,653$
+\code{SimTrack}s with $2\,101\,876$ tracker hits. Library event 747, the first in-time collision, is the
+single-diffractive collision of chapters~\ref{ch:08_PU} and~\ref{ch:09_G4}: 22 primaries, one of them a proton of
+$6800\GeV$ handed to the forward proton spectrometer at $z=-203$\,m, 55 \code{SimTrack}s, 136 tracker hits (in the disks
+and the TEC: the collision is forward), 131 ECAL cells with $1.1\GeV$, 72 HCAL cells. The draw gave 71, 68, 54, 59, 52,
+61, 76, 59, 65, 59, 68 and 54 collisions to the twelve early crossings, 64 to ours, 63, 62 and 60 to the three late
+ones: library events 1--746, 747--810 and 811--995 in that order, the draw of chapter~\ref{ch:08_PU}, as the script
+checks. The 995 collisions bring $149\,894$ primaries ($114\,093$ early, 8804 in time, $26\,997$ late), from 1 to 754
+per collision, 90 in the median. Their vertices spread along the beam with an r.m.s.\ of $3.58\cm$; 13 are within 1\,mm
+of the signal vertex in $z$.
+
+Where the pileup goes (figure~\ref{fig:10_pileup}): nothing at this level knows about time yet; every pileup hit carries
+its shifted time, and which crossings a detector sees is decided by its electronics, in chapter~\ref{ch:11_DIGI}. In
+the \emph{tracker} the 995 collisions put $2\,096\,409$ hits next to the $10\,272$ of the signal: $1\,588\,361$ early,
+$125\,625$ in time, $382\,423$ late, about 2000 per collision. The signal is 0.49\,\% of the tracker hits of the sixteen
+crossings, 7.6\,\% of those of its own; the innermost pixel layer has $89\,824$ hits, 397 of them the signal's. The nine
+crossings older than $75\ns$ ($-12$ to $-4$, the part of the window that the Phase-2 scenario of
+chapter~\ref{ch:08_PU} leaves out) bring $1\,216\,638$ of the pileup tracker hits and 575 of the 838 muon hits. In the
+\emph{ECAL} every crystal has a hit, the $61\,200$ of the barrel and the $14\,648$ of the endcaps. The pileup dominates
+$158\,148$ cells with $56\,400\GeV$ against the $12\,804$ cells and $362\GeV$ of the signal alone; only 699 cells,
+holding $150\GeV$, are still dominated by the signal. The in-time collisions deposit $3430\GeV$ but dominate only 6980
+cells with $797\GeV$: the twelve earlier crossings outweigh them almost everywhere. The followed photon still dominates
+37 crystals with $41.7\GeV$ (270 alone): the core of a shower survives, its edges are lost. The \emph{HCAL} goes from
+1353 to $15\,791$ cells, 69 of them dominated by the signal; the HF $\pi^+$ of the $\bar b$ jet keeps 2 of its 19
+cells. The \emph{muon chambers}, empty for the signal, have 838 hits, 639 of them early. Of the 571 signal primaries,
+353 still own a hit or a cell in the mixture, down from 512.
 
 \begin{figure}[!htbp]
 \centering
@@ -718,42 +611,84 @@ shallow and a pileup deposit easily outweighs them.
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/mixed/ECAL/simHits_mixed_10_SIM_ECAL_etaphi_run1_event1.png}\\[3pt]
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/mixed/HCAL/simHits_mixed_10_SIM_HCAL_rz_run1_event1.png}\hfill
 \includegraphics[width=0.475\textwidth,trim=0 0 288 0,clip]{10_SIM/out/mixed/MUON/simHits_mixed_10_SIM_MUON_rz_run1_event1.png}
-\caption{(10a+10b) The mixed event station by station, legends cropped: the tracker barrel in $x$--$y$, the ECAL in $\eta$--$\phi$, the HCAL and the muon system in $r$--$z$.
-The signal is drawn as in figure~\ref{fig:10_stations}, the pileup underneath by bunch crossing: olive early
-($\bx=-12$ to $-1$), blue in time, red late ($+1$ to $+3$); a calorimeter cell takes the colour of the origin that
-deposited most of its energy. The tracker and the ECAL, with more than $100\,000$ pileup hits or cells each, draw the
-pileup binned: one box per bin, its area growing with the logarithm of the pileup hits in the bin, filled by the three
-origins as nested squares in proportion to their counts, olive outside, red in the middle, blue in the centre, so that
-none hides another (in the tracker barrel $685\,160$ early, $54\,572$ in time and $169\,770$ late hits: on average three
-quarters of a box are olive). The HCAL and the muon system keep one marker per cell or hit, drawn early, in time, late. The signal survives as
-the black and green dots along the paths of its particles and as the core of the $b$ jet at $(-1.6,-2.1)$ in the ECAL; the
-838 muon hits are all pileup.
-Files: \code{mixed/<station>/}\allowbreak\code{simHits\_mixed\_10\_SIM\_<station>\_<view>\_run1\_event1.png}.}
+\caption{(10a+10b) The mixed event station by station, legends cropped: the tracker barrel in $x$--$y$, the ECAL in
+$\eta$--$\phi$, the HCAL and the muon system in $r$--$z$. The signal is drawn as in figure~\ref{fig:10_stations}, the
+pileup underneath by bunch crossing: olive early ($\bx=-12$ to $-1$), blue in time, red late ($+1$ to $+3$); a
+calorimeter cell takes the colour of the origin that deposited most of its energy. The tracker and the ECAL, with more
+than $100\,000$ pileup hits or cells each, draw the pileup binned: one box per bin, its area growing with the logarithm
+of the pileup hits in the bin, filled by the three origins as nested squares in proportion to their counts (olive
+outside, red in the middle, blue in the centre). The HCAL and the muon system keep one marker per cell or hit. Files:
+\code{mixed/<station>/}\allowbreak\code{simHits\_mixed\_10\_SIM\_<station>\_<view>\_run1\_event1.png}.}
 \label{fig:10_pileup}
 \end{figure}
 
+\begin{takeaway}
+The pileup is not a correction on top of the signal, it is most of the event: 995 collisions in sixteen crossings put
+2.1 million tracker hits next to the $10\,272$ of our collision, hit every ECAL crystal, and outweigh the signal in all
+but 699 of its $12\,804$ ECAL cells. Three quarters of it comes from the twelve crossings before ours, so what the
+detector finally sees depends on how long its electronics remember. Only at this level can every hit still be traced to
+its collision, which is why the next chapter keeps that link in the digis.
+\end{takeaway}
+
+\begin{pitfall}[the draw depends on the digitisers]
+The draw of the collisions per crossing decides, with the library read in sequence, which library events are in
+time. The same module \code{mix} with the same seed but \emph{with} its digitisers draws other numbers: \code{BMixingModule::produce}
+(\path{Mixing/Base/src/BMixingModule.cc}, lines 284--299) calls \code{initializeEvent}, \code{addSignals} and then
+\code{doPileUp}; \code{addSignals} runs the digitisers on the signal (\path{SimGeneral/MixingModule/plugins/MixingModule.cc},
+lines 360--372), which take random numbers from the same engine before \code{PileUp::CalculatePileup}
+(\path{Mixing/Base/src/PileUp.cc}, line 419) draws the collisions. A DIGI job therefore reproduces neither this mixing
+nor the generator-level draw of chapter~\ref{ch:08_PU}; chapter~\ref{ch:11_DIGI} replays the draw of this chapter
+from \path{step3_MIX_10_SIM.root} with \code{process.mix.playback = True}.
+\end{pitfall}
+
+\FloatBarrier
 \section{Ledger and display}
 
-Table~\ref{tab:10_ledger} is the ledger of the stage at the level of the hits, for the three samples. For the
-signal the stage turns 571 primaries into 1926 \code{SimTrack}s, $10\,272$ tracker hits with $2.33\GeV$ of energy
-loss and $26\,793$ calorimeter hits in $14\,157$ cells: $362\GeV$ in the ECAL, $1.9\GeV$ of visible energy in the
-HB and HE, 1849 photoelectrons in the HF (the 1851
-``GeV'' of the HCAL line are these two added). Of the
-$6923\GeV$ handed to Geant4 this is what the sensitive volumes record; the rest is the sampling of the HCAL (its
-visible energy is a few per cent of what it absorbs), nuclear binding energy, the
-neutrons and neutrinos of the showers, the dead material and the forward particles beyond the HF. For the mixture
-the table splits the same quantities by origin (subsection~\ref{sec:10_pileup}); the 64 in-time collisions,
-handed over in chapter~\ref{ch:09_G4} with $3815\GeV$ of \pt{}, show only the $797\GeV$ of the ECAL cells they
-dominate, of the $3430\GeV$ they deposit.
+Table~\ref{tab:10_stages} is the ledger of the physics, ingredient by ingredient, for the signal; each step above read
+one line of it. Two columns run through all of it: the primaries that reach the tracker/calorimeter boundary
+(\code{CaloTrkProcessing} stores the crossing point in the \code{SimTrack}; a primary that decays, converts or interacts
+before does not count), which fall from 557 to 310, and the \pt{} of the $b$ system at that boundary, which falls from
+$56.8$ to $24.4\GeV$. Neither means that energy is lost: more and more of it reaches the calorimeters carried by
+secondaries. What is lost is in the last columns: of the $6923\GeV$ handed to Geant4, the sensitive volumes record
+$362\GeV$ in the ECAL, $1.9\GeV$ of visible energy in the HB and HE, and 1849 HF counts. The rest is the sampling of
+the HCAL (its visible energy is a few per cent of what it absorbs), nuclear binding energy, the neutrons and neutrinos
+of the showers, the dead material and the forward particles beyond the HF: the \Emm{} of the chapter.
 
-\begin{table}[htb]
+\begin{table}[!htb]
+\centering\scriptsize\setlength{\tabcolsep}{2.2pt}
+\caption{The Geant4 physics switched on step by step, for the signal (\code{ledger\_10\_SIM.txt}, from the
+\code{SimAnalyzer} logs; the first line is the transport-only run of chapter~\ref{ch:09_G4}): primaries reaching the
+tracker/calorimeter boundary (of 571), secondaries kept as \code{SimTrack}s by creator process, tracker and
+muon-chamber \code{PSimHit}s with their summed energy loss, calorimeter cells with a \code{PCaloHit} and the energy
+per subdetector (GeV; HO omitted, at most $0.003\GeV$; HF in counts of the shower library), and the $b$ system:
+\pt{} of its primaries at the boundary and its ECAL energy, in GeV.}
+\label{tab:10_stages}
+\begin{tabular}{lrrrrrrrrrrrrr}
+\toprule
+stage & boundary & \multicolumn{2}{c}{secondaries} & \multicolumn{2}{c}{\code{PSimHit}s} & $\sum dE$ & cells & EB & EE & HB & HE & HF & $b$: \pt{}, $E_{\rm ECAL}$ \\
+ & & all & decay/EM/had & tracker & muon & [GeV] & & & & & & & \\
+\midrule
+transport (09)        & 557 & 0    & 0/0/0         & 6734   & 0   & 0    & 459    & 0    & 0     & 0    & 0    & 1511 & 56.8, 0 \\
++ field (\code{B})    & 552 & 0    & 0/0/0         & 7019   & 0   & 0    & 454    & 0    & 0     & 0    & 0    & 1533 & 56.6, 0 \\
++ decays              & 507 & 66   & 66/0/0        & 7304   & 0   & 0    & 451    & 0    & 0     & 0    & 0    & 1607 & 48.7, 0 \\
++ EM physics          & 378 & 733  & 67/666/0      & 7339   & 522 & 1.17 & 8467   & 46.8 & 190.5 & 0.15 & 1.34 & 1599 & 26.0, 77.9 \\
++ hadronic (\code{signal}) & 310 & 1355 & 196/773/386 & 10\,272 & 0 & 2.33 & 14\,157 & 68.0 & 293.7 & 0.22 & 1.66 & 1849 & 24.4, 63.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:10_ledger} is the same at the level of the hits, for the three samples: the signal alone, library event
+747 alone, and the mixture split by origin. The 64 in-time collisions, handed over in chapter~\ref{ch:09_G4} with
+$3815\GeV$ of \pt, show only the $797\GeV$ of the ECAL cells they dominate, of the $3430\GeV$ they deposit.
+
+\begin{table}[!htb]
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \caption{The ledger of the SimHits, station by station (\code{ledger\_10\_SIM.txt}, from the \code{SimHitAnalyzer}
 logs): the signal alone (10a), library event~747 alone (10b), and the mixed event (10a+10b) split by origin: the
-signal, the 746 collisions of the twelve early bunch crossings ($-12$ to $-1$), the 64 of bunch crossing 0, the 185 of
-the three late ones ($+1$ to $+3$). A
-cell of the mixed event is attributed to the origin that deposited most of its energy. ECAL energies in GeV; the
-HCAL ``energy'' is the visible GeV of HB, HE and HO plus the photoelectrons of the HF, as the analyzer sums them.}
+signal, the 746 collisions of the twelve early crossings ($-12$ to $-1$), the 64 of crossing 0, the 185 of the three
+late ones ($+1$ to $+3$). A cell of the mixed event is attributed to the origin that deposited most of its energy.
+ECAL energies in GeV; the HCAL ``energy'' is the visible GeV of HB, HE and HO plus the HF counts, as the analyzer sums
+them.}
 \label{tab:10_ledger}
 \begin{tabular}{lrrrrrrr}
 \toprule
@@ -768,27 +703,23 @@ muon \code{PSimHit}s & 0 & 0 & 838 & 0 & 639 & 75 & 124 \\
 ECAL cells & 12\,804 & 131 & 158\,847 & 699 & 129\,238 & 6980 & 21\,930 \\
 ECAL energy [GeV] & 361.9 & 1.1 & 56\,600 & 150 & 52\,900 & 797 & 2730 \\
 HCAL cells & 1353 & 72 & 15\,791 & 69 & 13\,395 & 553 & 1774 \\
-HCAL energy [GeV + HF p.e.] & 1851 & 98 & 246\,800 & 371 & 246\,000 & 28 & 406 \\
+HCAL energy [GeV + HF counts] & 1851 & 98 & 246\,300 & 371 & 245\,500 & 28 & 406 \\
 primaries with a hit & 512 of 571 & 18 of 22 & & 353 of 571 & & & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:10_display} is the $\eta$--$\phi$ display of the event at this stage, all stations together:
-every tracker and muon hit as a dot, every calorimeter cell as a marker whose size grows with its energy. Alone
-(left), the signal is readable at a glance: the $b$ jet at $(-1.55, -2.09)$ as the densest block, black for the
-charged hadrons, green for the photons, orange for the electron of the $B^-$ decay; the $\bar b$ jet at $(-3.75, 1.01)$
-as a block of large HF cells; the beam remnants as black HF cells along both edges; the empty band beyond
-$\abseta = 3$ where the tracker ends. With the pileup underneath (right), the same hits are there, drawn on top, but
-the plane is covered with pileup from edge to edge, drawn binned: in nearly every box olive outweighs the red ring and
-the blue centre of the late and in-time crossings (the early crossings dominate four ECAL cells in five and five HCAL
-cells in six). $11\,040$ of the $2\,282\,157$ hits and cells
-are the signal's: one dot among two hundred. The black strings of its charged tracks still cross the tracker region
-and the $b$ jet still stands out, as the green and orange block of its photons and its electron, but of the $\bar b$
-jet only two HF cells are left, one of them the followed $\pi^+$ of $31\GeV$. This is the picture the reconstruction will have to undo, and why chapter~\ref{ch:11_DIGI} keeps the
-\code{DigiSimLink}s.
+Figure~\ref{fig:10_display} is the $\eta$--$\phi$ display of the event at this stage, all stations together: every
+tracker and muon hit as a dot, every calorimeter cell as a marker whose size grows with its energy. Alone (left), the
+signal is readable at a glance: the $b$ jet at $(-1.55, -2.09)$ as the densest block, black for the charged hadrons,
+green for the photons, orange for the electron of the $B^-$ decay; the $\bar b$ jet at $(-3.75, 1.01)$ as a block of
+large HF cells; the beam remnants as black HF cells along both edges; the empty band beyond $\abseta = 3$ where the
+tracker ends. With the pileup underneath (right), the same hits are drawn on top, but the plane is covered with pileup
+from edge to edge, olive outweighing red and blue in nearly every box. $11\,040$ of the $2\,282\,157$ hits and cells
+are the signal's, one in two hundred. The $b$ jet still stands out, as the green and orange block of its photons and
+its electron; of the $\bar b$ jet only two HF cells are left. This is the picture the reconstruction will have to undo.
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
 \centering
 \begin{subfigure}[t]{0.495\textwidth}
 \includegraphics[width=\textwidth]{10_SIM/out/signal/ALL/simHits_signal_10_SIM_ALL_etaphi_run1_event1.png}
@@ -796,141 +727,12 @@ jet only two HF cells are left, one of them the followed $\pi^+$ of $31\GeV$. Th
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.495\textwidth}
 \includegraphics[width=\textwidth]{10_SIM/out/mixed/ALL/simHits_mixed_10_SIM_ALL_etaphi_run1_event1.png}
-\caption{(10a+10b) the signal with its 995 pileup collisions underneath, the pileup binned and coloured by bunch crossing.}
+\caption{(10a+10b) the signal with its 995 pileup collisions underneath, the pileup binned and coloured by crossing.}
 \end{subfigure}
 \caption{The $\eta$--$\phi$ display of the event at the SimHit level, all stations
-(\code{signal/ALL/simHits\_signal\_10\_SIM\_ALL\_etaphi\_run1\_event1.png},
-\code{mixed/ALL/simHits\_mixed\_10\_SIM\_ALL\_etaphi\_run1\_event1.png}; the r--z and x--y views, the r--z view of both
-halves of the detector, \code{\_rzUpDown\_} ($r$ signed by the sign of $y$, $|r|<300\cm$), and the pages per station are
-next to them). Black: charged hadrons, purple: neutral hadrons, green: photons, orange:
-electrons, grey: no stored ancestor; olive, blue and red: pileup of the early ($-12$ to $-1$), the in-time and the late ($+1$ to $+3$) bunch crossings, binned
-(a box per bin, area growing with the logarithm of its hits, olive outside, red in the middle, blue in the centre, in
-proportion to their counts). The leading
-primary of each kind is labelled.}
+(the \code{etaphi} pages of the station \code{ALL} in \code{signal/ALL/} and \code{mixed/ALL/}, next to the $r$--$z$
+and $x$--$y$ views). Black: charged hadrons, purple: neutral hadrons, green: photons, orange: electrons, grey: no
+stored ancestor; olive, blue and red: pileup of the early, the in-time and the late crossings, binned as in
+figure~\ref{fig:10_pileup}. The leading primary of each kind is labelled.}
 \label{fig:10_display}
 \end{figure}
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:10_phase2}
-
-The problems below are the state of CMSSW\_15\_0\_5, the release of this book, as read in
-\code{\$CMSSW\_RELEASE\_BASE/src} and its externals, not of the development branch of CMSSW. The sensitive
-detectors, the physics list and the mixing are configured in \path{g4SimHits_cfi.py}, \path{HFParameters_cff.py},
-\path{SimGeneral/MixingModule/python/} and \path{Mixing.py}; as in chapter~\ref{ch:09_G4}, their parameters after
-all modifiers were compared between \code{Run3\_2025} and the default Phase-2 era \code{Phase2C17I13M9} (geometry
-D110); the hand-over cuts were covered there.
-
-\textbf{Physics list and Geant4 version.} The log of the full signal stage carries the
-banner ``Geant4 version Name: geant4-11-02-patch-02 [MT] (21-June-2024)'', the \code{geant4} tool 11.2.2 of this
-release, and the list is \code{FTFP\_BERT\_EMM} for every era: no modifier touches \code{Physics}, only
-customisation functions do, and the EM options (\code{G4TransportWithMSC = 2}, \code{G4GammaGeneralProcess = True},
-\code{G4HepEmActive = False}) are the same for Phase-2. Its electromagnetic constructor already knows the HGCal: \path{SimG4Core/PhysicsLists/src/CMSEmStandardPhysics.cc} gives
-the \code{HGCalRegion} the multiple scattering of the \code{HcalRegion} (lines 112--113 and 142--190, ``e-/e+ msc
-for HCAL and HGCAL using the Urban model'', with \code{G4MscRangeFactor = 0.04}, \code{G4MscStepLimit = UseSafety}),
-while everywhere else, the ECAL crystals included, the defaults of lines 56--57 apply (range factor $0.2$,
-\code{fMinimal}): the electromagnetic section of the HGCal is stepped like a hadron calorimeter.
-
-\textbf{The StackingAction thresholds and the HGCal production cut.} The Russian roulette of the
-\code{StackingAction} kills photons below \code{RusRoGammaEnergyLimit = 5} MeV and neutrons below
-\code{RusRoNeutronEnergyLimit = 10} MeV with a survival probability per region, $0.3$ and $0.1$ in the ECAL, HCAL,
-muon iron, preshower and world. The Phase-2 entries \code{RusRoHGcalGamma = 1.3} and \code{RusRoHGcalNeutron = 1.1}
-are not probabilities: \path{SimG4Core/Application/src/StackingAction.cc} applies the roulette only below 1 (line
-341, \code{prob < 1.0}) and registers the \code{HGCalRegion} only then (line 399), so they switch it off in the
-HGCal. There every photon and every neutron is tracked, down to the smallest production cut of the calorimeters,
-$0.03\mm$ for electrons, positrons, photons and protons in the whole HGCal, absorbers included
-(\path{hgcProdCutsv15.xml} of D110), against $1\mm$ in the ECAL and HCAL regions (table~\ref{tab:10_prodcuts}); at
-PU 200 the CPU cost of both choices is paid in full.
-
-\textbf{The calorimeter hit thresholds stop at the Run-3 list.} \code{CaloSD} keeps a \code{PCaloHit} only above
-\code{EminHits = (0.015, 0.010, 0.0, 0.0, 0.0)} MeV (\path{SimG4CMS/Calo/src/CaloSD.cc} multiplies them by
-\code{CLHEP::MeV}) and before \code{TmaxHits = (500, 500, 500, 500, 2000)} ns, indexed by \code{HCNames =
-(EcalHitsEB, EcalHitsEE, EcalHitsES, HcalHits, ZDCHITS)}: $15$\,keV per crystal in the EB, $10$\,keV in the EE,
-nothing in the HCAL. Phase-2 keeps this list although \code{phase2\_common} no longer produces
-\code{EcalHitsEE} and \code{EcalHitsES} (its \code{CaloHits}, line 758 of \code{g4SimHits\_cfi.py}), and the new
-calorimeters are not in it: a collection that is not listed falls back on a threshold of zero and \code{TmaxHit =
-1000} ns (\code{CaloSD.cc}, lines 43, 59 and 87--99). The HGCal adds \code{HGCSD.EminHit = 0.0} and
-\code{HGCScintSD.EminHit = 0.0}, with \code{HGCSD.TimeSliceUnit = 0.001} ns for the silicon and the scintillator
-(\path{SimG4CMS/Calo/src/HGCScintSD.cc}, line 41), so every deposit of every step in its cells is kept, time-sliced to
-the picosecond, until the $500\ns$ after which the \code{SteppingAction} stops a track (\code{MaxTrackTime}). The 64
-in-time collisions alone leave $262\,219$ ECAL hits with $3430\GeV$ here; at PU 200 the number of HGCal
-\code{PCaloHit}s per event is set by this zero, which no modifier changes: the default is ``keep everything''.
-
-\textbf{The time windows and the timing detectors.} The \code{SteppingAction} stops a track after
-\code{MaxTrackTime = 500} ns, \code{MaxTrackTimeForward = 2000} ns beyond \code{MaxZCentralCMS = 50} m, in
-every era but the test beam \code{h2tb}. Phase-2 changes the class, not the window:
-\path{SimG4Core/Application/src/RunManagerMT.cc} picks \code{Phase2SteppingAction} as soon as an
-HGCal or MTD region exists, which adds the tracker-to-BTL transition with the same time cuts. The MTD gets
-\code{MtdSD.TimeSliceUnit = 0.01} ns and \code{phase2\_timing} gives the ECAL \code{TimeSliceUnit = 0.001} ns with
-\code{StoreLayerTimeSim = True}, but \code{MtdSD.EnergyThresholdForPersistencyInGeV} and \code{ForHistoryInGeV} are
-$10^9$, ``keep temporarily old behaviour'', where \path{MtdSD.cc} (lines 47--48) says ``default
-must be 0.5'' and ``0.05'': no MTD hit makes its track persistent.
-
-\textbf{The Birks constants of 1970.} The saturation of the scintillator light is applied with
-\code{HCalSD.UseBirkLaw = True}, \code{BirkC1 = 0.0060}, \code{BirkC2 = 0.142}, \code{BirkC3 = 1.75}, with the
-comment ``Values of Birks constants from NIM 80 (1970) 239-244: as implemented in Geant3 required correction due
-to biased computation of enery deposition'' (sic). The same three numbers are copied into \code{HGCScintSD}
-(lines 568--574 of the file), the scintillator tiles of the HGCal hadronic section, whose material
-\code{materials:H\_Scintillator} (\path{hgcalHEmix/v17/hgcalHEmix.xml} of D110) has in \path{materials.xml} the
-composition and density of the HB plastic \code{materials:Scintillator} (C $0.915$, H $0.085$, $1.032$\,g/cm$^3$),
-and into \code{TotemT2ScintSD} (\code{AHCalSD} has the same $C_2$, $C_3$ and \code{BirkC1 = 0.0052}); the HGCal
-silicon has no Birks law. The ECAL crystals, EB and EE, use their own parametrisation
-(\code{ECalSD.BirkL3Parametrization = True}, \code{BirkSlope = 0.253694}, \code{BirkCut = 0.1}, \code{BirkC1 =
-0.03333}). None of these carries an era modifier: the HL-LHC tiles are simulated as the HB tiles, the same plastic
-with the constants of 1970.
-
-\textbf{Ageing is applied after Geant4, not in it.} \code{HCalSD} has \code{HBDarkening}, \code{HEDarkening} and
-\code{HFDarkening}, \code{False} in every era, and \code{common\_UseLuminosity} sets \code{DelivLuminosity = 5000}
-(fb$^{-1}$) for the ECAL and HCAL sensitive detectors, a number only read when a darkening flag is on; the HF fibre
-damage table (\path{SimG4CMS/Calo/python/HFDarkeningParams_cff.py}, a dose in 33 depth and 13 radial layers) is
-loaded and unused. The HL-LHC ageing of the release is \path{SLHCUpgradeSimulations/Configuration/python/aging.py}:
-its \code{customise\_aging\_1000} and \code{\_3000}, which the \code{Run4} workflows \code{Aging1000} and
-\code{Aging3000} apply to the DIGI and RECO steps only (\code{UpgradeWorkflowAging} in
-\path{upgradeWorkflowComponents.py}), darken the HB and HF in the HCAL digitiser and load aged ECAL conditions.
-In Geant4 they would only set the luminosities of \code{HCalSD} and \code{ECalSD}, with the comment ``these lines
-need to be further activated by turning on 'complete' aging for HF'' (line 133). The function that would do it,
-\code{hf\_complete\_aging} (line 178), is called by none of them and sets \code{HFDarkening} as a
-\code{cms.untracked.bool}, while \path{SimG4CMS/Calo/src/HCalSD.cc} reads it as a tracked parameter (line 96), a
-mismatch that \path{FWCore/ParameterSet/src/ParameterSet.cc} refuses (lines 233--241). The photoelectrons that the
-shower library gives an HF of $3000$\,fb$^{-1}$ are those of undamaged fibres; the damage enters later, as a weight
-of the digitiser.
-
-\textbf{The HF shower library is the Run-3 one.} \code{HFShower.UseShowerLibrary = True} with the file
-\code{HFShowerLibrary\_run3\_v7.root} (\code{FileVersion = 3}, \code{EqualizeTimeShift = True}) is set by the
-\code{run3\_HFSL} modifier of \code{Era\_Run3\_cff.py}, and the Phase-2 eras are built on \code{Run3\_noMkFit}
-(\path{Configuration/Eras/python/Era_Phase2_cff.py}), so they inherit it: \code{HFParameters\_cff.py} has no
-Phase-2 entry. The 1849 photoelectrons of the signal and the $246\,000$ of the sixteen bunch crossings are drawn from showers
-stored for the Run-3 detector; the HF of D110 is built from the same XML (chapter~\ref{ch:09_G4}), so the library
-carries over, with its old reach: the file has no event-information branch (\code{BranchEvt} is empty), so
-\path{SimG4CMS/Calo/src/HFShowerLibrary.cc} uses its hard-wired 16 energies from 2 to $1000\GeV$ (line 568), and a
-particle above $1\TeV$ gets a sum of showers of the $1000\GeV$ bin (\code{extrapolate}, lines 656--669).
-
-\textbf{The mixing window of Phase-2 is shorter than that of Run 3.} The 2025 production profile of the release,
-\path{2025_LHC_Simulation_fill12p5h_levelling9h_nb2340_xSec80mb_il2p23} (a \code{probFunction} over 0--99
-collisions with mean 64.3; 44.9 for the 2024 one, \path{2024_25ns_RunIII2024Summer24_PoissonOOTPU}), built on
-\path{SimGeneral/MixingModule/python/mix_probFunction_25ns_PoissonOOTPU_cfi.py}, mixes \code{minBunch = -12} to
-\code{maxBunch = 3}: 16 bunch crossings, about $16\times64 \simeq 1030$ library collisions per signal event (our
-sixteen bunch crossings of 60 read 995). The Phase-2 relvals (\code{PUDataSets} for \code{Run4} in
-\path{Configuration/PyReleaseValidation/python/relval_steps.py}) use \code{AVE\_200\_BX\_25ns}, defined in
-\code{Mixing.py} as \path{mix_POISSON_average_cfi} with \code{N = 200} and \code{B = (-3, 3)}: seven bunch
-crossings, 1400 collisions, and the out-of-time pileup cut at $-75\ns$ instead of $-300\ns$ (the variants
-\code{AVE\_200\_BX\_25ns\_m12p3} and \code{\_m6p6} exist next to it, used by no workflow). In this event the nine
-bunch crossings older than $75\ns$ ($-12$ to $-4$, 565 collisions) put 575 of the 838 muon-chamber hits and
-$1\,216\,638$ of the $2\,096\,409$ pileup tracker hits in front of the digitisers (FWLite on the library); with
-\code{B = (-3, 3)} none of them exists for the detectors with a long memory (the DT drift, the CSC strips) to see,
-whatever the time windows of chapter~\ref{ch:11_DIGI}.
-
-\textbf{What premixing keeps of the SimHits.} The modifier \code{premix\_stage1} extends the list
-\code{pcrossingFrames} of \code{mixSimHits} (\path{SimGeneral/MixingModule/python/mixObjects_cfi.py}) so that the
-\code{MuonCSCHits}, \code{MuonDTHits}, \code{MuonRPCHits}, the GEM hits (\code{run3\_GEM}) and, with
-\code{phase2\_muon}, the ME0 hits are written into the premixed event as \code{PCrossingFrame}s; \code{phase2\_GE0},
-part of \code{Phase2C17I13M9}, drops the ME0 hits again. These are the one kind of pileup SimHit a premixed sample
-carries: in stage 2 the \code{PreMixingModule} merges them with those of the signal and the muon digitisers run
-afterwards (\code{muonDigiTask} in \code{postDMDigi}, \path{Configuration/StandardSequences/python/DataMixerPreMix_cff.py}).
-\code{phase2\_hgcal} adds the three HGCal collections to \code{mixCaloHits} and \code{phase2\_timing\_layer} the
-MTD hits to \code{mixSimHits}; the HGCal digitisers run in \code{premixStage1} mode in stage 2 as well
-(\path{SimGeneral/MixingModule/python/digitizers_cfi.py}, ``HGCAL still needs calotruth for production mode''),
-and the \code{PreMixingModule} (\path{SimGeneral/PreMixingModule/python/mixOne_premix_on_sim_cfi.py}) mixes
-\code{minBunch = maxBunch = 0}, one premixed event, the out-of-time pileup being already inside its digis. The
-pages of this chapter, the signal hit next to the hit of the collision that drowns it, cannot be made from a
-premixed sample for any era.

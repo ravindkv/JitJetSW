@@ -107,9 +107,10 @@ def sizes(path, tier):
     rows = []
     for line in open(path):
         v = line.split()
-        if len(v) == 3 and v[0].endswith('.') and v[1].isdigit():
+        # edmEventSize prints sizes of 1e6 bytes and more in exponent notation (1.475e+06): read them as floats
+        if len(v) == 3 and v[0].endswith('.') and v[1][0].isdigit():
             b = v[0][:-1]
-            rows.append(dict(branch=b, raw=int(v[1]), comp=int(v[2]), std=kept(b, RULES[tier]), kind=kind(b)))
+            rows.append(dict(branch=b, raw=float(v[1]), comp=float(v[2]), std=kept(b, RULES[tier]), kind=kind(b)))
     return rows
 
 

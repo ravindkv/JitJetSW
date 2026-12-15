@@ -1,114 +1,100 @@
+% chapter_08_PU.tex -- Chapter 08, PU: the minimum-bias library, the draw of the mixing and the overlay at generator level.
+% Written under ConstitutionV2.txt: B1, B2, five steps (B3-1..6, one blue box each), B4 (ledger and display).
+% Script: test/08_PU/run_08_PU.sh; numbers from test/08_PU/out/ (step1_GEN_MinBias_08_PU.log, gencheck, genstats,
+% draw, genPartAnalyzer_MinBias, genJetPileup, ledger) and from the FWLite reads listed in
+% doc/chapter/chapter_08_PU.md ("The numbers"), with every release file of the yellow and red boxes.
+\providecommand{\antikt}{anti-$k_{\mathrm{T}}$}
+
 \chapter{\Epp{} 08 -- Pileup: the other 64 collisions of the bunch crossing, at generator level}
 \label{ch:08_PU}
 
 \section{What this chapter is about}
 
-In 2025, the year of the release the book runs, a bunch crossing at CMS held on average some 60 inelastic
-proton--proton collisions (64 in the 2025 profile of the release; the book takes 60). One of them is the \bbbar{} event the book follows; the others are \emph{pileup}, ordinary inelastic collisions
-that happen to sit in the same 25\,ns window and that the detector cannot tell apart from the signal. The
-crossings before and after ours are just as full, and the simulation of every Run-3 scenario of the release
-mixes 16 of them, from 300\,ns before the signal to 75\,ns after (bunch crossings $-12$ to $+3$). Before
-anything is simulated in the detector these collisions have to be generated, and this chapter does that
-alone: it runs Pythia8 with the minimum-bias fragment of the release, \code{MinBias\_14TeV\_pythia8\_TuneCP5\_cfi},
-at the $13.6\TeV$ of the signal, 1000 times, and asks what an inelastic collision is (non-diffractive or
-diffractive, how many parton pairs interact, how many hadrons come out, where the vertex is in space and
-time). The 1000 collisions are the generator-level \emph{pileup library} of the book, enough for the 16
-crossings of one signal event; one of them is drawn with the five generator pages of chapters 01--06.
+In 2025 a bunch crossing at CMS held on average some 60 inelastic proton--proton collisions. One of them is the
+\bbbar{} event the book follows; the others are \emph{pileup}: ordinary inelastic collisions that happen in the
+same 25\,ns and that the detector cannot tell apart from the signal. The crossings before and after ours are just as
+full. Before anything is simulated in the detector these collisions have to be generated, and this chapter does
+that, then puts them on top of the signal, still without any detector.
 
-The chapter then puts the pileup where it belongs, on top of the signal, still without a detector: the
-mixing draws how many library collisions go into each of the 16 crossings, and the stable particles of the
-64 that share the bunch crossing of our event are added to the 634 stable particles of chapter~\ref{ch:07_GenJet};
-the anti-$k_{\mathrm{T}}$ clustering is run again on the sum. The $b$ jet goes from 117.8 to
-$150.8\GeV$ and 261 jets appear where there were 27: this is what pileup does to a jet before any detector
-effect, and the number every pileup correction of the reconstruction will later try to undo.
+The chapter has five steps (figure~\ref{fig:08_chain}). Step~1 is the inelastic collision itself: the four ways two
+protons collide, and how likely each one is. Step~2 opens one collision and counts what comes out. Step~3 makes the
+\emph{pileup library} of the book, 1000 such collisions generated with the 2025 settings of the release. Step~4 is
+the draw of the mixing: how many library collisions go into each of the 16 bunch crossings around ours. Step~5
+overlays the 64 collisions of our own crossing on the signal and runs the jet clustering of chapter~\ref{ch:07_GenJet}
+again: the $b$ jet goes from 117.8 to $150.8\GeV$ and 261 jets appear where there were 27. The stage adds
+$870\TeV$ and 10\,893 stable particles to the $13.6\TeV$ and 634 particles of the signal: hence the tag \Epp{}.
 
-\begin{plainwords}[Minimum bias]
-The name is historical: a ``minimum-bias trigger'' was the loosest trigger an experiment could run, firing
-on essentially any inelastic collision. A minimum-bias \emph{sample} is thus a sample of ordinary inelastic
-collisions, with nothing selected and nothing enriched: the inelastic cross section itself, sampled in its
-natural proportions, with no \ptHat{} cut and no filter. That is exactly what the other collisions of a bunch
-crossing are, so a minimum-bias generator run is the raw material of pileup. In Pythia8 it is one switch,
-\code{SoftQCD:inelastic = on}.
-\end{plainwords}
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=2.6cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the inelastic\\collision:\\$\sigma = 78.42\mb$};
+\node[box, right=0.32cm of s1] (s2) {\textbf{2} one collision:\\188 stable\\particles};
+\node[box, right=0.32cm of s2] (s3) {\textbf{3} the library:\\1000 collisions,\\2025 settings};
+\node[box, right=0.32cm of s3] (s4) {\textbf{4} the draw:\\995 collisions\\in 16 crossings};
+\node[box, right=0.32cm of s4] (s5) {\textbf{5} the overlay:\\64 in time,\\261 jets};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4); \draw[arr] (s4) -- (s5);
+\node[mod, below=1mm of s1] {generator\\Pythia8Concurrent-\\GeneratorFilter};
+\node[mod, below=1mm of s2] {genParticles\\minBiasGenStats.py};
+\node[mod, below=1mm of s3] {VtxSmeared\\BetafuncEvtVtx-\\Generator};
+\node[mod, below=1mm of s4] {mix\\MixingModule};
+\node[mod, below=1mm of s5] {genParticlesPU\\ak4GenJetsPU};
+\end{tikzpicture}
+\caption{The five steps of the chapter, with the CMSSW modules (and the analysis tools of the book) that make or
+read them; the companion draws the same chain module by module.}
+\label{fig:08_chain}
+\end{figure}
 
 \section{From the previous chapter}
 
-Chapter~\ref{ch:07_GenJet} left the signal as a GEN file with its jets
-(\path{test/07_GenJet/out/step2_GENJET_07_GenJet.root}): 1846 generator particles, 634 of them stable,
-and 27 anti-$k_{\mathrm{T}}$ $R=0.4$ jets above $3\GeV$, the $b$ jet at $\pt=117.8\GeV$ ($\eta=-1.59$) and
-the $\bar b$ jet at $115.9\GeV$ ($\eta=-3.75$). Nothing of it is rerun here (sample 8a); its jets alone are
-the pages of chapter~\ref{ch:07_GenJet}, and \code{genJetAnalyzer\_08\_PU.pdf} holds the overlay.
+Chapter~\ref{ch:07_GenJet} left the signal as a GEN file with its jets,
+\path{test/07_GenJet/out/step2_GENJET_07_GenJet.root}: 1846 generator particles, 634 of them stable, with
+$528.9\GeV$ of scalar \pt{}, and 27 \antikt{} $R=0.4$ jets above $3\GeV$, the $b$ jet at $\pt=117.8\GeV$
+($\eta=-1.59$) and the $\bar b$ jet at $115.9\GeV$ ($\eta=-3.75$). Nothing of it is rerun here: steps 4 and 5 read
+the file as it is.
 
-The new ingredient is the library (sample 8b): 1000 minimum-bias collisions generated by the GEN step of the
-signal (vertex smearing from the database, energy) but with its own random seeds, so that its vertices are not
-those of the signal. It is the first job of the book with the 2025 settings of the release, global tag
-\code{auto:phase1\_2025\_realistic} and era \code{Run3\_2025}, as all the CMS chapters 08--14,
-where the generator chapters 01--07 keep those of 2024; at generator level the two are the
-same (section~\ref{sec:08_numbers}). The overlay (sample 8a+8b) takes library events 747 to 810 (\code{SKIP = 746},
-\code{NPU = 64} in \path{test/common/jitjet_common.sh}). Why these: the \code{MixingModule} (seed 12345, a
-Poisson draw with mean 60 per bunch crossing, the scenario \code{AVE\_60\_BX\_25ns}) reads the library in
-sequence, bunch crossing by bunch crossing, early crossings first, over the window of every Run-3 scenario
-of the release, \code{minBunch = -12} to \code{maxBunch = 3} (\path{mix_probFunction_25ns_PoissonOOTPU_cfi.py},
-which all the 2022--2025 profiles import). For this signal event it draws 995 collisions
-(table~\ref{tab:draw}): 746 for the twelve early crossings (library events 1--746), 64 for bunch crossing 0
-(events 747--810) and 185 for the three late ones (events 811--995). Library events 747--810 are therefore the
-in-time collisions of \emph{this} signal event, the ones the detector would see in the same 25\,ns as the
-signal. The draw is made here, at generator level: the job \path{common/pileupDraw_cfg.py} runs the
-\code{MixingModule} of the overlay with the settings of the scenario, and \path{common/pileupDraw.py} writes
-\code{draw\_08\_PU.txt} from the record of which library event went into which crossing. The numbers depend
-only on the seed, the mean and the window, not on the detector: with the three crossings $-1$, 0, $+1$ the
-same job gives the 71, 68 and 54 collisions of the SimHit mixing of chapter~\ref{ch:10_SIM}, and with the 16
-crossings the first three of them, $-12$, $-11$ and $-10$, get exactly those numbers, because the draws are
-made in that order from the same random numbers.
+The new ingredient is the library of step~3. It is made by the same GEN step as the signal (chapter~\ref{ch:01_ME}
+explains every argument of its \code{cmsDriver.py} command), with the minimum-bias fragment of the release instead
+of the \bbbar{} one, with its own random seeds, and with the 2025 settings: global tag
+\code{auto:phase1\_2025\_realistic} and era \code{Run3\_2025}. This is the first job of the book with those settings,
+which all the CMS chapters 08--14 use; the generator chapters 01--07 kept those of 2024. At generator level the two
+give the same events (step~3).
 
-\begin{table}[htbp]
-\centering\footnotesize\setlength{\tabcolsep}{2.6pt}
-\caption{The draw of the mixing for this signal event (\code{draw\_08\_PU.txt}): Poisson(60) collisions in each
-of the 16 bunch crossings, 25\,ns apart, read from the library in sequence. Bunch crossing 0 is the signal's.}
-\label{tab:draw}
-\begin{tabular}{lrrrrrrrrrrrrrrrr}
-\toprule
-bunch crossing & $-12$ & $-11$ & $-10$ & $-9$ & $-8$ & $-7$ & $-6$ & $-5$ & $-4$ & $-3$ & $-2$ & $-1$ & \textbf{0} & $+1$ & $+2$ & $+3$ \\
-time [ns] & $-300$ & $-275$ & $-250$ & $-225$ & $-200$ & $-175$ & $-150$ & $-125$ & $-100$ & $-75$ & $-50$ & $-25$ & \textbf{0} & 25 & 50 & 75 \\
-collisions & 71 & 68 & 54 & 59 & 52 & 61 & 76 & 59 & 65 & 59 & 68 & 54 & \textbf{64} & 63 & 62 & 60 \\
-first library event & 1 & 72 & 140 & 194 & 253 & 305 & 366 & 442 & 501 & 566 & 625 & 693 & \textbf{747} & 811 & 874 & 936 \\
-\bottomrule
-\end{tabular}
-\end{table}
+Chapters~\ref{ch:09_G4} to \ref{ch:14_HLT} reuse what this chapter decides: chapter~\ref{ch:09_G4} hands the 1000
+collisions to Geant4, chapter~\ref{ch:10_SIM} mixes them in the same 16 crossings and checks its draw against
+table~\ref{tab:draw}, and the following chapters digitise, trigger and read out that mixture.
 
-Chapter~\ref{ch:09_G4} hands all 1000 collisions to Geant4 and counts these 64 in its ledger;
-chapter~\ref{ch:10_SIM} simulates them in full and mixes the 995 into the same 16 crossings (its
-\code{MixingModule} makes this draw again and checks it), chapter~\ref{ch:11_DIGI} digitises that mixture, and
-chapters~\ref{ch:12_L1T} and \ref{ch:14_HLT} trigger on it. (Until 21 November 2026 they mixed the three crossings
-$-1$ to $+1$, library events 1--193 of a 250-event library, the first 250 of these 1000.) Only in-time
-collisions matter at generator level: a list of particles has no time axis, so the 931 early and late
-collisions can only act through the time response of the detector.
+\section{Step 1: the inelastic collision and its cross section}
+\label{sec:08_xsec}
 
-\section{The numbers of the event}
-\label{sec:08_numbers}
+Two protons that meet can bounce off each other intact (\emph{elastic} scattering) or break up and make new
+particles (\emph{inelastic}). Only the inelastic collisions leave anything in the detector, so they are the pileup.
+The generator is asked for all of them, with nothing selected.
 
-\paragraph{The inelastic cross section.} Pythia8 prints, at the initialisation of the job, what it is
-about to generate (table~\ref{tab:xsec}): ``We collide p+ with p+ at a CM energy of 1.360e+04 GeV'' and the
-five subprocesses of \code{SoftQCD:inelastic} with their cross sections.\footnote{All numbers of this
-section are from \code{test/08\_PU/out/step1\_GEN\_MinBias\_08\_PU.log} (the Pythia8 banner and statistics),
-\code{gencheck\_08\_PU.log} and \code{genstats\_08\_PU.txt} (the catalogue of \code{common/minBiasGenStats.py}).}
-The total and elastic cross sections are not computed: the tune CP5 fixes them
-(\code{SigmaTotal:mode = 0}, \code{sigmaTot = 100.309}, \code{sigmaEl = 21.89} mb, in
-\code{Configuration/Generator/python/MCTunes2017/PythiaCP5Settings\_cfi.py}), so that
-$\sigma_{\mathrm{inel}} = 100.31 - 21.89 = 78.42\mb$ whatever the energy; the diffractive pieces come from
-Pythia's own parametrisation and the non-diffractive cross section is the remainder. Pythia chooses the
-process of every event in proportion to these numbers: 722 ND, 161 SD, 105 DD and 12 CD in the 1000 events,
-against 706.7, 164.0, 112.8 and 16.4 expected, all within 1.1 standard deviations (the first 250 events alone had
-a DD deficit of 1.7 standard deviations: a fluctuation, which four times more events wash out). The
-\code{GenXsecAnalyzer} at the end of the log reports the same $7.842\times10^{10}$\,pb with a filter
-efficiency of $1000/1000$; the \code{crossSection = 71.39e+09} written in the fragment is old metadata that
-nothing uses.
+\begin{plainwords}[Minimum bias]
+The name is historical: a ``minimum-bias trigger'' was the loosest trigger an experiment could run, firing on
+essentially any inelastic collision. A minimum-bias \emph{sample} is thus a sample of ordinary inelastic
+collisions, with nothing selected and nothing enriched: the inelastic cross section itself, sampled in its natural
+proportions, with no \ptHat{} cut and no filter. That is exactly what the other collisions of a bunch crossing are,
+so a minimum-bias generator run is the raw material of pileup. In Pythia8 it is one switch,
+\code{SoftQCD:inelastic = on}.
+\end{plainwords}
 
-\begin{table}[htbp]
+\paragraph{The parameters.} The fragment of the release, \path{MinBias_14TeV_pythia8_TuneCP5_cfi.py} in
+\path{Configuration/Generator/python}, sets \code{SoftQCD:inelastic = on} (line 16), the tune CP5 (line 3) and
+\code{comEnergy = 14000.0} (line 11), which the script of the chapter replaces by the $13\,600\GeV$ of the signal. The total and elastic
+cross sections are not computed: CP5 fixes them, \code{SigmaTotal:mode = 0}, \code{sigmaEl = 21.89} and
+\code{sigmaTot = 100.309} mb (lines 22--24 of \path{MCTunes2017/PythiaCP5Settings_cfi.py}), so that
+$\sigma_{\mathrm{inel}} = 100.309 - 21.89 = 78.42\mb$ at every energy. The diffractive pieces are not in the tune:
+\code{SigmaDiffractive:mode} keeps its default, the SaS parametrisation of Pythia (\path{TotalCrossSections.xml} of
+the Pythia~8.311 external, lines 108--113), and the non-diffractive cross section is what remains.
+
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{The inelastic collision in Pythia8 at $13.6\TeV$ with the tune CP5: the cross sections of the
-``PYTHIA Process Initialization'' table of \code{step1\_GEN\_MinBias\_08\_PU.log}, and how many of the 1000
-collisions came out of each process (``Event and Cross Section Statistics'').}
+``PYTHIA Process Initialization'' table of \code{step1\_GEN\_MinBias\_08\_PU.log}, and how many of the 1000 collisions
+came out of each process (``Event and Cross Section Statistics'').}
 \label{tab:xsec}
 \begin{tabular}{llrrrr}
 \toprule
@@ -127,37 +113,98 @@ total (fixed by CP5)                   &           & 100.31 & & & \\
 \end{table}
 
 \begin{plainwords}[Four ways for two protons to collide inelastically]
-Picture the two protons as bags of quarks and gluons. In a \emph{non-diffractive} collision the bags tear
-open and their contents interact directly; the whole rapidity range fills with particles. In a
-\emph{diffractive} collision the protons exchange something colourless (a ``Pomeron''), so that one of them
-(SD) or both (DD) keep their identity or dissolve into a low-mass bunch of hadrons flying on along the beam,
-and a gap with no particles separates the two sides. In a \emph{central-diffractive} collision both protons
-survive and only a small system is created in the middle. The LHC does not pick: it makes all four in the
-proportions of table~\ref{tab:xsec}, and so does the generator.
+Picture the two protons as bags of quarks and gluons. In a \emph{non-diffractive} collision the bags tear open
+and their contents interact directly; the whole rapidity range fills with particles. In a \emph{diffractive}
+collision the protons exchange something colourless (a ``Pomeron''), so that one of them (SD) or both (DD) dissolve
+into a bunch of hadrons flying on along the beam, and a gap with no particles separates the two sides. In a
+\emph{central-diffractive} collision both protons survive and only a small system is created in the middle. The LHC
+does not pick: it makes all four in the proportions of table~\ref{tab:xsec}, and so does the generator.
 \end{plainwords}
 
-\paragraph{Multiparton interactions set the size of a collision.} A non-diffractive collision has no hard
-process to speak of; its multiplicity comes from the multiparton interactions of chapter~\ref{ch:04_MPI}.
-The log shows the regularisation scale of the MPI cross section, $\pt^0 = 1.41\times(13.6/7)^{0.03344} =
-1.44\GeV$ (\code{pT0Ref} and \code{ecmPow} of CP5), and ``pT0 = 1.44 gives sigmaInteraction = 492.18 mb'':
-the integrated parton--parton cross section above the cut-off is nine times the non-diffractive cross
-section of $55.42\mb$, so on average nine parton pairs interact per ND collision. The catalogue confirms it:
-counting the hardest scattering plus one interaction per pair of status-31 partons, the 722 ND collisions
-have between 1 and 45 interactions, mean 8.5, and the number of stable particles follows them almost
-linearly, from 87 for one interaction (180 collisions) to 805 for 45 (event 484); the largest collision of
-the file, event 379, has 857 stable particles from 27 interactions. The diffractive collisions have on
-average 1.2 to 2.1 interactions and are nearly empty for the central
-detector: 70 stable particles and 7 central ones for SD, 55 and 3 for DD, 24 and 2 for CD, against 236 and
-26 for ND (table~\ref{tab:cat}).
+\paragraph{The numbers of our library.} Pythia prints at its initialisation the five subprocesses of
+\code{SoftQCD:inelastic} with their cross sections, and at the end how many events each one gave
+(table~\ref{tab:xsec}). It picks the process of every collision in proportion to its cross section. A worked
+example: of 1000 collisions, $1000\times55.42/78.42 = 706.7$ should be non-diffractive; 722 are, a deviation of
+$(722-706.7)/\sqrt{706.7} = +0.57$ standard deviations. The four processes are all within 1.1 standard deviations
+of their expectation. The \code{GenXsecAnalyzer} at the end of the log reports the same $7.842\times10^{10}$\,pb.
 
-\begin{table}[htbp]
+\begin{takeaway}
+Pileup is the inelastic proton--proton collision, generated with nothing selected: 71\,\% non-diffractive, 16\,\%
+single, 11\,\% double and 2\,\% central diffractive. Its cross section, $78.42\mb$, is not computed but fixed by the
+tune CP5, the same at every energy; only the split among the four processes comes from Pythia's model. Our 1000
+collisions follow that split within 1.1 standard deviations.
+\end{takeaway}
+
+\begin{pitfall}[the run record says 71.39 mb]
+The cross section stored with a minimum-bias sample is not the one generated. The fragment sets
+\code{crossSection = cms.untracked.double(71.39e+09)} pb (line 6); the hadronizer copies it into the run product as
+\code{externalXSecLO} (\path{GeneratorInterface/Core/src/BaseHadronizer.cc}, line 36), and
+\code{GenRunInfoProduct::crossSection()} returns that value whenever it is set
+(\path{SimDataFormats/GeneratorProducts/interface/GenRunInfoProduct.h}, line 53). Read back from our library,
+\code{crossSection()} gives $7.139\times10^{10}$\,pb while \code{internalXSec()}, what Pythia generated, is
+$7.842\times10^{10}$\,pb: the run record is 9\,\% low. Neither is the $80\mb$ assumed by the 2025 pileup profile of
+step~4. Whoever normalises minimum-bias events must take Pythia's number, \code{internalXSec()} or the
+\code{GenXsecAnalyzer} line of the log, not \code{crossSection()}.
+\end{pitfall}
+
+\FloatBarrier
+\section{Step 2: what a minimum-bias collision is made of}
+\label{sec:08_content}
+
+A non-diffractive collision has no hard process to speak of: its size comes from the multiparton interactions of
+chapter~\ref{ch:04_MPI}, the many soft parton--parton scatterings between the two protons. Each of them makes a
+few more hadrons, so the more interactions, the more particles.
+
+\paragraph{The parameters.} The MPI of CP5 are regularised at
+$\pt^0 = \code{pT0Ref}\times(E_{\mathrm{cm}}/7\TeV)^{\code{ecmPow}} = 1.41\times(13.6/7)^{0.03344} = 1.44\GeV$
+(lines 9 and 7 of \path{PythiaCP5Settings_cfi.py}). The log shows the result, ``pT0 = 1.44 gives sigmaInteraction
+= 492.18 mb'': the parton--parton cross section above that scale. Pythia estimates it by Monte Carlo integration,
+with \code{MultipartonInteractions:nSample = 1000} random phase-space points (its default,
+\path{MultipartonInteractions.xml}, lines 553--560), so the number depends on the seed: the same configuration with
+the generator seed of the signal, 123456789, gives $500.71\mb$, close to the $500.67\mb$ printed by chapters 04--06.
+Particles that live longer than \code{ParticleDecays:tau0Max = 10}\,mm ($K^0_S$, $\Lambda$, \dots) are left to
+Geant4 (\path{Pythia8CommonSettings_cfi.py}, line 11).
+
+\paragraph{The numbers.} A worked example: $492.18/55.42 = 8.9$ parton--parton interactions per non-diffractive
+collision on average. The catalogue of the library, counting the hardest scattering plus one interaction per pair
+of status-31 partons, finds a mean of 8.5 for the 722 ND collisions, between 1 and 45. Figure~\ref{fig:08_mpi}
+shows that the number of stable particles follows them almost linearly, from 87 for one interaction (180
+collisions) to some 590 for 27--32. The largest collision of the file, event 379, has 857 stable particles from 27
+interactions. The diffractive collisions have on average 1.2 to 2.1 interactions and are nearly empty for the
+central detector: 70 stable particles and 7 central ones for SD, 55 and 3 for DD, 24 and 2 for CD, against 236 and
+26 for ND. Table~\ref{tab:cat} gives the whole library.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.33cm, y=0.0055cm]
+\draw[histline] (0,0) -- (33.5,0); \draw[histline] (0,0) -- (0,650);
+\foreach \x in {0,5,10,15,20,25,30} { \draw[histline] (\x,0) -- (\x,-12); \node[below, font=\scriptsize] at (\x,-12) {\x}; }
+\foreach \y in {0,200,400,600} { \draw[histline] (0,\y) -- (-0.3,\y); \node[left, font=\scriptsize] at (-0.3,\y) {\y}; }
+\node[font=\footnotesize] at (16.5,-95) {parton--parton interactions in the collision (1 + MPI)};
+\node[rotate=90, font=\footnotesize] at (-3.6,325) {mean stable particles};
+\foreach \p in {(1,87),(2,113),(3,143),(4,161),(5,183),(6,205),(7,251),(8,245),(9,245),(10,282),(11,294),(12,346),
+  (13,310),(14,384),(15,363),(16,385),(17,439),(18,402),(19,456),(20,441),(21,516),(22,459),(23,495),(24,521),
+  (25,511),(26,533),(27,588),(31,562),(32,588)} { \fill[histfill] \p circle (2.2pt); }
+\draw[pulate, thick] (2.1,69.6) circle (2.6pt); \draw[puearly, thick] (1.3,54.6) +(-2.6pt,-2.6pt) rectangle +(2.6pt,2.6pt);
+\draw[black!60, thick] (1.2,24.3) +(0,3pt) -- +(-2.8pt,-2pt) -- +(2.8pt,-2pt) -- cycle;
+\fill[histfill] (21,170) circle (2.2pt); \node[right, font=\scriptsize] at (21.4,170) {ND, one point per number of interactions};
+\draw[pulate, thick] (21,120) circle (2.6pt); \node[right, font=\scriptsize] at (21.4,120) {SD (mean of 161 collisions)};
+\draw[puearly, thick] (21,75) +(-2.6pt,-2.6pt) rectangle +(2.6pt,2.6pt); \node[right, font=\scriptsize] at (21.4,75) {DD (mean of 105)};
+\draw[black!60, thick] (21,30) +(0,3pt) -- +(-2.8pt,-2pt) -- +(2.8pt,-2pt) -- cycle; \node[right, font=\scriptsize] at (21.4,30) {CD (mean of 12)};
+\end{tikzpicture}
+\caption{The size of a minimum-bias collision is set by its multiparton interactions: the mean number of stable
+particles of the 722 non-diffractive collisions of the library against their number of parton--parton
+interactions (points with at least 5 collisions), and the diffractive ones at their mean (the ``ND: mean stable
+particles against the number of interactions'' line and the per-process lines of \code{genstats\_08\_PU.txt}).}
+\label{fig:08_mpi}
+\end{figure}
+
+\begin{table}[htb]
 \centering\small
-\caption{The 1000 minimum-bias collisions at generator level (\code{genstats\_08\_PU.txt}): per collision,
-the stable particles (HepMC status 1), the charged ones, the ``central'' ones ($\abseta<2.5$,
-$\pt>0.5\GeV$), those beyond $\abseta=5.5$ where no CMS subdetector is, the hardest particle, the scalar
-sum of \pt{}, the anti-$k_{\mathrm{T}}$ $R=0.4$ jets above $10\GeV$, and the smeared vertex. By process:
-722 ND / 161 SD / 105 DD / 12 CD collisions with on average 236 / 70 / 55 / 24 stable and 26 / 7 / 3 / 2
-central particles.}
+\caption{The 1000 minimum-bias collisions at generator level (\code{genstats\_08\_PU.txt}): per collision, the
+stable particles (status 1), the charged ones, the ``central'' ones ($\abseta<2.5$, $\pt>0.5\GeV$), those beyond
+$\abseta=5.5$ where no CMS subdetector is, the hardest particle, the scalar sum of \pt{}, the \antikt{} $R=0.4$ jets
+above $10\GeV$, and the smeared vertex of step~3.}
 \label{tab:cat}
 \begin{tabular}{lrrrr}
 \toprule
@@ -177,48 +224,333 @@ vertex $t$ [ns] (r.m.s.\ 0.120) & 0.001 & $-0.006$ & $-0.39$ & 0.38 \\
 \end{tabular}
 \end{table}
 
-\paragraph{What a minimum-bias collision is made of.} Of the 187\,684 stable particles of the 1000
-collisions, 45.7\,\% are photons (almost all from $\pi^0\to\gamma\gamma$, decayed by Pythia because
-$c\tau(\pi^0)$ is far below the 10\,mm of \code{ParticleDecays:tau0Max = 10}), 37.3\,\% charged pions,
-4.8\,\% charged kaons, 2.8\,\% protons, 2.5\,\% neutrons, 2.4\,\% $K^0_L$, 2.3\,\% $K^0_S$ and 0.9\,\%
-$\Lambda$ (all three left to Geant4). They are soft and forward: 138\,000 of them have $\pt<0.5\GeV$ and 77 have
-$\pt>5\GeV$; the density per unit of $\eta$ is flat out to $\abseta=4$ and 20\,\% of the particles are
-beyond $\abseta=5.5$. The signal event has two partons at $\pt=113\GeV$; a minimum-bias collision has
-typically nothing above a few GeV (the hardest particle of the 1000, in event 985, has $19\GeV$) and 0.15 jets
-above $10\GeV$.
+\paragraph{What comes out.} Of the 187\,684 stable particles of the 1000 collisions, 45.7\,\% are photons (almost
+all from $\pi^0\to\gamma\gamma$), 37.3\,\% charged pions, 4.8\,\% charged kaons, 2.8\,\% protons, 2.5\,\% neutrons,
+2.4\,\% $K^0_L$, 2.3\,\% $K^0_S$ and 0.9\,\% $\Lambda$. They are soft and forward: 138\,191 of them have
+$\pt<0.5\GeV$ and 77 have $\pt>5\GeV$; their density per unit of $\eta$ is flat out to $\abseta=4$, and 20\,\% are
+beyond $\abseta=5.5$. The signal event has two partons at $\pt=113\GeV$; a minimum-bias collision has typically
+nothing above a few GeV (the hardest particle of the 1000, in event 985, has $19\GeV$), and 85 of the 1000 have a
+jet above $10\GeV$.
 
-\paragraph{The one collision drawn.} Figure~\ref{fig:mb} is library event 747, the first of the 64 in-time
-collisions, at the end of the five generator pages of \code{genPartAnalyzer\_cfg.py}. It happens to be a
-single-diffractive collision (process 103, $AB\to XB$): one proton leaves intact along the beam ($\eta=-11.97$,
-$6799.8$ of its $6800\GeV$), the other dissociates into a system $X$ of mass $76.9\GeV$ that fills only
-$\eta>0$, and nothing at all is produced between $\eta=0.09$ and the surviving proton: the gap of the
-plain-words box above, twelve units of rapidity wide. Inside $X$ a gluon of the Pomeron and a gluon of the proton scatter at $\pt=0.3$ and $0.4\GeV$, the
-2 particles of the hard-process page; then 2 again after the showers, 7 with the MPI and the
-remnants, 24 after hadronisation and 37 stable after the decays (\code{genPartAnalyzer\_MinBias\_08\_PU.log}),
-none of them central. The 64 in-time collisions together (events 747--810 of the catalogue) are 41 ND, 12 SD and
-11 DD with 350 interactions and 10\,893 stable particles, from 4 (event 774, SD) to 826 (event 760, ND, 42
-interactions), median 116: a sum of very unequal terms.
+\paragraph{One collision drawn.} Figure~\ref{fig:mb} is library event 747, the first of the 64 collisions that the
+draw of step~4 puts into our bunch crossing, at the end of the five generator pages of chapters 01--06. It happens
+to be a single-diffractive collision (process 103, $AB\to XB$): one proton leaves intact along the beam
+($\eta=-11.97$, with $6799.8$ of its $6800\GeV$); the other dissociates into a system $X$ of mass $76.9\GeV$ that
+fills only $\eta>0$, and nothing at all is produced between $\eta=0.09$ and the surviving proton: a gap twelve units
+of rapidity wide. Inside $X$ a gluon of the Pomeron and a gluon of the proton scatter at $\pt=0.3$ and $0.4\GeV$, the
+2 particles of the hard-process page; then 2 again after the showers, 7 with the MPI and the remnants, 24 after
+hadronisation and 37 stable after the decays, none of them central. The 64 in-time collisions together (library
+events 747--810) are 41 ND, 12 SD and 11 DD with 350 interactions and 10\,893 stable particles, from 4 (event 774,
+SD) to 826 (event 760, ND, 42 interactions), median 116: a sum of very unequal terms.
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=0.8\textwidth,page=5]{08_PU/out/genPartAnalyzer_MinBias_08_PU.pdf}
-\caption{One pileup collision at the end of the generator chain: library event 747, the first in-time
-collision of the mixing, drawn like the display of chapter 06 (page 5 of \code{genPartAnalyzer\_MinBias\_08\_PU.pdf}).
-A single-diffractive collision: 37 stable particles (20 charged, none central, 16 beyond $\abseta=5.5$, the 13
-beyond $\abseta=6$ drawn on the border, among them the surviving proton at $\eta=-12$), all others at $\eta>0$;
-the hardest at $1.1\GeV$, $\sum\pt = 13.9\GeV$, vertex at $z=2.16\cm$, $t=-0.075\ns$. No $b$, no $\bar b$, no
-hard process.}
+\includegraphics[width=0.78\textwidth,page=5]{08_PU/out/genPartAnalyzer_MinBias_08_PU.pdf}
+\caption{One pileup collision at the end of the generator chain: library event 747, the first in-time collision of
+the mixing, drawn like the display of chapter~\ref{ch:06_Decay}. A single-diffractive collision: 37 stable particles (20 charged, none
+central, 16 beyond $\abseta=5.5$, the 13 beyond $\abseta=6$ drawn on the border, among them the surviving proton at
+$\eta=-12$), all others at $\eta>0$; the hardest at $1.1\GeV$, $\sum\pt = 13.9\GeV$, vertex at $z=2.16\cm$,
+$t=-0.075\ns$. No $b$, no $\bar b$, no hard process. (Page 5 of \code{genPartAnalyzer\_MinBias\_08\_PU.pdf}.)}
 \label{fig:mb}
 \end{figure}
 
-\begin{table}[!tb]
+\begin{takeaway}
+A minimum-bias collision is mostly soft and forward: 188 stable particles on average, 20 of them central with
+$\pt>0.5\GeV$, the hardest particle at about $2\GeV$. Its size is set by the number of multiparton interactions,
+8.5 on average in a non-diffractive collision and up to 45, and varies enormously from one collision to the next:
+our 64 in-time collisions range from 4 to 826 stable particles. The diffractive ones, 29\,\% of the cross section,
+are nearly empty for the central detector.
+\end{takeaway}
+
+\FloatBarrier
+\section{Step 3: the library, 1000 collisions in the luminous region of 2025}
+\label{sec:08_library}
+
+The mixing of the later chapters does not generate pileup on the fly: it reads ready-made collisions from a file,
+the \emph{library}. The library has to hold enough collisions for all the crossings of one signal event (995 here,
+step~4), and every collision has to sit at its own place in the luminous region, in space and in time.
+
+\paragraph{The parameters.} The library is one \code{cmsDriver.py} command, the GEN step of chapter~\ref{ch:01_ME}
+with three lines appended by \code{-{}-customise\_commands} (line 58 of \path{test/08_PU/run_08_PU.sh}): the energy
+$13\,600\GeV$ and the seeds \code{generator.initialSeed = 20241} and \code{VtxSmeared.initialSeed = 20242}
+(\code{PUSEED}, \code{PUSEED + 1}), with \code{-n 1000} (\code{PUEVENTS}). The seeds matter: \code{cmsDriver.py}
+writes the same default seeds into every configuration (123456789 and 98765432,
+\path{IOMC/RandomEngine/python/IOMC_cff.py}, lines 12 and 17), so a library generated with the defaults would have
+the vertex of signal event $k$ in library event $k$. The vertex smearing is that of the signal,
+\code{-{}-beamspot DBrealistic}: a \code{BetafuncEvtVtxGenerator} that reads its parameters from the global tag
+(\path{VtxSmearedRealistic_cfi.py}, lines 4--7), Gaussian in $z$ and, with the same width divided by $c$, in time
+(\path{BetafuncEvtVtxGenerator.cc}, lines 84 and 97). The payload of \code{SimBeamSpotObjectsRcd} in the global tag,
+made for early 2024 (its tag is in the companion), is centred at $(0.028, -0.017, 0.416)\cm$ with
+$\sigma_z = 3.6\cm$.
+
+\paragraph{The 2025 settings.} The global tag \path{auto:phase1_2025_realistic} is
+\path{150X_mcRun3_2025_realistic_v1} (\path{Configuration/AlCa/python/autoCond.py}, line 107). It differs from
+the 2024 tag of chapters 01--07 in 35 records (\code{conddb diff}: calorimeter and pixel calibrations, alignment,
+offline beam spot, Level-1 menu), none of which a GEN job reads; the one record it does read,
+\code{SimBeamSpotObjectsRcd}, has the same tag in both (chapter~\ref{ch:01_ME} discusses this 2024 luminous region
+in a 2025 simulation). The era \code{Run3\_2025} adds to \code{Run3\_2024} only modifiers of the reconstruction and
+the Level-1 trigger. Rerun with the 2024 settings, the library is the same collision by collision: catalogue, draw
+and Pythia statistics identical.
+
+\paragraph{The numbers.} The 1000 vertices have an r.m.s.\ of $3.566\cm$ in $z$ and $0.120\ns$ in $t$. Two worked
+examples. In time: $\sigma_t = \sigma_z/c = 3.6\cm / (29.98\cm/\mathrm{ns}) = 0.120\ns$, the generator draws $t$
+with the width of $z$. In space: the mean $z$ is $0.378\cm$, the payload centre $0.416\cm$; with $3.566/\sqrt{1000}
+= 0.113\cm$ the uncertainty of the mean, the difference is 0.34 standard deviations. The time is part of the
+generated event: every later step starts the particles at it, and the mixing only adds the bunch-crossing offset.
+The file holds 40\,kB per collision (27\,kB the HepMC record, the only product the mixing reads), 40\,MB in all.
+
+\paragraph{13.6 or 14 TeV.} The release makes its own 2025 pileup library, \code{RelValMinBias\_14TeV}
+(\path{Configuration/PyReleaseValidation/python/relval_steps.py}, line 4613), from the same fragment without the
+energy line, hence at $14\TeV$: the mechanism of chapter~\ref{ch:01_ME}. Rerun at $14\TeV$ with our seeds, the 1000
+collisions have $187.4\pm5.4$ stable and $20.5\pm0.8$ central particles each, against our $187.7\pm5.2$ and
+$20.4\pm0.8$: the extra $0.4\TeV$ changes nothing measurable at this statistics ($\pt^0$ is 1.44 at both energies,
+and $\sigma_{\mathrm{inel}}$ is fixed); only the beam remnants carry $7000$ instead of $6800\GeV$.
+
+\begin{takeaway}
+The pileup library is the GEN step of the signal run with the minimum-bias fragment and its own seeds, so that no
+pileup collision copies the vertex of the signal. Each collision gets a vertex drawn from the luminous region of
+the global tag, $\sigma_z = 3.6\cm$ in space and $120\ps$ in time. The 2025 settings and the 2024 ones give the same
+library, collision by collision. One signal event with 16 crossings uses 995 of its 1000 collisions.
+\end{takeaway}
+
+\FloatBarrier
+\section{Step 4: the draw, how many collisions in which bunch crossing}
+\label{sec:08_draw}
+
+The LHC fills its ring with bunches 25\,ns apart: 3564 slots per turn of 24.95\,ns each, ``25'' in round numbers
+(\path{DataFormats/Luminosity/interface/LumiConstants.h}, lines 8--10). In each crossing of two bunches the number
+of collisions is random. Its mean $\mu$ is the luminosity per bunch times the cross section. A worked example with
+the numbers in the header of the 2025 pileup profile of the release
+(\path{Run3_2025_LHC_Simulation_fill12p5h_levelling9h_nb2340_xSec80mb_il2p23_cfi.py}, lines 1--6): with a
+luminosity of $2.23\times10^{34}\,\mathrm{cm}^{-2}\mathrm{s}^{-1}$, $80\mb$, 2340 colliding bunches and a revolution
+frequency of $1/(3564\times24.95\ns) = 11\,246$\,Hz, $\mu = 2.23\times10^{34}\times80\times10^{-27} /
+(2340\times11\,246) = 67.8$ while the luminosity is levelled. Around that mean the actual number is
+Poisson-distributed.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.15cm, y=0.72cm]
+\draw[histline] (30,0) -- (110,0); \draw[histline] (30,0) -- (30,5.6);
+\foreach \x in {30,40,...,110} { \draw[histline] (\x,0) -- (\x,-0.1); \node[below, font=\scriptsize] at (\x,-0.1) {\x}; }
+\foreach \y in {0,1,...,5} { \draw[histline] (30,\y) -- (29.4,\y); \node[left, font=\scriptsize] at (29.4,\y) {\y}; }
+\node[font=\footnotesize] at (70,-0.75) {collisions in one bunch crossing};
+\node[rotate=90, font=\footnotesize] at (24.5,2.8) {probability [\%]};
+\draw[histline, thick] plot coordinates {(30,0.00)(32,0.00)(34,0.01)(36,0.02)(38,0.06)(40,0.14)(42,0.30)(44,0.57)
+  (46,0.99)(48,1.58)(50,2.33)(52,3.16)(54,3.97)(56,4.64)(58,5.06)(60,5.14)(62,4.90)(64,4.37)(66,3.67)(68,2.90)
+  (70,2.16)(72,1.52)(74,1.01)(76,0.64)(78,0.38)(80,0.22)(82,0.12)(84,0.06)(86,0.03)(88,0.01)(90,0.01)(92,0.00)(110,0.00)};
+\draw[pulate, thick, dashed] plot coordinates {(30,0.16)(32,0.21)(34,0.28)(36,0.36)(38,0.45)(40,0.57)(42,0.72)
+  (44,0.89)(46,1.09)(48,1.31)(50,1.55)(52,1.80)(54,2.06)(56,2.30)(58,2.52)(60,2.70)(62,2.82)(64,2.89)(66,2.89)
+  (68,2.83)(70,2.70)(72,2.53)(74,2.32)(76,2.08)(78,1.82)(80,1.57)(82,1.32)(84,1.10)(86,0.89)(88,0.71)(90,0.56)
+  (92,0.43)(94,0.33)(96,0.24)(98,0.18)(100,0.13)(102,0.09)(104,0.06)(106,0.04)(108,0.03)(110,0.02)};
+\draw[puearly, thick, dotted] plot coordinates {(30,0.00)(34,0.01)(36,0.02)(38,0.05)(40,0.10)(42,0.20)(44,0.36)
+  (46,0.59)(48,0.91)(50,1.31)(52,1.78)(54,2.27)(56,2.75)(58,3.18)(60,3.52)(62,3.75)(64,3.84)(66,3.81)(68,3.65)
+  (70,3.38)(72,3.04)(74,2.64)(76,2.22)(78,1.81)(80,1.42)(82,1.07)(84,0.78)(86,0.55)(88,0.37)(90,0.24)(92,0.15)
+  (94,0.09)(96,0.05)(98,0.03)(100,0.02)(102,0.01)(104,0.00)(110,0.00)};
+\foreach \n in {71,68,54,59,52,61,76,59,65,59,68,54,63,62,60} { \draw[histline] (\n,0) -- (\n,0.22); }
+\draw[puintime, very thick] (64,0) -- (64,0.45); \node[above, font=\scriptsize, text=puintime!70!black] at (64,0.45) {bx 0: 64};
+\draw[histline, thick] (84,5.2) -- (88,5.2); \node[right, font=\scriptsize] at (88,5.2) {the book: Poisson(60)};
+\draw[pulate, thick, dashed] (84,4.6) -- (88,4.6); \node[right, font=\scriptsize] at (88,4.6) {2025 LHC profile};
+\draw[puearly, thick, dotted] (84,4.0) -- (88,4.0); \node[right, font=\scriptsize] at (88,4.0) {2025 RelVals: flat 55--75};
+\draw[histline] (86,3.38) -- (86,3.6); \node[right, font=\scriptsize] at (88,3.5) {our 16 crossings};
+\end{tikzpicture}
+\caption{The number of collisions in one bunch crossing: the book's scenario (Poisson with mean 60, r.m.s.\ 7.7),
+the 2025 profile of the release (mean 64.8, r.m.s.\ 14.2) and the flat 55--75 of the 2025 validation samples
+(mean 65.5, r.m.s.\ 10.1), each profile folded with the Poisson draw of the \code{MixingModule}; the ticks are the 16
+crossings of table~\ref{tab:draw}. Computed from the release files with the script of the companion.}
+\label{fig:08_profile}
+\end{figure}
+
+\paragraph{Which crossings.} The collisions of earlier and later crossings are just as numerous, and the detector
+remembers some of them: a calorimeter pulse lasts several crossings. Every Run-3 scenario of the release therefore
+mixes 16 crossings, from 300\,ns before the signal to 75\,ns after (\code{minBunch = -12}, \code{maxBunch = 3},
+lines 12 and 11 of \path{SimGeneral/MixingModule/python/mix_probFunction_25ns_PoissonOOTPU_cfi.py}, which all the
+2022--2025 profiles import). Which of them a subdetector sees is decided later, by its digitisation
+(chapter~\ref{ch:11_DIGI}) and its local reconstruction; the ECAL pulse fit, for instance, has one template per
+crossing from $-5$ to $+4$ (\path{EcalUncalibRecHitWorkerMultiFit.cc}, line 736) and that of the HCAL barrel and
+endcaps from $-3$ to $+4$ (\path{HBHEMahiParameters_cfi.py}, line 12), and keeps only the in-time amplitude.
+
+\paragraph{How many in each.} The production scenarios of the release draw one mean $\mu$ per signal event from a
+luminosity profile, uniformly within its bins of width 1, and then a Poisson number with that mean in each of the 16
+crossings (\code{manage\_OOT} and \code{OOT\_type = Poisson}; \path{Mixing/Base/src/PileUp.cc}, lines 449 and
+466). The book takes a fixed mean instead, the settings of the scenario \code{AVE\_60\_BX\_25ns} of
+\path{Configuration/StandardSequences/python/Mixing.py} (line 162), which chapters 10 and 11 pass to
+\code{cmsDriver.py}: an independent Poisson(60) in every crossing (\path{PileUp.cc}, line 479), the simplest draw
+with the window of the release. Table~\ref{tab:08_mix} lists the settings; figure~\ref{fig:08_profile} compares the
+resulting number of in-time collisions with those of the 2025 profile and of the 2025 validation samples.
+
+\begin{table}[htb]
 \centering\footnotesize\setlength{\tabcolsep}{3.5pt}
-\caption{The ledger of the overlay: the final state (status 1) of the signal, of its 64 in-time pileup collisions,
-of the 931 out-of-time collisions of the draw (bunch crossings $-12$ to $-1$ and $+1$ to $+3$,
-table~\ref{tab:draw}) and of the signal with its in-time pileup, by kind and by region, number and scalar \pt{}; and
-the anti-$k_{\mathrm{T}}$ $R=0.4$ jets before and after the overlay. The out-of-time pileup is not overlaid: it is
-removed later from the ECAL and HCAL signals by their local reconstruction, as the in-time pileup is removed at the
-reconstruction stage by CHS and PUPPI (text).}
+\caption{The settings of the draw: the job of the book (\code{test/common/pileupDraw\_cfg.py}, which loads
+\code{python/genJetPileup\_cff.py}) against the Run-3 scenarios of the release (the lines of
+\code{mix\_probFunction\_25ns\_PoissonOOTPU\_cfi.py}, which they all import).}
+\label{tab:08_mix}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{6.3cm}}
+\toprule
+parameter & the book (where set) & Run-3 scenarios of the release \\
+\midrule
+\code{minBunch}, \code{maxBunch} & $-12$, $+3$ (\code{BUNCHES}, \path{jitjet_common.sh} line 111) & $-12$, $+3$ (lines 12, 11) \\
+\code{bunchspace} & 25\,ns (\path{genJetPileup_cff.py} line 32) & 25\,ns (line 14) \\
+number per crossing & \code{type = poisson}, \code{averageNumber = 60} (\code{PU}, \path{jitjet_common.sh} line 110):
+  Poisson(60) in each crossing & \code{type = probFunction} (line 22) with the profile; \code{manage\_OOT},
+  \code{OOT\_type = Poisson} (lines 43, 47): one $\mu$ per event, Poisson($\mu$) in each crossing \\
+reading the library & \code{sequential = True} (\path{genJetPileup_cff.py} line 40) & \code{sequential = False} (line 42) \\
+random engine & \code{mix}, seed 12345, as in every \code{cmsDriver.py} configuration (\path{IOMC_cff.py} line 33) & the same \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Our draw.} The job \path{test/common/pileupDraw_cfg.py} runs the \code{MixingModule} with these settings
+on our signal event and keeps only its record of which library event went into which crossing; table~\ref{tab:draw}
+is that record. All numbers are drawn, crossing by crossing from $-12$ to $+3$, before any collision is read. With
+\code{sequential = True} the library is read in order, early crossings first: library events 1--746 fill the twelve
+early crossings, 747--810 our crossing, 811--995 the three late ones. These 64 are the in-time collisions of our
+event in every later chapter (\code{SKIP = 746}, \code{NPU = 64} in \path{test/common/jitjet_common.sh}). A worked
+example: 16 crossings at a mean of 60 should hold $960\pm\sqrt{960} = 960\pm31$ collisions; ours hold 995, $+1.1$
+standard deviations; and a crossing has 64 or more collisions with probability 0.32.
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+\caption{The draw of the mixing for this signal event (\code{draw\_08\_PU.txt}): Poisson(60) collisions in each of the
+16 bunch crossings, 25\,ns apart, read from the library in sequence. Bunch crossing 0 is the signal's.}
+\label{tab:draw}
+\begin{tabular}{lrrrrrrrrrrrrrrrr}
+\toprule
+bunch crossing & $-12$ & $-11$ & $-10$ & $-9$ & $-8$ & $-7$ & $-6$ & $-5$ & $-4$ & $-3$ & $-2$ & $-1$ & \textbf{0} & $+1$ & $+2$ & $+3$ \\
+time [ns] & $-300$ & $-275$ & $-250$ & $-225$ & $-200$ & $-175$ & $-150$ & $-125$ & $-100$ & $-75$ & $-50$ & $-25$ & \textbf{0} & 25 & 50 & 75 \\
+collisions & 71 & 68 & 54 & 59 & 52 & 61 & 76 & 59 & 65 & 59 & 68 & 54 & \textbf{64} & 63 & 62 & 60 \\
+first library event & 1 & 72 & 140 & 194 & 253 & 305 & 366 & 442 & 501 & 566 & 625 & 693 & \textbf{747} & 811 & 874 & 936 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{takeaway}
+Pileup comes in bunch crossings 25\,ns apart, each with a Poisson number of collisions. The release mixes 16 of
+them around the signal, $-12$ to $+3$; the book draws Poisson(60) in each and reads the library in order, so that
+the 64 in-time collisions of our event are library events 747--810, and 931 more fill the other 15 crossings. The
+draw depends only on the seed, the mean and the window, not on the detector: chapter~\ref{ch:10_SIM} finds it again.
+\end{takeaway}
+
+\begin{pitfall}[the 2025 validation mixes a flat 55--75]
+The release has a pileup profile for 2025 derived from LHC simulations (\path{Mixing.py}, line 139; mean 64.3,
+r.m.s.\ 11.7, ``Hadronic x-sec : 80mb'' in its header), but its 2025 validation samples do not use it: the standard
+2022 to 2025 workflows with pileup mix \code{Run3\_Flat55To75\_PoissonOOTPU}
+(\path{Configuration/PyReleaseValidation/python/relval_steps.py}, lines 4611--4613), a mean flat between 55 and 76,
+and no workflow of the release names the 2025 profile. A third of the profile, 34\,\%, lies outside the flat range.
+Folded with the Poisson draw, a crossing has 76 or more collisions in 22\,\% of the events with the profile but in
+16.5\,\% with the flat scenario, and the r.m.s.\ is 14.2 against 10.1: performance measured on the 2025 validation
+samples under-samples the high-pileup crossings of the year.
+\end{pitfall}
+
+\begin{phasetwo}[the window of a Phase-2 crossing is not settled]
+The Phase-2 workflows mix \code{AVE\_200\_BX\_25ns} (\path{relval_steps.py}, line 4617), only seven crossings,
+$-3$ to $+3$ (\path{Mixing.py}, line 184): 1400 collisions per event where the Run-3 window would need 3200. In
+our event the nine crossings it leaves out, $-12$ to $-4$, carry $1\,216\,638$ tracker hits and 575 of the 838 muon
+hits of the simulation (chapter~\ref{ch:10_SIM}). The
+Phase-2 pileup scan (\code{ProdLikePU10} to \code{PU180}, \path{upgradeWorkflowComponents.py}, lines 1537--1668,
+\code{-{}-pileup AVE\_N\_BX\_25ns} at lines 1561--1564) changes window halfway: $-12$ to $+3$ for 120 and 180
+(\path{Mixing.py}, lines 174 and 182) but $-3$ to $+3$ for 140 and 200 (lines 188 and 184); its steps at 55, 65
+and 160 name scenarios that do not exist, so that \code{cmsDriver.py} stops with ``is not a know mixing scenario''
+(\path{ConfigBuilder.py}, lines 764--765; checked for \code{AVE\_160\_BX\_25ns}). The 16-crossing variants at 140
+and 200 (lines 185 and 191) are used by no workflow. Phase-2 needs one window, chosen by its digitisers.
+\end{phasetwo}
+
+\begin{phasetwo}[no luminosity profile for the HL-LHC]
+The luminosity profiles of the release are all Run-3 (the five \path{Run3_20*_LHC_Simulation_*_cfi.py} files of
+\path{SimGeneral/MixingModule/python}). A Phase-2 event mixes a Poisson number around a fixed 200
+(\path{mix_POISSON_average_cfi.py}, line 25), and its true mean, the \code{TrueNumInteractions} that pileup
+reweighting uses, is 200 in every event (\path{PileUp.cc}, line 480): a Phase-2 sample cannot be reweighted to another
+mean, only replaced by one of the fixed means of the scan. A profile of the levelled HL-LHC fill, built like the 2025
+one, is missing.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 5: the overlay of the 64 in-time collisions, and the jets}
+\label{sec:08_overlay}
+
+A list of particles has no time axis: at generator level only the collisions of our own crossing can be added to
+the signal. The 931 others act only through the time response of the detector (chapters~\ref{ch:10_SIM} and
+\ref{ch:11_DIGI}). The overlay adds the stable particles of the 64 in-time collisions to the 634 of the signal and
+clusters the sum again, exactly as chapter~\ref{ch:07_GenJet} clustered the signal alone.
+
+\paragraph{The parameters.} No new code touches the particles (\path{python/genJetPileup_cff.py}): the
+\code{MixingModule} of the DIGI step, with no digitiser (line 28), one bunch crossing (\code{minBunch = maxBunch = 0},
+lines 30--31) and the HepMC record as its only mixed object (\code{mixHepMC}, line 44), reads the
+\code{generatorSmeared} record of the signal and of 64 library events (\code{type = fixed}, \code{averageNumber =
+NPU = 64}, \code{sequential = True}, \code{skipEvents = SKIP = 746}, lines 38--41). The \code{GenParticleProducer} of
+every GEN job, with \code{useCrossingFrame = True} (line 49; \path{GenParticleProducer.cc}, line 153), turns all of
+them into one collection, \code{genParticlesPU}, the signal with \code{collisionId} 0 and the pileup collisions with 1
+to 64. The jet input selection and the \antikt{} producers of chapter~\ref{ch:07_GenJet} then run on it as
+\code{ak4GenJetsPU} and its three siblings.
+
+\paragraph{The numbers.} \code{genParticlesPU} holds 30\,295 entries, 11\,527 of them stable. The jets change
+completely (table~\ref{tab:08_jets}). A worked example: in the tracker region pileup brings $1922\GeV$ of \pt{},
+spread over 4252 particles of $0.45\GeV$ each on average, a pedestal of $1922/(5\times2\pi) = 61\GeV$ per unit of
+$\eta$--$\phi$ area. A cone of $R=0.4$ covers $\pi R^2 = 0.50$ units and collects about $31\GeV$ of it wherever it
+is put; the $b$ jet collected 34.2 and the $\bar b$ jet $29.5\GeV$, from 78 and 68 pileup particles of 33 and 30
+different collisions. The $\bar b$ jet kept the 18 signal particles of chapter~\ref{ch:07_GenJet}; the $b$ jet lost
+one of its 24, a $0.48\GeV$ pion at its edge, to a $3.4\GeV$ pileup jet next to it. Both axes moved, by 0.05 and 0.03
+in $\Delta R$, towards the pileup inside the cone, and the mass of the pair grew from 387 to $505\GeV$.
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{The \antikt{} $R=0.4$ jets before (\code{ak4GenJets}, chapter~\ref{ch:07_GenJet}) and after the overlay of
+the 64 in-time collisions (\code{ak4GenJetsPU}), from \code{genJetPileup\_08\_PU.log} and the FWLite read of
+\code{step2\_GENJETPU\_08\_PU.root} in the companion.}
+\label{tab:08_jets}
+\begin{tabular}{lrrr}
+\toprule
+ & signal (ch.~07) & signal + in-time pileup & difference \\
+\midrule
+jets with $\pt>3\GeV$ & 27 & 261 & $+234$ \\
+jets with $\pt>20$ / $>30$ / $>50\GeV$ & 2 / 2 / 2 & 99 / 45 / 7 & \\
+signal particles inside a jet & 239 of 634 & 626 of 634 & $+387$ \\
+$b$ jet: \pt{} [GeV], constituents & 117.8, 24 & 150.8, 101 (23 + 78) & $+33.0$ (pileup \pt{} 34.2, 23\,\%) \\
+$\bar b$ jet: \pt{} [GeV], constituents & 115.9, 18 & 144.7, 86 (18 + 68) & $+28.7$ (pileup \pt{} 29.5, 20\,\%) \\
+$\pt(\mathrm{jet})/\pt(\mathrm{quark})$, $b$ / $\bar b$ & 1.284 / 0.996 & 1.643 / 1.243 & \\
+$\Delta R$(jet axis, quark), $b$ / $\bar b$ & 0.019 / 0.004 & 0.069 / 0.026 & \\
+$m(b\,\mathrm{jet} + \bar b\,\mathrm{jet})$ [GeV] & 386.8 & 505.2 & $+118.4$ \\
+$|\vec\pt(b) + \vec\pt(\bar b)|$ [GeV] & 6.1 & 10.7 & \\
+jets without a single signal particle & -- & 79 of 261 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Jets nobody produced.} Pileup also makes jets of its own: 99 jets above $20\GeV$ where the signal had 2,
+and five between 55 and $73\GeV$ (jets [2] to [6], 79--100\,\% of their \pt{} from pileup; jet [2] has 102 pileup
+constituents from 35 collisions and 7 from the signal). These are the ``pileup jets'' that the reconstruction will
+have to remove. The distinction is not sharp: only 79 of the 261 jets contain no signal particle, and 44 of the 45
+jets above $30\GeV$ contain at least one, because the 634 signal particles (the MPI and remnants of
+chapter~\ref{ch:04_MPI}) are spread over the whole plane and a cone anywhere catches a few. That is why 626 signal
+particles are now inside a jet, against 239 before: not because they moved, but because a jet above $3\GeV$ now
+exists around almost every one of them.
+
+\begin{plainwords}[Pileup and jets]
+Spread 11\,000 soft particles evenly over the detector and draw a circle of radius 0.4 anywhere: it contains about
+$30\GeV$ of them. A jet is such a circle, so every jet of the signal is some $30\GeV$ heavier than it was, and
+wherever the soft particles happen to be a little denser the circle alone passes the jet threshold and a jet
+appears that nobody produced. The first effect is corrected on average (the reconstruction subtracts what a circle
+contains on average, $\rho\times$ area, the first step of the jet energy corrections); the second is fought by
+asking whether the particles in the circle come from one vertex or from many, which the tracker will make possible
+in the later chapters.
+\end{plainwords}
+
+\begin{takeaway}
+The 64 in-time collisions add a nearly uniform pedestal of $61\GeV$ of \pt{} per unit area in the tracker region,
+about $31\GeV$ in every $R=0.4$ jet: the $b$ jet grows from 117.8 to $150.8\GeV$ and the dijet mass from 387 to
+$505\GeV$. Pileup also makes jets of its own, 99 above $20\GeV$ where the signal had 2. \antikt{} cannot tell signal
+from pileup: it clusters what it is given. If each collision brings the same, a crossing of 200 collisions would put
+about $96\GeV$ into every cone, 82\,\% of the $b$ jet.
+\end{takeaway}
+
+\FloatBarrier
+\section{Ledger and display}
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{The ledger of the overlay: the final state (status 1) of the signal, of its 64 in-time pileup collisions, of
+the 931 out-of-time collisions of the draw (bunch crossings $-12$ to $-1$ and $+1$ to $+3$, table~\ref{tab:draw}) and
+of the signal with its in-time pileup, by kind and by region, number and scalar \pt{}
+(\code{ledger\_08\_PU.txt}, from \code{common/genLedger.py}). The out-of-time pileup is not overlaid.}
 \label{tab:ledger}
 \begin{tabular}{lrrrrrrrr}
 \toprule
@@ -243,190 +575,31 @@ all & 634 & 528.9 & 10\,893 & 4507.4 & 176\,266 & 71\,747.8 & 11\,527 & 5036.3 \
 visible ($\abseta<5.2$, no $\nu$) & 559 & 463.4 & 8393 & 3646.6 & 134\,323 & 57\,603.4 & 8952 & 4110.0 \\
 \bottomrule
 \end{tabular}
-
-\medskip
-\begin{tabular}{lrrr}
-\toprule
-jets \code{ak4GenJets} $\to$ \code{ak4GenJetsPU} & signal (ch.~07) & signal + in-time pileup & difference \\
-\midrule
-jets with $\pt>3\GeV$ & 27 & 261 & $+234$ \\
-jets with $\pt>20$ / $>30$ / $>50\GeV$ & 2 / 2 / 2 & 99 / 45 / 7 & \\
-signal particles inside a jet & 239 of 634 & 626 of 634 & $+387$ \\
-$b$ jet: \pt{} [GeV], constituents & 117.8, 24 & 150.8, 101 (23 + 78) & $+33.0$ (pileup \pt{} 34.2, 23\,\%) \\
-$\bar b$ jet: \pt{} [GeV], constituents & 115.9, 18 & 144.7, 86 (18 + 68) & $+28.7$ (pileup \pt{} 29.5, 20\,\%) \\
-$\pt(\mathrm{jet})/\pt(\mathrm{quark})$, $b$ / $\bar b$ & 1.284 / 0.996 & 1.643 / 1.243 & \\
-$\Delta R$(jet axis, quark), $b$ / $\bar b$ & 0.019 / 0.004 & 0.069 / 0.026 & \\
-$m(b\,\mathrm{jet} + \bar b\,\mathrm{jet})$ [GeV] & 386.8 & 505.2 & $+118.4$ \\
-$|\vec\pt(b) + \vec\pt(\bar b)|$ [GeV] & 6.1 & 10.7 & \\
-jets without a single signal particle & -- & 79 of 261 & \\
-\bottomrule
-\end{tabular}
 \end{table}
 
-\paragraph{The same GEN step as the signal, with its own seeds.} The library is one \code{cmsDriver.py}
-command (companion, section 1) with three lines appended: \code{process.generator.comEnergy = 13600} (the
-fragment says $14\TeV$; the release has no $13.6\TeV$ CP5 minimum-bias fragment), \code{generator.initialSeed
-= 20241} and \code{VtxSmeared.initialSeed = 20242}. The seeds matter: \code{cmsDriver.py} writes the same
-default seeds into every configuration, so a library generated with the defaults would have, event by
-event, the vertex of signal event $k$ in library event $k$, and the first pileup collision would sit exactly
-on the signal vertex. The vertex smearing is the one of the signal, \code{VtxSmearedRealistic\_cfi}
-(\code{BetafuncEvtVtxGenerator} reading the \code{SimBeamSpotObjectsRcd} payload of the global tag): a Gaussian in
-$z$ and, with the same width in units of $c$, in time; the 1000 vertices have r.m.s.\ $3.57\cm$ in $z$ and
-$120\ps$ in $t$, around a mean $z$ of $0.38\cm$. The payload (\path{SimBeamSpot_Realistic25ns13p6TeVEarly2024CollisionVtxSmearingParameters_v1_mc},
-centre $(0.028, -0.017, 0.42)\cm$, $\sigma_z = 3.6\cm$) was made for early 2024; the 2025 global tag keeps it. The time is part of the generated event: every later step starts the particles at it, and the mixing
-only adds the bunch-crossing offset.
+Table~\ref{tab:ledger} is the ledger of the chapter. Pileup adds 10\,893 stable particles to the 634 of the signal,
+$4507\GeV$ of scalar \pt{} to its 529, and $870\TeV$ of energy, 64 collisions of $13.6\TeV$ each, 92\,\% of it beyond
+$\abseta=5.5$ in the beam remnants. In every region the pileup outnumbers the signal, by a factor 13 to 37 in
+particles; in \pt{} by a factor 7 in the tracker region and 36 beyond $\abseta=5.5$. The 931 out-of-time collisions
+carry $176\,266$ stable particles and $71\,748\GeV$ of scalar \pt{}, 189 particles and $77\GeV$ per collision, as
+full as the in-time ones and 14.5 times as many. They are not overlaid: they reach our event only through the
+detector, in chapters~\ref{ch:10_SIM} and \ref{ch:11_DIGI}.\footnote{The ledger is
+\path{test/08_PU/out/ledger_08_PU.txt} (\code{common/genLedger.py --pu} on \path{step2_GENJETPU_08_PU.root}, and
+with \code{--events} on the library for the out-of-time columns); the signal column is the ledger of
+chapter~\ref{ch:07_GenJet}.}
 
-\paragraph{2024 or 2025: the same library.} The two global tags differ in 35 of about 620 records (companion,
-section 4.9: calorimeter and pixel calibrations, alignment, offline beam spot, Level-1 menu), none read by a GEN
-job, and \code{Run3\_2025} adds to \code{Run3\_2024} only modifiers of the reconstruction and the Level-1
-trigger: rerun with the 2025 settings, the library and the overlay are the 2024 ones collision by collision
-(checked again for the 1000 collisions: catalogue, draw and Pythia statistics identical).
-
-\paragraph{The overlay.} No new code touches the particles (\path{python/genJetPileup_cff.py}): the
-\code{MixingModule} of the DIGI step, with an empty \code{digitizers} set and \code{mixHepMC} as its only
-mixed object, reads the \code{generatorSmeared} HepMC record of the signal and of 64 library events
-(\code{sequential = True}, \code{skipEvents = 746}, \code{type = fixed}) into a
-\code{CrossingFrame<HepMCProduct>} for the single bunch crossing \code{minBunch = maxBunch = 0}. The
-\code{GenParticleProducer} of every GEN job, with \code{useCrossingFrame = True}, turns every event of the
-frame into one collection, \code{genParticlesPU}, the signal first with \code{collisionId} 0 and the pileup
-collisions as 1 to 64; the selector and the \code{ak4GenJets} producer of chapter~\ref{ch:07_GenJet} then
-run on it as \code{ak4GenJetsPU}. The draw of table~\ref{tab:draw} is the same module with \code{type =
-poisson}, \code{skipEvents = 0} and the 16 crossings, which writes only the record of the draw
-(\code{CrossingFramePlaybackInfoNew}). Together the two jobs are the mixing of the DIGI step, stopped before
-the detector.
-
-\section{Ledger and display}
-
-\begin{figure}[!tb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.84\textwidth]{08_PU/out/genJetAnalyzer_08_PU.pdf}
-\caption{The signal event with its 64 in-time pileup collisions, re-clustered
-(\code{genJetAnalyzer\_08\_PU.pdf}): signal particles are circles, pileup particles triangles
-(filled in the jet colour when clustered, grey beyond the eight leading jets; open and light grey when not); the jets above $30\GeV$ and the $b$ and
-$\bar b$ jets are drawn with their circle of radius $R$ and their \pt{}, the other 216 only through their
-constituents. The right-hand list gives, for the 11 leading jets, the share of their \pt{} that comes from pileup. The signal
-alone is figure~\ref{fig:07_ak4} of chapter~\ref{ch:07_GenJet}.}
+\includegraphics[width=0.82\textwidth]{08_PU/out/genJetAnalyzer_08_PU.pdf}
+\caption{The display of the overlay, \code{genJetAnalyzer\_08\_PU.pdf}: the signal event with its 64 in-time pileup
+collisions, re-clustered. Signal particles are circles, pileup particles triangles (filled in the jet colour when clustered, grey beyond the
+eight leading jets; open and light grey when not); the jets above $30\GeV$ and the $b$ and $\bar b$ jets are drawn
+with their circle of radius $R$ and their \pt{}, the other 216 only through their constituents. The right-hand list
+gives, for the 11 leading jets, the share of their \pt{} that comes from pileup. The signal alone is
+figure~\ref{fig:07_ak4} of chapter~\ref{ch:07_GenJet}.}
 \label{fig:overlay}
 \end{figure}
 
-Table~\ref{tab:ledger} is the ledger of the overlay: the final state of the signal, of the 64 in-time pileup
-collisions, of the 931 out-of-time ones and of the signal with its in-time pileup, by kind and by region, and the
-jets before and after.\footnote{From
-\code{test/08\_PU/out/ledger\_08\_PU.txt} (\code{common/genLedger.py --pu}) and \code{genJetPileup\_08\_PU.log};
-the signal column is the ledger of chapter~\ref{ch:07_GenJet}. The jet counts above 20 / 30 / $50\GeV$, the
-dijet masses and the signal / pileup split of the constituents are computed from the jet lists of the two
-logs and from \code{step2\_GENJETPU\_08\_PU.root}.} Pileup adds 10\,893 stable particles to the 634 of the
-signal, $4507\GeV$ of scalar \pt{} to its 529, and $870\TeV$ of energy (64 collisions of $13.6\TeV$ each,
-92\,\% of it beyond $\abseta=5.5$ in the beam remnants). In the tracker region it is $1922\GeV$ of \pt{}
-spread over 4252 particles of $0.45\GeV$ each on average: a pedestal of $1922 / (5\times2\pi) = 61\GeV$ per
-unit of $\eta$--$\phi$ area, flat within what one event can tell. A cone of $R=0.4$ covers $\pi R^2 = 0.50$
-units and so collects about $31\GeV$ wherever it is put; the $b$ jet collected 34.2 and the $\bar b$ jet
-$29.5\GeV$ (78 and 68 pileup constituents from 33 and 30 different collisions, on top of 23 and 18 signal
-particles: the $\bar b$ jet kept the 18 of chapter~\ref{ch:07_GenJet}, the $b$ jet lost one of its 24, a
-$0.48\GeV$ pion at its edge, to a $3.4\GeV$ pileup jet next to it).
-
-The out-of-time columns are the 931 collisions that the draw puts into the twelve crossings before ours and the
-three after it (table~\ref{tab:draw}): $176\,266$ stable particles and $71\,748\GeV$ of scalar \pt{}, 189
-particles and $77\GeV$ per collision, as full as the in-time ones and 14.5 times as many. They are not overlaid.
-They happened 25 to 300\,ns before or up to 75\,ns after the signal, and a list of particles has no time: they
-reach our event only through the detector, mostly through the pulses of the calorimeters, which last several bunch
-crossings. That is also where they are removed: the local reconstruction of ECAL and HCAL fits every pulse with one
-template per bunch crossing and keeps the in-time amplitude (the ECAL multifit over bunch crossings $-5$ to $+4$,
-\path{EcalUncalibRecHitWorkerMultiFit.cc}, line 736; MAHI for the HCAL barrel and endcaps over $-3$ to $+4$,
-\path{HBHEMahiParameters_cfi.py}, line 12). The in-time pileup is removed later still, at the reconstruction stage
-of the jets: charged-hadron subtraction (CHS, \path{CommonTools/ParticleFlow/python/pfCHS_cff.py}) drops the
-charged particles of the other vertices, and PUPPI (\path{CommonTools/PileupAlgos/plugins/PuppiProducer.cc}) weights
-every particle by how likely it is to come from pileup. Until then the overlay keeps the in-time collisions, which
-no timing can separate from the signal, and leaves the out-of-time ones for the detector chapters.
-
-Figure~\ref{fig:overlay} shows three things. The $\bar b$ jet kept all its signal particles and the $b$ jet
-all but one soft pion, but their axes moved by 0.05 and 0.03 in $\Delta R$ towards the pileup inside the cone
-and their \pt{}, their response and their invariant mass are shifted by the full pedestal: the dijet mass goes
-from 387 to $505\GeV$. Nothing tells anti-$k_{\mathrm{T}}$ which triangle belongs to the signal; it clusters what it is
-given. Second, pileup makes jets of its own: 99 jets above $20\GeV$ and five between 55 and $73\GeV$
-(jets [2] to [6], 79--100\,\% pileup; jet [2] has 102 pileup constituents from 35 collisions and 7 from the
-signal). These are the ``pileup jets'' that a pileup-jet identification will have to remove. Third, the
-distinction is not sharp: only 79 of the 261 jets contain no signal particle, and 44 of the 45 jets above
-$30\GeV$ contain at least one, because the 634 signal particles (MPI, remnants, the underlying event of
-chapter~\ref{ch:04_MPI}) are spread over the whole plane and a cone anywhere catches a few. That is why 626
-signal particles are now inside a jet, against 239 before: not because they moved, but because a jet above
-$3\GeV$ now exists around every one of them.
-
-\begin{plainwords}[Pileup and jets]
-Spread 11\,000 soft particles evenly over the detector and draw a circle of radius 0.4 anywhere: it contains
-about $30\GeV$ of them. A jet is such a circle, so every jet of the signal is some $30\GeV$ heavier than it
-was, and wherever the soft particles happen to be a little denser the circle alone passes the jet threshold
-and a jet appears that nobody produced. The first effect is corrected on average (the reconstruction
-subtracts what a circle contains on average, $\rho\times$ area, the L1 offset of the jet energy
-corrections); the second is fought by asking whether the particles in the circle come from one vertex or
-from many, which is what the tracker will make possible in the next chapters. At PU 200 both numbers are
-three times larger.
-\end{plainwords}
-
-\section{Open problems for Phase-2}
-
-The list below is the state of \code{CMSSW\_15\_0\_5}, the release of this book, read in
-\path{$CMSSW_RELEASE_BASE/src}, in its externals and in the global tags its \path{autoCond.py} names, not in the
-development branch of CMSSW.
-
-\paragraph{The pileup scenario.} The Phase-2 RelVals mix with \code{AVE\_200\_BX\_25ns}
-(\path{Configuration/PyReleaseValidation/python/relval_steps.py}, the \code{'Run4'} branch of
-\code{PUDataSets}, with \code{RelValMinBias\_14TeV} GEN-SIM as input), defined in
-\path{Configuration/StandardSequences/python/Mixing.py} as \code{mix\_POISSON\_average\_cfi} with
-\code{N = 200}, \code{BX = 25} and \code{B = (-3, 3)}: \code{minBunch = -3}, \code{maxBunch = 3}, seven bunch
-crossings, a Poisson draw with mean 200 in each. The 2022--2025 RelVals use instead
-\code{Run3\_Flat55To75\_PoissonOOTPU} (\path{SimGeneral/MixingModule/python/mix_Run3_Flat55To75_PoissonOOTPU_cfi.py}),
-a flat 55--75 in-time distribution over the 16 crossings \code{minBunch = -12} to \code{maxBunch = 3} of
-\path{mix_probFunction_25ns_PoissonOOTPU_cfi.py}, the window of this chapter; the 2025 profile of \path{Mixing.py}
-(\path{Run3_2025_LHC_Simulation_fill12p5h_levelling9h_nb2340_xSec80mb_il2p23_cfi.py}) has the same window, a mean
-of 64.3 (44.9 in 2024) and assumes ``Hadronic x-sec : 80mb'' (its header) where the library has the $78.42\mb$ of
-CP5. Three consequences. The in-time pedestal of
-table~\ref{tab:ledger} scales with the number of collisions: $61\GeV$ per unit area here (64 collisions)
-becomes about $190\GeV$ at PU 200, $96\GeV$ in an $R=0.4$ cone, four fifths of the $117.8\GeV$ of the $b$ jet
-of chapter~\ref{ch:07_GenJet}. The out-of-time window shrinks from 16 to 7 crossings, a statement about which
-crossings the Phase-2 digitisers are given (chapter~\ref{ch:11_DIGI}), not about the generator. And the
-library size: a PU-200 job reads on average $200\times7 = 1400$ minimum-bias events per signal event, against
-$65\times16 \simeq 1040$ for the Run-3 scenario and the 995 of the draw of this chapter ($60\times16 = 960$ on
-average); the 1000 collisions of this chapter would serve 70\,\% of one Phase-2 event. Both release scenarios
-also draw the library events at random (\code{sequential = False}: line 26 of \path{mix_POISSON_average_cfi.py},
-line 42 of \path{mix_probFunction_25ns_PoissonOOTPU_cfi.py}); only the \code{sequential = True} of this book's
-mixing makes ``library events 747--810 are the in-time collisions'' a meaningful statement, and a Phase-2 library
-smaller than 1400 events necessarily repeats collisions inside the seven crossings of one signal event.
-
-\paragraph{The minimum-bias fragment.} \path{Configuration/Generator/python/MinBias_14TeV_pythia8_TuneCP5_cfi.py}
-is the only $14\TeV$ CP5 minimum-bias fragment of the release (\path{MinBias_13TeV_pythia8_cff},
-\path{SoftQCDinelastic_13TeV_pythia8_cff} and \path{SoftQCDnonDiffractive_13TeV_pythia8_cff} are CP5 at $13\TeV$,
-for the generator validation; the $13.6\TeV$ \code{SoftQCD} fragments keep only events with a chosen particle; the
-others are CUETP8M1, Pythia6 or heavy-ion); it is the library of the 2022--2025 RelVals (\code{RelValMinBias\_14TeV},
-at $14\TeV$, without the energy override of this chapter) and of the Phase-2 ones. It imports
-\path{MCTunes2017/PythiaCP5Settings_cfi.py}, whose \code{SigmaTotal:mode = 0} (``set as fixed values'',
-\path{TotalCrossSections.xml} of the Pythia~8.311 external) with \code{sigmaTot = 100.309} and \code{sigmaEl =
-21.89} fixes the inelastic cross section to $78.42\mb$ at every energy. The release also has a $13.6\TeV$ copy,
-\path{MCTunesRun3ECM13p6TeV/PythiaCP5Settings_cfi.py}, identical but for \code{sigmaTot = 101.037} and
-\code{sigmaEl = 22.08} ($78.96\mb$), imported by six python files (84 import the 2017 one), and no $14\TeV$ copy:
-this chapter's library and the Phase-2 one have $78.42\mb$, the $13.6\TeV$ copy $78.96\mb$, the 2025 profile
-$80\mb$. The diffractive pieces are not in the tune: \code{SigmaDiffractive:mode} keeps its default 1, the SaS
-parametrisation (same Pythia file), which sets the split of table~\ref{tab:xsec} at each energy; and the
-fragment's \code{crossSection = 71.39e+09} (pb) is not the $78.42\mb$ that Pythia reports.
-
-\begingroup\sloppy
-\paragraph{The vertex smearing.} The Phase-2 workflows (\code{'Run4D110'} in \path{upgradeWorkflowComponents.py})
-generate a $14\TeV$ fragment with \code{-{}-beamspot DBrealisticHLLHC} (step \code{GenSimHLBeamSpot14} of
-\path{relval_steps.py}), i.e.\ \path{IOMC/EventVertexGenerators/python/VtxSmearedRealisticHLLHC_cfi.py}: an
-\code{HLLHCEvtVtxGenerator} that reads the payload \path{SimBeamSpotHLLHCObjects_z4p3cm_t193ns_14TeV_nominal_mc_v1}
-of \code{150X\_mcRun4\_realistic\_v1} (\code{conddb list}; inserted 2024-07-04). The model is different in kind
-from the Run-3 one: instead of a Gaussian in $z$ and in $t$ of the same width (\path{BetafuncEvtVtxGenerator.cc},
-line 97; $3.57\cm$ and $120\ps$ for the 1000 vertices of table~\ref{tab:cat}), it samples $(x,y,z,t)$ by
-accept--reject from the 4D overlap density of two crossing, crab-rotated bunches (\path{HLLHCEvtVtxGenerator.cc},
-lines 131--132). \code{conddb dump} of the payload gives a crossing angle of 510\,$\mu$rad, a crabbing angle of
-380\,$\mu$rad at 400\,MHz, $\beta^\ast = 0.20$\,m in both planes, normalised emittances 2.5 and 2.05\,$\mu$m, a
-bunch length of 0.090\,m and $7000\GeV$ per proton (the non-DB PSet of \path{VtxSmearedParameters_cfi.py}, lines
-1100--1117, has 6500: ``Parameters for HL-LHC operation at 13TeV''). The time spread follows from these numbers;
-the tag name gives it as ``t193ns'' (picoseconds: the 0.090\,m bunch is $300\ps$ long), and the MIP Timing
-Detector (MTD), the Phase-2 layer that time-stamps charged particles with a hit resolution of $0.0370\ns$ in its
-endcap (\path{RecoLocalFastTime/FTLRecProducers/python/mtdUncalibratedRecHits_cfi.py}, line 25), is what the
-offline vertexing of the release uses under \code{phase2\_timing}: clusters in $z$ and $t$ (\code{DA2D\_vect},
-\code{useTiming = True}, \path{RecoVertex/Configuration/python/RecoVertex_phase2_timing_cff.py}). A library
-generated with the wrong beam spot cannot be repaired by the mixing, which takes every library vertex as it is; and
-the overlay of this chapter, with its single bunch crossing and no time axis, cannot show that handle.
-\par\endgroup
+Figure~\ref{fig:overlay} is the display of the overlay: the signal of figure~\ref{fig:07_ak4} under the 10\,893
+pileup particles, re-clustered. The $b$ and $\bar b$ jets are still the two leading jets, but the plane is now full of
+jets, and the right-hand list shows how much of each of the leading jets is pileup.

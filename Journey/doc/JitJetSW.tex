@@ -1,11 +1,11 @@
 % JitJetSW.tex -- JitJet: Journey is the Jet. ONE bbbar event and the SAME event followed at every stage.
-% The book (Rule D of ../Constitution.txt): every chapter doc/chapter/chapter_XX_YYY.tex is \input here, in the order
+% The book (Rule D1 of ../ConstitutionV2.txt): every chapter doc/chapter/chapter_XX_YYY.tex is \input here, in the order
 % of the journey. Compile from this directory:
 %     pdflatex JitJetSW.tex && pdflatex JitJetSW.tex
 % The figures are read from ../test/<chapter>/out/ (the PNG pages made by the chapter scripts); the chapters quote the
 % numbers of ../test/<chapter>/out/*.log and *.txt, listed in full in the companions doc/chapter/chapter_XX_YYY.md.
 % This TeX Live (2020) has no siunitx, tcolorbox or pgfplots: units are typed by hand (\GeV ...), boxes are the
-% plainwords environment below, histograms are plain TikZ (\histbar).
+% four framed-minipage environments below (takeaway, pitfall, phasetwo, plainwords), histograms are plain TikZ (\histbar).
 \documentclass[11pt,a4paper,oneside]{report}
 
 \usepackage[T1]{fontenc}
@@ -93,15 +93,35 @@
 % a TikZ histogram bar: \histbar{bin}{height} inside a tikzpicture with x = one bin, y = one unit
 \newcommand{\histbar}[2]{\fill[histfill, draw=histline, line width=0.4pt] (#1,0) rectangle (#1+1,#2); \ifnum#2>0 \node[above, font=\tiny] at (#1+0.5,#2) {#2}; \fi}
 
-% ---------------------------------------------------------------- "in plain words" boxes (no tcolorbox here)
-\definecolor{plainbg}{RGB}{240,246,255}
-\definecolor{plainrule}{RGB}{60,100,170}
+% ---------------------------------------------------------------- the four boxes of a step (ConstitutionV2, Rule B3)
+% No tcolorbox here: a framed minipage of one paragraph, which cannot break across pages (keep it under half a page).
+%   \begin{takeaway} ... \end{takeaway}            blue, the take-away physics message; every step has one (B3-4)
+%   \begin{pitfall}[short title] ... \end{pitfall}  yellow, a pitfall or bug for Run-3 (2025), when applicable (B3-5)
+%   \begin{phasetwo}[short title] ... \end{phasetwo} red, an open problem for the Phase-2 LHC, when applicable (B3-6)
+%   \begin{plainwords}[Title] ... \end{plainwords}  grey, a key idea in plain words (B3-1)
+\definecolor{plainbg}{RGB}{243,243,243}
+\definecolor{plainrule}{RGB}{110,110,110}
+\definecolor{takeawaybg}{RGB}{232,241,255}
+\definecolor{takeawayrule}{RGB}{30,80,170}
+\definecolor{pitfallbg}{RGB}{255,248,214}
+\definecolor{pitfallrule}{RGB}{190,140,0}
+\definecolor{phasetwobg}{RGB}{255,234,234}
+\definecolor{phasetworule}{RGB}{185,30,30}
 \newsavebox{\plainbox}
-\newenvironment{plainwords}[1][In plain words]{%
-  \par\medskip\noindent\setlength{\fboxsep}{6pt}\setlength{\fboxrule}{0.6pt}%
+% \jjboxopen{rule colour}{background colour}{bold label} opens a box, \jjboxclose closes it
+\newcommand{\jjboxopen}[3]{%
+  \def\jjboxrule{#1}\def\jjboxbg{#2}%
+  \par\medskip\noindent\setlength{\fboxsep}{6pt}\setlength{\fboxrule}{0.8pt}%
   \begin{lrbox}{\plainbox}\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}\small
-  \textbf{\textcolor{plainrule}{#1.}}\ \ignorespaces}{%
-  \end{minipage}\end{lrbox}\noindent\fcolorbox{plainrule}{plainbg}{\usebox{\plainbox}}\par\medskip}
+  \textbf{\textcolor{#1}{#3.}}\ \ignorespaces}
+\newcommand{\jjboxclose}{%
+  \end{minipage}\end{lrbox}\noindent\fcolorbox{\jjboxrule}{\jjboxbg}{\usebox{\plainbox}}\par\medskip}
+% the label of a box with an optional short title: "Label" or "Label: title"
+\newcommand{\jjlabel}[2]{#1\if\relax\detokenize{#2}\relax\else: #2\fi}
+\newenvironment{plainwords}[1][In plain words]{\jjboxopen{plainrule}{plainbg}{#1}}{\jjboxclose}
+\newenvironment{takeaway}[1][]{\jjboxopen{takeawayrule}{takeawaybg}{\jjlabel{Take-away}{#1}}}{\jjboxclose}
+\newenvironment{pitfall}[1][]{\jjboxopen{pitfallrule}{pitfallbg}{\jjlabel{Run-3 (2025) pitfall}{#1}}}{\jjboxclose}
+\newenvironment{phasetwo}[1][]{\jjboxopen{phasetworule}{phasetwobg}{\jjlabel{Phase-2 open problem}{#1}}}{\jjboxclose}
 
 \captionsetup{font=small,labelfont=bf,width=0.95\textwidth}
 % floats: allow a page to be mostly figures and tables, so that they stay next to the text that quotes them

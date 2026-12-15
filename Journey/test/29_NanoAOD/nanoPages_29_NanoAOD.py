@@ -4,8 +4,8 @@
     python3 nanoPages_29_NanoAOD.py <vectors_29_NanoAOD.txt> <pdf> "<label>" > nanopages_29_NanoAOD.log
 
 Pages (nano_29_NanoAOD.pdf; each also as nano_29_NanoAOD_<page>_run1_event1.png):
-  tables     29.3.1: the tables of the file with the most bytes in our event (rows x variables x bytes of the type)
-  precision  29.3.2: every float branch: the largest relative change against the full-precision file, by the
+  tables     Step 1: the tables of the file with the most bytes in our event (rows x variables x bytes of the type)
+  precision  Step 2: every float branch: the largest relative change against the full-precision file, by the
              precision (mantissa bits) of its configuration, with half a step of that mantissa
   event      the ledger display: the jets of NanoAOD (Jet, pT > 15 GeV), the PUPPI jets of MiniAOD it drops, the
              generator jets, the trigger objects, the electrons and the directions of the MET, in eta-phi
@@ -49,7 +49,7 @@ def page_tables(page, D, label):
     page.pad.SetLogx(True)
     rows = sorted(D['S'], key=lambda s: -s['bytes'])[:20]
     n = len(rows)
-    h = page.frame('29.3.1: the tables of the file, by the bytes of our event', 1, 4000, -0.6, n - 0.4,
+    h = page.frame('Step 1: the tables of the file, by the bytes of our event', 1, 4000, -0.6, n - 0.4,
                    'bytes of the numbers of our event (before compression)', '')
     h.GetYaxis().SetLabelSize(0)
     h.GetYaxis().SetTickLength(0)
@@ -73,7 +73,7 @@ def page_tables(page, D, label):
 
 def page_precision(page, D, label):
     page.begin(logy=True)
-    h = page.frame('29.3.2: the rounding of every float of the file', 4.5, 25.5, 5e-8, 0.1,
+    h = page.frame('Step 2: the rounding of every float of the file', 4.5, 25.5, 5e-8, 0.1,
                    'precision of the configuration [bits of the mantissa]', 'largest |#Deltax| / |x|')
     h.GetYaxis().SetTitleOffset(1.2)
     for p in (6, 7, 8, 10, 12, 14, 16):

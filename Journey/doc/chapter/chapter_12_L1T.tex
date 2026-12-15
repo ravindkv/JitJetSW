@@ -1,51 +1,32 @@
-% chapter_12_L1T.tex -- chapter 12 of the JitJet book: the Level-1 trigger, the first checkpoint (Rule G of the
-% Constitution: B1, B2, one section per step, B4, B5), from the trigger primitives to the decision, in six steps; the
-% accept and the readout that follow it (the ECAL selective readout, the preshower and HCAL zero suppression, the
-% strip FED algorithm, DIGI2RAW) are chapter 13, FED. ONE sample: the event with its pileup (Rule H: the signal and the pileup are followed
-% apart only up to chapter 11; what is signal is read from the truth the file carries).
-% Every number comes from test/12_L1T/out/ (ledger_12_L1T.txt, l1t_12_L1T.log, trigprim_12_L1T.txt,
-% settings_12_L1T.txt, thresholds_12_L1T.txt, truth_12_L1T.txt, the PNG pages); the companion
-% doc/chapter/chapter_12_L1T.md lists them.
-
+% chapter_12_L1T.tex -- Chapter 12, L1T: the Level-1 trigger of the one event, from the trigger primitives to the decision.
+% Written under ConstitutionV2.txt: B1, B2, six steps (B3-1..6, one blue box each). The chapter is [E0]: no B4, the
+% decision (the ledger of V1) is told in step 6. The readout after the accept is chapter 13 (FED), the HLT chapter 14.
+% Script: test/12_L1T/run_12_L1T.sh (2024: run_12_L1T_2024.sh); numbers from test/12_L1T/out/ (ledger_12_L1T.txt,
+% l1t_12_L1T.log, trigprim_12_L1T.txt, settings_12_L1T.txt, thresholds_12_L1T.txt), out2024/compare_12_L1T.txt and the
+% release; every number, script and release line is in doc/chapter/chapter_12_L1T.md.
 \chapter{\Ezero{} 12 -- L1T: the Level-1 trigger decides to keep the event}
 \label{ch:12_L1T}
 
 \section{What this chapter is about}
 
-Up to chapter~\ref{ch:11_DIGI} every stage did something \emph{to} the event: it added energy, removed energy or
-changed its form. This stage does nothing to it. The Level-1 trigger (L1T) is the first of the two \emph{checkpoints}
-of the journey: custom electronics that looks at every bunch crossing, 40 million times per second, and has about
-four microseconds to say whether the crossing is worth reading out. It can keep about one crossing in four hundred
-(some 100\,kHz); the High Level Trigger of chapter~\ref{ch:14_HLT} then keeps a per cent or so of those. An event that
-the L1T drops is gone: no later stage can recover it. In the simulation nothing is dropped, the decision is only
-recorded, and the journey continues carrying the answer. No energy is lost or gained here: the trigger reads coarse
-copies of the event and writes a decision next to it. What happens once it has said yes, the readout of the accepted
-crossing, in which the back-end electronics drop the channels that carry nothing, is the next chapter,
-chapter~\ref{ch:13_FED}; that step does change what is recorded.
+Up to chapter~\ref{ch:11_DIGI} every stage did something \emph{to} the event. This one does nothing to it. The
+Level-1 trigger (L1T) is the first of the two \emph{checkpoints} of the journey: custom electronics that looks at every
+bunch crossing, 40 million times per second, and has about four microseconds to say whether the crossing is worth
+reading out. It keeps about one crossing in four hundred (some 100\,kHz); the High Level Trigger of
+chapter~\ref{ch:14_HLT} keeps a per cent or so of those. A crossing the L1T drops is gone. In the simulation nothing is
+dropped: the decision is recorded next to the event, and no energy is added or removed. What follows a yes, the
+readout of the accepted crossing, is chapter~\ref{ch:13_FED}.
 
-To be that fast the L1T does not use the digis of chapter~\ref{ch:11_DIGI}. It uses coarse copies made from them
-by the detector electronics, the \emph{trigger primitives}, from the calorimeters and the muon chambers only (the
-tracker is too slow to read out at 40\,MHz in Run~3), and it processes them in six steps
-(figure~\ref{fig:12_chain}). Each step is a set of boards and, in CMSSW, a module or two: steps 2 to 6 are the
-sequence \code{SimL1Emulator} (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}), the bit-level emulation
-of the firmware that \code{cmsDriver.py -s L1} runs; step 1 is made of modules that the production chain runs at the
-end of the \code{DIGI} step and that this book runs here, where they happen (\path{python/digiReadout_cff.py}):
-
-\begin{enumerate}
-\item \textbf{calorimeter trigger primitives}: one transverse energy per trigger tower from the ECAL and one from
-the HCAL;
-\item \textbf{calorimeter Layer-1} receives the primitives, calibrates them and sums ECAL and HCAL into trigger
-towers;
-\item \textbf{calorimeter Layer-2} builds from the towers the physics objects: jets, e/$\gamma$, $\tau$ and the
-energy sums;
-\item \textbf{muon trigger primitives and track finders}: the chambers send track stubs, three track finders (BMTF
-in the barrel, OMTF in the overlap, EMTF in the endcaps) link them into muon candidates with a \pt;
-\item \textbf{the global muon trigger} ($\mu$GMT, ``micro-GMT'') sorts the candidates, removes the duplicates and
-keeps the best eight;
-\item \textbf{the global trigger} ($\mu$GT) receives the calorimeter objects and the muons and evaluates every
-algorithm of the \emph{menu} on them, all in parallel; if at least one fires, the event is kept, and the accept
-goes to the readout of chapter~\ref{ch:13_FED}.
-\end{enumerate}
+To be that fast the L1T does not read the digis of chapter~\ref{ch:11_DIGI}. It reads coarse copies made from them by
+the detector electronics, the \emph{trigger primitives}, from the calorimeters and the muon chambers only (the tracker
+cannot be read out at 40\,MHz in Run~3), and processes them in six steps (figure~\ref{fig:12_chain}). Steps 2 to 6
+are the sequence \code{SimL1Emulator} (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}), the bit-level
+emulation of the firmware that \code{cmsDriver.py -s L1} runs; step~1 is made of modules that production runs at the
+end of the \code{DIGI} step and that the book runs here, where they happen (\path{python/digiReadout_cff.py},
+\code{triggerPrimitives}). This chapter explains for the whole book the trigger primitives, the Level-1 objects, the
+menu, its algorithms and prescales, and the decision that the HLT paths use as their \emph{seeds}. It follows the event
+as CMS sees it, the signal with its 995 pileup collisions; where it needs to know who made an object, it asks the
+truth that the file still carries.
 
 \begin{figure}[!htb]
 \centering
@@ -77,148 +58,70 @@ Calorimeter chain in green, muon chain in blue; the accept is handed to the read
 \label{fig:12_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The six steps at a glance: what each one sends to the next, and how much of it there is in our event.
-Every arrow of figure~\ref{fig:12_chain} is a reduction.}
-\label{tab:12_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{6.9cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
-\toprule
-step & who & sends, every 25\,ns & in our event \\
-\midrule
-1 & calorimeter front-ends & 8856 primitives: an 8-bit $E_{\mathrm T}$ and a few flag bits per tower & 1715 above zero, $1804\GeV$ \\
-2 & Layer-1 & 5760 tower words of 16 bits: 9-bit $E_{\mathrm T}$, E/H ratio, flags & 1799 above zero, $1443\GeV$ \\
-3 & Layer-2 & at most 12 jets, 12 e/$\gamma$, 12 $\tau$, and the energy sums & 4, 9, 12 \\
-4 & muon chambers, track finders & stubs; then at most 3 candidates from each of 36 processors & 5 CSC stubs, none in our crossing; no candidate \\
-5 & $\mu$GMT & at most 8 muons & 0 \\
-6 & $\mu$GT & 512 algorithm bits and their OR & 54 bits set, FinalOR 1 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter has one section per step. Each says what the step receives, what it does, with which parameters, what
-the numbers of our event are, and shows the event in $\eta$--$\phi$ as it looks after the step. \emph{One} event is
-followed (\path{test/12_L1T/run_12_L1T.sh}): the event as CMS sees it, the signal with the 995 collisions of the 16
-bunch crossings $-12$ to $+3$ of chapter~\ref{ch:10_SIM} on top, 64 of them in its own crossing. Chapter~\ref{ch:11_DIGI} was the last stage at which the signal and
-the pileup existed apart; a trigger, like a detector, is only ever given their sum. Where the chapter needs to know
-who made an object, it asks the truth that the file still carries: the two generator jets of
-chapter~\ref{ch:07_GenJet}, the energy the particles of the signal left in each calorimeter cell (their
-\code{PCaloHit}s, the only ones in the file), and the simulated particles behind a muon.
-
 \section{From the previous chapter}
 
-One file of chapter~\ref{ch:11_DIGI} enters (Rule E), \path{test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root}: the
-$629\,133$ digis of the signal with its pileup, a frame for every calorimeter channel among them. The L1T uses very
-little of them. Of the $440\,664$ tracker digis it uses none. Of the calorimeters it uses the unsuppressed frames,
-every crystal and every HCAL channel with all their samples, from which step~1 makes the trigger primitives; of the
-muon system the wire, strip and pad digis, 7611 of them. The production chain makes the primitives at the end of the
-\code{DIGI} job; the book makes them here (\path{python/digiReadout_cff.py}, \code{triggerPrimitives}), with the
-same modules and the same parameters, and since none of them draws a random number
-their products are those the \code{DIGI} job would have made. This is the one line \code{-s L1} needs in addition to
-the event of the book and the CICADA score (the companion, section~1).\footnote{All numbers of this chapter are in
-\path{test/12_L1T/out/}: \path{ledger_12_L1T.txt} (step by step), \path{l1t_12_L1T.log} (the analyzers
-\code{L1TCaloAnalyzer}, \code{L1TMuonAnalyzer}, \code{L1TGlobalAnalyzer}), \path{trigprim_12_L1T.txt} (step 1 in
-detail, the analyzer \code{TrigPrimAnalyzer}), \path{settings_12_L1T.txt} and \path{thresholds_12_L1T.txt} (the
-module parameters) and \path{truth_12_L1T.txt}; the companion lists them.}
+One file of chapter~\ref{ch:11_DIGI} enters, \path{test/11_DIGI/out/step3_DIGI_mixed_11_DIGI.root}: the $629\,133$ digis
+of the signal with the 995 collisions of the sixteen crossings $-12$ to $+3$ (746 before ours, 64 in it, 185 after).
+The L1T uses none of the $440\,664$ tracker digis. Of the calorimeters it uses the unsuppressed frames, every crystal
+and every HCAL channel with all their samples, from which step~1 makes the primitives; of the muon system the 7611
+wire, strip and pad digis. The production chain makes the calorimeter primitives at the end of the \code{DIGI} job; the
+book makes them here with the same modules and parameters, which draw no random number, so they are the primitives the
+\code{DIGI} job would have made. The \code{L1} process copies its input, adds about fifty collections, one per board of
+figure~\ref{fig:12_chain}, and keeps the unsuppressed ECAL frames for the readout of chapter~\ref{ch:13_FED}.
 
-The job runs with the 2025 settings of the release: the menu of the global tag is
-\path{L1Menu_Collisions2025_v1_0_0}, the ECAL primitives of step~1 use the payloads of 2025, and the era \code{Run3\_2025}
-brings the CICADA model of 2025; the calorimeter-trigger parameters of Layer-1 and Layer-2 and the muon payloads are
-those of 2024. The first version of this chapter ran with the 2024 settings, and
-\path{test/12_L1T/run_12_L1T_2024.sh} remakes the event with them next to this one (\path{test/12_L1T/out2024/}, with
-the same 16 crossings); what the year changes in the decision is told in the ledger section. Until 21 November 2026
-the chapter, like chapters~\ref{ch:10_SIM} and~\ref{ch:11_DIGI}, mixed only the three crossings $-1$ to $+1$; the
-outputs of that version are kept in \path{test/tmp/out_bx-1to1/12_L1T/} (companion).
-
-What is kept: everything. The \code{L1} process copies its input and adds its products under the process name
-\code{L1}, about fifty collections, the output of every board of figure~\ref{fig:12_chain}; the unsuppressed ECAL
-frames it read stay in the file for the readout of chapter~\ref{ch:13_FED}. What changes is the granularity at which the event is
-looked at: six hundred thousand digis become, for the trigger, 8856 small integers.
+The job runs with the 2025 settings of the release (global tag \code{150X\_mcRun3\_2025\_realistic\_v1}, era
+\code{Run3\_2025}): the menu \code{L1Menu\_Collisions2025\_v1\_0\_0}, the ECAL primitive payloads of 2025 and the CICADA
+model of 2025; the calorimeter-trigger parameters and the muon payloads are those of 2024 (yellow block of step~3).
+\path{test/12_L1T/run_12_L1T_2024.sh} remakes the event with the 2024 settings on the same sixteen crossings
+(\path{test/12_L1T/out2024/}), and each step says what 2025 changed.
 
 \section{Step 1: the calorimeter trigger primitives}
 \label{sec:12_tp}
 
-\textbf{What the step does.} A \emph{trigger primitive} is the message that a calorimeter sends, every 25\,ns, to the
-Level-1 trigger: one transverse energy for a whole \emph{trigger tower}, on 8 bits, with a few flag bits. The data
-frames of chapter~\ref{ch:11_DIGI} cannot play that role. They are read out only \emph{after} the trigger has said yes
-(chapter~\ref{ch:13_FED}), there are $75\,848$ ECAL crystals with ten samples each, and the trigger has about four microseconds. So each
-calorimeter has a second output in parallel with its data frames: coarse (one number for 25 crystals, or for all the
-depths of an HCAL tower), fast (computed for every bunch crossing, whether anything happened or not) and lossy. It is
-all the Level-1 trigger will ever know of the calorimeters. Nobody will reconstruct the event from it.
+A \emph{trigger primitive} is what a calorimeter sends to the Level-1 trigger every 25\,ns: one transverse energy for
+a whole \emph{trigger tower}, on 8 bits, with a few flag bits. The data frames cannot play that role: they are read
+out only after the trigger has said yes, and there are $75\,848$ crystals with ten samples each. So each calorimeter has
+a second output in parallel with its frames, coarse, fast and lossy, and it is all the L1T will ever know of the
+calorimeters.
 
 \begin{plainwords}[The grid of the calorimeter trigger]
 The trigger sees the calorimeters as towers numbered by two integers, $i\eta=\pm1\ldots\pm41$ (no 0) and
-$i\phi=1\ldots72$. In the barrel a tower is $5\times5$ ECAL crystals and the HCAL tower behind them,
-$0.087\times0.087$ in $\eta\times\phi$ ($5^\circ$ in $\phi$). The barrel ECAL ends at $|i\eta|=17$, the barrel HCAL
-at 16, the endcaps at 28; towards the endcap edge the towers grow in $\eta$ (tower 28 covers
-$2.65<\abseta<3.0$, four times the area of a barrel tower); $|i\eta|=29$ is not used; 30 to 41 are the HF,
-$3.0<\abseta<5.2$, where a primitive is $10^\circ$ wide in $\phi$ ($20^\circ$ for $|i\eta|\geq40$). In all
-$2\times28\times72=4032$ ECAL primitives, 4032 for HB and HE, and 792 for the HF: 8856 numbers per bunch crossing,
-each an integer count of $0.5\GeV$ of transverse energy, at most 255 counts ($127.5\GeV$).
+$i\phi=1\ldots72$. In the barrel a tower is $5\times5$ ECAL crystals and the HCAL tower behind them, $0.087\times0.087$
+in $\eta\times\phi$. The barrel ECAL ends at $|i\eta|=17$, the barrel HCAL at 16, the endcaps at 28; the towers grow in
+$\eta$ towards the edge (tower 28 begins at $\abseta=2.65$); $|i\eta|=29$ is not used; 30 to 41 are the HF, where a
+primitive is $10^\circ$ wide in $\phi$ ($20^\circ$ for $|i\eta|\geq40$). In all 4032 ECAL primitives, 4032 for HB and HE
+and 792 for the HF: 8856 numbers per bunch crossing, each a count of $0.5\GeV$ of transverse energy, at most 255.
 \end{plainwords}
 
-\textbf{How they are made.} In the ECAL (\code{EcalTrigPrimProducer}; the classes of
-\path{SimCalorimetry/EcalTrigPrimAlgos} are named after the FENIX chips of the front-end they emulate) the samples
-of each crystal are linearised and the five crystals of a strip are summed; an amplitude filter with fixed weights
-turns the samples into a pulse height and a peak finder keeps it only in the crossing where it is maximal
-(\code{binOfMaximum = 6}, where the digitiser puts the maximum of an in-time pulse, figure~\ref{fig:11_frames} of
-chapter~\ref{ch:11_DIGI}); the five strips of a tower are added, and a lookup table converts the sum to the 8-bit
-$E_{\mathrm T}$ and to a \emph{trigger-tower flag}: low, mid or high interest, which the selective readout of
-chapter~\ref{ch:13_FED} will use. A fine-grain bit
-says whether the energy sits in two adjacent strips, as for an electron or a photon. The weights, pedestals,
-linearisation constants and thresholds are nineteen payloads of the global tag (\code{EcalTPG*Rcd}). In the HCAL
-(\code{HcalTrigPrimDigiProducer}) the charge of every depth of a tower is linearised with a per-channel lookup table
-(with $1/16\GeV$ per count), the depths are summed, the time samples are combined with database weights that subtract
-part of the tail of the previous crossing (the primitive of a crossing is its sample minus $120/256$ of the one before
-for $|i\eta|\leq20$, $110/256$ beyond, \code{HcalTPChannelParameters\_2024\_v2.0\_mc}), a peak finder picks the
-crossing (\code{PeakFinderAlgorithm = 2}) and the result is compressed to 8 bits, since 2018 linearly, $0.5\GeV$ per
-count; six feature bits (depth profile and timing) go with it. In the HF the long and the short fibres of a tower are
-summed over two samples. The parameters of the two producers are in \path{thresholds_12_L1T.txt}.
-
-\textbf{Where they are made.} In the detector the primitive is computed by the electronics of each calorimeter, from
-the same samples as the data frames, and it is part of the data: the \code{DIGI2RAW} step of chapter~\ref{ch:13_FED}
-packs it with the frames (\path{EventFilter/EcalDigiToRaw/python/ecalDigiToRaw_cfi.py}, \code{labelTT}). Its input is
-the \emph{unsuppressed} frames, every crystal and every sample, noise included (\code{Label = simEcalUnsuppressedDigis}).
-The production simulation makes it at the end of the \code{DIGI} job, the only place where these frames exist: the
-event content keeps the HCAL ones but not the ECAL barrel and endcap ones
-(\path{SimCalorimetry/Configuration/python/SimCalorimetry_EventContent_cff.py}), and the 766 barrel frames that the
-readout of chapter~\ref{ch:13_FED} writes out of $61\,200$ are not enough to recompute a tower sum. The book keeps the unsuppressed ECAL frames in the
-output of chapter~\ref{ch:11_DIGI} and runs the two producers here, in front of the emulator, as a task that Layer-1
-calls when it asks for the primitives (\path{python/digiReadout_cff.py}). The modules and their parameters are those
-of the \code{DIGI} step and draw no random number: the 8856 primitives are those the \code{DIGI} job made, bit for bit.
-The muon primitives are made from stored digis by the L1 step in production too (step~4).
-
-\textbf{One crossing, and the crossings before it.} Every 25\,ns each calorimeter sends its primitives to Layer-1 on
-optical links: 4032 from the ECAL, 4032 from HB and HE, 792 from the HF. The primitive of a tower is a small time
-series (five consecutive crossings for the ECAL, four for HB and HE, two for the HF), and the trigger takes one value
-per crossing: for our event the one of bunch crossing 0, the \emph{sample of interest}. The emulator of the
-calorimeter trigger processes this crossing only (\path{L1Trigger/L1TCaloLayer1/plugins/L1TCaloLayer1.cc}: ``Currently
-we only read and process the `hit' BX only''); in the detector every crossing of the train, those of the 746 earlier
-and of the 185 later collisions included, goes through the same six steps as an event of its own. The sample of our
-crossing is nevertheless not made of our 64 collisions alone: a calorimeter pulse lasts longer than 25\,ns, and the
-primitive of bunch crossing 0 is computed from samples in which the pulses of the earlier crossings are still
-decaying. In the ECAL they pull the amplitude of our crossing \emph{down}:
+\textbf{How they are made.} In the ECAL (\code{EcalTrigPrimProducer}, whose classes are named after the FENIX chips of
+the front-end) the samples of each crystal are linearised and the five crystals of a strip summed; an amplitude filter
+with fixed weights turns five samples into a pulse height, a peak finder keeps it only in the crossing where it is
+maximal (\code{binOfMaximum = 6}, figure~\ref{fig:11_frames}), the five strips of a tower are added, and a lookup table
+gives the 8-bit $E_{\mathrm T}$, a fine-grain bit (is the energy in two adjacent strips, as for an electron?) and a
+\emph{trigger-tower flag} (low, mid or high interest) that steers the selective readout of chapter~\ref{ch:13_FED}. The
+weights, pedestals, linearisation constants and thresholds are nineteen payloads of the global tag
+(\code{EcalTPG*Rcd}). In the HCAL (\code{HcalTrigPrimDigiProducer}) every channel is linearised with a lookup table
+($1/16\GeV$ per count), the depths of a tower are summed, and the sample of each crossing loses a fraction of the one
+before it, $120/256$ for $|i\eta|\leq20$ and $110/256$ beyond
+(\path{HcalTriggerPrimitiveAlgo.cc}, line 536; payload \code{HcalTPChannelParameters\_2024\_v2.0\_mc}); a peak finder
+picks the crossing and the result is compressed linearly to 8 bits, with six feature bits. In the HF the long and short
+fibres of a tower are summed over two samples. The input is the \emph{unsuppressed} frames, noise included
+(\code{Label = simEcalUnsuppressedDigis}). Production stores the primitives and the HCAL frames, not the unsuppressed
+ECAL frames (\path{SimCalorimetry_EventContent_cff.py}), which is why chapter~\ref{ch:11_DIGI} kept them and the
+primitives are made here, in a task that Layer-1 calls.
 
 \begin{plainwords}[Why sixteen crossings of pileup add little to the ECAL]
-The ECAL turns its samples into an amplitude with fixed weights that sum to zero, so that the pedestal drops out: the
-trigger primitive with $(-0.56, -0.55, 0.25, 0.48, 0.38)$ on samples 3 to 7 (\code{EcalTPGWeightIdMap\_2018\_mc}),
-the zero suppression of the selective readout with $(-0.37, -0.37, -0.36,
-0.27, 0.47, 0.37)$ on samples 2 to 7 (\code{dccNormalizedWeights} of \code{EcalSRSettings}). The pulse of an earlier
-crossing arrives in these samples as a falling tail, larger in the first samples, which carry the negative weights,
-than in the last: it gives a \emph{negative} amplitude. With the pulse shape of \code{EcalSimPulseShapePhaseI}, a pulse
-of bunch crossing $b$ gives the primitive, relative to an in-time pulse of the same energy, $+0.50$ for $b=-1$,
-$-0.26$ for $-2$, $-0.53$, $-0.51$, $-0.40$ for $-3$, $-4$, $-5$, and still $-0.03$ for $-12$; $+0.75$, $+0.30$,
-$+0.01$ for $+1$, $+2$, $+3$. Summed over the twelve early crossings $-2.00$, over the three late ones $+1.06$: a
-pileup that is the same in every crossing, as it is on average, adds $1-2.00+1.06=0.06$ of one crossing's energy to
-the in-time amplitude (0.08 for the zero suppression of the selective readout, chapter~\ref{ch:13_FED}; the
-companion, section~4). The filters take the steady flow of
-pileup for a raised pedestal and subtract it; its fluctuations survive, and a primitive cannot go below zero. With only the crossings $-1$ to $+1$, as in the first version of this
-book, the same sum is $0.50+1+0.75=2.25$: the primitives summed to $1047.5\GeV$ instead of $428.5$, and the
-endcaps wrote 2520 frames instead of 623 (chapter~\ref{ch:13_FED}). For the ECAL the window of the mixing matters as much as the number
-of collisions.
+The ECAL weights sum to zero, so that the pedestal drops out: $(-0.56, -0.55, 0.25, 0.48, 0.38)$ on samples 3 to 7
+(\code{EcalTPGWeightIdMap\_2018\_mc}, group 0, used by the 12\,240 strips of the barrel). A pulse of an earlier crossing
+arrives in these samples as a falling tail, larger in the samples with the negative weights: it gives a
+\emph{negative} amplitude. With the pulse shape \code{EcalSimPulseShapePhaseI}, a pulse of crossing $b$ gives, relative
+to an in-time pulse, $+0.50$ for $b=-1$, $-0.26$ for $-2$, $-0.53$, $-0.51$, $-0.40$ for $-3$ to $-5$ and still $-0.03$
+for $-12$; $+0.75$, $+0.29$, $+0.01$ for $+1$ to $+3$. Summed over the twelve early crossings $-1.99$, over the three
+late ones $+1.05$: a pileup that is the same in every crossing adds only $0.06$ of one crossing's energy to the in-time
+amplitude. The filter takes the steady flow of pileup for a raised pedestal; its fluctuations survive, and a primitive
+cannot go below zero. With the crossings $-1$ to $+1$ alone the same sum would be 2.25: for the ECAL the window of the
+mixing matters as much as the number of collisions.
 \end{plainwords}
-
-\textbf{The numbers of the event.} Table~\ref{tab:12_tp} counts what arrives, and figure~\ref{fig:12_tp} shows it.
 
 \begin{table}[!htb]
 \centering\small
@@ -239,54 +142,41 @@ all & 8856 & 1715 & 1804.0 & 89.0 \\
 \end{tabular}
 \end{table}
 
-\emph{Where the energy is.} Six tenths of it are in the HF ($1064.5\GeV$, 705 of its 792 primitives are lit). The
-barrel, with more than half of the towers, holds $447.5\GeV$, the endcaps $292.0\GeV$. The pileup is roughly flat in
-$\eta$, the towers are not: an HF primitive is ten degrees wide in $\phi$ instead of five, and collects several soft
-particles where a barrel tower collects a fraction of one, so that the half-GeV count that hides most of the pileup
-in the barrel does not hide it there. In figure~\ref{fig:12_tp} the whole HF is a band of one to a few GeV per tower,
-and the ECAL a dust of one- and two-count towers, barrel and endcap alike.
+\textbf{The numbers of the event} (table~\ref{tab:12_tp}, figure~\ref{fig:12_tp}). Six tenths of the $1804\GeV$ are in
+the HF, where 705 of the 792 primitives are lit: an HF primitive is twice as wide in $\phi$ as a barrel tower and
+collects several soft particles, so the half-GeV count that hides the pileup in the barrel does not hide it there. The
+ECAL is a dust of one- and two-count towers. What a primitive measures can be checked against the energy that the
+particles of the signal left in the crystals, the only \code{PCaloHit}s in the file (\path{trigprim_12_L1T.txt},
+section~4): the signal left $120.7\GeV$ of $E_{\mathrm T}$ in 2799 ECAL towers. In the 34 towers where it left at least a
+quarter of a GeV and a primitive was sent, deposits and primitives agree to a few per cent ($51.8$ and $49.0\GeV$), but
+$52.6\GeV$ are spread over some 2700 towers with less than $0.25\GeV$ each and 39 towers with $16.3\GeV$ send nothing:
+more than half of the signal's ECAL energy is invisible to the trigger. The other way round, 561 of the 595 ECAL
+primitives, $379.5$ of $428.5\GeV$, come from towers where the signal left almost nothing: pileup or noise. The
+primitives also carry the neighbouring crossings (section~2): the ECAL sends 616.0, 356.0, [428.5], 420.5 and $339.0\GeV$
+in crossings $-2$ to $+2$, the HF 804.5 and [$1064.5$]; for the trigger every crossing is an event of its own, and ours
+is not the largest.
 
-\emph{What a primitive measures.} The file still holds the energy that the particles of the signal left in the
-crystals (their \code{PCaloHit}s; those of the pileup collisions were not written, chapter~\ref{ch:11_DIGI}), and the
-analyzer \code{TrigPrimAnalyzer} sums it per trigger tower as transverse energy (\path{trigprim_12_L1T.txt},
-section~4). The signal left $120.7\GeV$ of $E_{\mathrm T}$ in 2799 of the 4032 ECAL towers. In the 34 towers where it
-left at least a quarter of a GeV and a primitive was sent, the deposits add up to $51.8\GeV$ and the primitives to
-$49.0\GeV$: there the primitive is the transverse energy of the tower, to a few per cent, pileup and all. But
-$52.6\GeV$ are spread over some 2700 towers with less than $0.25\GeV$ each, and 39 towers with $16.3\GeV$ above it
-send no primitive: more than half of what the signal deposited in the ECAL is invisible to the trigger. The other way
-round, 561 of the 595 ECAL primitives, $379.5\GeV$ of $428.5$, come from towers where the signal left less than a
-quarter of a GeV: pileup or noise, which the file cannot tell apart, since neither left a hit in it. Every later step
-of the trigger needs a threshold because of them.
-
-\emph{One primitive per bunch crossing.} A primitive digi stores a few consecutive crossings, and their sums show that
-the calorimeters talk to the trigger continuously (\path{trigprim_12_L1T.txt}, section~2): the ECAL sends 616.0,
-356.0, [428.5], 420.5 and $339.0\GeV$ in crossings $-2$ to $+2$, the HB and HE 263.5, 268.5, [311.0] and $328.5\GeV$,
-the HF 804.5 and [$1064.5$]$\GeV$. Every crossing, with its sixty collisions, is an event of its own for the trigger,
-which judges each of them separately, and ours is not the largest.
-
-\emph{The two jets look completely different.} The $\bar b$ jet ($\pt=115.9\GeV$ at $\eta=-3.75$) falls in the
-HF, where a jet is narrow in tower units: one primitive at $i\eta=-34$ carries $89.0\GeV$ and its neighbour at
-$i\eta=-33$ another $13.0\GeV$; the $9\times9$ towers around it hold $178.75\GeV$, for a generator jet of
-$115.9\GeV$: the HF collects the pileup (step~3). The $b$ jet sits on the barrel--endcap boundary, $\eta=-1.59$, and is spread over a
-dozen towers (figure~\ref{fig:12_tpzoom}): a column of ECAL towers at $i\eta=-19$ with $7.0$, $5.0$ and $5.0\GeV$ and
-three HCAL towers with $10.5$, $4.0$ and $3.5\GeV$; no tower of either calorimeter is above $10.5\GeV$. Its generator
-jet has $117.8\GeV$, of which $37.5\GeV$ are the neutrino of the semileptonic $B^-$ decay of
-chapter~\ref{ch:06_Decay}; what a calorimeter can see at best is the $79.8\GeV$ of chapter~\ref{ch:07_GenJet}. In the
-$9\times9$ towers around it the ECAL primitives add up to $32.5\GeV$ and the HCAL ones to $23.0\GeV$, pileup included;
-around the generator axis the ECAL primitives hold $33.5\GeV$ where the particles of the signal left $41.6\GeV$ of
-$E_{\mathrm T}$ in the crystals (\path{trigprim_12_L1T.txt}, section~5). Away from the HF the pileup of 16 crossings
-adds little to a jet: what the in-time collisions deposit, the earlier ones partly take away (box above), and the
-darkened endcap crystals (chapter~\ref{ch:11_DIGI}) and the towers below one count lose the rest.
+The two jets look completely different. The $\bar b$ jet ($\pt=115.9\GeV$ at $\eta=-3.75$) falls in the HF, where one
+primitive at $i\eta=-34$ carries $89.0\GeV$ and its neighbour at $-33$ another $13.0\GeV$; the $9\times9$ towers around it
+hold $178.75\GeV$, more than the jet: the HF collects the pileup. The $b$ jet, at $\eta=-1.59$ on the barrel--endcap
+boundary, is spread over a dozen towers of which none exceeds $10.5\GeV$ (figure~\ref{fig:12_tpzoom}); its $9\times9$
+window holds $32.5\GeV$ of ECAL and $23.0\GeV$ of HCAL primitives, for a generator jet of $117.8\GeV$, $37.5\GeV$ of it in
+the neutrino of the semileptonic $B^-$ decay (chapter~\ref{ch:06_Decay}) and $79.8\GeV$ visible
+(chapter~\ref{ch:07_GenJet}). Around its axis the ECAL primitives hold $33.5\GeV$ where the signal left $41.6\GeV$
+(section~5). \emph{What 2025 changed:} 1715 primitives with $1804.0\GeV$ against 1529 with $1701.5\GeV$ on the 2024
+settings; the barrel ECAL sends 428 primitives with $292.0\GeV$ instead of 304 with $202.5\GeV$ (its 2025 frames are
+noisier, chapter~\ref{ch:11_DIGI}), the last three endcap rings $59.0$ instead of $78.0\GeV$ (yellow block), HB 190
+instead of 120 and HE 225 instead of 261 primitives: the 2025 HCAL frames carry more SiPM dark current
+(chapter~\ref{ch:11_DIGI}) and the linearisation reads other response corrections (\path{HcaluLUTTPGCoder.cc}, line
+450), while the weights $120/256$ and $110/256$ are the same in the payloads of both years.
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_ecaltp_run1_event1.png}\hfill
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_hcaltp_run1_event1.png}
-\caption{Step 1, the trigger primitives of the event on the trigger-tower grid, one coloured cell per tower, colour
-= $E_{\mathrm T}$ on a logarithmic scale from $0.25$ to $256\GeV$
-(\code{l1t\_12\_L1T\_calo\_ecaltp/hcaltp\_run1\_event1.png}). Left: ECAL; right: HCAL, with the HF beyond
-$\abseta=3$. Magenta circles: the two \code{ak4GenJets} of chapter~\ref{ch:07_GenJet}. The dotted lines are the
-barrel--endcap and endcap--HF boundaries.}
+\caption{Step 1, the trigger primitives on the trigger-tower grid, colour = $E_{\mathrm T}$ on a logarithmic scale from
+$0.25$ to $256\GeV$ (\code{l1t\_12\_L1T\_calo\_ecaltp/hcaltp\_run1\_event1.png}). Left: ECAL; right: HCAL, with the HF
+beyond $\abseta=3$. Magenta circles: the two \code{ak4GenJets} of chapter~\ref{ch:07_GenJet}.}
 \label{fig:12_tp}
 \end{figure}
 
@@ -294,44 +184,83 @@ barrel--endcap and endcap--HF boundaries.}
 \centering
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet2_ecaltp_run1_event1.png}\hfill
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet2_hcaltp_run1_event1.png}
-\caption{Step 1, the $b$ jet tower by tower: the ECAL primitives (left) and the HCAL primitives (right) of the
-$17\times17$ towers around $(i\eta,i\phi)=(-18,50)$, one square per tower with its $E_{\mathrm T}$ in GeV
-(\code{l1t\_12\_L1T\_calo\_jet2\_ecaltp/hcaltp\_run1\_event1.png}). The red square is the $9\times9$ window that step~3
-will use; it holds $32.5\GeV$ of ECAL and $23.0\GeV$ of HCAL primitives. The towers outside the jet are the pileup
-and the noise.}
+\caption[Step 1, the $b$ jet tower by tower]{Step 1, the $b$ jet tower by tower: the ECAL (left) and HCAL (right) primitives of the $17\times17$ towers
+around $(i\eta,i\phi)=(-18,50)$, with their $E_{\mathrm T}$ in GeV
+(\path{l1t_12_L1T_calo_jet2_ecaltp/hcaltp_run1_event1.png}). Red: the $9\times9$ window of step~3.}
 \label{fig:12_tpzoom}
 \end{figure}
 
+\begin{takeaway}
+The trigger sees the calorimeters as 8856 counts of half a GeV per crossing. More than half of what the signal
+deposited in the ECAL never reaches it, spread below one count, and most of what does reach it is pileup and noise;
+the tails of the earlier crossings pull the ECAL amplitude down, so that sixteen crossings of pileup add little there,
+while the HF, coarse and without that cancellation, collects them. A jet in the HF is a few bright primitives, a jet
+at the barrel--endcap boundary a dozen faint ones.
+\end{takeaway}
+
+\begin{pitfall}[the last endcap rings trigger at a third of their 2024 response]
+The 2025 global tag darkens the endcap crystals far more than the 2024 one
+(\path{EcalLaserAPDPNRatios_TL470fb_moy_2025_outliers_cleaned_3sigma_mc}): in tower ring 28 a crystal delivers on
+average 0.022 of its light, against 0.094 in 2024, in ring 27 0.051 against 0.123. The linearisation constants of the
+primitives (\path{EcalTPGLinearizationConst_TL470fb_moy_2025_mc}) grow by only $\times1.394$ and $\times1.357$ there,
+so that per GeV deposited a 2025 primitive gives 0.34 of its 2024 value in ring 28, 0.54 in ring 27 and 0.77 in ring 26,
+against 0.94 to 0.99 up to ring 23 (\path{out2024/compare_12_L1T.txt}, section 5). In our event rings 27 and 28 send no
+ECAL primitive above $2.0\GeV$ ($4.0\GeV$ in 2024). A trigger efficiency at $2.5<\abseta<3$ simulated with this tag
+measures the darkening, not the calibration the primitives would have in data.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 barrel keeps the Run-3 primitive and its weights]
+In \code{Phase2C17I13M9}, the default Phase-2 era of the release, the \code{DIGI} step keeps the Run-3 producer of
+this step and adds \code{simEcalEBTriggerPrimitiveDigis}, an \code{EcalEBTrigPrimProducer} that reads ten of the
+Run-3 \code{EcalTPG} records (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}, lines 21--27;
+\path{EcalEBTrigPrimProducer.cc}, lines 55--67). The Phase-2 barrel primitive comes only with the modifier
+\path{phase2_ecalTP_devel} (\path{ecalDigiSequence_cff.py}, lines 34--37), which the era does not contain. The Phase-2 global tag
+\path{150X_mcRun4_realistic_v1} gives them the linearisation \code{UL\_2018}, the spike payload \code{80X\_2016} and
+the weights \path{EcalTPGWeightIdMap_beamv5_startup_mc}, equal to those of the box above. These weights cancel a
+uniform pileup only with twelve early crossings: in the window $-3$ to $+3$ of the Phase-2 pileup scenario
+\path{AVE_200_BX_25ns} (\path{Configuration/StandardSequences/python/Mixing.py}, line 184) the primitive keeps 1.76
+of one crossing's pileup, at 200 collisions per crossing.
+\end{phasetwo}
+
+\begin{phasetwo}[no Phase-2 emulator for the HCAL and HF primitives]
+\path{SimL1Emulator_cff.py} says it in its header (lines 29--30): ``At the moment, there is no emulator available for
+upgrade HF Trigger Primitives, so these missing (required!) inputs are presently ignored by downstream modules.'' The
+HCAL primitive producer of this step has no Phase-2 modifier at all (\path{hcaltpdigi_cfi.py}: the last ones are
+\code{run3\_HB}, line 140, and \code{run3\_common}, line 143), and the Phase-2 calorimeter trigger reads its collection
+\code{simHcalTriggerPrimitiveDigis} (\path{l1tTowerCalibrationProducer_cfi.py}, line 33;
+\path{l1tPhase2CaloJetEmulator_cfi.py}, line 6): the Phase-2 barrel HCAL and HF at 200 collisions per crossing are
+triggered with the Run-3 algorithm, its peak finder and its two HF samples.
+\end{phasetwo}
+
+\begin{phasetwo}[the HGCAL trigger is calibrated for an older HGCAL]
+In Phase-2 our $b$ jet, at $\eta=-1.59$, would be in the HGCAL, whose trigger cells replace the endcap primitives of
+this step. The era is \code{Phase2C9} (\code{phase2\_hgcalV10}, \code{V11}) with \code{V16} added
+(\path{Era_Phase2C9_cff.py}, line 7; \path{Era_Phase2C17I13M9_cff.py}, line 7). \code{V16} changes only the
+disconnected layers of the trigger geometry, which stays \code{HGCalTriggerGeometryV9Imp2} on
+\path{panel_mapping_V9_decentralized_jun19_0.txt} (\path{l1tHGCalTriggerGeometryESProducer_cfi.py}, lines 15--16 and
+25--27); the layer calibration of the clusters is off because ``we still don't have layer calibrations for $>=$V9
+geometry'' (\path{l1tHGCalBackEndLayer1Producer_cfi.py}, lines 30--34), and the e/$\gamma$ identification is the BDT
+``trained using TPG software version 3.15.1'' (\path{egammaIdentification.py}, lines 102 and 235--237).
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 2: calorimeter Layer-1}
+\label{sec:12_layer1}
 
-\textbf{What the step does.} Layer-1 (18 processing cards in the hardware, the classes \code{UCTLayer1},
-\code{UCTCard}, \code{UCTRegion}, \code{UCTTower} of \path{L1Trigger/L1TCaloLayer1} in the emulator) does three
-things to every tower. It \emph{receives} the two primitives of the tower and aligns them in time. It
-\emph{calibrates} each with a lookup table addressed by the 8-bit value and the tower ring: the table multiplies
-the transverse energy by a scale factor that depends on $|i\eta|$ and on the energy, in 14 energy bins from below
-$3\GeV$ to above $70\GeV$. And it \emph{sums} the calibrated ECAL and HCAL values into one tower word of 16 bits:
-9 bits of $E_{\mathrm T}$ ($0.5\GeV$ per count, saturating at $255.5\GeV$), 3 bits for the ratio of the two
-energies on a logarithmic scale, and flag bits (which of the two is larger, the ECAL fine-grain bit, an HCAL
-feature bit). The towers of a ring are then sorted and sent to Layer-2. It is the first place where the ECAL and
-the HCAL energy of the same $\eta$--$\phi$ cell meet. The scale factors are not in the configuration: they are the
-payload \code{L1TCaloParams\_static\_2024\_v0\_1\_mc} of the record \code{L1TCaloParamsRcd} in the global tag, the same
-numbers as \path{L1Trigger/L1TCalorimeter/python/caloParams_2024_v0_1_cfi.py}; the analyzer prints the three tables
-(companion, section~4).
-
-\textbf{The parameters.} Table~\ref{tab:12_sf} is what the tables do. For the ECAL the factor is a calibration,
-$1.12$ at low energy falling to $1.01$ at high energy, with one exception: it is \emph{zero} for the three last
-rings of the endcap below a threshold ($3\GeV$ for ring 26, $6\GeV$ for 27, $9\GeV$ for 28). For the HCAL it is 1
-everywhere, except that one-count primitives ($0.5\GeV$) are set to zero for $|i\eta|\leq15$ (the comment in the
-python file reads ``ZERO-SUPPRESS $<$1GeV (i.e. 0.5GeV) IN THE BARREL ONLY''). For the HF it is 1, but the
-primitive is divided between the two (or four) $5^\circ$ towers it covers, each getting half (a quarter) of it
-\emph{rounded down} to half a GeV (\path{L1Trigger/L1TCaloLayer1/src/L1TCaloLayer1FetchLUTs.cc}: ``Divide by two
-(since two duplicate towers are sent)''), so that a one-count HF primitive disappears. Three zero suppressions,
-then, hidden in what is called a calibration, each aimed at the pileup and the noise of step~1.
+Layer-1 (18 cards in the hardware, the classes \code{UCTLayer1} to \code{UCTTower} of \path{L1Trigger/L1TCaloLayer1} in
+the emulator, the module \code{simCaloStage2Layer1Digis}) does three things to every tower. It \emph{receives} the two
+primitives of the tower, the one of our crossing only (\path{L1TCaloLayer1.cc}, line 245: ``Currently we only read and
+process the `hit' BX only''). It \emph{calibrates} each with a lookup table that multiplies the $E_{\mathrm T}$ by a scale
+factor depending on $|i\eta|$ and on the energy, in 14 bins from below $3\GeV$ to above $70\GeV$. And it \emph{sums}
+ECAL and HCAL into a tower word of 16 bits: 9 bits of $E_{\mathrm T}$ ($0.5\GeV$ per count), 3 bits for the ratio of the
+two energies, and flags. It is the first place where the ECAL and HCAL energy of one $\eta$--$\phi$ cell meet. The scale
+factors are in the payload \code{L1TCaloParams\_static\_2024\_v0\_1\_mc} of \code{L1TCaloParamsRcd}; the analyzer prints
+them (table~\ref{tab:12_sf}).
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{4.5pt}
-\caption{Step 2: the Layer-1 scale factors of the global tag (\code{l1t\_12\_L1T.log}, lines
-\code{caloParams layer1...ScaleFactors}), for some rings and three of the 14 bins of the primitive's $E_{\mathrm T}$.}
+\caption{Step 2: the Layer-1 scale factors of the global tag (\code{l1t\_12\_L1T.log}, lines \code{caloParams
+layer1...ScaleFactors}), for some rings and three of the 14 bins of the primitive's $E_{\mathrm T}$.}
 \label{tab:12_sf}
 \begin{tabular}{l ccccccc}
 \toprule
@@ -346,26 +275,18 @@ HCAL, $E_{\mathrm T}\geq1\GeV$ & 1 & 1 & 1 & 1 & 1 & 1 / 1 / 1 & 1, then $\div2$
 \end{tabular}
 \end{table}
 
-\textbf{The numbers of the event.} The step removes a fifth of what it receives (table~\ref{tab:12_l1}): $361\GeV$
-of $1804\GeV$, two thirds of it in the HF ($246.5$ of $1064.5\GeV$), to the halving and rounding down of its
-primitives: a one-count HF primitive vanishes, an odd one loses half a GeV. Figure~\ref{fig:12_rings} shows where,
-ring by ring. The HCAL of barrel and endcap loses $65\GeV$, the one-count primitives of $|i\eta|\leq15$. The ECAL
-loses $49.5\GeV$, all of it in the last three rings of the endcap (the scale factors above one give a little back
-elsewhere): rings 26 to 28 receive $141\GeV$, $59\GeV$ of it from the ECAL, and come out with $89.5\GeV$; of their ECAL
-only $7.5\GeV$ of ring 26 survive, and in rings 27 and 28, whose largest ECAL primitive has $2.0\GeV$, only the HCAL
-is left. The barrel rings receive $447.5\GeV$ and keep $383\GeV$. After the step the event is 1799 towers and
-$1443\GeV$, and the bright bands of figure~\ref{fig:12_l1} are the HF. With the 2024 conditions (\path{out2024/}, the
-same 16 crossings) the last three rings held $78\GeV$ of ECAL primitives, up to $4.0\GeV$ each, and none of them
-survived the cut either. The crystals of ring~28 deliver less than a quarter of their 2024 light in 2025 (the
-digitiser scales it by the laser correction $p^{\alpha}$, $p$ being the APD/PN ratio that chapter~\ref{ch:11_DIGI}
-quotes and $\alpha$ a constant of the crystal: 0.022 instead of 0.094 on average over the ring), and the larger
-linearisation constants of the 2025 primitives ($\times1.39$ there) give back only part of it: per GeV deposited, a
-ring-28 primitive is 0.34 of what it was in 2024 (0.94 to 0.99 up to ring 23; \path{out2024/compare_12_L1T.txt}, companion, last section).
+For the ECAL the factor is a calibration, $1.12$ at low energy falling to $1.01$, with one exception: it is \emph{zero}
+in the last three rings of the endcap below $3\GeV$ (ring 26), $6\GeV$ (27) and $9\GeV$ (28). For the HCAL it is 1, but
+one-count primitives are set to zero for $|i\eta|\leq15$. For the HF it is 1, but each primitive is shared between the
+two (four) $5^\circ$ towers it covers, each getting half (a quarter) of it \emph{rounded down} to half a GeV
+(\path{L1TCaloLayer1FetchLUTs.cc}, line 341: ``Divide by two (since two duplicate towers are sent)''), so that a
+one-count HF primitive disappears. Three zero suppressions, then, hidden in a calibration, each aimed at the pileup
+and the noise of step~1.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Step 2: what Layer-1 makes of the primitives, summed transverse energy in GeV in and out of the step
-(\code{ledger\_12\_L1T.txt}, sections 1 and 2).}
+\caption{Step 2: the summed $E_{\mathrm T}$ in GeV in and out of Layer-1, and the towers it sends
+(\code{ledger\_12\_L1T.txt}, section 1).}
 \label{tab:12_l1}
 \begin{tabular}{l rrr c l rr}
 \toprule
@@ -378,6 +299,16 @@ all & 1804.0 & 1443.0 & $-361.0$ & & all (of 5760) & 1799 & 1443.0 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\textbf{The numbers of the event.} The step removes a fifth of what it receives, $361\GeV$ (table~\ref{tab:12_l1}),
+two thirds of it in the HF to the halving and rounding down; the HCAL of barrel and endcap loses its one-count
+primitives, $65\GeV$; the ECAL loses $49.5\GeV$ net: of the $59.0\GeV$ of its last three rings only $7.5\GeV$ of ring
+26 survive, while the scale factors above 1 add a little elsewhere (figure~\ref{fig:12_rings}). After the step the event is 1799 towers and $1443\GeV$, the input of step~3
+(figure~\ref{fig:12_l2}). On the $\bar b$ jet (figure~\ref{fig:12_hfzoom}) the $89.0\GeV$ primitive at $i\eta=-34$
+becomes two towers of $44.5\GeV$ side by side in $\phi$, the $13.0\GeV$ one two towers of $6.5\GeV$, and every primitive
+of $0.5\GeV$ vanishes: the window goes from $178.75\GeV$ of primitives to $170.0\GeV$ of towers. For the $b$ jet the seed
+tower $(-18,50)$ becomes $3.5\times1.26\rightarrow4.0\GeV$ of ECAL plus $10.5\GeV$ of HCAL. \emph{What 2025 changed:}
+the payload is the same; with the 2024 primitives Layer-1 sent 1693 towers with $1350.5\GeV$.
 
 \begin{figure}[!htb]
 \centering
@@ -575,217 +506,202 @@ $\bar b$ jet.}
 \label{fig:12_rings}
 \end{figure}
 
-Figure~\ref{fig:12_hfzoom} shows the step at work on the $\bar b$ jet: the $89.0\GeV$ primitive at $i\eta=-34$
-becomes two towers of $44.5\GeV$ side by side in $\phi$, the $13.0\GeV$ one next to it two towers of $6.5\GeV$ (an
-even number of counts is halved without loss), and every primitive of $0.5\GeV$ vanishes: $178.75\GeV$ of
-primitives in the window, $170.0\GeV$ of towers. For the $b$ jet the seed tower $(-18,50)$ becomes
-$3.5\times1.26\rightarrow4.0\GeV$ of ECAL plus $10.5\GeV$ of HCAL, a tower of $14.5\GeV$.
-
 \begin{plainwords}[One tower word, bit by bit]
 The tower $(-18,50)$ leaves Layer-1 as 16 bits (\path{L1Trigger/L1TCaloLayer1/src/UCTTower.cc}). Bits 0 to 8:
-$E_{\mathrm T}=29$ counts, $14.5\GeV$, the sum of 8 counts of ECAL and 21 of HCAL. Bits 9 to 11: the ratio code 1,
-the difference of the two energies in powers of two ($\log_2 21=4.4$, $\log_2 8=3$, rounded down). Bit 12, ``one of the two is
-zero'': 0. Bit 13, ``the ECAL is the larger'': 0, this tower is hadronic. Bits 14 and 15, the HCAL feature bit and
-the ECAL fine-grain bit: 0. Layer-2 never sees the two energies separately: for its jets it uses the first nine
-bits, for electrons and photons the ratio and the flags. The tower $(-19,50)$ of the same jet, with $5.5\GeV$ of ECAL
-and no HCAL, has bits 12 and 13 set; the HF tower $(-34,11)$ of the $\bar b$ jet, $44.5\GeV$, has bit 12 (an HF tower
-has no ECAL) and bit 14, which in the HF means ``above the minimum-bias threshold''.
+$E_{\mathrm T}=29$ counts, $14.5\GeV$, the sum of 8 counts of ECAL and 21 of HCAL. Bits 9 to 11: the ratio code 1, the
+difference of the two energies in powers of two, rounded down. Bit 12, ``one of the two is zero'': 0. Bit 13, ``the
+ECAL is the larger'': 0, the tower is hadronic. Bits 14 and 15, the HCAL feature bit and the ECAL fine-grain bit: 0.
+Layer-2 never sees the two energies apart: its jets use the first nine bits, its electrons the ratio and the flags. The
+tower $(-19,50)$, $5.5\GeV$ of ECAL and no HCAL, has bits 12 and 13 set; the HF tower $(-34,11)$ of the $\bar b$ jet has
+bit 12 and bit 14, which in the HF means ``above the minimum-bias threshold''.
 \end{plainwords}
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet1_hcaltp_run1_event1.png}\hfill
 \includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet1_layer1_run1_event1.png}
-\caption{Step 2 at work on the $\bar b$ jet, in the HF: the HCAL primitives (left; a primitive is two towers wide
-in $\phi$, four for $|i\eta|\geq40$, the grey frames) and the Layer-1 towers made of them (right)
-(\code{l1t\_12\_L1T\_calo\_jet1\_hcaltp/layer1\_run1\_event1.png}). Each primitive is shared between its towers and rounded
-down to $0.5\GeV$; the black square is the seed tower of step~3, $(i\eta,i\phi)=(-34,12)$, the red one its
-$9\times9$ window. The column at $i\eta=-28$, on the right, is the last ring of the endcap.}
+\caption{Step 2 on the $\bar b$ jet in the HF: the HCAL primitives (left; a primitive is two towers wide in $\phi$, the
+grey frames) and the Layer-1 towers made of them (right), $E_{\mathrm T}$ in GeV
+(\code{l1t\_12\_L1T\_calo\_jet1\_hcaltp/layer1\_run1\_event1.png}). Black: the seed tower of step~3, $(-34,12)$; red: its
+$9\times9$ window; blue: the nine $\eta$ rings of its pileup estimate, which continue over all 72 towers in $\phi$.}
 \label{fig:12_hfzoom}
 \end{figure}
 
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.87\textwidth]{12_L1T/out/l1t_12_L1T_calo_layer1_run1_event1.png}
-\caption{Step 2, the Layer-1 towers of the event (ECAL + HCAL, calibrated): 1799 towers, $1443\GeV$
-(\code{l1t\_12\_L1T\_calo\_layer1\_run1\_event1.png}). This map is the whole input of step 3.}
-\label{fig:12_l1}
-\end{figure}
+\begin{takeaway}
+Layer-1 is the first place where the ECAL and HCAL energy of one tower meet, as one 9-bit number with a 3-bit E/H ratio.
+What it calls a calibration is also three zero suppressions aimed at the pileup: the last three ECAL rings below 3 to
+$9\GeV$, the one-count HCAL primitives of the barrel, the halving and rounding down of the HF. A fifth of the energy of
+step~1 goes, two thirds of it in the HF.
+\end{takeaway}
 
+\begin{phasetwo}[the Phase-2 towers subtract the pileup with a fit of 2019]
+The module that plays the role of Layer-1 in Phase-2, \code{l1tTowerCalibration}
+(\path{L1Trigger/L1CaloTrigger/python/l1tTowerCalibrationProducer_cfi.py}), opens with ``Choosen settings 6 March 2019,
+10\_3\_X MTD samples'' (line 4). Its pileup estimate counts the towers hit, converts the count into a number of vertices
+and the vertices into an energy per tower, with ``Parameters derived on 6 March 2019 on 10\_3\_X MTD samples'' (line 34,
+\code{nHits\_to\_nvtx\_params}; line 57, \code{nvtx\_to\_PU\_sub\_params}). At 60 collisions the towers of this step
+already hold $1443\GeV$; at 200 they will hold three times as much, and what decides how much of it is a jet is a fit
+made on samples of release 10\_3\_X.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 3: calorimeter Layer-2}
+\label{sec:12_layer2}
 
-\textbf{What the step does.} Layer-2 receives the 5760 tower words of one bunch crossing and runs four algorithms
-on them at once (\code{L1TStage2Layer2Producer}; the algorithms are
-\path{L1Trigger/L1TCalorimeter/src/firmware/Stage2Layer2*AlgorithmFirmwareImp1.cc}, with the parameters of the same
-\code{L1TCaloParamsRcd} payload). The one that matters for this book is the jet algorithm.
+Layer-2 (\code{L1TStage2Layer2Producer}) receives the 5760 tower words of one crossing and builds from them, at once,
+the jets, the e/$\gamma$ and $\tau$ candidates and the energy sums, with the algorithms of
+\path{L1Trigger/L1TCalorimeter/src/firmware/Stage2Layer2*AlgorithmFirmwareImp1.cc} and the parameters of the same
+\code{L1TCaloParamsRcd} payload. The one that matters for this book is the jet algorithm.
 
 \begin{plainwords}[A Level-1 jet in four lines]
-(1) \emph{Seed}: any tower of at least $4\GeV$ (\code{jetSeedThreshold = 4}) that is the largest of the
-$9\times9$ towers around it (ties are broken by a fixed mask, so that two equal towers cannot both win).
-(2) \emph{Window}: the jet is the sum of those 81 towers, $0.78\times0.78$ in $\eta\times\phi$ in the barrel,
-comparable to an anti-$k_{\mathrm T}$ jet of radius 0.4.
-(3) \emph{Pileup}: take the nine $\eta$ rings the window spans, add up \emph{all 72 towers in $\phi$} of each
-ring, and scale to the nine towers of the window, $\times9/72$: this estimate of what a quiet window of the same
-$\eta$ contains is subtracted (the ``$\phi$-ring'' subtraction, \code{jetPUSUsePhiRing = 1}). (4)
-\emph{Calibration}: the result is multiplied by a factor from a lookup table addressed by its $E_{\mathrm T}$ and
-$\eta$ (\code{jetCalibrationType = LUT}). The twelve largest jets, six per $\eta$ side, go to the global trigger.
+(1) \emph{Seed}: a tower of at least $4\GeV$ (\code{jetSeedThreshold}) that is the largest of the $9\times9$ towers
+around it. (2) \emph{Window}: the jet is the sum of those 81 towers, $0.78\times0.78$ in $\eta\times\phi$ in the barrel,
+comparable to an anti-$k_{\mathrm T}$ jet of radius 0.4. (3) \emph{Pileup}: add up all 72 towers in $\phi$ of the nine
+$\eta$ rings the window spans and scale to the nine towers of the window, $\times9/72$; this is subtracted (the
+``$\phi$-ring'' subtraction, \code{jetPUSUsePhiRing = 1}). (4) \emph{Calibration}: a lookup table addressed by the
+compressed $E_{\mathrm T}$ and $\eta$ gives a multiplier (10 bits, at most $1023/512=1.998$) and an addend, $y=mx+c$. The
+twelve largest jets go to the global trigger.
 \end{plainwords}
 
-The $\phi$-ring subtraction is the choice of 2024 and 2025. From 2016 to 2022 the estimate came from the ``chunky donut'', the
-three quietest of four $3\times9$ strips around the window; the payload still carries the name
-(\code{jetPUSType = ChunkyDonut}) but the flag wins: the method \code{create} of the jet algorithm reads
-\code{if (params\_->jetPUSUsePhiRing())} \code{PUSubMethod = "PhiRing1"}. The analyzer recomputes the estimate from the
-towers and finds the emulator's value for all four jets of the event.
-
-The other three algorithms, briefly. \emph{e/$\gamma$}: a seed tower of $2\GeV$ and its neighbours above
-$1\GeV$ form a cluster of at most 8 towers, kept if its shape, its HCAL fraction and the fine-grain bit look
-electromagnetic, with an isolation bit from the energy around it. \emph{$\tau$}: one or two merged clusters with an
-isolation bit; any narrow jet makes one. \emph{Sums}: the total transverse energy (ETT: all towers with
-$|i\eta|\leq28$), the missing transverse energy (ETM: the vector sum of the same towers, above a tower threshold
-that grows with the number of towers hit, read from \code{metPumLUT\_2023v0\_puppiMet\_fit.txt}; ETMHF: the same with
-the HF), and the jet sums HTT and HTM (the scalar and vector sum of the jets above $30\GeV$ with $|i\eta|\leq26$,
-that is $\abseta<2.5$; HTMHF with the HF jets).
-
-\textbf{The numbers of the event: the two jets.} Table~\ref{tab:12_jets} follows the two jets of the signal
-through the four lines of the box, and figure~\ref{fig:12_zoomb} shows them tower by tower.
+The $\phi$-ring subtraction is the choice of 2024 and 2025; until 2022 the estimate came from the ``chunky donut'', the
+three quietest of four $3\times9$ strips around the window. The payload still carries that name (\code{jetPUSType =
+ChunkyDonut}), but the flag wins (\path{Stage2Layer2JetAlgorithmFirmwareImp1.cc}, lines 172--175), and the analyzer
+recomputes the emulator's estimate from the towers for all four jets. The other algorithms, briefly. \emph{e/$\gamma$}: a
+seed of $2\GeV$ and its neighbours above $1\GeV$ form a cluster, kept if its shape, its HCAL fraction and the
+fine-grain bit look electromagnetic, with an isolation bit. \emph{$\tau$}: one or two merged clusters with an
+isolation bit; any narrow jet makes one. \emph{Sums}: ETT, the scalar sum of the towers with $|i\eta|\leq28$; ETM, their
+vector sum above a tower threshold that grows with the number of towers hit (a lookup table of the payload, node
+\code{etSumMetPUS});
+ETMHF, the same with the HF; HTT and HTM, the scalar and vector sum of the jets above $30\GeV$ with $\abseta<2.5$
+($|i\eta|\leq26$), HTMHF with the HF jets.
 
 \begin{table}[!htb]
-\centering\small
-\caption{Step 3: the arithmetic of the two signal jets in Layer-2, in GeV (\code{ledger\_12\_L1T.txt}, section 3).
-``$\phi$ rings'' is the summed $E_{\mathrm T}$ of the nine rings of the window over all $\phi$. The generator jets
-are those of chapter~\ref{ch:07_GenJet}.}
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\caption{Step 3: the four jets Layer-2 sends to the global trigger, in GeV, through the four lines of the box
+(\code{ledger\_12\_L1T.txt}, section 3; \code{l1t\_12\_L1T.log}, lines \code{L1Jet}). ``Rings'' is the $E_{\mathrm T}$ of the
+nine rings of the window over all $\phi$, ``left'' the window minus the pileup estimate, $\times$ the effective
+calibration factor; the generator jets are those of chapter~\ref{ch:07_GenJet}, the pileup jets have none.}
 \label{tab:12_jets}
-\begin{tabular}{@{}l rr@{}}
+\begin{tabular}{@{}rrr c rrrrrr l@{}}
 \toprule
- & $b$ jet, $\eta=-1.59$ & $\bar b$ jet, $\eta=-3.75$ (HF) \\
+$E_{\mathrm T}$ & $\eta$ & $\phi$ & seed $(i\eta,i\phi)$ & seed & window & rings & pileup & left & $\times$ & jet (generator \pt) \\
 \midrule
-\code{ak4GenJet} \pt{} (without the neutrino) & 117.8 (79.8) & 115.9 (115.9) \\
-seed tower $(i\eta,i\phi)$ & $(-18,50)$ & $(-34,12)$ \\
-seed tower & 14.5 & 44.5 \\
-$9\times9$ window & 56.0 & 170.0 \\
-$\phi$ rings of the window & 107.5 & 429.0 \\
-pileup estimate ($\times9/72$) & 13.0 & 53.5 \\
-window $-$ pileup & 43.0 & 116.5 \\
-calibration factor & 2.17 & 1.05 \\
-\textbf{L1 jet $E_{\mathrm T}$} & \textbf{93.5} & \textbf{122.5} \\
-L1 jet $\eta$, $\phi$ & $-1.52$, $-1.98$ & $-3.74$, $1.00$ \\
+122.5 & $-3.74$ & $1.00$ & $(-34,12)$ & 44.5 & 170.0 & 429.0 & 53.5 & 116.5 & 1.05 & $\bar b$ jet (115.9) \\
+93.5 & $-1.52$ & $-1.98$ & $(-18,50)$ & 14.5 & 56.0 & 107.5 & 13.0 & 43.0 & 2.17 & $b$ jet (117.8; 79.8 visible) \\
+39.0 & $0.65$ & $-0.41$ & $(8,68)$ & 15.5 & 33.0 & 139.0 & 17.0 & 16.0 & 2.44 & pileup \\
+28.0 & $0.39$ & $-2.85$ & $(5,40)$ & 5.0 & 26.5 & 128.0 & 16.0 & 10.5 & 2.67 & pileup \\
+\midrule
+283.0 & & & & & 285.5 & & 99.5 & & & all four \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\emph{The $b$ jet.} Its window holds $56.0\GeV$ for a jet of $79.8\GeV$ of visible particles, pileup included: this
-is the response of uncalibrated towers at the barrel--endcap boundary. The nine rings of the window hold
-$107.5\GeV$, and an eighth of that, $13.0\GeV$, is subtracted. The estimate is not only pileup: the window is part of
-its own rings, so that $56.0/8=7.0\GeV$ of the $13.0\GeV$ are the jet subtracted from itself. What is left,
-$43.0\GeV$, is just over half of the visible jet, and the calibration has to repair both the response and the
-over-subtraction: a factor 2.17, which lands at $93.5\GeV$. That is 21\,\% below the generator jet with its neutrino
-and 17\,\% above what the calorimeter could see: the lookup table knows the average jet of this $E_{\mathrm T}$ and
-$\eta$, not that this one hid $37.5\GeV$ in a neutrino. The direction is that of the centre of the seed tower,
-$(\eta,\phi)=(-1.52,-1.98)$, at $\Delta R=0.13$ from the generator jet.
+\textbf{The numbers of the event: the two jets} (table~\ref{tab:12_jets}). The window of the $b$ jet holds $56.0\GeV$ for
+$79.8\GeV$ of visible particles, pileup included: uncalibrated towers at the barrel--endcap boundary respond low. Its
+nine rings hold $107.5\GeV$, an eighth of which, $13.0\GeV$, is subtracted; but the window is part of its own rings, so
+$56.0/8=7.0\GeV$ of that is the jet subtracted from itself. What is left, $43.0\GeV$ or 86 counts, enters the lookup
+table, which answers with its largest multiplier, 1.998, and an addend of $8.0\GeV$: $\lfloor86\times1.998\rfloor+16=187$ counts,
+$93.5\GeV$, 21\,\% below the generator jet with its neutrino and 17\,\% above what the calorimeter could see; the table
+knows the average jet of this $E_{\mathrm T}$ and $\eta$, not that this one hid $37.5\GeV$ in a neutrino. Its direction is
+the centre of the seed tower, at $\Delta R=0.13$ from the generator jet. In the HF the picture is the opposite: the
+window holds $170.0\GeV$ for a generator jet of $115.9\GeV$, the excess is pileup, the estimate takes $53.5\GeV$, the
+multiplier is 1.055 and the jet comes out at $122.5\GeV$, 6\,\% above the truth: the pileup under this jet was a little
+above the average of its rings, and those $6.6\GeV$ decide an algorithm in step~6.
 
-\emph{The $\bar b$ jet.} In the HF the picture is the opposite. The window holds $170.0\GeV$ for a generator jet of
-$115.9\GeV$: here the excess is pileup (step~1). The rings hold $429\GeV$ and the estimate is $53.5\GeV$; what is left is $116.5\GeV$, the
-calibration is close to one, 1.05, and the jet comes out at $122.5\GeV$, 6\,\% above the truth: the pileup under this
-jet was a little above the average of its rings, and the difference stays in the jet. These $6.6\GeV$ decide an
-algorithm in step~6.
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet2_layer1_run1_event1.png}\hfill
-\includegraphics[width=0.47\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet1_layer1_run1_event1.png}
-\caption{Step 3, the two signal jets as the firmware sees them: the Layer-1 towers around the seed, one square per
-tower with its $E_{\mathrm T}$ in GeV (\code{l1t\_12\_L1T\_calo\_jet2/jet1\_layer1\_run1\_event1.png}). Left: the $b$
-jet, seed $(-18,50)$, window $56.0\GeV$. Right: the $\bar b$ jet in the HF, seed $(-34,12)$, window $170.0\GeV$.
-Black: the seed tower; red: the $9\times9$ window; blue: the nine $\eta$ rings of the pileup estimate, which
-continue over all 72 towers in $\phi$.}
-\label{fig:12_zoomb}
-\end{figure}
+\textbf{Everything else.} Layer-2 sends 4 jets, 9 e/$\gamma$ and 12 $\tau$ candidates (figure~\ref{fig:12_l2}). Two of
+the jets are pileup, in the barrel: the $39.0\GeV$ one is seeded by a single HCAL primitive of $15.5\GeV$ with nothing in
+the crossing before it (\path{trigprim_12_L1T.txt}, section~6), a hadron of an in-time collision; the $28.0\GeV$ one by a
+tower of $5.0\GeV$, the one barrel tower whose ECAL primitive is flagged high interest. With $16.0$ and $10.5\GeV$ left
+after the subtraction, the same multiplier at its ceiling and an addend of $7.5\GeV$ make them $39.0$ and $28.0\GeV$: at
+low energy the table adds more than it multiplies. The largest $\tau$, $54.0\GeV$ at $(-1.57,-1.93)$, is the core of the
+$b$ jet; the largest e/$\gamma$, $6.0\GeV$ at $\eta=0.44$, sits on the tower that seeds the $28.0\GeV$ jet. The sums:
+HTT is $132.5\GeV$, the $b$ jet and the pileup jet of $39.0\GeV$ (the HF jet is beyond $\abseta=2.5$, the $28.0\GeV$ one
+below $30\GeV$); ETT is $625\GeV$. The missing transverse energy is real but small, the neutrino's $37.5\GeV$ at
+$\phi=-2.10$ (\code{genMetTrue}, chapter~\ref{ch:06_Decay}); the trigger finds $\mathrm{ETMHF}=78.5\GeV$ at
+$\phi=-2.28$, twice too large: it is made of uncalibrated towers, in which the $b$ jet weighs $56.0\GeV$ and the $\bar b$
+jet opposite it $170\GeV$, and of all the pileup towers. \emph{What 2025 changed:} on the 2024 primitives, with the same
+payload, the four jets were $120.0$, $97.5$, $40.0$ and $32.0\GeV$, HTT $169.5\GeV$ and ETMHF $69.0\GeV$.
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{12_L1T/out/l1t_12_L1T_calo_layer2_run1_event1.png}
-\caption{Step 3, the four Layer-2 jets on the Layer-1 towers (\code{l1t\_12\_L1T\_calo\_layer2\_run1\_event1.png}): red,
-the $9\times9$ windows with the jet $E_{\mathrm T}$; blue, the $\phi$ rings of the two leading jets. The two jets
-in the magenta circles are the signal; the other two, in the barrel, are pileup.}
+\caption{Steps 2 and 3: the 1799 Layer-1 towers of the event and the four Layer-2 jets on them
+(\code{l1t\_12\_L1T\_calo\_layer2\_run1\_event1.png}): red, the $9\times9$ windows with the jet $E_{\mathrm T}$; blue, the
+$\phi$ rings of the two leading jets. The two jets in the magenta circles are the signal; the two in the barrel are
+pileup.}
 \label{fig:12_l2}
 \end{figure}
 
-\textbf{The numbers of the event: everything else.} Layer-2 sends 4 jets and lists of 9 e/$\gamma$ and 12 $\tau$
-candidates (figure~\ref{fig:12_l2}, table~\ref{tab:12_alljets}). Two of the four jets have no generator jet behind
-them, both in the barrel. The $39.0\GeV$ one, at $(0.65,-0.41)$, is seeded by a single HCAL primitive of $15.5\GeV$ in
-tower $(8,68)$, with nothing in the crossing before it (\path{trigprim_12_L1T.txt}, section 6): a hadron of an in-time
-pileup collision. The $28.0\GeV$ one, at $(0.39,-2.85)$, is seeded by a tower of $5.0\GeV$ at $(5,40)$, the one barrel
-tower whose ECAL primitive is flagged high interest (the flag of step~1, used by the readout of
-chapter~\ref{ch:13_FED}). Their windows hold $33.0$ and $26.5\GeV$ and their
-pileup estimates $17.0$ and $16.0\GeV$ (the same for all jets of the same $\eta$, as the method wants), so what is left
-is $16.0$ and $10.5\GeV$, and the calibration, made for real jets whose towers respond low, multiplies it by 2.44 and
-2.67 (figure~\ref{fig:12_calib}). No jet is seeded in the endcap, and none in tower ring 28. The largest $\tau$
-candidate, $54.0\GeV$ at $(-1.57,-1.93)$, is the core of the $b$ jet; the largest e/$\gamma$ candidate has $6.0\GeV$ and
-sits at $(0.44,-2.85)$, on the tower that seeds the $28.0\GeV$ jet.
-
-\begin{table}[!htb]
-\centering\small
-\caption{Step 3: the four jets Layer-2 sends to the global trigger, in GeV (\code{ledger\_12\_L1T.txt}, section 3).}
-\label{tab:12_alljets}
-\begin{tabular}{rrr c rrrr l}
-\toprule
-$E_{\mathrm T}$ & $\eta$ & $\phi$ & seed $(i\eta,i\phi)$ & seed & window & pileup & calibration & what it is \\
-\midrule
-122.5 & $-3.74$ & $1.00$ & $(-34,12)$ & 44.5 & 170.0 & 53.5 & 1.05 & the $\bar b$ jet \\
-93.5 & $-1.52$ & $-1.98$ & $(-18,50)$ & 14.5 & 56.0 & 13.0 & 2.17 & the $b$ jet \\
-39.0 & $0.65$ & $-0.41$ & $(8,68)$ & 15.5 & 33.0 & 17.0 & 2.44 & no generator jet, barrel \\
-28.0 & $0.39$ & $-2.85$ & $(5,40)$ & 5.0 & 26.5 & 16.0 & 2.67 & no generator jet, barrel \\
-\midrule
-283.0 & & & & & 285.5 & 99.5 & & all four \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \begin{figure}[!htb]
 \centering
-\begin{tikzpicture}[x=0.085cm, y=1.1cm, font=\scriptsize]
-\draw[->] (0,0.7) -- (146,0.7) node[right] {window $-$ pileup [GeV]};
-\draw[->] (0,0.7) -- (0,3.2) node[above right] {calibration factor};
-\foreach \x in {0,20,...,140} \draw (\x,0.7) -- (\x,0.64) node[below] {\x};
-\foreach \y in {1,2,3} { \draw (0,\y) -- (-1,\y) node[left] {\y}; \draw[black!15] (0,\y) -- (142,\y); }
-\foreach \x/\y in {43.0/2.17, 16.0/2.44, 10.5/2.67} \fill[blue!60!black] (\x,\y) circle (1.6pt);
-\fill[red!55!black] (116.5,1.05) circle (1.6pt);
-\node[anchor=west] at (45,2.17) {the $b$ jet: $43.0\times2.17=93.5$};
-\node[anchor=east] at (115.5,1.3) {the $\bar b$ jet (HF): $116.5\times1.05=122.5$};
-\node[anchor=west] at (12,2.8) {the pileup jets: $16.0\times2.44=39.0$, $10.5\times2.67=28.0$};
-\end{tikzpicture}
-\caption{Step 3, the calibration of the four jets (table~\ref{tab:12_alljets}): the factor by which Layer-2
-multiplies what is left of the window after the pileup subtraction. Blue: barrel and endcap; red: HF. The lookup
-table is steep at low energy: a window with $10.5\GeV$ left becomes a jet of $28.0\GeV$.}
-\label{fig:12_calib}
+\begin{minipage}[c]{0.47\textwidth}
+\includegraphics[width=\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_calo_jet2_layer1_run1_event1.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.49\textwidth}
+\captionsetup{width=\linewidth}
+\caption[Step 3, the $b$ jet as the firmware sees it]{Step 3, the $b$ jet as the firmware sees it: the Layer-1 towers
+around the seed $(-18,50)$, black, with their $E_{\mathrm T}$ in GeV (\path{l1t_12_L1T_calo_jet2_layer1_run1_event1.png}). Red: the $9\times9$ window,
+$56.0\GeV$; blue: the nine $\eta$ rings of the pileup estimate, $107.5\GeV$ over all $\phi$, of which the window itself is
+a part. The $\bar b$ jet is the right panel of figure~\ref{fig:12_hfzoom}.}
+\label{fig:12_zoomb}
+\end{minipage}
 \end{figure}
 
-The sums tell the same story in one number each. HTT counts only jets above $30\GeV$ within $\abseta<2.5$: the
-$b$ jet, $93.5\GeV$, and the pileup jet of $39.0\GeV$, together $132.5\GeV$; the jet in the HF does not enter it, the
-pileup jet does. ETT, the sum of the towers of barrel and endcap, is $625\GeV$. The missing transverse energy is real
-in this event, but small: the neutrino, $37.5\GeV$ at $\phi=-2.10$ (\code{genMetTrue} of chapter~\ref{ch:06_Decay}).
-The trigger finds $\mathrm{ETMHF}=78.5\GeV$ at $\phi=-2.28$, near the neutrino but twice too large: the sum is made of
-uncalibrated towers, in which the $b$ jet weighs $56.0\GeV$ and the $\bar b$ jet opposite to it $170\GeV$, and of all
-the pileup towers. $\mathrm{HTMHF}$, the same made of the calibrated jets above $30\GeV$, is $66.0\GeV$: the two signal
-jets, $122.5$ and $93.5\GeV$ almost back to back, would leave $34\GeV$; the pileup jet of $39.0\GeV$ makes the rest.
+\begin{takeaway}
+A Level-1 jet is a $9\times9$ tower window around a local maximum, minus an eighth of its nine $\eta$ rings, through a
+lookup-table calibration. The subtraction takes the jet from itself and the calibration puts it back on average: the
+$b$ jet, $43.0\GeV$ after subtraction, becomes $93.5\GeV$; the HF jet, inflated by pileup, comes out 6\,\% above its
+generator jet; two of the four jets, and the ETMHF twice the neutrino, are made by the pileup.
+\end{takeaway}
+
+\begin{pitfall}[the 2025 jets are calibrated with the parameters of 2024]
+The calorimeter parameters of the 2025 global tag, record \code{L1TCaloParamsRcd}, are
+\path{L1TCaloParams_static_2024_v0_1_mc} (payload
+\code{9dd37deb\ldots}, inserted on 26 June 2024): its jet compression tables are the files
+\path{lut_pt_compress_2017v1.txt} and \path{lut_eta_compress_2017v1.txt} of the release, and it has no node for the
+Layer-1 zero-suppression factors that the emulator can apply (\code{layer1ECalZS}, \code{layer1HCalZS},
+\path{CaloParamsHelper.h}, lines 79--80; \path{L1TCaloLayer1FetchLUTs.cc}, lines 200 and 268). The release carries the 2025 parameters only as python,
+\path{caloParams_2025_v0_2_cfi.py}, with the 2025 jet calibration (lines 44--46) and those factors (lines 79, 114), loaded by no era and no global tag but by
+\path{L1TSettingsToCaloParams_2025_v0_2} of \path{L1Trigger/Configuration/python/customiseSettings.py} (line 4); its
+MET file \path{metPumLUT_2023v0_puppiMet_fit.txt} (line 57) is not in the data package of the release
+(\path{data-L1Trigger-L1TCalorimeter}, version \code{V01-03-00}). Applied to the same windows, the 2025 calibration tables would give
+our $\bar b$ jet $146.5\GeV$ instead of $122.5$ and the $b$ jet $100.5$ instead of $93.5$ (companion):
+\code{L1\_SingleJet120} would pass by $26.5\GeV$, not $2.5$.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 calorimeter $H_{\mathrm T}$ is always zero]
+The Phase-2 calorimeter $H_{\mathrm T}$, \code{l1tCaloJetHTT}, reads its jets with \code{BXVCaloJetsInputTag =
+("L1CaloJet", "CaloJets")} (\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py}, line 115). No module has the
+label \code{L1CaloJet}: the producer of line 108 is \code{l1tCaloJet}, and it writes its jets with the instance name
+\code{L1CaloJetCollectionBXV} (\path{L1Trigger/L1CaloTrigger/plugins/L1CaloJetProducer.cc}, line 341). In
+\path{L1CaloJetHTTProducer.cc} the sum is set to 0 (line 78) and filled only if the jet handle is valid (line 84): the product is written as 0 for
+every event and kept in the output (\path{L1Trigger_EventContent_cff.py}, line 210). Nothing fails because nothing
+reads it.
+\end{phasetwo}
+
+\begin{phasetwo}[the Phase-2 jets are corrected with JECs of March 2022]
+The jets of the Phase-2 global trigger are seeded cones on PUPPI candidates, \code{l1tSC4PFL1PuppiCorrectedEmulator} and
+\code{l1tSC8PFL1PuppiCorrectedEmulator} (\path{L1Trigger/Phase2L1GT/python/l1tGTProducer_cff.py}, lines 16--17). Both
+are corrected with \path{jecs_20220308.root}, and the cone of radius 0.8 with the directory of the cone of 0.4,
+\code{L1PuppiSC4EmuJets} (\path{L1Trigger/Phase2L1ParticleFlow/python/l1pfJetMet_cff.py}, lines 11--19): wide jets get
+the corrections of narrow ones. The comment of line 29 says why the modifiers are what they are: ``Using
+phase2\_hgcalV10 to customize the config for all 106X samples, since there's no other modifier for it''.
+\end{phasetwo}
 
 \FloatBarrier
 \section{Step 4: muon trigger primitives and track finders}
+\label{sec:12_muon}
 
-\textbf{What the step does.} The muon chambers are outside the calorimeters and the return yoke, so that whatever
-leaves a line of hits in several stations is, with luck, a muon. Each chamber makes a local track segment, a
-\emph{stub}, every 25\,ns. A DT chamber fits the drift times of its layers to a segment with a position and a
-bending angle in $\phi$ (\code{simDtTriggerPrimitiveDigis}). A CSC finds a pattern of wire-group hits in its six
-layers (the anode pattern, ALCT, which gives $\eta$ and the bunch crossing) and a pattern of half-strips (the
-cathode pattern, CLCT, which gives $\phi$ and the bend) and correlates them into one stub, the LCT
-(\code{simCscTriggerPrimitiveDigis}); in Run~3 the GEM pads in front of ME1/1 can confirm it. The RPCs send their
-hits as they are. Like the calorimeter primitives of step~1, these are made here, in the L1 job, from the digis that
-chapter~\ref{ch:11_DIGI} stored; unlike those, they are made in the L1 job in production too. The stubs go to three track finders that divide the detector in $\eta$
-(table~\ref{tab:12_tf}). Each is divided in $\phi$ into processors (12 wedges of $30^\circ$ in the barrel, 6
-sectors of $60^\circ$ per side elsewhere, 36 processors in all) that link stubs of different stations into a track
-and assign it a \pt{} from the bending between stations: the EMTF with a boosted decision tree stored as a lookup
-table of $2^{30}$ addresses (\code{PtAssignmentEngine2017}, forest \code{L1TMuonEndCapForest\_v9\_Run3\_2023\_mc}). Each
-processor sends up to three candidates, with a quality that says how many stations took part.
+The muon chambers sit outside the calorimeters and the return yoke, so that whatever leaves a line of hits in several
+stations is, with luck, a muon. Each chamber makes a local segment, a \emph{stub}, every 25\,ns. A DT chamber fits the
+drift times of its layers to a segment with a position and a bending angle (\code{simDtTriggerPrimitiveDigis}). A CSC
+finds a pattern of wire groups in its six layers (the ALCT, which gives $\eta$ and the bunch crossing) and of
+half-strips (the CLCT, $\phi$ and the bend) and correlates them into one stub, the LCT
+(\code{simCscTriggerPrimitiveDigis}); the GEM pads in front of ME1/1 can confirm it, and it also flags hadronic showers.
+The RPCs send their hits as they are. Unlike the calorimeter primitives, these are made in the L1 job in production too.
+Three track finders divide the detector in $\eta$ (table~\ref{tab:12_tf}), each in $\phi$ into processors (36 in all),
+which link stubs of different stations into a track and give it a \pt{} from the bending between stations; each sends up
+to three candidates, with a quality that says which stations took part.
 
 \begin{table}[!htb]
 \centering\small
@@ -798,20 +714,18 @@ processor sends up to three candidates, with a quality that says how many statio
 region & $\abseta<0.83$ & $0.83<\abseta<1.24$ & $1.24<\abseta<2.4$ \\
 stubs & DT segments, with RPC hits merged in by the TwinMux & DT segments, CSC stubs, RPC hits & CSC stubs, RPC hits \\
 processors & 12 wedges of $30^\circ$ & 6 sectors of $60^\circ$ per side & 6 sectors of $60^\circ$ per side \\
-method & Kalman filter, from the outer station inwards & comparison with stored patterns (the 2024 set, \code{t17}, \code{v3}) & patterns, then \pt{} from a decision-tree table \\
+method & Kalman filter, from the outer station inwards & comparison with stored patterns (\code{t17}, \code{v3}) & patterns, then \pt{} from a decision-tree table \\
 bunch crossings & $-2$ to $+2$ & 0 & $-3$ to $+3$, stubs within 2 \\
 module & \code{simKBmtfDigis} & \code{simOmtfDigis} & \code{simEmtfDigis} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{The numbers of the event.} The two $b$ jets give the muon system nothing: the generator event of
-chapter~\ref{ch:06_Decay} has no muon above $1\GeV$, and chapter~\ref{ch:10_SIM} found no hit of the signal in any
-muon chamber. This time the pileup gives the trigger nothing either (figure~\ref{fig:12_muon}). The 7611 muon digis of
-chapter~\ref{ch:11_DIGI}, whose linked hits are mostly of earlier crossings, give 10 ALCTs and 9 CLCTs in the CSCs,
-correlated into 5 LCTs, and 72 GEM pads in 44 clusters; no DT segment and no RPC hit. The EMTF receives the five CSC
-stubs, and none of them is in bunch crossing 0: two are in $-1$, three in $+1$, all in the inner ring of the first
-station (ME1/1), in sector 1 of the two endcaps:
+\textbf{The numbers of the event.} The two $b$ jets give the muon system nothing: the generator event has no muon above
+$1\GeV$ (chapter~\ref{ch:06_Decay}) and the signal no hit in a chamber (chapter~\ref{ch:10_SIM}). The 7611 muon digis,
+whose linked hits are mostly of earlier crossings (chapter~\ref{ch:11_DIGI}), give 10 ALCTs and 9 CLCTs, correlated
+into 5 LCTs, and 72 GEM pads in 44 clusters; no DT segment, no RPC hit, no shower (figure~\ref{fig:12_muon}). The EMTF
+receives the five stubs, all in ME1/1, in sector 1 of the two endcaps, and none in our crossing:
 
 \begin{center}\small
 \begin{tabular}{lcccccc}
@@ -827,211 +741,218 @@ $-$, ME1/1 chamber 6 & $+1$ & $-1.970$ & $0.835$ & $-586$ & 167 & 7 \\
 \end{tabular}
 \end{center}
 
-\noindent A track needs stubs in at least two stations, and these are five single stubs of one station: the EMTF
-builds no track, the BMTF and the OMTF have no stub, and no candidate leaves the track finders. Two of the three stubs
-of bunch crossing $+1$ lie within $\Delta R=0.2$ of a soft muon of that crossing, $1.2\GeV$ each, born at $z=2.8$ and
-$3.2$\,m, decays in flight just in front of the endcap calorimeter; the other three have no charged particle with
-muon-chamber hits near them in their crossing (the truth of the file, \code{mix:MergedTrackTruth}; companion). (Had
-there been a track, its ``mode'' would be a 4-bit word, one bit per station, ME1 the highest: 15 for all four
-stations, 12 for the first two. The quality sent to the $\mu$GMT follows from it, and the algorithms of step~6 ask for
-a minimum quality: 12 or more for a single-muon algorithm, 8 for a double-muon one, 4 for the ``open'' ones.)
-
-\begin{plainwords}[Where the muon of the three crossings went]
-The file still has the simulated truth of every collision of the 16 crossings (\code{mix:MergedTrackTruth},
-$211\,377$ \code{TrackingParticle}s, $13\,384$ of them of our crossing). When this chapter mixed only the three
-crossings $-1$ to $+1$, the trigger found one muon: a $\mu^-$ of $\pt=2.78\GeV$ at $\eta=-2.08$, the daughter of a
-$K^-$ of an in-time pileup collision that decayed in flight at $r=58.5\cm$, $z=-214\cm$, with 29 hits in the muon
-chambers; the EMTF measured it at $3.0\GeV$. That collision is library event 92. The draw of the 16 crossings puts it
-into bunch crossing $-11$ (chapter~\ref{ch:10_SIM}), and the muon is still in the file, with the same hits, but
-$275\ns$ before our crossing: earlier than the CSC strips integrate (from $-250\ns$, chapter~\ref{ch:11_DIGI}), and
-far outside the crossings $-3$ to $+3$ that the EMTF considers. Of the 52 muons above $1\GeV$ of the 16 crossings, four
-are of our own crossing, and none of them made a stub.
-\end{plainwords}
+\noindent A track needs stubs in two stations, and these are five single stubs of one station: no track finder sends
+a candidate. Two of the three stubs of crossing $+1$ lie at $\Delta R=0.20$ from a soft muon of that crossing, $1.25$
+and $1.17\GeV$, born at $z=2.83$ and $3.15\,$m, decays in flight in front of the endcap calorimeter; the other three have
+no charged particle with muon-chamber hits near them in their crossing (\code{mix:MergedTrackTruth}; companion). The
+muon of library event 92 that chapter~\ref{ch:11_DIGI} followed is in crossing $-11$, $275\ns$ before ours, far outside
+the crossings $-3$ to $+3$ that the EMTF looks at. (Had there been a track, its 4-bit \emph{mode}, one bit per station,
+would set its quality: single-muon algorithms ask for 12 or more, double-muon ones for 8, ``open'' ones for 4.)
+\emph{What 2025 changed:} nothing; steps 4 and 5 are line for line those of the 2024 run.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.8\textwidth]{12_L1T/out/l1t_12_L1T_muon_etaphi_run1_event1.png}\\[4pt]
-\includegraphics[width=0.8\textwidth]{12_L1T/out/l1t_12_L1T_muon_rz_run1_event1.png}
-\caption{Steps 4 and 5, the muon trigger of the event, in $\eta$--$\phi$ (top) and in $r$--$z$ (bottom)
-(\code{l1t\_12\_L1T\_muon\_etaphi/rz\_run1\_event1.png}). Triangles: the five CSC stubs, all open (bunch crossings $-1$
-and $+1$), all in the inner ring of the first endcap station; no track-finder candidate (red circles) and no muon of
-the $\mu$GMT (stars). The dashed lines are the limits of the three track finders, $\abseta=0.83$, 1.24 and 2.4. The
-signal jets (magenta) have nothing to do with the muon system. The right panels list the counts.}
+\includegraphics[width=0.495\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_muon_etaphi_run1_event1.png}\hfill
+\includegraphics[width=0.495\textwidth,trim=0 0 475 0,clip]{12_L1T/out/l1t_12_L1T_muon_rz_run1_event1.png}
+\caption{Steps 4 and 5, the muon trigger of the event in $\eta$--$\phi$ (left) and $r$--$z$ (right)
+(\code{l1t\_12\_L1T\_muon\_etaphi/rz\_run1\_event1.png}). Triangles: the five CSC stubs, all open (crossings $-1$ and
+$+1$); no track-finder candidate, no $\mu$GMT muon. Dashed lines: the limits of the three track finders. Magenta: the
+signal jets.}
 \label{fig:12_muon}
 \end{figure}
 
+\begin{takeaway}
+The muon trigger sees stubs, the local segments of single chambers, and needs two stations to make a track and give it
+a \pt. Our $b\bar b$ event has no muon; the pileup of the neighbouring crossings left five single stubs in the first
+station, none in our crossing, and no track. Every muon algorithm of step~6 is false for this event.
+\end{takeaway}
+
+\begin{pitfall}[the 2025 CSC shower thresholds are set but not read]
+The era modifier \code{run3\_CSC\_2025} gives the two CSC primitive producers the 2025 shower thresholds under the name
+\code{showerParams} (\path{L1Trigger/CSCTriggerPrimitives/python/cscTriggerPrimitiveDigis_cfi.py}, lines 77--79:
+``update shower thresholds for 2025 runs'', \code{showerPSet\_2025} of \path{params/showerParams.py}, line 98), but the
+producer reads \code{showerParam} (\path{src/CSCBaseboard.cc}, line 6), set at line 49 to the older \code{showerPSet}.
+The effective configuration of our job carries both (\path{settings_12_L1T.txt}): the 2025 set (anode only everywhere,
+ME1/1 and ME1/2 thresholds of 1000) is never used, and the showers are found with the earlier one (anode and cathode in
+ME1/1, ME2/1, ME3/1, ME4/1; in ME1/1 thresholds of 140 and 100). The
+2025 menu has three shower algorithms (\code{L1\_SingleMuShower\_Nominal}, \code{\_Tight}, \code{L1\_TwoMuShower\_Loose}),
+whose simulated rate and efficiency are therefore those of the old thresholds. Our event has no shower.
+\end{pitfall}
+
+\begin{pitfall}[the EMTF assigns \pt{} with the 2017 engine]
+\code{simEmtfDigis} runs with \code{Era = 'Run3\_2021'} (\path{L1Trigger/L1TMuonEndCap/python/simEmtfDigis_cfi.py},
+line 167), and for that era \path{EMTFSetup.cc} creates \code{PtAssignmentEngine2017} with the comment ``TODO -
+implement ver 2021'' (lines 26--27). The forest it evaluates is \code{L1TMuonEndCapForest\_v9\_Run3\_2023\_mc}, with the
+endcap parameters \code{L1TMuonEndCapParams\_Run3\_2023\_mc}, and the barrel parameters are
+\code{L1TMuonBarrelParams\_Stage2v1\_2018\_mc}: the endcap \pt{} of a 2025 simulation is the 2023 training read through
+the 2017 address layout.
+\end{pitfall}
+
+\begin{phasetwo}[Phase-2 keeps the Run-3 track finders, on payloads of 2018 to 2022]
+Under \code{phase2\_trigger} the muon task is replaced by one that still lists \code{simBmtfDigis}, \code{simKBmtfDigis},
+\code{simEmtfDigis}, \code{simOmtfDigis} and \code{simGmtStage2Digis} (\path{L1Trigger/L1TMuon/python/simDigis_cff.py},
+line 111), next to the Phase-2 finders \code{simOmtfPhase2Digis} and \code{simEmtfDigisPhase2}
+(\path{SimL1Emulator_cff.py}, lines 134--143) that feed the Phase-2 muon trigger. In a Phase-2 job the Run-3 finders read
+\code{L1TMuonBarrelParams\_Stage2v1\_2018\_mc}, \code{L1TMuonEndCapForest\_v8\_Run3\_2022\_mc} and
+\code{L1TMuonGlobalParams\_Stage2v0\_2018\_mc} from the Phase-2 global tag \code{150X\_mcRun4\_realistic\_v1}.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 5: the global muon trigger}
+\label{sec:12_gmt}
 
-\textbf{What the step does.} The $\mu$GMT (\code{L1TMuonProducer}) receives up to 108 candidates per bunch
-crossing, three from each of the 36 processors, and must hand eight muons to the global trigger. It does three
-things. It converts the coordinates, which each processor gives relative to its own sector, to global ones, and
-extrapolates each muon from the second muon station back to the vertex through the magnetic field with a lookup
-table, because the global trigger wants to compute invariant masses and angles to jets with directions at the
-vertex. It removes the \emph{ghosts}: a muon at the border of two sectors, of two wedges, or of two track finders
-is found twice, and of two candidates that are close in the coordinates (\code{emtfCancelMode = coordinate}) or
-share stubs (\code{bmtfCancelMode = kftracks}) only the one of higher quality is kept. And it sorts what is left
-by a rank made of \pt{} and quality and keeps the first eight. It also sums the calorimeter towers around each
-muon for an isolation bit (\code{simGmtCaloSumDigis}).
+The $\mu$GMT (\code{L1TMuonProducer}, \code{simGmtStage2Digis}) receives up to 108 candidates per crossing, three from each
+of the 36 processors, and hands eight muons to the global trigger. It converts the coordinates, which each processor
+gives in integers relative to its own sector (\pt{} in steps of $0.5\GeV$, $\eta$ in steps of 0.010875, $\phi$ in units of
+$2\pi/576$ from the edge of the sector), to global ones, and extrapolates each muon from the second station back to the
+vertex with a lookup table, because the global trigger computes masses and angles to jets with directions at the
+vertex. It removes the \emph{ghosts}: a muon at the border of two sectors or two track finders is found twice, and of two
+candidates close in the coordinates (\code{emtfCancelMode = coordinate}) or sharing stubs (\code{bmtfCancelMode =
+kftracks}) only the one of higher quality is kept. It sorts what is left by \pt{} and quality, keeps eight, and adds an
+isolation bit from the calorimeter towers around each muon (\code{simGmtCaloSumDigis}). The menu has 180 algorithms with
+a muon in them; without the ghost removal a single low-\pt{} muon on a sector border would fire the dimuon ones.
 
-\textbf{The numbers of the event.} None: no track finder sends a candidate, and the $\mu$GMT sends the global
-trigger no muon. Every algorithm of the menu with a muon in it is false for this event. The step is best seen on a
-muon found twice, and the version of this chapter with three crossings had one: the kaon muon of the box of step~4
-crossed the boundary between EMTF sectors 3 and 4 at $\phi=-165^\circ$, and both sectors built a track, with two and
-with four stations ($\pt=2.0$ and $3.0\GeV$, qualities 7 and 15). The two candidates arrived from processors 2 and 3
-of the negative side with identical coordinates, $(\eta,\phi)=(-2.088,-2.880)$; the $\mu$GMT recognised a ghost,
-discarded the quality-7 one and sent \emph{one} muon, extrapolated to the vertex at $(\eta,\phi)=(-2.066,3.098)$: $0.31$
-in $\phi$, across the $\pm\pi$ line, the curl of a $3\GeV$ track between the collision point and the second station.
-Table~\ref{tab:12_gmt} shows the integers behind it: a transverse momentum in steps of $0.5\GeV$,
-$\pt=(\mathrm{hwPt}-1)\times0.5\GeV$; a pseudorapidity in steps of $0.010875$; and an azimuth in units of $2\pi/576$
-counted \emph{from the edge of the processor's own sector}, a sector being 96 units wide. The same muon is at 96, the
-far edge, for processor 2 and at 0, the near edge, for processor 3: the two numbers are the same place.
+\textbf{The numbers of the event.} None: no track finder sent a candidate, and the $\mu$GMT sends no muon
+(figure~\ref{fig:12_muon}).
 
-\begin{table}[!htb]
-\centering\small
-\caption{Step 5 at work on the kaon muon of the three-crossing version of the chapter: the two EMTF candidates and
-the muon the $\mu$GMT makes of them (\code{l1t\_12\_L1T.log} of that version, lines \code{TFCand} and \code{uGMT muon};
-companion).}
-\label{tab:12_gmt}
-\begin{tabular}{@{}l ccc ccc c@{}}
-\toprule
- & hwPt & hwEta & hwPhi & \pt{} [GeV] & $\eta$ & $\phi$ & quality \\
-\midrule
-EMTF, processor 2 (sector 3) & 5 & $-192$ & 96 & 2.0 & $-2.088$ & $-2.880$ & 7 \\
-EMTF, processor 3 (sector 4) & 7 & $-192$ & 0 & 3.0 & $-2.088$ & $-2.880$ & 15 \\
-\midrule
-$\mu$GMT muon, at the second station & & & & 3.0 & $-2.088$ & $-2.880$ & 15 \\
-$\mu$GMT muon, at the vertex & & & & & $-2.066$ & $3.098$ & \\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{takeaway}
+The $\mu$GMT turns up to 108 regional candidates into at most eight muons with directions at the vertex, and protects
+the rate of the muon algorithms by cancelling the muons found twice. In our event it has nothing to do.
+\end{takeaway}
 
-Without the ghost removal that event would have had two muons at the same place and would have fired every dimuon
-algorithm with a low threshold; the menu has 180 algorithms with a muon in them, so this small step protects the rate
-of more than a third of the menu.
+\begin{pitfall}[two barrel track finders run, the $\mu$GMT reads one]
+The L1 job runs both the Kalman BMTF (\code{simKBmtfDigis}) and the BMTF that the $\mu$GMT read up to the 2018 settings
+(\code{simBmtfDigis}; \path{L1Trigger/L1TMuon/python/simDigis_cff.py}, line 96), and writes both candidate collections, with the same
+instance name \code{BMTF}. The $\mu$GMT reads \code{simKBmtfDigis:BMTF} (\path{simGmtStage2Digis_cfi.py}, line 10, and
+line 62 under \code{stage2L1Trigger\_2021}; \code{simBmtfDigis} under the modifiers up to 2018, lines 41--55). A study that takes the barrel candidates from \code{simBmtfDigis} measures
+an algorithm that no longer decides anything.
+\end{pitfall}
 
 \FloatBarrier
 \section{Step 6: the global trigger}
+\label{sec:12_ugt}
 
-\textbf{What the step does.} The $\mu$GT (\code{L1TGlobalProducer}) is where the event stops being data and
-becomes a decision. Its input is short: at most 12 jets, 12 e/$\gamma$, 12 $\tau$, 8 muons, each a transverse
-energy, an $\eta$, a $\phi$ and a few quality bits, plus the energy sums and a few external signals (the beam
-pick-ups that say that two filled bunches are crossing). Its program is the \emph{menu}, a list of up to 512
-\emph{algorithms}; ours is \code{L1Menu\_Collisions2025\_v1\_0\_0} (the payload \code{L1Menu\_Collisions2025\_v1\_0\_0\_xml}
-of \code{L1TUtmTriggerMenuRcd}), with 465 algorithms built from 481 \emph{conditions}. A condition is a
-requirement on objects, for example \code{JET90}: ``a jet with $E_{\mathrm T}\geq90\GeV$''; or
-\code{JET35[JET-ETA\_2p52]}: the same above $35\GeV$ with $\abseta<2.523$; or \code{mass\_inv\{JET35,JET35\}[MASS\_MIN\_800]}:
-two jets above $35\GeV$ with an invariant mass above $800\GeV$. An algorithm is a logical expression of
-conditions (AND, OR, NOT) with a name, \code{L1\_SingleJet90}. The firmware evaluates all 465 at once, in a few
-bunch crossings. Each algorithm then has a \emph{prescale} $N$ (only one in $N$ of its positive decisions counts;
-the low-threshold algorithms need it to fit in the rate) and a mask, and the logical OR of what survives is the
-\emph{FinalOR}: 1 means that the event is read out.
+The $\mu$GT (\code{L1TGlobalProducer}, \code{simGtStage2Digis}) is where the event becomes a decision. Its input is short:
+at most 12 jets, 12 e/$\gamma$, 12 $\tau$ and 8 muons, each an $E_{\mathrm T}$, an $\eta$, a $\phi$ and a few bits, the
+energy sums, the CICADA score and a few external signals (the beam pick-ups that say that two filled bunches cross).
+Its program is the \emph{menu}, ours \code{L1Menu\_Collisions2025\_v1\_0\_0} (payload of \code{L1TUtmTriggerMenuRcd}):
+465 \emph{algorithms} built from 481 \emph{conditions}. A condition is a requirement on objects: \code{JET90}, ``a jet
+with $E_{\mathrm T}\geq90\GeV$''; \code{JET35[JET-ETA\_2p52]}, the same above $35\GeV$ with $\abseta<2.523$;
+\code{mass\_inv\{JET35,JET35\}[MASS\_MIN\_800]}, two jets above $35\GeV$ with a mass above $800\GeV$. An algorithm is a
+logical expression of conditions with a name, \code{L1\_SingleJet90}; the firmware evaluates all of them at once. Each
+then has a \emph{prescale} $N$ (only one in $N$ of its positive decisions counts) and a mask, and the OR of what
+survives is the \emph{FinalOR}: 1 means that the crossing is read out. Every algorithm is also a \emph{seed}: each path
+of the HLT starts by asking whether a few named algorithms fired, and reconstructs nothing if they did not.
 
-Of the 465 algorithms of this menu, 180 involve a muon, 112 an e/$\gamma$, 30 a $\tau$ and 119 only jets and sums
-(the 2024 menu had 408: 180, 89, 27 and 93). Fifteen are of a new kind, introduced in 2024: eight
-\code{L1\_CICADA\_*} and seven \code{L1\_AXO\_*} cut on an \emph{anomaly score}
-computed by a small neural network (for CICADA an autoencoder on the $18\times14$ calorimeter regions of Layer-1,
-\code{simCaloStage2Layer1Summary}), which is large for an event that does not look like the bulk of the collisions.
+Of the 465 algorithms, 180 involve a muon, 112 an e/$\gamma$, 30 a $\tau$ and 119 only jets and sums. Fifteen are of a
+kind introduced in 2024: eight \code{L1\_CICADA\_*} and seven \code{L1\_AXO\_*} cut on an \emph{anomaly score} computed
+by a small neural network (for CICADA an autoencoder on the $18\times14$ calorimeter regions of Layer-1,
+\code{simCaloStage2Layer1Summary}), large for a crossing that does not look like the bulk of collisions.
 
-\begin{plainwords}[The simulation runs without prescales]
-The emulator is configured with \code{AlgorithmTriggersUnprescaled = True} and \code{AlgorithmTriggersUnmasked =
-True} (\path{L1Trigger/L1TGlobal/python/simGtStage2Digis_cfi.py}), and the prescale payload of the global tag is
-called \code{L1TGlobalPrescalesVetos\_passThrough\_mc}. Every algorithm has prescale 1, so in the simulation ``fired''
-and ``kept'' are the same thing, and \code{L1\_ZeroBias}, which only asks that two bunches cross, fires on every
-event: the FinalOR of a simulated event is always 1. In data the prescale column of the run decides, and
-\code{L1\_ZeroBias} keeps one crossing in many thousands. The question to ask of a simulated event is therefore not
-``is the FinalOR 1'' but ``which algorithms fired'', and which of them the analysis one has in mind can use.
-\end{plainwords}
-
-\textbf{The numbers of the event.} 54 of the 465 algorithms fire. Eight of them do not look at any object and
-would fire on any simulated crossing: \code{L1\_ZeroBias}, its copy, \code{L1\_AlwaysTrue}, the three beam pick-up
-algorithms and the two minimum-bias algorithms that ask for one HF tower on each side. Table~\ref{tab:12_algos}
-lists the other 46 with the objects that satisfy them, which the emulator records for every condition (the object
-map, printed in the log), and figure~\ref{fig:12_ladders} shows where the event stands on the thresholds of the
-menu.
+\textbf{The numbers of the event.} 54 of the 465 algorithms fire. Eight look at no object and fire on any simulated
+crossing (\code{L1\_ZeroBias}, its copy, \code{L1\_AlwaysTrue}, three beam pick-up algorithms, two minimum-bias ones
+asking for one HF tower per side). Table~\ref{tab:12_algos} lists the other 46 with the objects that satisfy them, which
+the emulator records for every condition, and figure~\ref{fig:12_ladders} shows where the event stands on the
+thresholds of the menu.
 
 \begin{table}[!htb]
 \centering\footnotesize
-\caption{Step 6: the 46 algorithms of \code{L1Menu\_Collisions2025\_v1\_0\_0} that fire on an object of the event, with
-what satisfies them and the margin to the threshold (\code{ledger\_12\_L1T.txt}, section 6). 22 are satisfied by
-the two signal jets alone; the other 24 need an object that has no generator jet or signal particle behind it.}
+\caption{Step 6: the 46 algorithms that fire on an object of the event, with what satisfies them and the margin
+(\code{ledger\_12\_L1T.txt}, section 6). The first five lines (22 algorithms) are satisfied by the two signal jets alone;
+the other 24 need an object that has no generator jet or signal particle behind it.}
 \label{tab:12_algos}
 \begin{tabular}{@{}>{\raggedright\arraybackslash\ttfamily}p{5.9cm}c>{\raggedright\arraybackslash}p{8.2cm}@{}}
 \toprule
 \normalfont algorithm (\code{L1\_...}) & \normalfont how many & what satisfies it \\
 \midrule
-SingleJet35, 60, 90, 120 & 4 & the $\bar b$ jet, $122.5\GeV$ (the $b$ jet, $93.5\GeV$, also satisfies the first three): 120 passed by $2.5\GeV$, 180 failed by $57.5\GeV$ \\
+SingleJet35, 60, 90, 120 & 4 & the $\bar b$ jet, $122.5\GeV$ (the $b$ jet also the first three): 120 passed by $2.5\GeV$, 180 failed by $57.5\GeV$ \\
 SingleJet35er2p5, SingleJet60er1p3to2p5 & 2 & the $b$ jet ($\abseta<2.52$; $1.3<\abseta<2.52$); \code{120er2p5} failed by $26.5\GeV$ \\
 SingleJet35, 60, 90, 120\_FWD2p5; SingleJet35, 120\_FWD3p0 & 6 & the $\bar b$ jet ($\abseta>2.48$; $\abseta>3.0$) \\
 SingleJet8erHE, 10erHE, 12erHE & 3 & the $b$ jet ($1.39<\abseta<2.96$) \\
-SingleJet8, 8er2p13; SingleJet8, 12, 16, 20, 24\_BptxAND & 7 & the two signal jets; low-threshold algorithms new in the 2025 menu, some with the beam pick-up condition \\
+SingleJet8, 8er2p13; SingleJet8, 12, 16, 20, 24\_BptxAND & 7 & the signal jets; low thresholds new in the 2025 menu \\
 \midrule
-SingleJet35er1p3; SingleJet8er1p3; SingleJet8, 12, 16, 20, 24er1p3\_BptxAND & 7 & the pileup jets of $39.0$ and $28.0\GeV$ in the barrel ($\abseta<1.3$; \code{35er1p3}: the first alone) \\
+SingleJet35er1p3; SingleJet8er1p3; SingleJet8, 12, 16, 20, 24er1p3\_BptxAND & 7 & the pileup jets of $39.0$ and $28.0\GeV$ ($\abseta<1.3$) \\
 HTT120er & 1 & $H_{\mathrm T}=132.5\GeV$, the $b$ jet and the pileup jet of $39.0\GeV$: 120 passed by 12.5, 160 failed by 27.5 \\
 DoubleJet\_70\_35\_\allowbreak DoubleJet35\_Mass\_Min500, 550, 600\_ETMHF65 & 3 & the $\bar b$ jet and the pileup jet of $39.0\GeV$, a mass of $621\GeV$ (box below); \code{Min700} failed \\
-ETMHF70, ETMHF70\_HTT60er & 2 & $\mathrm{ETMHF}=78.5\GeV$ (the neutrino has $37.5\GeV$): 70 passed by 8.5, 80 failed by $1.5\GeV$ \\
-SingleEG5, 5er1p52, 5\_BptxAND; DoubleEG2, 2er2p13; DoubleEG2, 3, 4\_BptxAND; DoubleEG2, 3er2p13\_BptxAND & 10 & e/$\gamma$ candidates of $6.0\GeV$ at $\eta=0.44$, $4.5\GeV$ at $\eta=-2.39$ and the ones below them, in the pileup; \code{SingleEG8er2p5} failed by $2.0\GeV$ \\
+ETMHF70, ETMHF70\_HTT60er & 2 & $\mathrm{ETMHF}=78.5\GeV$: 70 passed by 8.5, 80 failed by $1.5\GeV$ \\
+SingleEG5, 5er1p52, 5\_BptxAND; DoubleEG2, 2er2p13; DoubleEG2, 3, 4\_BptxAND; DoubleEG2, 3er2p13\_BptxAND & 10 & pileup e/$\gamma$ candidates of $6.0\GeV$ at $\eta=0.44$, $4.5\GeV$ at $\eta=-2.39$ and smaller; \code{SingleEG8er2p5} failed by $2.0\GeV$ \\
 CICADA\_VLoose & 1 & anomaly score 55.1, threshold 50; \code{Loose} (60) failed by 4.9 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The first five lines of the table read like a description of the signal: a jet above $120\GeV$, a jet above
-$35\GeV$ within $\abseta<2.5$, a jet above $120\GeV$ beyond $\abseta=3$, a jet in the endcap. These 22 algorithms
-are satisfied by the two jets of table~\ref{tab:12_jets}. Even so, the highest of them owes its margin to the
-pileup: \code{L1\_SingleJet120} fires on the $\bar b$ jet at $122.5\GeV$, by $2.5\GeV$, a jet whose generator-level
-\pt{} is $115.9\GeV$, below the threshold.
-
-The other 24 algorithms need something that the hard collision did not make: seven barrel-jet and ten e/$\gamma$
-algorithms with low thresholds need the pileup jets and clusters of the barrel; \code{HTT120er} and the three
-vector-boson-fusion algorithms need the pileup jet of $39.0\GeV$ next to a signal jet; two missing-energy algorithms
-need an ETMHF twice the neutrino; and \code{L1\_CICADA\_VLoose} an anomaly score of 55.1, above its 50. No muon
-algorithm fires: the event has no L1 muon.
-
 \begin{plainwords}[One algorithm, evaluated by hand]
-\code{L1\_DoubleJet\_70\_35\_DoubleJet35\_Mass\_Min600\_ETMHF65} is the expression \code{comb\{JET70,JET35\} AND
-mass\_inv\{JET35,JET35\}[MASS\_MIN\_600] AND ETMHF65}: three conditions. The first asks for a jet of at least $70\GeV$
-and another of at least $35\GeV$: the $\bar b$ jet ($122.5\GeV$) and the $b$ jet ($93.5\GeV$) will do. The second asks
-for two jets above $35\GeV$ with $M^2/2=E_{\mathrm T1}E_{\mathrm T2}(\cosh\Delta\eta-\cos\Delta\phi)\geq600^2/2=180\,000\GeV^2$
-(the menu stores the cut in this form; the firmware takes $\cosh$ and $\cos$ from lookup tables). For the two signal
-jets, $\Delta\eta=2.22$ and $\Delta\phi=2.98$: $122.5\times93.5\times5.64=64\,600$, a mass of $359\GeV$: fails. For the
-$\bar b$ jet and the pileup jet of $39.0\GeV$ at $\eta=+0.65$, $\Delta\eta=4.39$ and $\Delta\phi=1.41$:
-$122.5\times39.0\times40.3=192\,600$, a mass of $621\GeV$: passes, by $21\GeV$. The third asks for $\mathrm{ETMHF}\geq65\GeV$:
-78.5. The algorithm fires. A ``vector-boson-fusion'' trigger, made for two jets far apart in rapidity around a
-quiet centre, took the forward jet of our $b\bar b$ pair and a pileup hadron in the barrel, four and a half units of
-rapidity apart.
+\code{L1\_DoubleJet\_70\_35\_DoubleJet35\_Mass\_Min600\_ETMHF65} is \code{comb\{JET70,JET35\} AND
+mass\_inv\{JET35,JET35\}[MASS\_MIN\_600] AND ETMHF65}. The first condition takes the $\bar b$ jet ($122.5\GeV$) and the
+$b$ jet ($93.5\GeV$). The second asks for two jets above $35\GeV$ with
+$M^2/2=E_{\mathrm T1}E_{\mathrm T2}(\cosh\Delta\eta-\cos\Delta\phi)\geq180\,000\GeV^2$. The two signal jets
+($\Delta\eta=2.22$, $\Delta\phi=2.98$) give $122.5\times93.5\times5.64=64\,600$, a mass of $359\GeV$: no. The $\bar b$ jet
+and the pileup jet of $39.0\GeV$ at $\eta=+0.65$ ($\Delta\eta=4.39$, $\Delta\phi=1.41$) give $122.5\times39.0\times40.3=192\,600$,
+a mass of $621\GeV$: yes. The third asks for $\mathrm{ETMHF}\geq65\GeV$: 78.5. A ``vector-boson-fusion'' trigger, made
+for two jets far apart around a quiet centre, took the forward jet of our $b\bar b$ pair and a pileup hadron.
 \end{plainwords}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.93\textwidth]{12_L1T/out/l1t_12_L1T_global_ladders_run1_event1.png}
-\caption{Step 6, the ``ladders'' of the menu (\code{l1t\_12\_L1T\_global\_ladders\_run1\_event1.png}). One line per family
-of single-object algorithms; the ticks are the thresholds of the menu in GeV, green if the algorithm fired, red if
-not; the blue triangle is the event. The right panel gives the margins.}
+\includegraphics[width=0.93\textwidth,page=2]{12_L1T/out/l1t_12_L1T_global.pdf}
+\caption{Step 6, the ``ladders'' of the menu (\code{l1t\_12\_L1T\_global.pdf}, page 2). One line per family of
+single-object algorithms; the ticks are the thresholds of the menu in GeV, green if the algorithm fired, red if not;
+the blue triangle is the event; the right panel gives the margins.}
 \label{fig:12_ladders}
 \end{figure}
 
-\textbf{The record of one decision.} The emulator keeps, for every algorithm, the conditions and the objects that
-satisfied them; the analyzer prints it. For the seed of this book and two of its neighbours
-(\path{l1t_12_L1T.log}, objects as (E$_{\mathrm T}$, $\eta$, $\phi$)):
+The first five lines of the table read like a description of the signal: a jet above $120\GeV$, a jet above $35\GeV$
+within $\abseta<2.5$, a jet above $120\GeV$ beyond $\abseta=3$, a jet in the endcap. Even so, the highest of them owes its
+margin to the pileup: \code{L1\_SingleJet120} fires on the $\bar b$ jet by $2.5\GeV$, for a generator jet of $115.9\GeV$.
+The other 24 need what the hard collision did not make: barrel jets and e/$\gamma$ candidates of the pileup, the pileup
+jet of $39.0\GeV$ next to a signal jet, an ETMHF twice the neutrino, an anomaly score of 55.1. Figure~\ref{fig:12_funnel}
+is the energy the trigger held at each step, down to the two jets it was looking for, and figure~\ref{fig:12_objects}
+the event as the global trigger receives it: of the $629\,133$ digis of figure~\ref{fig:11_mixed}, 25 objects and the
+sums.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=0.0055cm, y=0.55cm, font=\footnotesize]
+\foreach \y/\v/\c/\t in {5/1804.0/black!22/{step 1: trigger primitives},
+                         4/1443.0/black!22/{step 2: Layer-1 towers}}
+{ \fill[\c] (0,\y-0.36) rectangle (\v,\y+0.36); \node[anchor=west] at (30,\y) {\v\,GeV: \t}; }
+\foreach \y/\v/\c/\t in {3/285.5/black!22/{step 3: the $9\times9$ windows of the four jets},
+                         2/283.0/black!22/{step 3: the four jets, subtracted and calibrated},
+                         1/216.0/red!45/{of which the two signal jets ($122.5+93.5$)},
+                         0/195.7/magenta!45/{the two generator jets, visible particles ($115.9+79.8$)}}
+{ \fill[\c] (0,\y-0.36) rectangle (\v,\y+0.36); \node[anchor=west] at (\v,\y) {\v\,GeV: \t}; }
+\draw (0,-0.6) -- (0,5.6);
+\end{tikzpicture}
+\caption{Steps 1 to 3 in one picture: the transverse energy the trigger holds at each step
+(\code{ledger\_12\_L1T.txt}), down to the two jets it is looking for.}
+\label{fig:12_funnel}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{12_L1T/out/l1t_12_L1T_global_objects_run1_event1.png}
+\caption{The event as the global trigger receives it: 4 jets, 9 e/$\gamma$, 12 $\tau$, no muon and the sums
+(\code{l1t\_12\_L1T\_global\_objects\_run1\_event1.png}). Red squares: jets with their $E_{\mathrm T}$ in GeV; blue
+triangles: $\tau$; green dots: e/$\gamma$; ticks on the left edge: the direction of ETMHF (orange) and of the missing
+$H_{\mathrm T}$ (violet). Magenta circles: the two generator jets.}
+\label{fig:12_objects}
+\end{figure}
+
+\textbf{The seed of the book: \code{L1\_SingleJet90}.} The emulator keeps, for every algorithm, the conditions and the
+objects that satisfied them (\path{l1t_12_L1T.log}, objects as $(E_{\mathrm T},\eta,\phi)$):
 
 \begin{lstlisting}[style=txt]
-fired: bit=302 name=L1_SingleJet90 expression="JET90" | SingleJET_i220=1 (2 combinations): Jet[0](122.5,-3.74,1.00) or Jet[1](93.5,-1.52,-1.98)
-fired: bit=307 name=L1_SingleJet35er2p5 expression="JET35[JET-ETA_2p52]" | SingleJET_i224=1 (2 combinations): Jet[1](93.5,-1.52,-1.98) or Jet[2](39.0,0.65,-0.41)
-fired: bit=388 name=L1_HTT120er expression="HTT120" | SingleHTT_i270=1 (1 combination): HTT
+fired: bit=302 name=L1_SingleJet90 final=1 expression="JET90" | SingleJET_i220=1 (2 combinations):
+       Jet[0](122.5,-3.74,1.00) or Jet[1](93.5,-1.52,-1.98)
 \end{lstlisting}
 
-\noindent \code{L1\_SingleJet90} is one condition, \code{JET90}, true for two objects, either of which would have
-been enough; with the $\eta$ cut the $b$ jet and the pileup jet of $39.0\GeV$ remain; and \code{L1\_HTT120er} is a
-condition on a sum, whose ``object'' is the one number $H_{\mathrm T}=132.5\GeV$.
-
-\textbf{What the decision opens.} A Level-1 algorithm is a \emph{seed}: every path of the High Level Trigger of
-chapter~\ref{ch:14_HLT} starts by asking whether one or a few named algorithms fired, and reconstructs nothing if they did not.
-Table~\ref{tab:12_seeds} lists the single-jet paths of the 2025 HLT menu of the release
-(\path{HLTrigger/Configuration/python/HLT_2025v10_cff.py}) with their seeds and what our event did with them. For the
-analysis this book is heading to, jets, the algorithm that matters is \code{L1\_SingleJet90}, the seed of
-\code{HLT\_PFJet110} and \code{HLT\_PFJet140}: our event passes it with a margin of $32.5\GeV$ on the $\bar b$ jet and
-of $3.5\GeV$ on the $b$ jet alone. It is the door through which the event enters chapter~\ref{ch:14_HLT}, after the readout of
-chapter~\ref{ch:13_FED}.
+\noindent One condition, \code{JET90} ($E_{\mathrm T}\geq90\GeV$, any $\eta$), true for two objects, either of which would
+have been enough: the $\bar b$ jet by $32.5\GeV$ and the $b$ jet by $3.5\GeV$. The algorithm is bit 302 of the menu, with
+prescale 1 here (yellow block below). In the 2025 HLT menu of the release
+(\path{HLTrigger/Configuration/python/HLT_2025v10_cff.py}) it is the seed of \code{HLT\_PFJet110} and
+\code{HLT\_PFJet140} (table~\ref{tab:12_seeds}): the door through which the event enters chapter~\ref{ch:14_HLT}, after
+the readout of chapter~\ref{ch:13_FED}. Had the $\bar b$ jet come out $33\GeV$ lower it would still have passed on the
+$b$ jet alone, by a margin of $3.5\GeV$ that the calibration of step~3 decides.
 
 \begin{table}[!htb]
 \centering\small
@@ -1046,234 +967,58 @@ Level-1 seed & our event & HLT paths it opens \\
 \code{L1\_SingleJet90} & fired, by $32.5\GeV$ & \code{HLT\_PFJet110}, \code{HLT\_PFJet140} \\
 \code{L1\_SingleJet120} & fired, by $2.5\GeV$ & \code{HLT\_PFJet200} \\
 \code{L1\_SingleJet160er2p5 OR L1\_SingleJet180 OR L1\_SingleJet200} & not fired (180 failed by $57.5\GeV$) & \code{HLT\_PFJet260} to \code{550}; \code{HLT\_PFJetFwd260} to \code{500} \\
-\code{L1\_SingleJet60\_FWD2p5} & fired & \code{HLT\_PFJetFwd80} \\
-\code{L1\_SingleJet90\_FWD2p5} & fired & \code{HLT\_PFJetFwd140} \\
-\code{L1\_SingleJet120\_FWD2p5} & fired & \code{HLT\_PFJetFwd200} \\
+\code{L1\_SingleJet60\_FWD2p5}, \code{90\_FWD2p5}, \code{120\_FWD2p5} & fired & \code{HLT\_PFJetFwd80}, \code{140}, \code{200} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\FloatBarrier
-\section{Ledger and display}
+\paragraph{What 2025 changed.} On the 2024 settings 30 of the 408 algorithms of the 2024 menu fired, 22 on an object,
+14 on the two signal jets alone; 26 fire in both years, 28 only in 2025 and four only in 2024
+(\path{out2024/compare_12_L1T.txt}, sections 3 and 6). Of the 28, 25 are new in the 2025 menu (the low-threshold jet and
+e/$\gamma$ algorithms, \code{SingleJet60er1p3to2p5}, \code{..Mass\_Min600\_ETMHF65}); two of the four, double-$\tau$
+algorithms, are gone from it. The other five the event decides by a few GeV: in 2024 \code{HTT160er} and
+\code{DoubleJet40er2p5} fired on the pileup jets of $32.0$ and $40.0\GeV$ ($28.0$ and $39.0$ in 2025), ETMHF of
+$69.0\GeV$ missed the two \code{ETMHF70} algorithms by $1\GeV$, and the CICADA score was 82.3 against thresholds of 113
+and more, where in 2025 a score of 55.1 passes the \code{VLoose} 50. The score moves with the model, not with the event:
+the 2024 model gives 86.2 on the 2025 towers, the 2025 model 51.5 on the 2024 towers. The $\bar b$ jet came out at
+exactly $120.0\GeV$ in 2024, so \code{L1\_SingleJet120} fired with no margin; \code{L1\_SingleJet90} fires in both years,
+by $30.0$ and $32.5\GeV$.
 
-A checkpoint has a ledger with two parts that never mix. The first is the energy the trigger \emph{sees}, step by
-step (table~\ref{tab:12_ledger}, top); nothing of it is added to or taken from the recorded event. The second is the
-decision (bottom). Nothing of the recorded event changes here: the readout that follows the decision, the one place
-after chapter~\ref{ch:11_DIGI} where frames are dropped, is chapter~\ref{ch:13_FED}.
+\begin{takeaway}
+The global trigger evaluates 465 algorithms on 25 objects and a few sums. 54 fire: 22 on the two signal jets alone,
+the others on pileup objects, a missing energy twice the neutrino's or an anomaly score. \code{L1\_SingleJet90}, the seed
+of \code{HLT\_PFJet110} and \code{HLT\_PFJet140}, fires on both signal jets, by $32.5\GeV$ on the $\bar b$ jet: the event
+goes on to the readout and the HLT.
+\end{takeaway}
 
-\begin{table}[!htb]
-\centering\small
-\caption{The ledger of the Level-1 trigger (\code{ledger\_12\_L1T.txt}). Top: the transverse energy seen at each
-step, in GeV, and what the step did to it. Then the objects handed from step to step and, at the bottom, the
-decision.}
-\label{tab:12_ledger}
-\begin{tabular}{@{}p{8.2cm} r l@{}}
-\toprule
-\multicolumn{3}{@{}l}{\emph{energy seen (GeV)}} \\
-step 1: $\sum E_{\mathrm T}$ of the ECAL primitives & 428.5 & \\
-step 1: $\sum E_{\mathrm T}$ of the HCAL primitives (with HF) & 1375.5 & \\
-step 2: $\sum E_{\mathrm T}$ of the Layer-1 towers & 1443.0 & $-361.0$ removed by Layer-1 \\
-step 3: ETT (towers, $|i\eta|\leq28$) & 625.0 & \\
-step 3: sum of the $9\times9$ windows of the 4 jets & 285.5 & \\
-step 3: sum of the jet $E_{\mathrm T}$ (subtracted, calibrated) & 283.0 & $-99.5$ pileup estimates \\
-step 3: HTT (jets $>30\GeV$, $\abseta<2.5$) & 132.5 & \\
-step 3: ETM / ETMHF & 48.0 / 78.5 & the neutrino: 37.5 \\
-step 3: HTM / HTMHF & 101.0 / 66.0 & \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{objects}} \\
-step 1: primitives with $E_{\mathrm T}>0$ & 1715 & of 8856 \\
-step 2: towers with $E_{\mathrm T}>0$ & 1799 & of 5760 \\
-step 3: jets / e/$\gamma$ / $\tau$ sent to the $\mu$GT & 4 / 9 / 12 & of at most 12 each \\
-\quad L1 jet of the $b$ jet & 93.5 & generator 117.8 (79.8 visible) \\
-\quad L1 jet of the $\bar b$ jet & 122.5 & generator jet 115.9 \\
-step 4: CSC stubs (LCT) / stubs given to the EMTF & 5 / 5 & none in bunch crossing 0 \\
-step 4: candidates of BMTF / OMTF / EMTF & 0 / 0 / 0 & \\
-step 5: muons sent to the $\mu$GT & 0 & \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{decision}} \\
-step 6: algorithms fired & 54 & of 465 \\
-\quad that look at an object & 46 & \\
-\quad satisfied by the two signal jets alone & 22 & \\
-\quad highest single-jet threshold passed & 120 & by 2.5 GeV \\
-\quad \code{L1\_SingleJet90}, the seed of \code{HLT\_PFJet110} & fired & by 32.5 GeV \\
-\quad CICADA anomaly score & 55.1 & \code{VLoose} (50) passed, \code{Loose} (60) not \\
-FinalOR & 1 & \\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{pitfall}[the simulation has no prescales, so every event is accepted]
+The emulator runs with \code{AlgorithmTriggersUnprescaled = True} and \code{AlgorithmTriggersUnmasked = True}
+(\path{L1Trigger/L1TGlobal/python/simGtStage2Digis_cfi.py}, lines 20--21), the prescale payloads of the global tag are
+\code{L1TGlobalPrescalesVetos\_passThrough\_mc} and \code{..Fract\_passThrough\_mc}, and the fake external conditions set
+all four beam pick-up bits (\path{simGtExtFakeProd_cfi.py}, lines 7--10). So \code{L1\_ZeroBias}, which only asks that
+two bunches cross, fires on every simulated crossing, and the FinalOR of a simulated event is always 1; in data the
+prescale column of the run decides. The question to ask of a simulated event is not ``is the
+FinalOR 1'' but ``which algorithms fired, and which of them would be unprescaled in the column of the data''.
+\end{pitfall}
 
-Read downwards, the table is the price of speed and of pileup together. The collision put two jets of $80$ and
-$116\GeV$ of visible particles in the detector. At step~1 the trigger sees $1804\GeV$ of transverse energy, most of
-it pileup and noise (in the ECAL, $379.5$ of the $428.5\GeV$ come from towers where the signal left almost nothing).
-Layer-1 removes $361\GeV$ with its thresholds and its rounding, and the $\phi$-ring subtraction of
-Layer-2 another $99.5\GeV$ from the jet windows; what is left is four jets and $283.0\GeV$, of which the two real jets
-are $216.0\GeV$. The global trigger then says yes 54 times, 22 of them for the two jets the journey has followed
-since chapter~\ref{ch:01_ME}. The one algorithm the journey needs is among those 22.
+\begin{phasetwo}[the Phase-2 menu is ``the first prototype menu'']
+The Phase-2 global trigger is a separate step, \code{L1P2GT}, whose default menu is \code{step1\_2024}
+(\path{Configuration/Applications/python/ConfigBuilder.py}, line 1597); \path{step1_2024.py} of
+\path{L1Trigger/Configuration/python/Phase2GTMenus/} begins with the comment quoted, and its seed files append 40
+algorithms, against the 465 of this chapter. The lowest single-jet seed is \code{pSinglePuppiJet230}
+(\path{l1tGTMenu_hadr_metSeeds_cff.py}, lines 23--28), an offline-equivalent threshold, on jets within $\abseta<2.4$
+(\code{l1tGTsc4Jet}, \path{l1tGTMenuObjects_cff.py}, lines 30--36); only the dijet-mass seed takes jets up to
+$\abseta=5$ (lines 43 and 46 of the seed file). There is no ladder like \code{SingleJet35/60/90/120} of
+table~\ref{tab:12_seeds}. Our event would have no single-jet way in: the $\bar b$ jet is at $\eta=-3.75$ and the $b$ jet
+has $118\GeV$.
+\end{phasetwo}
 
-\paragraph{What the year changed.} The same event on the 2024 settings, with the same 16 crossings (remade by
-\path{run_12_L1T_2024.sh} in \path{test/12_L1T/out2024/}; the companion compares the two step by step), gave
-$1701.5\GeV$ of primitives against $1804.0$, the same four jets within $4\GeV$ ($120.0$, $97.5$, $40.0$ and $32.0\GeV$),
-and 30 of the 408 algorithms of the 2024 menu. The barrel ECAL sends more primitives in 2025 (428 instead of 304:
-its crystals are noisier), the last rings of the endcap fewer ($59$ instead of $78\GeV$ in rings 26 to 28: their
-crystals give less light); neither year has a jet in tower ring~28. 28 algorithms fire only in 2025 and four only
-in 2024. Of the 28, 25 are new in the 2025 menu (the low-threshold jet and e/$\gamma$ algorithms,
-\code{SingleJet60er1p3to2p5}, \code{..Mass\_Min600\_ETMHF65}); two of the four, double-$\tau$ algorithms, are not in it
-any more. The other five the event decides, by a few GeV each: in 2024 \code{HTT160er} and \code{DoubleJet40er2p5} fired
-on the pileup jets of $32.0$ and $40.0\GeV$ (in 2025: $28.0$, below the $30\GeV$ of $H_{\mathrm T}$, and $39.0$),
-$\mathrm{ETMHF}=69.0\GeV$ missed \code{L1\_ETMHF70} and \code{L1\_ETMHF70\_HTT60er} by $1\GeV$, and the CICADA score,
-82.3 with the model and the towers of 2024, stayed below the 2024 thresholds (113 and more), where in 2025 a score of
-55.1 passes the \code{VLoose} 50. The $\bar b$ jet came out at exactly $120.0\GeV$ in 2024: \code{L1\_SingleJet120}
-fired with no margin at all. \code{L1\_SingleJet90} fires in both years, by $30.0$ and $32.5\GeV$.
-
-\begin{figure}[!htb]
-\centering
-\begin{tikzpicture}[x=0.0055cm, y=0.62cm, font=\footnotesize]
-\foreach \y/\v/\c/\t in {5/1804.0/black!22/{step 1: trigger primitives},
-                         4/1443.0/black!22/{step 2: Layer-1 towers}}
-{ \fill[\c] (0,\y-0.36) rectangle (\v,\y+0.36); \node[anchor=west] at (30,\y) {\v\,GeV: \t}; }
-\foreach \y/\v/\c/\t in {3/285.5/black!22/{step 3: the $9\times9$ windows of the four jets},
-                         2/283.0/black!22/{step 3: the four jets, subtracted and calibrated},
-                         1/216.0/red!45/{of which the two signal jets ($122.5+93.5$)},
-                         0/195.7/magenta!45/{the two generator jets, visible particles ($115.9+79.8$)}}
-{ \fill[\c] (0,\y-0.36) rectangle (\v,\y+0.36); \node[anchor=west] at (\v,\y) {\v\,GeV: \t}; }
-\draw (0,-0.6) -- (0,5.6);
-\end{tikzpicture}
-\caption{The energy part of the ledger as a picture: the transverse energy the trigger holds at each step
-(table~\ref{tab:12_ledger}), down to the two jets it is looking for.}
-\label{fig:12_funnel}
-\end{figure}
-
-Figure~\ref{fig:12_objects} is the display of the event at the end of the chapter: all that is left of it for the
-global trigger. Compare it with figure~\ref{fig:11_mixed}, the $629\,133$ digis of the same event: the two magenta
-circles are again the only thing the pictures share, and now each has a red square in it.
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.93\textwidth]{12_L1T/out/l1t_12_L1T_global_objects_run1_event1.png}
-\caption{The event as the global trigger receives it: 4 jets, 9 e/$\gamma$, 12 $\tau$, no muon and the sums
-(\code{l1t\_12\_L1T\_global\_objects\_run1\_event1.png}). Red squares: jets with their $E_{\mathrm T}$ in GeV; blue
-triangles: $\tau$ candidates; green dots: e/$\gamma$ candidates; the ticks on the left edge: the
-direction of the missing transverse energy with HF (orange) and of the missing $H_{\mathrm T}$ (violet). Magenta
-circles: the two generator jets.}
-\label{fig:12_objects}
-\end{figure}
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-
-The Phase-2 Level-1 trigger is a different machine: it has the tracker (stubs above $2\GeV$ up to $\abseta=2.5$,
-\path{L1Trigger/TrackTrigger/python/ProducerSetup_cfi.py}), a particle-flow reconstruction and PUPPI in firmware (the
-\emph{correlator}) and the HGCAL in the endcaps. What follows is the state of CMSSW\_15\_0\_5, the release of this
-book, not of the CMSSW development branch, where any of it may have changed since; the era is \code{Phase2C17I13M9} and
-the global tag \code{auto:phase2\_realistic\_T33}, those of the default Phase-2 version \code{Run4D110}
-(\path{Configuration/Geometry/python/defaultPhase2ConditionsEra_cff.py}, line 5).
-
-\textbf{The Run-3 trigger of this chapter still runs in Phase-2, on Run-3 primitives.} In
-\path{L1Trigger/Configuration/python/SimL1Emulator_cff.py} the Phase-2 emulation is built as
-\code{\_phase2\_siml1emulator = SimL1EmulatorTask.copy()} (line 62) and substituted under \code{phase2\_trigger} (line
-279): a copy of the task of this chapter with modules added. Layer-1, Layer-2, the three track finders, the $\mu$GMT
-and the $\mu$GT of Run~3 are all still executed on the Phase-2 detector; no modifier removes them
-(\path{L1Trigger/L1TCalorimeter/python/simDigis_cff.py}, \path{L1Trigger/L1TMuon/python/simDigis_cff.py}, where
-\code{phase2\_trigger} lists \code{simBmtfDigis}, \code{simEmtfDigis}, \code{simGmtStage2Digis} explicitly). The header
-of the file says of the forward calorimeter: ``At the moment, there is no emulator available for upgrade HF Trigger
-Primitives, so these missing (required!) inputs are presently ignored by downstream modules.'' The HCAL
-trigger-primitive emulator of step~1 has no Phase-2 modifier at all
-(\path{SimCalorimetry/HcalTrigPrimProducers/python/hcaltpdigi_cfi.py}: the last modifiers are \code{run3\_HB} and
-\code{run3\_common}), and the Phase-2 calorimeter-trigger modules read \code{simHcalTriggerPrimitiveDigis}, the
-collection of step~1 of this chapter; so do the HF clusters of the Phase-2 particle flow (\code{hcalDigisHF = True},
-\path{L1Trigger/Phase2L1ParticleFlow/python/l1tPFClustersFromCombinedCalo_cfi.py}). The ECAL barrel primitive meant for
-Phase-2, \code{simEcalEBTriggerPrimitivePhase2Digis}, is switched on only by \code{phase2\_ecalTP\_devel}
-(\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}, lines 34--48), which no era includes (only the
-test workflows \code{ECALTPPh2} add it); the era uses \code{simEcalEBTriggerPrimitiveDigis}, made from the Run-3
-digitisation that chapter~\ref{ch:11_DIGI} found in the same state, with Run-3 conditions (last paragraph).
-
-\textbf{The ECAL primitives of step 1 in Phase-2: Run-3 primitives on a Run-3 barrel.} The \code{DIGI} step of the
-Phase-2 era keeps the Run-3 ECAL primitives of step~1 (and the selective readout of chapter~\ref{ch:13_FED} that they
-steer) and adds the Phase-2 barrel primitive next to them (\path{SimCalorimetry/Configuration/python/ecalDigiSequence_cff.py}: \code{phase2\_common}
-replaces the task by a copy with \code{simEcalEBTriggerPrimitiveDigis} added), on a barrel digitised with the Run-3
-electronics (chapter~\ref{ch:11_DIGI}). Their weights sum to zero, and cancel a uniform pileup only with the early
-crossings (box of step~1): of one crossing's pileup the primitive keeps $0.06$ with the crossings $-12$ to $+3$ of this
-book, $1.76$ with the $-3$ to $+3$ of the Phase-2 relval pileup (\code{AVE\_200\_BX\_25ns}), at 200 collisions per
-crossing.
-
-\textbf{The pileup subtraction of the Phase-2 calorimeter towers was fitted in 2019.} The module that plays the role of
-our Layer-1 (\path{l1tTowerCalibrationProducer_cfi.py} in \path{L1Trigger/L1CaloTrigger/python/}) opens with ``Choosen
-settings 6 March 2019, 10\_3\_X MTD samples''; its pileup estimate counts the towers hit, converts the count to a
-number of vertices and the number of vertices to an energy per tower with ``Parameters derived on 6 March 2019 on
-10\_3\_X MTD samples''. The 2024 calorimeter-jet emulator (\path{l1tPhase2CaloJetEmulator_cfi.py}) carries the same
-numbers without the comment, under jet calibrations ``derived 26 June 2024 on 14\_0\_0\_pre3 131X QCD sample''. This
-chapter showed for PU 60 what such an estimate is worth on a detector that is not uniform (a jet's own energy in its
-rings; the HF, where the window of the $\bar b$ jet held $54\GeV$ more than its generator jet): scaled linearly to PU
-200 the towers of step~2 would hold some $5\TeV$, and what decides how much of it is a jet is a fit on 2019 samples.
-
-\textbf{A sum that is always zero.} Line 115 of \path{SimL1Emulator_cff.py} configures the Phase-2 calorimeter
-$H_{\mathrm T}$ with \code{BXVCaloJetsInputTag = ("L1CaloJet", "CaloJets")}. No module has the label \code{L1CaloJet}:
-the producer of line 108 is \code{l1tCaloJet}, and the collection it writes is called \code{L1CaloJetCollectionBXV}
-(\path{L1Trigger/L1CaloTrigger/plugins/L1CaloJetProducer.cc}, line 341). In the producer of the sum,
-\path{L1CaloJetHTTProducer.cc} of the same directory, the value is set to 0 and filled only \code{if
-(bxvCaloJetsHandle.isValid())}: the product is written, with the value 0, for every event, and kept in the output
-(\path{L1Trigger_EventContent_cff.py}, line 210). Nothing fails because nothing reads it: the Phase-2 global trigger
-takes no calorimeter jet at all (below).
-
-\textbf{The Phase-2 jets are particle-flow jets, with corrections of March 2022 and cuts ``to be tuned''.} The jets the
-Phase-2 global trigger receives (\path{L1Trigger/Phase2L1GT/python/l1tGTProducer_cff.py}) are
-\code{l1tSC4PFL1PuppiCorrectedEmulator}, a seeded cone of radius 0.4 on PUPPI candidates. Their energy correction is
-the file \path{jecs_20220308.root} of \path{L1Trigger/Phase2L1ParticleFlow/data/jecs/} (\path{l1pfJetMet_cff.py}), and
-the cone of radius 0.8 uses the same file with the same directory, \code{L1PuppiSC4EmuJets}: the wide jets are
-corrected as narrow ones (its own \code{L1PuppiSC8EmuJets} lacks the \code{emul\_eta\_bin} tables the emulator needs).
-The hadron calibrations of the candidates under them are tagged with the 11\_0\_X release
-(\code{hadcorr\_barrel\_110X.root}, \code{hfcorr\_110X.root}, \code{hadcorr\_HGCal3D\_TC\_110X.root}) and chosen by the
-HGCAL modifier \code{phase2\_hgcalV11}, a stand-in for the release of the samples (``since there's no other modifier
-for it'', \path{pfClustersFromCombinedCalo_cff.py}, line 5). The PUPPI parameters of \path{l1ctLayer1_cff.py} are
-annotated ``ballpark pT from PU'' and ``ballpark alpha from PU''; in the HF, where our $\bar b$ jet is and where there
-are no tracks to tell the pileup, a cluster enters only above $15\GeV$ (\code{hadPtCut}, $1\GeV$ in the other regions),
-a candidate needs $10\GeV$ (\code{ptCut}), the sort keeps ten per region (``to be tuned'') and four buffer sizes are
-``to be defined''. The vertex against which all of this is done is the single best one (\code{FH\_NVtx = 1}) of a
-histogram of track $z$, made by \code{l1tVertexFinderEmulator} (\code{fastHistoEmulation},
-\path{L1Trigger/VertexFinder/python/l1tVertexProducer_cfi.py}, line 82; tracks count at most $127\GeV$, ``Option `0'
-was used for the TDR, but `1' is used for the firmware'').
-
-\textbf{The HGCAL trigger primitives are calibrated for an older HGCAL.} The era includes the modifiers
-\code{phase2\_hgcalV10}, \code{V11} and \code{V16} together. \code{V16} sets two things of the trigger, the layers it
-reads and their $dE/dx$ weights (\path{l1tHGCalTriggerGeometryESProducer_cfi.py},
-\path{hgcalLayersCalibrationCoefficients_cfi.py}); the rest comes from the first two:
-\path{L1Trigger/L1THGCal/python/l1tHGCalBackEndLayer1Producer_cfi.py} switches the layer calibration off with ``we
-still don't have layer calibrations for $>=$V9 geometry'', the trigger geometry class is
-\code{HGCalTriggerGeometryV9Imp3}, and the e/$\gamma$ identification in use (\code{v10\_3151}) was ``trained using TPG
-software version 3.15.1''.
-
-\textbf{The Phase-2 menu is ``the first prototype menu''.} The Phase-2 global trigger is a separate \code{cmsDriver}
-step (\code{L1P2GT}) whose default menu is \code{step1\_2024}
-(\path{Configuration/Applications/python/ConfigBuilder.py}, line 1597), and the file \path{step1_2024.py} of
-\path{L1Trigger/Configuration/python/Phase2GTMenus/} begins with the comment quoted. It has 40 algorithms against the
-465 of this chapter. The jet ones are \code{pSinglePuppiJet230}, \code{pDoublePuppiJet112\_112}, the dijet-mass seed
-\code{pDoublePuppiJet160\_35\_mass620}, \code{pPuppiHT450}, \code{pPuppiMHT140}, \code{pPuppiMET200} and a four-jet
-one; the numbers are offline thresholds, translated to trigger thresholds with linear ``scalings'' (barrel jets: offset
-$17.33\GeV$, slope 1.28) that ``correspond to version v44 derived with the Annual Review 2024 config in the 14\_2\_x
-release'', one release series behind this one. Every jet seed but the dijet-mass one takes jets at $\abseta<2.4$ only
-(\code{l1tGTsc4Jet}, \path{l1tGTMenuObjects_cff.py}), and so does the $H_{\mathrm T}$ (\code{maxJetEta = 2.4},
-\path{l1tMHTPFProducer_cfi.py}). There is no single-jet algorithm below $230\GeV$ and no prescaled ladder like
-\code{SingleJet35/60/90/120}. A $b$-tagging network runs on the PUPPI jets
-(\code{l1tBJetProducerPuppiCorrectedEmulator}, \path{L1BJetProducer_cff.py}), but the jets handed to the global trigger
-carry only \pt, $\eta$, $\phi$ and $z$ (\path{L1Trigger/Phase2L1GT/plugins/L1GTProducer.cc}, lines 370--390), and the
-file named for $b$ tagging holds only multi-muon seeds. Our event has no hadronic way in: of the jet seeds, the $\bar
-b$ jet at $\eta=-3.75$ enters only the dijet-mass one, which asks for $620\GeV$ (our two generator jets make
-$387\GeV$), the $b$ jet of $118\GeV$ is far below $230\GeV$, and the jet triggers on which jet calibration relies are
-not written yet.
-
-\textbf{The Run-3 conditions are of many years, in a Phase-2 job even more than in 2025.} In a Phase-2 job the Run-3
-emulators of the first paragraph read the Phase-2 global tag, \code{150X\_mcRun4\_realistic\_v1}
-(\code{phase2\_realistic} in \path{Configuration/AlCa/python/autoCond.py}, plus tracker payloads for \code{\_T33}): the
-$\mu$GT runs the menu \code{L1Menu\_Collisions2023\_v1\_2\_0} with the calorimeter parameters \code{2022\_v0\_2}, the
-barrel and global muon parameters of 2018 and the EMTF of \code{Run3\_2022}; and the crystal primitives that feed the
-Phase-2 barrel calorimeter trigger read ten ECAL trigger-primitive payloads (\path{EcalEBTrigPrimProducer.cc}, lines
-55--67), three named \code{beamv5\_startup}, one \code{80X\_2016}, the linearisation \code{UL\_2018} and three named
-for the upgrade (\code{TL1000\_upgradeTIA\_8deg}). The simulated 2025 trigger of this chapter is assembled the same
-way: the calorimeter parameters \code{2024\_v0\_1} (the release has two 2025 versions in python) with jet compression
-tables \code{2017v1}, seven of the nineteen ECAL trigger-primitive payloads \code{2018\_mc}, the HCAL ones \code{2019}
-and \code{2024}, the barrel muon parameters \code{Stage2v1\_2018\_mc}, the menu of 2025 on the scales
-\code{scales\_2024\_05\_15}. In both, the EMTF runs with the era \code{Run3\_2021}, which selects
-\code{PtAssignmentEngine2017} with the comment ``TODO - implement ver 2021''
-(\path{L1Trigger/L1TMuonEndCap/src/EMTFSetup.cc}, line 27), and the prescales are absent (\code{passThrough}). Whoever
-compares a simulated trigger efficiency with data should know which of the six steps were simulated as of 2025, and
-that a Phase-2 sample carries a Run-3 decision of the 2023 menu.
+\begin{phasetwo}[a Phase-2 sample carries a Run-3 decision of the 2023 menu]
+The Phase-2 emulation is built as \code{\_phase2\_siml1emulator = SimL1EmulatorTask.copy()} (\path{SimL1Emulator_cff.py},
+line 62) and swapped in under \code{phase2\_trigger} (lines 278--279): a copy of the task of this chapter with modules
+added. Layer-1, Layer-2, the $\mu$GMT and the $\mu$GT of Run~3 all run on the Phase-2 detector, and with the Phase-2
+global tag \code{150X\_mcRun4\_realistic\_v1} (\code{phase2\_realistic}, \path{Configuration/AlCa/python/autoCond.py},
+line 111) the $\mu$GT evaluates \code{L1Menu\_Collisions2023\_v1\_2\_0\_xml} with the calorimeter parameters
+\code{L1TCaloParams\_static\_2022\_v0\_2\_mc}, unprescaled, and writes the result to the same \code{GlobalAlgBlk} as in
+Run~3: a decision of a menu that will never run on that detector.
+\end{phasetwo}

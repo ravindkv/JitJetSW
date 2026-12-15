@@ -1,15 +1,15 @@
-% chapter_26_BReg.tex -- chapter 26 of the JitJet book: the flavour-aware jet energy regression of UParT and ParticleNet:
-% the visible correction and the neutrino correction. Kind of stage: adds energy (E+). Layout (Rule L2): the five
-% sections of Rule B, B3 in one subsection per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/24_JEC/out/step8_MINIAOD_24_JEC.root (the regression was made by the PAT job of chapter 24 with the b tagging of
-% chapter 25); the truth from test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number comes from test/26_BReg/out/ (breg_26_BReg.txt, ledger_26_BReg.txt, jets_26_BReg.txt,
-% params_26_BReg.txt, the PNG pages of breg_26_BReg.pdf); the companion doc/chapter/chapter_26_BReg.md lists them.
+% chapter_26_BReg.tex -- Chapter 26, BReg: the flavour-aware jet energy regression of UParT and ParticleNet, the visible
+% correction (ptcorr), the neutrino correction (ptnu) and the resolution (ptreslow, ptreshigh), against the two generator
+% jets. Written under ConstitutionV2.txt: B1, B2, three steps (B3, one blue box each), B4 ([E+]). It follows the
+% antineutrino of the B- decay in detail (Rule G2-3). ONE sample: the mixed event (Rule D4). No job of its own: the
+% networks ran in the PAT job of chapter 24 (test/24_JEC/out/step8_MINIAOD_24_JEC.root, Rule D2); the truth comes from
+% test/15_CaloHit/out/step7_RECO_15_CaloHit.root. Script: test/26_BReg/run_26_BReg.sh; numbers from test/26_BReg/out/
+% (breg_26_BReg.txt, ledger_26_BReg.txt, jets_26_BReg.txt, params_26_BReg.txt, the pages of breg_26_BReg.pdf), the scripts
+% inlined in the companion and the release; every number, script and release line is in doc/chapter/chapter_26_BReg.md.
 
 \chapter{\Eplus{} 26 -- BReg: the energy the neutrino took, put back}
 \label{ch:26_BReg}
 
-\begin{sloppypar}
 \section{What this chapter is about}
 
 After the corrections of chapter~\ref{ch:24_JEC} our $b$ jet has $\pt=78.79\GeV$, 0.987 of its generator jet. But that
@@ -22,18 +22,19 @@ corrected jet is 0.669 of it.
 The networks of chapter~\ref{ch:25_BTag} see every particle of the jet and know, in their way, its flavour. Besides the
 class probabilities, UParT and ParticleNet were trained to give four numbers that are factors on the raw \pt{} of the
 jet: \code{ptcorr}, the \pt{} of the generator jet without neutrinos (the \emph{visible} \pt); \code{ptnu}, on top of it,
-the \pt{} the neutrinos add; and \code{ptreslow} and \code{ptreshigh}, the 16 and 84\,\% quantiles of \code{ptcorr}, an
-estimate of the resolution. This is the flavour-aware \emph{regression}. It adds energy, and the chapter carries the tag
-\Eplus{}. It does not change the jets of MiniAOD: its factors are stored with them, and NanoAOD
-(chapter~\ref{ch:29_NanoAOD}) writes them as variables that the analysis multiplies with the raw \pt{}, \emph{instead
-of} the corrections of chapter~\ref{ch:24_JEC}. Figure~\ref{fig:26_chain} shows the two routes, table~\ref{tab:26_glance}
-what they make of our two jets.
+the \pt{} the neutrinos add; \code{ptreslow} and \code{ptreshigh}, an estimate of the resolution. This is the
+flavour-aware \emph{regression}. It adds energy, and the chapter carries the tag \Eplus{}. It does not change the jets
+of MiniAOD: its factors are stored with them, and NanoAOD (chapter~\ref{ch:29_NanoAOD}) writes them as variables that
+the analysis multiplies with the raw \pt{}, \emph{instead of} the corrections of chapter~\ref{ch:24_JEC}. The chapter
+follows one particle in detail, the antineutrino of the $B^-$, which chapter~\ref{ch:27_MET} meets again as missing
+transverse momentum. Its three steps (figure~\ref{fig:26_chain}, table~\ref{tab:26_glance}): what the jet is missing
+(step~1), the regression of the networks (step~2), and what it makes of our two jets (step~3).
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
   box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
-  lv/.style={box, fill=blue!8, text width=2.9cm}]
+  lv/.style={box, fill=blue!8, text width=2.9cm}, st/.style={font=\scriptsize\bfseries, text=black!60}]
 \node[box, fill=black!8, text width=2.6cm] (raw) at (0,0) {raw PUPPI jet\\ (ch.~\ref{ch:23_RecoJet})};
 \node[lv] (jec) at (3.9,1.2) {JEC \code{L2Relative}, \code{L3Absolute} (ch.~\ref{ch:24_JEC})};
 \node[box, fill=green!12, text width=2.9cm] (pat) at (7.8,1.2) {\code{slimmedJetsPuppi}: \code{pt()}};
@@ -45,127 +46,155 @@ what they make of our two jets.
 \draw[->] (raw) |- (jec); \draw[->] (jec) -- (pat); \draw[->] (raw) |- (vis); \draw[->] (vis) -- (nu);
 \draw[->] (net) -| (vis); \draw[->] (net) -| (nu);
 \draw[<->, dashed] (pat) -- (gn); \draw[<->, dashed] (nu) -- (gw);
+\node[st, above=1mm of gn] {step 1: the yardsticks};
+\node[st, below=1mm of net] {step 2: the four outputs};
+\node[st, below=1mm of gw] {step 3: against the truth};
 \end{tikzpicture}
-\caption{Two routes from the raw jet to its \pt: the jet energy corrections of chapter~\ref{ch:24_JEC} (top) and the
-regression of the networks (bottom), with the generator jets each is trained against.}
+\caption{Two routes from the raw jet to its \pt{} (schematic): the jet energy corrections of chapter~\ref{ch:24_JEC}
+(top) and the regression of the networks (bottom), with the generator jets each is trained against, and the three steps
+of the chapter.}
 \label{fig:26_chain}
 \end{figure}
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{The regression at a glance, for our two jets (\code{breg\_26\_BReg.txt}, \code{ledger\_26\_BReg.txt}); \pt{}
+\caption{The three steps at a glance, for our two jets (\code{breg\_26\_BReg.txt}, \code{ledger\_26\_BReg.txt}); \pt{}
 in GeV, the response to the generator jet without neutrinos (visible) or with them in brackets.}
 \label{tab:26_glance}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
 \toprule
-ingredient & what it is & $b$ jet & $\bar b$ jet \\
+step & what it is & $b$ jet & $\bar b$ jet \\
 \midrule
-what is missing & the neutrinos; the response of the raw jet & generator 79.82 without, 117.79 with the $\bar\nu_e$; JEC 78.79 (0.987, 0.669) & no neutrino; generator 115.94; JEC 126.74 (1.093) \\
-the regression & factors on the raw \pt{} from the networks of ch.~\ref{ch:25_BTag} & UParT \code{ptcorr} 1.1529, \code{ptnu} 1.2087; ParticleNet 1.1262, 1.0210 & UParT none ($\abseta>2.5$); forward ParticleNet 1.1351, 1.0016 \\
-our two jets & raw $\times$ \code{ptcorr} ($\times$ \code{ptnu}) & UParT 80.30 (1.006), with $\nu$ 97.06 (0.824) & ParticleNet 141.29 (1.219) \\
+1: what is missing & the neutrinos; the response of the raw jet & generator 79.82 without, 117.79 with the $\bar\nu_e$; JEC 78.79 (0.987, 0.669) & no neutrino; generator 115.94; JEC 126.74 (1.093) \\
+2: the regression & factors on the raw \pt{} from the networks of ch.~\ref{ch:25_BTag} & UParT \code{ptcorr} 1.1529, \code{ptnu} 1.2087; ParticleNet 1.1262, 1.0210 & UParT none ($\abseta>2.5$); forward ParticleNet 1.1351, 1.0016 \\
+3: our two jets & raw $\times$ \code{ptcorr} ($\times$ \code{ptnu}) & UParT 80.30 (1.006), with $\nu$ 97.06 (0.824) & ParticleNet 141.29 (1.219) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The chapter follows \emph{one} event (\path{test/26_BReg/run_26_BReg.sh}), the event of chapters~\ref{ch:11_DIGI}
-to~\ref{ch:25_BTag}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:26_numbers} has one subsection per ingredient; the ledger of
-section~\ref{sec:26_ledger} counts the energy the regression adds against the true neutrino.
-
 \section{From the previous chapter}
 
-The input is the MiniAOD of chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} (Rule E): the
-9 jets of \code{slimmedJetsPuppi} with their corrected and raw \pt{} (\code{correctedJet("Uncorrected")}) and, among
-the 125 discriminators each jet carries, the 16 numbers of the regression: four for each of UParT, its older version
-\code{V1}, the central and the forward ParticleNet; the CHS jets carry four more of a ParticleNet for CHS. The networks
-made them together with the scores of chapter~\ref{ch:25_BTag}, which found our $b$ jet half $b$, half $c$ (UParT
-0.495 and 0.504), and our $\bar b$ jet beyond their reach. The truth comes from the RECO file of
-chapter~\ref{ch:15_CaloHit}: \code{genParticles}, \code{ak4GenJets} and \code{ak4GenJetsNoNu} (chapter~\ref{ch:07_GenJet}),
-\code{genMetTrue}. The script \path{breg_26_BReg.py} reads them with FWLite.\footnote{All numbers of this chapter are in
-\path{test/26_BReg/out/}: \path{breg_26_BReg.txt} (the numbers of the subsections), \path{ledger_26_BReg.txt},
-\path{jets_26_BReg.txt} (the jets with their factors, for the pages) and \path{params_26_BReg.txt} (the parameters of
-the networks, as the PAT job ran them); the companion lists them.}
+The input is the MiniAOD of chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root}: the event of
+chapters~\ref{ch:11_DIGI} to~\ref{ch:25_BTag}, our collision with the 995 pileup collisions of the bunch crossings $-12$
+to $+3$, 64 of them in its own. The chapter runs no job: the networks ran in the PAT job (section~\ref{sec:24_pat}),
+together with the $b$ tagging of chapter~\ref{ch:25_BTag}. The 9 jets of \code{slimmedJetsPuppi} carry their corrected
+and raw \pt{} (\code{correctedJet("Uncorrected")}) and 125 discriminators each, among them the 16 numbers of the
+regression: four for each of UParT, its earlier version \code{V1}, the central and the forward ParticleNet; the 9 CHS
+jets of \code{slimmedJets} carry four more, of a ParticleNet for CHS jets. The scores of chapter~\ref{ch:25_BTag} found
+our $b$ jet half $b$, half $c$ (UParT $b$ against all 0.495, $c$ against $b$ 0.504; ParticleNet $c$ against $b$
+0.741), and our $\bar b$ jet beyond their reach. The truth comes from the RECO file of chapter~\ref{ch:15_CaloHit}:
+\code{genParticles}, \code{ak4GenJets} and \code{ak4GenJetsNoNu} (chapter~\ref{ch:07_GenJet}) and \code{genMetTrue}.
+The script \path{breg_26_BReg.py} reads both files with FWLite.\footnote{All numbers of this chapter are in
+\path{test/26_BReg/out/}: \path{breg_26_BReg.txt} (the numbers of the steps), \path{ledger_26_BReg.txt},
+\path{jets_26_BReg.txt} (the jets with their factors, for the pages), \path{params_26_BReg.txt} (the parameters of the
+networks, as the PAT job ran them), and in the outputs of the scripts of the companion, which lists them.}
 
-\section{The regression, ingredient by ingredient}
-\label{sec:26_numbers}
-
-\subsection{What the jet is missing}
+\section{Step 1: what the jet is missing}
 \label{sec:26_miss}
 
-\textbf{What it is.} Two generator jets are the truth of a jet. \code{ak4GenJets} clusters every stable particle of the
-generator (chapter~\ref{ch:07_GenJet}); \code{ak4GenJetsNoNu} clusters them without the neutrinos. The jet energy
-corrections of chapter~\ref{ch:24_JEC} are fitted to bring the reconstructed jet to the second, which holds what the
-detector can in principle measure. The distance from the raw jet to it is the response of the detector and of the
-reconstruction (chapters~\ref{ch:21_PFCand} and~\ref{ch:22_PUMit}); the distance from it to the first is the neutrinos,
-which only a semileptonic decay of a heavy hadron puts into a jet.
+Two generator jets are the truth of a jet (section~\ref{sec:07_bjets}): \code{ak4GenJets} clusters every stable particle
+of the generator, \code{ak4GenJetsNoNu} the same particles without the neutrinos. The jet energy corrections bring the
+reconstructed jet to the second (section~\ref{sec:24_l2l3}), which holds what the detector can in principle measure.
+The distance from the raw jet to it is the response of the detector and of the reconstruction
+(chapters~\ref{ch:21_PFCand} and~\ref{ch:22_PUMit}); the distance from it to the first is the neutrinos, which only a
+semileptonic decay of a heavy hadron puts into a jet (section~\ref{sec:06_b}). The generator jet that MiniAOD and
+NanoAOD keep is the one without neutrinos (chapter~\ref{ch:07_GenJet}, its pitfall), so the truth of the neutrino is
+read here from the RECO file.
 
-\textbf{The parameters} (\path{RecoJets/Configuration/python/GenJetParticles_cff.py}, lines 24--25;
-\path{RecoGenJets_cff.py}, line 9): \code{genParticlesForJetsNoNu} is \code{genParticlesForJets} with
-\code{ignoreParticleIDs += [12, 14, 16]}; \code{ak4GenJetsNoNu = ak4GenJets.clone(src = "genParticlesForJetsNoNu")}.
+\textbf{The neutrino of the $B$.} Our $B^-$ decayed to $D^{*0}_0(2300)\,e^-\,\bar\nu_e$
+(chapters~\ref{ch:06_Decay} and~\ref{ch:18_Lepton}). The antineutrino has $\pt=37.46\GeV$ at $\eta=-1.588$,
+$\phi=-2.098$, and $E=95.51\GeV$. It is the only neutrino of the event, and \code{genMetTrue}, the missing transverse
+momentum of the generator, is exactly it: $37.46\GeV$ at $\phi=-2.098$. It is also the hardest particle of the $b$
+jet, $0.014$ from its axis: chapter~\ref{ch:07_GenJet} built the jet around it. The generator jet of the $b$ has 24
+particles, 12 photons, 7 charged pions, 3 $K^0_S$, the electron of the $B$ and its antineutrino; all 9 stable products of
+the $B^-$ are inside it (figure~\ref{fig:26_miss}). The electron, $4.95\GeV$ at $0.202$ from the axis, has no track
+(chapter~\ref{ch:18_Lepton}): no network will see the lepton that tells of the neutrino.
 
-\textbf{The numbers of the event} (figure~\ref{fig:26_miss}). The generator jet of our $b$ has 24 particles: 12
-photons, 7 charged pions, 3 $K^0_S$, the electron of the $B$ and its antineutrino. All 9 stable products of the $B^-$
-are inside it; the antineutrino ($\pt=37.46\GeV$, $\eta=-1.588$, $\phi=-2.098$) is $0.014$ from its axis, the electron
-($4.95\GeV$) at $0.202$. It is the only neutrino of the event, and \code{genMetTrue} is exactly it,
-$37.46\GeV$ at $\phi=-2.098$. With it the jet has $117.79\GeV$ and $301.02\GeV$ of energy; without it
-$79.82\GeV$ and $203.54\GeV$: the difference is $37.97\GeV$ of \pt{}, $37.98\GeV$ as a vector, $97.48\GeV$ of energy.
-The raw PUPPI jet has $69.65\GeV$, 0.873 of the visible jet: $10.17\GeV$ short. The JEC bring it to $78.79\GeV$, 0.987;
-measured against the jet with its neutrino, 0.591 raw and 0.669 corrected. Our $\bar b$ jet has no neutrino (its $B^+$
-decayed hadronically): both generator jets have $115.94\GeV$, and the corrected jet, $126.74\GeV$, is 1.093 of it.
+\textbf{What the neutrino takes out of the jet}, worked out. With it the generator jet has $\pt=117.79\GeV$ and
+$E=301.02\GeV$; without it $79.82\GeV$ and $203.54\GeV$. The difference is $37.97\GeV$ of \pt{} ($37.98\GeV$ as a
+vector) and $97.48\GeV$ of energy, a little more than the neutrino: $95.51\GeV$ of it are the antineutrino, the other
+$1.97\GeV$ a $\pi^-$ of $0.52\GeV$ at $\eta=-2.01$ ($0.52\times\cosh 2.01$), which leaves the jet when the axis moves
+without the neutrino (chapter~\ref{ch:07_GenJet}). The raw PUPPI jet has $69.65\GeV$, 0.873 of the visible jet, $10.17\GeV$
+short; the corrections bring it to $78.79\GeV$, 0.987. Measured against the jet with its neutrino it is 0.591 raw and
+0.669 corrected: $39.0\GeV$ of \pt{} are still missing after chapter~\ref{ch:24_JEC}, almost all of them the neutrino.
+Our $\bar b$ jet has no neutrino (its $B^+$ decayed to hadrons): both generator jets have $115.94\GeV$, and the corrected
+jet, $126.74\GeV$, is 1.093 of it.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{26_BReg/out/breg_26_BReg_miss_run1_event1.png}
-\caption{The generator jet of the $b$ in $\eta$--$\phi$ (\code{breg\_26\_BReg\_miss\_run1\_event1.png}): its 24
-particles, the antineutrino (magenta star) almost on the axis, the axes with and without it, and the PUPPI jet (red
+\includegraphics[width=0.92\textwidth]{26_BReg/out/breg_26_BReg_miss_run1_event1.png}
+\caption{Step 1: the generator jet of the $b$ in $\eta$--$\phi$ (\code{breg\_26\_BReg\_miss\_run1\_event1.png}): its
+24 particles, the antineutrino (magenta star) almost on the axis, the axes with and without it, and the PUPPI jet (red
 dashed, $R=0.4$).}
 \label{fig:26_miss}
 \end{figure}
 
-\subsection{The regression of UParT and ParticleNet}
+\begin{plainwords}[Why the corrections cannot find the neutrino]
+\code{L2Relative} is the inverse of the average response of many simulated jets at the same $\eta$ and \pt{}
+(section~\ref{sec:24_l2l3}). Most of them are light-quark and gluon jets without a neutrino, and its target is the jet
+without neutrinos anyway: a function of $\eta$ and \pt{} cannot tell a jet that lost $37\GeV$ to a neutrino from one that
+did not. What can tell them apart is inside the jet: a displaced vertex, a lepton, a low visible mass. That is what the
+networks of chapter~\ref{ch:25_BTag} read, and step~2 asks them for the neutrino.
+\end{plainwords}
+
+\begin{takeaway}
+Our $b$ jet lacks two things. The response of the detector and the reconstruction, $10.17\GeV$ from raw to visible,
+the corrections of chapter~\ref{ch:24_JEC} put back on average (0.987 of the visible jet). The antineutrino of the $B^-$,
+$37.46\GeV$ of \pt{} and $95.51\GeV$ of energy, the whole \code{genMetTrue} of the event, a third of the energy of the
+jet, no correction of $\eta$ and \pt{} can put back: the corrected jet is 0.669 of the generator jet with its neutrino.
+The $\bar b$ jet lacks nothing of the kind.
+\end{takeaway}
+
+\FloatBarrier
+\section{Step 2: the regression of UParT and ParticleNet}
 \label{sec:26_reg}
 
-\textbf{What it does.} The network of chapter~\ref{ch:25_BTag} ends in a layer of outputs; most are class
-probabilities, four are numbers trained against targets. \code{ptcorr} learns the ratio of the generator jet without
-neutrinos to the raw jet; \code{ptnu} the ratio of the generator jet with neutrinos to the one without; \code{ptreslow}
-and \code{ptreshigh} learn the 16 and 84\,\% quantiles of the first ratio, so that a jet like this one lies below them
-in 16 and 84\,\% of the cases. The networks read the same inputs as for the flavour: the particles, their tracks and
-impact parameters, the secondary vertices, the PUPPI weights; a jet with a displaced vertex and a lepton can be given
-a larger \code{ptnu} than a gluon jet. The README of ParticleNet in the data package says it was trained on ``about 80M
-jets sampled uniformly in pT and eta'' from ``ggH, DY, QCD, and tt'' of ``the Run2UL2018 samples''; for UParT the
-release says nothing. The factors apply to the \emph{raw} jet: they replace the jet energy corrections, they are not
-applied on top of them.
+The networks of chapter~\ref{ch:25_BTag} end in a layer of outputs; most are class probabilities, four are numbers
+trained against targets. \code{ptcorr} learns the ratio of the generator jet without neutrinos to the raw jet.
+\code{ptnu} learns the ratio of the generator jet with neutrinos to the one without: it is ``relative to visible'', and
+the full regression is the raw \pt{} times both (\path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}, line 79).
+\code{ptreslow} and \code{ptreshigh} learn the 16 and 84\,\% \emph{quantiles} of the first ratio: the values below which
+16 and 84\,\% of the jets like this one lie, so that the band between them holds 68\,\% of them. The networks read the
+same inputs as for the flavour: the particles, their tracks and impact parameters, the secondary vertices, the PUPPI
+weights. A jet with a displaced vertex and a lepton can therefore be given a larger \code{ptnu} than a gluon jet. The
+factors apply to the \emph{raw} jet: they replace the jet energy corrections, they are not applied on top of them.
 
-\textbf{The parameters} (\path{params_26_BReg.txt}): the outputs \code{ptcorr}, \code{ptreshigh}, \code{ptreslow},
-\code{ptnu} close the \code{flav\_names} of every network, after the classes of chapter~\ref{ch:25_BTag}.
-\code{pfUnifiedParticleTransformerAK4JetTags}: \path{UParTAK4/PUPPI/V01/modelfile/model.onnx}, for
-$\abseta\le2.5$; \code{pfUnifiedParticleTransformerAK4V1JetTags}: \path{UParTAK4/PUPPI/V00/UParTAK4.onnx};
-\code{pfParticleNetFromMiniAODAK4PuppiCentralJetTags} ($\abseta<2.5$) and \code{\ldots ForwardJetTags}
-($2.5\le\abseta<5$), \path{ParticleNetFromMiniAODAK4/PUPPI/Central} and \path{Forward};
-\code{pfParticleNetFromMiniAODAK4CHSCentralJetTags} for the CHS jets. NanoAOD
-(\path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}, lines 78--80 and 94--99) writes
-\code{PNetRegPtRawCorr} and \code{\ldots Neutrino} from the central model below $\abseta=2.5$ and from the forward one
-above, \code{UParTAK4RegPtRawCorr} and \code{\ldots Neutrino} ($-1$ where the network did not run), and the resolution
-\code{\ldots RegPtRawRes} $=(\code{ptreshigh}-\code{ptreslow})/2$.
+\textbf{The modules and files} (\path{params_26_BReg.txt}). UParT, \code{pfUnifiedParticleTransformerAK4\allowbreak
+JetTags}, reads for the jets of $\abseta\le2.5$ (\code{max\_jet\_eta} of its tag infos) the file
+\path{UParTAK4/PUPPI/V01/modelfile/model.onnx}; its outputs 21 to 24 of 30 are \code{ptcorr}, \code{ptreshigh}, \code{ptreslow} and \code{ptnu}. Its
+earlier version, under the label \code{V1}, reads the older file \path{UParTAK4/PUPPI/V00/UParTAK4.onnx}
+(\path{RecoBTag/ONNXRuntime/python/pfUnifiedParticleTransformerAK4V1_cff.py}, line 12). The central ParticleNet,
+\code{pfParticleNetFromMiniAODAK4\allowbreak PuppiCentralJetTags}, covers $\abseta<2.5$, the forward one
+$2.5\le\abseta<5$ (\path{RecoBTag/ONNXRuntime/python/pfParticleNetFromMiniAODAK4_cff.py}, lines 26--40), with the files
+of \path{ParticleNetFromMiniAODAK4/PUPPI/Central} and \path{Forward}; the four numbers close their 20 and 6 outputs
+(lines 95 and 119), and a ParticleNet for CHS jets does the same for the CHS jets above $15\GeV$. All files are in the
+data package \code{RecoBTag-Combined V01-29-00} that the release pins. PAT stores the outputs as discriminators
+\code{<module>:ptcorr}, \ldots{} of the jets (\path{applyDeepBtagging_cff.py}, lines 49--61). NanoAOD
+(\path{jetsAK4_Puppi_cff.py}, lines 78--80 and 94--99) writes \code{PNetRegPtRawCorr} and \code{\ldots Neutrino} from
+the central model below $\abseta=2.5$ and from the forward one above, \code{UParTAK4RegPtRawCorr} and
+\code{\ldots Neutrino} ($-1$ where the network wrote no positive value), and the resolution
+\code{\ldots RegPtRawRes} $=(\code{ptreshigh}-\code{ptreslow})/2$, in units of the raw \pt.
 
 \textbf{The numbers of the event} (table~\ref{tab:26_reg}, figure~\ref{fig:26_reg}). Every jet gets a regression:
-UParT and the central ParticleNet the 5 jets within $\abseta<2.5$, the forward ParticleNet the 4 others. Five jets
-have a generator jet within $\Delta R=0.2$ and therefore a truth. For our $b$ jet the true visible factor is
-$79.82/69.65=1.146$: UParT says 1.1529, ParticleNet 1.1262, the JEC 1.131. For the jet of $20.88\GeV$ raw at
-$\eta=1.17$, whose generator jet has only $13.76\GeV$, the truth is 0.659: the JEC, which only know $\eta$ and \pt,
-scale it up (1.120), the networks scale it down (UParT 0.718, ParticleNet 0.814): they see that much of the jet does not
-belong to it. For our $\bar b$ jet the forward ParticleNet gives 1.1351 where the truth is 0.931. The band of UParT is
-$\pm0.13$ for our $b$ jet, 11.5\,\% of \code{ptcorr}, and $\pm0.18$ to $0.41$ for the jets below $25\GeV$.
+UParT and the central ParticleNet the 5 jets within $\abseta<2.5$, the forward ParticleNet the 4 others. Five jets have
+a generator jet within $\Delta R=0.2$ and therefore a truth. For our $b$ jet the true visible factor is
+$79.82/69.65=1.146$: UParT says 1.1529, ParticleNet 1.1262, the corrections 1.131. For the jet of $20.88\GeV$ raw at
+$\eta=1.17$, whose generator jet has only $13.76\GeV$, the truth is 0.659: the corrections, which only know $\eta$ and
+\pt, scale it up (1.120), the networks scale it down (UParT 0.718, ParticleNet 0.814): they see that much of the jet
+does not belong to it. For our $\bar b$ jet the forward ParticleNet gives 1.1351 where the truth is 0.931. The band of
+UParT is $\pm0.133$ for our $b$ jet, $11.5\,\%$ of \code{ptcorr} (NanoAOD's resolution is in units of the raw \pt: it
+must be divided by \code{ptcorr} to be a relative resolution), and $\pm0.18$ to $0.41$ for the jets below $25\GeV$.
 
 The neutrino factor is given to every jet, whatever its flavour. For our $b$ jet UParT gives 1.2087, ParticleNet
-1.0210, after a $c$ score of 0.74 in chapter~\ref{ch:25_BTag}. For the light jets UParT gives 0.93 to 1.41, and
-ParticleNet gives the jet of $9.50\GeV$ at $\eta=0.64$, which has no generator jet, a neutrino factor of 0.1745: the
-output is not bounded, and nothing in the training forbids a neutrino to take energy away.
+1.0210: ParticleNet called the jet a $c$ jet in chapter~\ref{ch:25_BTag}. For the light jets UParT gives 0.93 to 1.41,
+ParticleNet 1.004 to 1.010, except for the jet of $9.50\GeV$ at $\eta=0.64$, which has no generator jet: 0.1745. With
+it the full regression takes that jet from $9.50$ to $11.65$ and then to $2.03\GeV$. The output is not bounded, and
+nothing in the training forbids a neutrino to take energy away.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{3.5pt}
-\caption{The regression of every jet of \code{slimmedJetsPuppi} (\code{breg\_26\_BReg.txt}, sections 2 and 4): the
-factors on the raw \pt{}; ParticleNet as NanoAOD takes it (central below $\abseta=2.5$, forward above); the truth is
+\caption{Step 2: the regression of every jet of \code{slimmedJetsPuppi} (\code{breg\_26\_BReg.txt}, sections 2 and 4):
+the factors on the raw \pt{}; ParticleNet as NanoAOD takes it (central below $\abseta=2.5$, forward above); the truth is
 the generator jet without neutrinos over the raw jet.}
 \label{tab:26_reg}
 \begin{tabular}{@{}r r r r r r r r r l@{}}
@@ -185,40 +214,127 @@ raw \pt{} & $\eta$ & flavour & JEC & UParT \code{ptcorr} & \code{ptnu} & PNet \c
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{26_BReg/out/breg_26_BReg_reg_run1_event1.png}
-\caption{The factors on the raw \pt{} of every jet (\code{breg\_26\_BReg\_reg\_run1\_event1.png}): the JEC (blue
-squares), UParT \code{ptcorr} with its band from \code{ptreslow} to \code{ptreshigh} (red), ParticleNet (green; open:
-the forward model), and the truth where a generator jet exists (magenta stars).}
+\includegraphics[page=2,width=0.8\textwidth]{26_BReg/out/breg_26_BReg.pdf}
+\caption{Step 2: the factors on the raw \pt{} of every jet (\code{breg\_26\_BReg.pdf}, page 2): the corrections of
+chapter~\ref{ch:24_JEC} (blue squares), UParT \code{ptcorr} with its band from \code{ptreslow} to \code{ptreshigh}
+(red), ParticleNet (green; open: the forward model), and the truth where a generator jet exists (magenta stars).}
 \label{fig:26_reg}
 \end{figure}
 
-\subsection{The numbers of our two jets}
+\begin{takeaway}
+The networks give each jet a factor of its own, read from its content. For the visible \pt{} of our $b$ jet they agree
+with the truth, 1.146, as the corrections do (UParT 1.153, ParticleNet 1.126, the corrections 1.131); where the
+corrections know only $\eta$ and \pt, the networks see that a jet of $20.88\GeV$ is mostly not its own and scale it
+down. They part on the neutrino: UParT, which found the jet half $b$, gives $\times1.21$; ParticleNet, which found a $c$
+jet, $\times1.02$. The factor follows what the network believed of the flavour, and it is given to every jet.
+\end{takeaway}
+
+\begin{pitfall}[the ParticleNet that corrects 2025 jets learned on 2018 samples]
+The regression comes from the networks that tag the jet, with the training of section~\ref{sec:25_nets}: of
+ParticleNet the release says only that it learned ``from the Run2UL2018 samples'' (UL: the ultra-legacy samples of
+Run~2, chapter~\ref{ch:02_PS}), in the README of its directory in the data package \code{RecoBTag-Combined V01-29-00},
+which the release pins (\path{cmsswdata.xml} of its toolbox, lines 69 and 173), one sentence for its four trainings,
+central and forward, PUPPI and CHS. Our 2025 job reads these files (\path{params_26_BReg.txt}), so the factors 1.1262 and
+1.0210 of our $b$ jet, and 1.1351 of our $\bar b$ jet in the HF, come from a network that learned, by the name of its
+samples, the response and the neutrinos of jets of the 2018 detector, with its calibrations and its pileup, not of the
+2025 jets of chapters~\ref{ch:15_CaloHit} to~\ref{ch:24_JEC}. Of UParT, whose factors NanoAOD writes too, the release says nothing:
+its directories hold the ONNX files only, whose metadata carry no description (the companion). Whether either closes
+on 2025 jets one event cannot tell.
+\end{pitfall}
+
+\begin{pitfall}[the output stored as \code{ptreshigh} is called the 16\,\% quantile by its model]
+CMSSW stores output $i$ of a ParticleNet model under the $i$-th name of \code{flav\_names}
+(\path{RecoBTag/ONNXRuntime/plugins/BoostedJetONNXJetTagsProducer.cc}, line 189), and the list ends with
+\code{ptcorr}, \code{ptreshigh}, \code{ptreslow}, \code{ptnu} (\path{pfParticleNetFromMiniAODAK4_cff.py}, lines 95
+and 119). The data package calls the same four outputs \code{pt}, \code{pt\_q16}, \code{pt\_q84} and \code{pt\_nu}, in
+the label file of the model (\path{models/particleNetFromMiniAODAK4PuppiCentral/particlenet_labels.txt}, lines 17--20,
+the \code{label\_filename} of its \path{config.pbtxt}; the forward model, lines 3--6) and in the \code{output\_names}
+of its \path{preprocess.json}. By position, \code{ptreshigh} is \code{pt\_q16}. By value it is the upper one: for all
+nine jets of our event \code{ptreslow} $<$ \code{ptcorr} $<$ \code{ptreshigh} (our $b$ jet: 1.0326, 1.1262, 1.2161).
+The names of CMSSW fit the numbers; the labels of the model would turn the band upside down and give our $b$ jet a
+resolution $(q_{84}-q_{16})/2=-0.092$. The label file of UParT has the order of CMSSW
+(\path{unifiedparticletransformer_labels.txt}, lines 21--24). Which convention the training used, the release does
+not say; whoever takes the names from the data package reverses the band.
+\end{pitfall}
+
+\begin{phasetwo}[Phase-2 would put the neutrino back with the same networks]
+In the default Phase-2 job (\code{Run4D110}, era \code{Phase2C17I13M9}, \code{auto:phase2\_realistic\_T33} $=$
+\code{150X\_mcRun4\_realistic\_v1}; RECO, PAT and NANO written by \code{cmsDriver.py --no\_exec}) every module of this
+step has the same \code{dumpPython()} as in the job of our event: the tag infos and the networks of UParT, of its
+\code{V1}, of the central and the forward ParticleNet, the CHS ParticleNet, \code{slimmedJetsPuppi} and the NanoAOD table
+\code{jetPuppiTable} (the companion). They read the same files, those of the pitfall above. No Python file of
+\path{RecoBTag/ONNXRuntime}, \path{RecoBTag/FeatureTools} or \path{PhysicsTools/NanoAOD} names Phase-2. The data
+package holds files named for Phase-2 only for DeepCSV, which the Phase-2 job reads
+(\path{RecoBTag/Combined/python/pfDeepCSVJetTags_cfi.py}, lines 21--23), and for DeepJet,
+\code{DeepFlavourV01\_PhaseII} and \code{V02\_PhaseII}, which no module of the offline job reads
+(section~\ref{sec:25_nets}); for UParT and ParticleNet, nothing. The regression of a Phase-2 jet, with its 200
+collisions, the HGCAL and a tracker up to $\abseta=4$, would come from networks trained on the 2018 detector
+(ParticleNet) or on samples the release does not name (UParT), and NanoAOD would store it beside a \code{Jet\_pt}
+corrected with the Run-3 functions \code{Winter22Run3} (section~\ref{sec:24_pat}).
+\end{phasetwo}
+
+\begin{phasetwo}[in the HGCAL the calorimeter fractions change their meaning]
+Twelve of the 14 constituents of our PUPPI $b$ jet, $67.1$ of its $69.9\GeV$, have $\abseta>1.479$, beyond the ECAL
+barrel: in Phase-2 they would be candidates of \code{pfTICL}, made from the HGCAL (section~\ref{sec:21_chg}). Both
+networks read the share of the calorimeters in each candidate: UParT \code{HadFrac} and \code{CaloFrac} of a charged
+candidate and \code{hadFrac} of a neutral one
+(\path{RecoBTag/ONNXRuntime/plugins/UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines 236--237 and 284),
+ParticleNet \code{jet\_pfcand\_hcalfraction} and \code{jet\_pfcand\_calofraction}
+(\path{RecoBTag/FeatureTools/plugins/ParticleNetFeatureEvaluator.cc}, lines 542--543). They are \code{hcalFraction()}
+and \code{caloFraction()} of the packed candidate, the HCAL over the ECAL plus HCAL energy and the calorimeter energy
+over the energy of the candidate (\path{PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc}, lines 353--361):
+in our jet 0.86, 1.00 or 0 for the six charged hadrons, 0 for the photons and the electron. \code{pfTICL} has no ECAL and
+no HCAL: it calls ECAL energy the share of the layer clusters of a TICL candidate up to the last layer of the
+electromagnetic section of the HGCAL, and HCAL energy the rest (\path{RecoHGCal/TICL/plugins/PFTICLProducer.cc}, lines
+102--114 and 140--141; \path{TrackstersPCA.cc}, lines 59--60; \path{TrackstersMergeProducer.cc}, line 364). Under the
+same names the networks would read fractions measured by another detector, which their training has never seen.
+\end{phasetwo}
+
+\begin{phasetwo}[an electron in the HGCAL does not reach ParticleNet]
+Our $b$ jet holds a PF electron of $12.50\GeV$ at $\eta=-1.565$, in the ECAL endcap: not the electron of the $B$, which
+has no track (chapter~\ref{ch:18_Lepton}), but a leg of a converted photon of the decay (chapter~\ref{ch:25_BTag}).
+ParticleNet finds it in \code{slimmedElectrons} (a PF electron whose packed candidate has the same four-momentum,
+\path{ParticleNetFeatureEvaluator.cc}, lines 634--645) and reads its six electron features ($\Delta\eta_{\mathrm{in}}
+=-0.0004$, $\sigma_{i\eta i\eta}=0.019$, $R_9=0.86$, \ldots). In the Phase-2 job \code{slimmedElectrons} is still made
+from the particle-flow electrons (\code{patElectrons} reads \code{reducedEgamma:reducedGedGsfElectrons} in both jobs,
+chapter~\ref{ch:21_PFCand}), and ``EGamma objects from HGCal are not yet in GED / so add companion collections for
+Phase-II MiniAOD production'' (\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, lines 489--493): the
+HGCAL electrons go to \code{slimmedElectronsHGC} (\path{RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py}, lines
+12--29). The tau identification of Phase-2 merges the two collections (\code{mergedSlimmedElectronsForTauId}, read only
+by \code{deepTau2026v2p5ForMini}); ParticleNet reads \code{slimmedElectrons} alone, in both jobs. An electron of a jet
+in the HGCAL, a conversion like ours or the electron of a semileptonic decay, the companion of the neutrino that
+\code{ptnu} puts back, would enter ParticleNet with its six features at 0 (lines 661--668). UParT reads no electron
+collection, only the type of the candidate (\path{RecoBTag/FeatureTools/src/ChargedCandidateConverter.cc}, lines
+47--66).
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: the numbers of our two jets}
 \label{sec:26_num}
 
-\textbf{What it does.} An analysis that wants the \pt{} of a $b$ jet with its neutrino takes the raw \pt{} and
-multiplies it by \code{ptcorr} and \code{ptnu}; for the visible \pt, by \code{ptcorr} alone; the band gives a
-resolution per jet, for a kinematic fit. The energy is not regressed: scaled with the \pt, at the same $\eta$, $\phi$
-and ratio of mass to \pt, it follows.
-
-\textbf{The parameters}: none beyond those of section~\ref{sec:26_reg}; the choice between the networks is the
-analysis's. NanoAOD stores the factors, not the products.
+An analysis that wants the \pt{} of a $b$ jet with its neutrino takes the raw \pt{} and multiplies it by \code{ptcorr}
+and \code{ptnu}; for the visible \pt, by \code{ptcorr} alone; the band gives a resolution per jet, for a \emph{kinematic
+fit} (a fit that moves the measured jets within their resolutions until, for example, two of them make the mass of a
+$W$ or a Higgs boson). The energy is not regressed: scaled with the \pt, at the same $\eta$, $\phi$ and ratio of mass to
+\pt, it follows. The choice of the network is the analysis's; NanoAOD stores the factors, not the products.
 
 \textbf{The numbers of the event} (table~\ref{tab:26_num}, figure~\ref{fig:26_num}). The visible \pt{} of our $b$ jet
-is $80.30\GeV$ with UParT, 1.006 of the generator jet without neutrinos; its band runs from $70.89$ to $89.39\GeV$, and
-the truth, $79.82\GeV$, is inside. ParticleNet gives $78.44\GeV$, the JEC $78.79\GeV$: for the visible \pt{} of this
-jet the three agree to 2.4\,\%. The neutrino is where they part. UParT adds $16.76\GeV$ of \pt, to $97.06\GeV$: 0.824 of
-the generator jet with its neutrino, which has $37.98\GeV$ more than without. It has put back 44\,\% of the neutrino,
-what a network can learn on average for a jet that is half $b$, half $c$ to it. ParticleNet, which saw a $c$ jet, adds
-$1.65\GeV$. The older UParT gives $83.47$ and $104.23\GeV$; the CHS ParticleNet, on the CHS jet of $73.62\GeV$ raw,
-$83.39$ and $84.83\GeV$. Our $\bar b$ jet gets only the forward ParticleNet: $141.29\GeV$, 1.219 of its generator jet,
-further from it than the JEC (1.093); its band, $126.41$ to $156.16\GeV$, does not hold the truth, $115.94\GeV$.
+is $69.65\times1.1529=80.30\GeV$ with UParT, 1.006 of the generator jet without neutrinos; its band runs from
+$69.65\times1.0178=70.89$ to $69.65\times1.2833=89.39\GeV$, and the truth, $79.82\GeV$, is inside. ParticleNet gives
+$78.44\GeV$, the corrections $78.79\GeV$: for the visible \pt{} of this jet the three agree to 2.4\,\%. The neutrino is
+where they part. UParT adds $16.76\GeV$ of \pt, to $97.06\GeV$: 0.824 of the generator jet with its neutrino, which has
+$37.98\GeV$ more than without. It has put back 44\,\% of the neutrino, what a network can learn on average for a jet
+that is half $b$, half $c$ to it. ParticleNet, which saw a $c$ jet, adds $1.65\GeV$. The older UParT gives $83.47$ and
+$104.23\GeV$; the CHS ParticleNet, on the CHS jet of $73.62\GeV$ raw, $83.39$ and $84.83\GeV$. Our $\bar b$ jet gets only
+the forward ParticleNet: $141.29\GeV$, 1.219 of its generator jet, further from it than the corrections (1.093); its
+band, $126.41$ to $156.16\GeV$, does not hold the truth, $115.94\GeV$.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{Our two jets after each correction (\code{breg\_26\_BReg.txt}, section~3): \pt{} in GeV, the response to the
-generator jet without neutrinos (visible) and with them.}
+\caption{Step 3: our two jets after each correction (\code{breg\_26\_BReg.txt}, section~3): \pt{} in GeV, the response to
+the generator jet without neutrinos (visible) and with them.}
 \label{tab:26_num}
 \begin{tabular}{@{}l r r r r r r@{}}
 \toprule
@@ -235,25 +351,101 @@ ParticleNet $\times$ \code{ptnu} & 80.09 & & 0.680 & 141.51 & & 1.221 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{26_BReg/out/breg_26_BReg_num_run1_event1.png}
-\caption{Our two jets correction by correction (\code{breg\_26\_BReg\_num\_run1\_event1.png}): full bars visible \pt,
+\includegraphics[page=3,width=0.8\textwidth]{26_BReg/out/breg_26_BReg.pdf}
+\caption{Step 3: our two jets correction by correction (\code{breg\_26\_BReg.pdf}, page 3): full bars the visible \pt,
 open bars with the neutrino factor; magenta lines: the generator jets without (full) and with (dashed) neutrinos.}
 \label{fig:26_num}
 \end{figure}
 
+\begin{takeaway}
+For the visible \pt{} of our $b$ jet the regression and the corrections agree (80.30, 78.44 and $78.79\GeV$ for
+$79.82\GeV$); with the neutrino factor UParT brings the jet from 0.669 to 0.824 of the generator jet with its neutrino,
+44\,\% of the $37.98\GeV$ the neutrino took, the average a network can give a jet it finds half $b$, half $c$. Our
+$\bar b$ jet, beyond $\abseta=2.5$, gets only the forward ParticleNet, which moves it further from its generator jet
+(1.219) than the corrections did (1.093). A regression knows what the jet looks like, not what happened in it.
+\end{takeaway}
+
+\begin{pitfall}[outside its range a network writes 0 or $-1$, and $(-1)\times(-1)=1$]
+A network that does not run on a jet still writes its outputs (section~\ref{sec:25_decision}): ParticleNet 0 (\path{BoostedJetONNXJetTagsProducer.cc},
+line 177, ``init as all zeros''), UParT $-1$ (\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, line 137).
+Read from MiniAOD, our $\bar b$ jet carries \code{ptcorr} $=$ \code{ptnu} $=0$ for the central ParticleNet and $-1$ for
+UParT: the raw \pt{} times \code{ptcorr} is $0$ or $-124.47\GeV$. NanoAOD switches ParticleNet to the forward model at
+$\abseta=2.5$ (\path{jetsAK4_Puppi_cff.py}, line 78) and writes UParT as $-1$ where it is not positive (lines 94--95):
+\code{UParTAK4RegPtRawCorr} and \code{UParTAK4RegPtRawCorrNeutrino} are both $-1$ for our $\bar b$ jet, and the full
+regression the documentation asks for, the raw \pt{} times both, gives $+124.47\GeV$: the raw \pt, a plausible number,
+with no sign that no network ran. An analysis must ask for \code{UParTAK4RegPtRawCorr} $>0$ before it multiplies.
+\end{pitfall}
+
+\begin{pitfall}[relative to the visible or to the raw \pt? The documentation of UParT's neutrino factor says both]
+In the table \code{Jet} of NanoAOD, made from the PUPPI jets (chapter~\ref{ch:29_NanoAOD}), \code{UParTAK4RegPtRawCorrNeutrino} is the
+``neutrino correction, relative to visible. Correction relative to raw jet pT'' (\path{jetsAK4_Puppi_cff.py}, line 95;
+the same in \path{jetsAK8_cff.py}, line 257, and in \path{nanoDQM_cfi.py}, line 881). The same variable in the table of
+the CHS jets and in the JME customisation reads ``relative to visible. To apply full regression, multiply raw jet pT by
+both UParTAK4RegPtRawCorr and UParTAK4RegPtRawCorrNeutrino'' (\path{jetsAK4_CHS_cff.py}, line 118;
+\path{custom_jme_cff.py}, line 209), as for ParticleNet (\path{jetsAK4_Puppi_cff.py}, line 79). For our $b$ jet the two
+readings give $97.06\GeV$ (raw $\times$ \code{ptcorr} $\times$ \code{ptnu}, 0.824 of the generator jet with its
+neutrino) or $84.19\GeV$ (raw $\times$ \code{ptnu}, 0.715). The book takes the first, and the light jets of our event
+agree: the three with a generator jet have \code{ptnu} 0.93, 1.09 and 1.01, where their generator jets with and without
+neutrinos differ by 1.00, 0.96 and 1.00; as factors on the raw \pt{} they would have to be 0.66, 1.08 and 1.53.
+\end{pitfall}
+
+\begin{pitfall}[the factors multiply the raw \pt, and \code{Jet\_pt} is not raw]
+The \code{Jet\_pt} of NanoAOD is the \pt{} of \code{slimmedJetsPuppi} ``with JECs applied'' (\path{jetsAK4_Puppi_cff.py},
+line 55); the raw \pt{} is $\code{Jet\_pt}\times(1-\code{Jet\_rawFactor})$ (line 108), and every factor of the
+regression is ``relative to raw jet pT'' (lines 78 and 94). Multiplied with the corrected \pt, our $b$ jet becomes
+$78.79\times1.1529=90.84\GeV$ visible, 1.138 of the generator jet without neutrinos instead of 1.006, and $109.79\GeV$
+with the neutrino factor: the corrections of chapter~\ref{ch:24_JEC} counted twice.
+\end{pitfall}
+
+\begin{phasetwo}[no input tells the networks how much pileup the event has]
+The regression replaces the corrections of chapter~\ref{ch:24_JEC}, and for a CHS jet with them the offset that
+\code{L1FastJet} computes from $\rho$ (section~\ref{sec:24_l1}; a PUPPI jet has no such level,
+section~\ref{sec:24_puppi}). Yet neither network reads $\rho$, the number of vertices
+or any other quantity of the event: ParticleNet takes 41 features per candidate (40 in the forward model), 10 per
+secondary vertex and 19 per lost track (the \code{var\_names} of its \path{preprocess.json}); UParT 25 per charged and 8
+per neutral candidate, 18 per lost track, 14 per vertex, and their four-momenta
+(\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines 57--67). What they know of pileup they read from the
+particles: UParT the PUPPI weight (lines 230, 264 and 286) and the association to the vertex (line 229); ParticleNet
+\code{fromPV} (section~\ref{sec:17_assoc}), $d_z$ and $d_{xy}$, but not the weight, which it computes
+(\path{ParticleNetFeatureEvaluator.cc}, line 519) and its \path{preprocess.json} does not list. Our $b$ jet shows what a
+network does with the pileup it is given: the CHS jet has 22 constituents, the PUPPI jet 14; the 8 that PUPPI weighted to
+0, three charged hadrons and five photons of $0.13$ to $0.67\GeV$, hold $4.0\GeV$. The CHS and PUPPI ParticleNet apply
+almost the same factor, 1.1326 and 1.1262: $73.62\GeV$ become $83.39$, $69.65\GeV$ become $78.44\GeV$, for $79.82\GeV$
+in the generator jet: the $4.0\GeV$ come back as $5.0$. In Phase-2 the weights would be those of the Phase-2 PUPPI
+($\Delta z<0.1\cm$ instead of $0.3\cm$, new regions in $\eta$; sections~\ref{sec:22_class} and~\ref{sec:22_puppi}), read
+from the packed candidates (\code{packedpuppi}, \code{useExistingWeights}; \path{jetTools.py}, lines 241, 257 and
+410--412). The time of each particle, the new handle on pileup of the timing layer MTD, is stored in the packed
+candidates (\code{storeTiming} under \code{phase2\_timing}, \path{packedPFCandidates_cfi.py}, lines 47--48), and no
+feature of either network is a time. At 200 collisions whatever pileup is left in a jet would be scaled up with it.
+\end{phasetwo}
+
+\begin{phasetwo}[at $\abseta=2.5$ the regression stops knowing $b$ quarks, not the Phase-2 tracker]
+The regression sees a jet where the $b$ tagging does (section~\ref{sec:25_decision}): UParT and the central
+ParticleNet up to $\abseta=2.5$, the forward ParticleNet from 2.5 to 5, whose outputs are \code{probq}, \code{probg} and
+the four numbers of the regression, no $b$; NanoAOD switches at the same 2.5, and none of these limits differs in the
+Phase-2 job. Our $\bar b$ jet at $\eta=-3.75$ is the 2025 case: its five constituents are HF candidates, none
+charged; UParT gives $-1$, the forward ParticleNet 1.1351 and 1.0016, from a network that cannot know the jet came from a
+$b$ quark (no harm here: the only neutrino of the event is in the $b$ jet). In Phase-2 a jet at $\eta=-3.75$ would have
+tracks: the vertices take them up to $\abseta=4.0$ (section~\ref{sec:17_clustering}) and the PF block links them to the
+HF (section~\ref{sec:20_links}). The forward model reads the same track and vertex features as the central one (its 40
+candidate features are the 41 of the central model without \code{jet\_pfcand\_tau\_signal}), but it can only call a jet
+a quark or a gluon: a semileptonic $b$ decay between $\abseta=2.5$ and 4 would get its neutrino factor from it, and the
+$b$-aware UParT would not look at it.
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:26_ledger}
 
 The ledger (table~\ref{tab:26_ledger}) counts the energy, with the four-vector of the corrected jet scaled by the
-regressed \pt. \emph{Energy}: UParT adds $46.06\GeV$ to our $b$ jet over the JEC, $3.82\GeV$ for the visible part and
-$42.24\GeV$ for the neutrino, which had $95.51\GeV$. The forward ParticleNet adds $315.3\GeV$ to our $\bar b$ jet,
-which had no neutrino and was already above its generator jet. \emph{Found}: the $b$ jet goes from 0.669 to 0.824 of
-its generator jet with the neutrino; the $\bar b$ jet from 1.093 to 1.221. Figure~\ref{fig:26_event} shows the event.
+regressed \pt. \emph{Energy}: UParT adds $46.06\GeV$ to our $b$ jet over the corrections, $3.82\GeV$ for the visible
+part and $42.24\GeV$ for the neutrino, which had $95.51\GeV$. The forward ParticleNet adds $315.27\GeV$ to our $\bar b$
+jet, which had no neutrino and was already above its generator jet: at $\eta=-3.75$ a few GeV of \pt{} are a large
+energy. \emph{Found}: the $b$ jet goes from 0.669 to 0.824 of its generator jet with the neutrino; the $\bar b$ jet from
+1.093 to 1.221. Figure~\ref{fig:26_event} shows the event.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{The ledger of the regression (\code{ledger\_26\_BReg.txt}): energy and \pt{} in GeV; UParT for the $b$ jet,
 ParticleNet (forward) for the $\bar b$ jet, as NanoAOD would give them.}
@@ -275,131 +467,12 @@ $\bar b$ & 126.74 (1.093) & 141.29 & 141.51 (1.221) & & 115.94 & \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{26_BReg/out/breg_26_BReg_event_run1_event1.png}
+\includegraphics[width=0.92\textwidth]{26_BReg/out/breg_26_BReg_event_run1_event1.png}
 \caption{The regression of the event (\code{breg\_26\_BReg\_event\_run1\_event1.png}): every jet of
-\code{slimmedJetsPuppi} labelled with its JEC \pt{} and its regressed \pt{} (UParT, with the neutrino factor in
+\code{slimmedJetsPuppi} labelled with its corrected \pt{} and its regressed \pt{} (UParT, with the neutrino factor in
 brackets; beyond $\abseta=2.5$ the forward ParticleNet), the generator jets of the $b$ and the $\bar b$ and the
 antineutrino (magenta).}
 \label{fig:26_event}
 \end{figure}
-
-\FloatBarrier
-\end{sloppypar}
-\section{Open problems for Phase-2}
-\label{sec:26_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:24_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the RECO, PAT and NANO job of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}, after all the era
-modifiers) with the same job in the settings of our event (\code{-s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT,NANO},
-\code{Run3\_2025}, \code{150X\_mcRun3\_2025\_realistic\_v1}). The networks are not in the release itself but in an
-external that it pins, the data package \code{RecoBTag-Combined} of version \code{V01-29-00} (file
-\path{cmsswdata.xml} of the release's toolbox, lines 69 and 173); their inputs were read from the C++ code and from the
-\code{preprocess.json} files of that package (the list of the inputs of a network and their scaling), and the constituents of our two jets from the MiniAOD of
-chapter~\ref{ch:24_JEC}. No Phase-2 job was run on the event.
-
-\textbf{Phase-2 would put the neutrino back with the same networks: the release has no Phase-2 training of the
-regression.} All 48 modules whose label names UParT, ParticleNet from MiniAOD, the slimmed jets or the jets of
-NanoAOD are the same in the two dumps, among them every one that \code{slimmedJetsPuppi} and the NanoAOD table of
-PUPPI jets, \code{jetPuppiTable}, depend on: the feature producers and the networks of UParT, of its earlier version (label
-\code{V1}), and of ParticleNet, central and forward for PUPPI jets, central for CHS jets. They read the same files:
-\path{UParTAK4/PUPPI/V01/modelfile/model.onnx}, \path{UParTAK4/PUPPI/V00/UParTAK4.onnx}, and a \code{model.onnx} with
-its \code{preprocess.json} in \path{ParticleNetFromMiniAODAK4/PUPPI/Central}, \path{PUPPI/Forward} and
-\path{CHS/Central} (\path{RecoBTag/ONNXRuntime/python/pfParticleNetFromMiniAODAK4_cff.py}, lines 43--48, 91--95 and
-115--119; \path{PhysicsTools/PatAlgos/python/slimming/applyDeepBtagging_cff.py}, lines 49--77). No python file of
-\path{RecoBTag/ONNXRuntime}, \path{RecoBTag/FeatureTools} or \path{PhysicsTools/NanoAOD} names Phase-2, nor does
-\path{applyDeepBtagging_cff.py}. The only $b$-tagging file named for Phase-2 that the Phase-2 job reads is that of
-DeepCSV, \code{DeepCSV\_PhaseII.json} (\path{RecoBTag/Combined/python/pfDeepCSVJetTags_cfi.py}, lines 21--23); DeepJet
-keeps \code{DeepJet\_Run3\_122X.onnx}, although the package also holds two Phase-2 trainings of DeepJet,
-\code{DeepFlavourV01\_PhaseII} and \code{DeepFlavourV02\_PhaseII}, which no module of the Phase-2 job reads
-(section~\ref{sec:25_phase2}). For UParT and ParticleNet the package has nothing named Phase-2. Of ParticleNet its
-README says: ``The training sample consists of about 80M jets sampled uniformly in pT and eta and taken from a large mix
-of physics processes including ggH, DY, QCD, and tt from the Run2UL2018 samples''
-(\path{ParticleNetFromMiniAODAK4/README.md}, lines 5--6), a name that says Run~2 and 2018. The UParT directories hold
-the ONNX files only (the format in which the trained networks are stored), and their metadata carry no description: the release does not say on which samples UParT was
-trained. The NanoAOD of Phase-2 is that of 2025 too: no file of \path{PhysicsTools/NanoAOD/python} has a Phase-2
-modifier, and \code{jetPuppiTable} is the same in both dumps. Its \code{Jet\_pt} is the \pt{} ``with JECs applied''
-(\path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py}, lines 12--19 and 55), in Phase-2 the corrections of the
-Run-3 campaign \code{Winter22Run3} (section~\ref{sec:24_phase2}); the regression stands beside it only as factors.
-
-\textbf{No input tells the networks how much pileup the event has.} The factors are ``relative to raw jet pT''; ``To
-apply full regression, multiply raw jet pT by both PNetRegPtRawCorr and PNetRegPtRawCorrNeutrino''
-(\path{jetsAK4_Puppi_cff.py}, lines 78--79 and 94--95). The regression does not come after the corrections of
-chapter~\ref{ch:24_JEC}: it replaces them, and for a CHS jet with them the offset that \code{L1FastJet} computes from
-$\rho$. Yet neither network reads $\rho$, the number of vertices or any other quantity of the event. ParticleNet takes
-41 features per PF candidate (40 in the forward model), 10 per secondary vertex and 19 per lost track, a track that particle flow did not use (the
-\code{var\_names} of its \code{preprocess.json}); UParT 25 per charged and 8 per neutral candidate, 18 per lost track,
-14 per secondary vertex, and their four-momenta
-(\path{RecoBTag/ONNXRuntime/plugins/UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines 57--67 and 205--368).
-What they know of pileup, they must read from the particles of the jet. UParT reads the PUPPI weight of every candidate
-(lines 230, 264 and 286) and its association to the vertex (line 229). The PUPPI ParticleNet reads \code{fromPV} (how
-closely the track is tied to the primary vertex, 0 to 3), $d_z$ and $d_{xy}$, but not the weight: \code{jet\_pfcand\_puppiw} is computed
-(\path{RecoBTag/FeatureTools/plugins/ParticleNetFeatureEvaluator.cc}, line 519) and is not among the variables of its
-two \code{preprocess.json}. In Phase-2 the weights would be those of the Phase-2 PUPPI, with $\Delta z<0.1\cm$ instead
-of $0.3\cm$ and new regions in $\eta$ (\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 74--100;
-section~\ref{sec:22_phase2}): the copy \code{packedpuppi} that the feature producers read takes the weights stored in
-the packed candidates (\code{useExistingWeights = True}; \path{PhysicsTools/PatAlgos/python/tools/jetTools.py}, lines
-241, 257 and 410--412; \path{CommonTools/PileupAlgos/plugins/PuppiProducer.cc}, lines 352--366). The new handle on
-pileup that Phase-2 brings, the time of each particle measured by the MTD, the new timing detector, is kept in the packed
-candidates (\code{storeTiming = True} under \code{phase2\_timing},
-\path{PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py}, lines 47--48), but no feature of either network
-is a time. Our event shows what a network does with the pileup it is given. The CHS $b$ jet has 22 constituents, the
-PUPPI one 14: PUPPI gave the weight 0 to three charged hadrons and five photons of $0.13$ to $0.67\GeV$, $4.0\GeV$ in
-all, and a weight between 0.996 and 1 to the other 14. The two ParticleNet trainings, for CHS and for PUPPI jets, apply
-almost the same factor, 1.1326 and 1.1262: $73.62\GeV$ become $83.4\GeV$ of visible \pt{}, $69.65\GeV$ become
-$78.4\GeV$, for $79.8\GeV$ in the generator jet without neutrinos. On this one jet the $4.0\GeV$ that PUPPI removed come
-back as $5\GeV$ when the network is given them. At 200 collisions whatever pileup PUPPI leaves in a jet would be scaled
-up in the same way.
-
-\textbf{Our $b$ jet would be measured by the HGCAL, and its electron would no longer reach ParticleNet.} Twelve of the 14 constituents of our PUPPI $b$ jet, with $67.1$ of their $69.9\GeV$, have
-$\abseta>1.48$: in Phase-2 they would be candidates of \code{pfTICL}, made by the HGCAL
-(section~\ref{sec:21_phase2}). Two kinds of input would change their meaning. The first are the calorimeter fractions:
-UParT reads \code{HadFrac} and \code{CaloFrac} of each charged candidate and \code{hadFrac} of each neutral one
-(\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, lines 236--237 and 284), ParticleNet
-\code{jet\_pfcand\_hcalfraction} and \code{jet\_pfcand\_calofraction} (\path{ParticleNetFeatureEvaluator.cc}, lines
-542--543). All are \code{hcalFraction()} and \code{caloFraction()} of the packed candidate, the HCAL energy over the
-ECAL plus HCAL energy and the calorimeter energy over the energy of the candidate
-(\path{PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc}, lines 353--361); in our jet the charged hadrons
-have 0.86, 1.0 or 0, the photons and the electron 0. \code{pfTICL} has no ECAL and no HCAL: it splits the energy of a
-TICL candidate by the share of its layer clusters up to the last layer of the electromagnetic section of the HGCAL, and
-calls that part ECAL energy and the rest HCAL energy (\path{RecoHGCal/TICL/plugins/PFTICLProducer.cc}, lines 102--114
-and 140--141; \path{TrackstersPCA.cc}, lines 59--60; \path{TrackstersMergeProducer.cc}, line 364). Under the same name
-the networks would read a fraction measured by another detector. The second is the electron. A PF electron of $12.50\GeV$ at $\eta=-1.565$, in the ECAL endcap, is a constituent of
-the jet: not the electron of the $B$ decay, which has no track (chapter~\ref{ch:18_Lepton}), but a leg of a photon of
-the decay that converted (chapter~\ref{ch:25_BTag}). In 2025
-ParticleNet finds it in \code{slimmedElectrons} (a PF electron whose packed candidate has the same four-momentum,
-\path{ParticleNetFeatureEvaluator.cc}, lines 634--645) and reads its six electron features ($\Delta\eta_{\mathrm{in}} =
--0.0004$, $\sigma_{i\eta i\eta}=0.019$, $R_9=0.86$, \ldots). In Phase-2 \code{slimmedElectrons} is still made from the
-electrons of the global event description (GED), \code{reducedGedGsfElectrons}, and ``EGamma objects from HGCal are not
-yet in GED / so add companion collections for Phase-II MiniAOD production''
-(\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, lines 489--493): the HGCAL electrons go to
-\code{slimmedElectronsHGC} (\path{RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py}, lines 12--29). The tau
-identification of Phase-2 merges the two collections (\code{mergedSlimmedElectronsForTauId}, read by
-\code{deepTau2026v2p5ForMini}, both only in the Phase-2 dump); ParticleNet reads \code{slimmedElectrons} alone, in both
-dumps. Any electron of a jet within the reach of TICL, a conversion like ours or the electron of a semileptonic decay, whose
-neutrino \code{ptnu} puts back, would then enter ParticleNet with its six features at 0 (lines 661--668). UParT reads no
-electron collection, only the type of the PF candidate (\path{RecoBTag/FeatureTools/src/ChargedCandidateConverter.cc},
-lines 47--66).
-
-\textbf{At $\abseta=2.5$ the regression stops knowing $b$ quarks; the Phase-2 tracker goes on to 4.} UParT fills its
-features only for $\abseta\le2.5$ (\code{max\_jet\_eta},
-\path{RecoBTag/FeatureTools/plugins/UnifiedParticleTransformerAK4TagInfoProducer.cc}, lines 175 and 231--232) and
-writes $-1$ otherwise (\path{UnifiedParticleTransformerAK4ONNXJetTagsProducer.cc}, line 137). The central ParticleNet
-covers $\abseta<2.5$, the forward one $2.5\le\abseta<5.0$ (\path{pfParticleNetFromMiniAODAK4_cff.py}, lines 30--31 and
-38--39), and NanoAOD switches from one to the other at the same 2.5 (\path{jetsAK4_Puppi_cff.py}, lines 78--80). The
-forward model has a ``reduced'' scope, ``q vs.\ g tagging and jet pT regression'' (README, lines 8--9): its outputs are
-\code{probq}, \code{probg} and the four numbers of the regression, no $b$. None of these limits differs in the Phase-2
-dump. Our $\bar{b}$ jet ($\eta=-3.75$) shows the 2025 case: its five constituents are all HF hadrons, none charged;
-UParT gives $-1$, the forward ParticleNet \code{ptcorr} 1.1351 and \code{ptnu} 1.0016, from a network that cannot know
-the jet came from a $b$ quark (no harm here: the only neutrino of the event is in the $b$ jet). In Phase-2 a jet at $\eta=-3.75$
-would have tracks: the vertices take them up to $\abseta=4.0$, the PF block links them to the HF, and PUPPI would give
-those fitted into a vertex the weight 1 or 0 (sections~\ref{sec:24_phase2} and~\ref{sec:22_phase2}). The forward model reads the same track and
-secondary-vertex features as the central one (its 40 PF features are those of the central model but
-\code{jet\_pfcand\_tau\_signal}; the 10 of a secondary vertex and the 19 of a lost track are the same), but it could
-only call such a jet a quark or a gluon. A semileptonic $b$ decay between $\abseta=2.5$ and 4 would get its
-neutrino correction from a model whose only classes are quark and gluon, and the $b$-aware UParT would not look at it.
-\end{sloppypar}

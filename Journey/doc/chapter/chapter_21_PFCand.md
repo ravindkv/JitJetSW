@@ -1,607 +1,996 @@
 # [E+-] Chapter 21, PFCand: technical companion
 
-The particle-flow algorithm turns the blocks of chapter 20 into candidates: muons and electrons first, charged hadrons
-(the track replaces the calorimeter), the hadron calibration, photons and neutral hadrons from the excess, and the HF
-candidates. ONE sample, the mixed event (Rule H of the Constitution). A reconstruction chapter that changes the energy
-(Rule L2): the five sections of Rule B, B3 in one subsection per ingredient. Script: `test/21_PFCand/run_21_PFCand.sh`;
-everything it produces goes to `test/21_PFCand/out/`. Every number of `doc/chapter/chapter_21_PFCand.tex` is listed in
-section 4. All commands are run from `test/` of an initialized CMSSW_15_0_5 (`cmsenv`), with
-`J=$CMSSW_BASE/src/JitJetSW/Journey`. Input (Rule E): `test/15_CaloHit/out/step7_RECO_15_CaloHit.root`; the extrapolated
-tracks of chapter 20, `test/20_PFBlock/out/pftrack_20_PFBlock.root` (the blocks are rebuilt in python with the code of
-chapter 20); the track dump of chapter 17, `test/17_Vertex/out/dump_17_Vertex.root` (the truth of every track).
+The technical companion of `doc/chapter/chapter_21_PFCand.tex` (Rule C of `ConstitutionV2.txt`): the overview of the
+chapter and how to run it, then one section per step of the .tex with the modules, the commands and our analysis
+code, the content of the output file the chapter reads, and every number the chapter quotes with its source. All
+commands are run from `test/` of an initialized CMSSW_15_0_5 (`cd CMSSW_15_0_5/src && cmsenv && cd
+JitJetSW/Journey/test`, `$J` is `$CMSSW_BASE/src/JitJetSW/Journey`); the release files are under
+`$CMSSW_RELEASE_BASE/src` (CMSSW_15_0_5, never the development branch), written `R=$CMSSW_RELEASE_BASE/src` below.
 
-## 1. The cmsDriver.py commands
+What is new here and explained here: the particle-flow algorithm `PFAlgo` (module `particleFlowTmp`, `PFProducer`) and
+its five ingredients, the muons of `PFMuonAlgo`, the e/gamma selection `PFEGammaFilters` (the PF electron and photon
+networks), the charged hadrons and the rejection of tracks, the hadron calibration `PFEnergyCalibration` with the
+payload `PFCalibrationRcd`, the neutral excess (photons, neutral hadrons), the HF candidates, the post-cleaning
+(muons, HF), and `particleFlow` (`PFLinker`). Explained elsewhere and only pointed to: the reconstruction job and its
+`cmsDriver.py` command: `chapter_15_CaloHit.md`; the tracks and their iterations: `chapter_16_Track.md`; the vertices
+and the truth of the tracks (the dump `dump_17_Vertex.root`): `chapter_17_Vertex.md`; the muons, the GSF tracks and the
+superclusters: `chapter_18_Lepton.md`; the PF clusters, seeds and thresholds: `chapter_19_PFCluster.md`; the elements,
+links and blocks, and the extrapolated tracks `pftrack_20_PFBlock.root`: `chapter_20_PFBlock.md`.
 
-None of its own. The offline reconstruction is one cmsRun job, run in chapter 15 (`doc/chapter/chapter_15_CaloHit.md`,
-section 1). The modules of this chapter, in `particleFlowRecoTask` (`RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py`):
+History of the outputs: the files of `test/21_PFCand/out/` were made on 12 December 2026 (the `conddb` log of
+`pfcalib_21_PFCand.log` is dated 2026-12-12 09:48) and are unchanged by the V2 rewrite (13 December 2026). The V1
+version of this chapter (one section "From blocks to particles" with five subsections, a ledger section and an "Open
+problems for Phase-2" section) is in the git history; what moved where is listed at the end. The 2025 against Phase-2
+comparison of the red boxes was redone without `cmsDriver.py`: both module lists were built and dumped with python (see
+"The Phase-2 comparison" under Step 1). Several numbers are new in V2 and come from the short scripts of "Our analysis
+code" (Steps 2, 3 and 5): the tracks by iteration and the `displacedRegionalStep` tracks one by one, the calibration
+near its protection threshold, the post-cleaning lists, the evaluation of the Phase-2 payload (redone).
 
-| product | what | ingredient |
-|---|---|---|
-| `particleFlowTmp` (`PFProducer`, `RecoParticleFlow/PFProducer/python/particleFlow_cff.py`) | the candidates, made block by block by `PFAlgo`; not in the file | all |
-| `particleFlow` (`PFLinker`, `vector<reco::PFCandidate>`) | the same candidates with references to the final electrons, photons and muons; `elementsInBlocks()` lists the elements of each | all |
-| `particleFlowEGamma` (`PFEGammaProducer`) | the e/gamma candidates (3 electrons, no photon) | 21.3.1 |
-| `gedGsfElectrons`, `gedPhotons` | the final electrons (3) and photons (0); the network scores `dnn_signal_Isolated`, `dnn_signal_nonIsolated`, `dnn_bkg_nonIsolated` | 21.3.1 |
-| `muons1stStep` | the muons that `PFMuonAlgo` reads | 21.3.1 |
-| `particleFlowBlock` | the blocks of chapter 20 | all |
-| `genParticles`, `ak4GenJets` | the stable particles of the signal and the generator jets | 21.3.4 |
+## Overview
 
-The hadron calibration is a payload of the global tag, not a product: `PFCalibrationRcd`, tag
-`PFCalibration_Run3_2024_offline_v1` in `150X_mcRun3_2025_realistic_v1` (`auto:phase1_2025_realistic`). The run script
-finds and dumps it:
-
-```
-conddb --nocolors list 150X_mcRun3_2025_realistic_v1 | awk '$1 == "PFCalibrationRcd" && $2 == "-"'
-conddb --nocolors list PFCalibration_Run3_2024_offline_v1     # one IOV from run 1: payload 6515b419c286290aa372774a8ee2f63a330851b0
-conddb --nocolors dump 6515b419c286290aa372774a8ee2f63a330851b0 > pfcalib_21_PFCand.xml
-```
-
-## 2. The cmsRun on the python config
-
-None: the candidates are in the RECO file of chapter 15, and the extrapolated tracks needed to rebuild the blocks come
-from the small job of chapter 20 (`doc/chapter/chapter_20_PFBlock.md`, section 2).
-
-## 3. The analyzer configs
-
-```
-cd $J/test/21_PFCand/out
-python3 ../../common/recoParams.py ../../15_CaloHit/step7_RECO_15_CaloHit_cfg.py particleFlowTmp particleFlow \
-  particleFlowEGamma gedGsfElectrons gedPhotons > params_21_PFCand.txt
-python3 ../calibFunctions_21_PFCand.py pfcalib_21_PFCand.xml ../../15_CaloHit/out/step7_RECO_15_CaloHit.root \
-  > calibfunc_21_PFCand.txt
-python3 ../pfCands_21_PFCand.py ../../15_CaloHit/out/step7_RECO_15_CaloHit.root ../../20_PFBlock/out/pftrack_20_PFBlock.root \
-  ../../17_Vertex/out/dump_17_Vertex.root ledger_21_PFCand.txt > pfcands_21_PFCand.txt
-python3 ../candPages_21_PFCand.py ../../15_CaloHit/out/step7_RECO_15_CaloHit.root pfcalib_21_PFCand.xml \
-  balance_21_PFCand.txt calib_21_PFCand.txt cand_21_PFCand.pdf "<label>" > cand_21_PFCand.log
+```mermaid
+flowchart LR
+  reco["15_CaloHit/out/step7_RECO_15_CaloHit.root<br/>(the RECO job of chapter 15)"] --> cands
+  cfg["15_CaloHit/step7_RECO_15_CaloHit_cfg.py"] --> par["common/recoParams.py"] --> part["params_21_PFCand.txt"]
+  gt["global tag 150X_mcRun3_2025_realistic_v1<br/>PFCalibrationRcd"] --> cdb["conddb list / dump"] --> xml["pfcalib_21_PFCand.xml"]
+  xml --> calib["21_PFCand/calibFunctions_21_PFCand.py<br/>(energyEmHad in python)"]
+  reco --> calib
+  calib --> cf["calibfunc_21_PFCand.txt"]
+  pft["20_PFBlock/out/pftrack_20_PFBlock.root<br/>(extrapolated tracks)"] --> cands["21_PFCand/pfCands_21_PFCand.py<br/>(FWLite; blocks with the code of chapter 20)"]
+  truth["17_Vertex/out/dump_17_Vertex.root<br/>(tree trk: the truth of the tracks)"] --> cands
+  cands --> num["pfcands_21_PFCand.txt, ledger_21_PFCand.txt<br/>balance_21_PFCand.txt, calib_21_PFCand.txt"]
+  num --> pages["21_PFCand/candPages_21_PFCand.py<br/>(common/recoDisplay.py)"]
+  xml --> pages
+  reco --> pages
+  pages --> pdf["cand_21_PFCand.pdf (6 pages)<br/>cand_21_PFCand_{types,bjet,balance,calib,hf,etaphi}_run1_event1.png"]
+  reco --> next["chapters 22-29 (PUMit, jets, MET, MiniAOD, NanoAOD)"]
 ```
 
-- `calibFunctions_21_PFCand.py`: reads the 20 formulas of the payload (`TFormula`, with the result codes of
+No job of its own: the candidates are made in the offline reconstruction, one `cmsRun` job run in chapter 15; this
+chapter prints the parameters of the modules it explains, dumps the payload of the hadron calibration and reads the
+products with FWLite.
+
+### How to run
+
+    ./21_PFCand/run_21_PFCand.sh
+
+`run_21_PFCand.sh` takes `PU`, `BUNCHES`, `YEAR=2025`, `EVENT=1:1:1`, `CONDITIONS` and `ERA` from
+`common/jitjet_common.sh`; the common switches `RUN=0` (only print the inputs) and `ANALYZE=0` (skip the analysis).
+Its inputs come through `jitjet_prev`: `15_CaloHit/out/step7_RECO_15_CaloHit.root`, `20_PFBlock/out/pftrack_20_PFBlock.root`
+and `17_Vertex/out/dump_17_Vertex.root`. It runs, in `21_PFCand/out/`:
+
+    python3 common/recoParams.py 15_CaloHit/step7_RECO_15_CaloHit_cfg.py particleFlowTmp particleFlow \
+      particleFlowEGamma gedGsfElectrons gedPhotons > params_21_PFCand.txt
+    conddb --nocolors list 150X_mcRun3_2025_realistic_v1 | awk '$1 == "PFCalibrationRcd" && $2 == "-"'   # PFCalibration_Run3_2024_offline_v1
+    conddb --nocolors list PFCalibration_Run3_2024_offline_v1      # one IOV from run 1: payload 6515b419c286290aa372774a8ee2f63a330851b0
+    conddb --nocolors dump 6515b419c286290aa372774a8ee2f63a330851b0 > pfcalib_21_PFCand.xml
+    python3 21_PFCand/calibFunctions_21_PFCand.py pfcalib_21_PFCand.xml <RECO file> > calibfunc_21_PFCand.txt
+    python3 21_PFCand/pfCands_21_PFCand.py <RECO file> <pftrack_20_PFBlock.root> <dump_17_Vertex.root> \
+      ledger_21_PFCand.txt > pfcands_21_PFCand.txt
+    python3 21_PFCand/candPages_21_PFCand.py <RECO file> pfcalib_21_PFCand.xml balance_21_PFCand.txt \
+      calib_21_PFCand.txt cand_21_PFCand.pdf "<label>" > cand_21_PFCand.log
+
+### The scripts
+
+- `common/recoParams.py`: the effective parameters (after the era modifiers) of the modules named, from the python
+  configuration of the RECO job.
+- `21_PFCand/calibFunctions_21_PFCand.py`: reads the 20 formulas of the payload (`TFormula`, with the result codes of
   `CondFormats/PhysicsToolsObjects/interface/PerformanceResult.h`, 3001 `PFfa_BARREL` ... 3024 `PFfdEta_ENDCAPEH`) and
-  redoes `PFEnergyCalibration::energyEmHad` (`RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc`, lines
-  195-296) line by line: t = max(t_in, e + h), nothing below 1 GeV; the barrel (|eta| < 1.48) and endcap functions;
-  the protection (a or b < -0.25: no calibration); the eta corrections (endcap: powers of |eta| - 1.5); the offsets
-  threshE = 3.5 and threshH = 2.5 GeV (`PFEnergyCalibration.h`, lines 160-161). It prints the functions, the threshold
-  of the protection, a hadron alone at five values of |eta|, the two blocks of the b jet, and the check against the job:
-  every neutral hadron of `particleFlow` with no track among its elements is calibrated again (t = -1, the HO energy
-  added to the HCAL energy since `useHO = True`) and compared with `ecalEnergy() + hcalEnergy() + hoEnergy()`.
-- `pfCands_21_PFCand.py` (FWLite; it imports `load` and `CONE` of `test/20_PFBlock/pfBlocks_20_PFBlock.py`): the
+  redoes `PFEnergyCalibration::energyEmHad` (`R/RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc`, lines
+  195-295) line by line: t = max(t_in, e + h), nothing below 1 GeV; the barrel (|eta| < 1.48) and endcap functions; the
+  protection (a or b < -0.25: no calibration); the new t; the eta corrections (endcap: powers of |eta| - 1.5); the
+  offsets threshE = 3.5 and threshH = 2.5 GeV (`PFEnergyCalibration.h`, lines 160-161). Its functions `load(xml)` and
+  `energy_em_had(F, t_in, e, h, eta)` (returns the calibrated e, h and a note) are used by the short scripts of Step 3.
+  It prints the functions, the threshold of the protection, a hadron alone at five values of |eta|, the two blocks of
+  the b jet, and the check against the job: every neutral hadron of `particleFlow` with no track among its elements is
+  calibrated again (t = -1, the HO energy added to the HCAL energy since `useHO = True`) and compared with
+  `ecalEnergy() + hcalEnergy() + hoEnergy()`.
+- `21_PFCand/pfCands_21_PFCand.py` (FWLite; it imports `load` and `CONE` of `20_PFBlock/pfBlocks_20_PFBlock.py`): the
   candidates by kind (`particleId()`: 1 h, 2 e, 3 mu, 4 gamma, 5 h0, 6 h_HF, 7 egamma_HF) and their elements
-  (`elementsInBlocks()`: the key of the block, the index of the element); the elements in no / one / several
-  candidates; the muons and the network scores of the electrons; the charged hadrons against their tracks, the dropped
-  tracks by iteration and link, the block balance (the tables `balance_21_PFCand.txt` and `calib_21_PFCand.txt` for
-  the pages); the calibration of the two blocks of the b jet (at the eta of their HCAL cluster) and the test of
-  `PFAlgo` (`neutralHadronEnergyResolution` x `nSigmaHCAL`); the photons and neutral hadrons by origin (a neutral
-  candidate made from an excess lists the tracks of its HCAL cluster among its elements; one made from a cluster
-  without a track does not) and region; the b jet against the stable particles of the signal (`genParticles`, status
-  1), with the tracking particle of each charged hadron (tree `recoDump/trk` of the dump of chapter 17: `frac` = 0
-  means no particle; collision 0 of crossing 0 is the signal); the HF candidates.
-- `candPages_21_PFCand.py` (`test/common/recoDisplay.py`) draws `cand_21_PFCand.pdf` and the PNGs
-  `cand_21_PFCand_<page>_run1_event1.png`, pages `types`, `bjet`, `balance`, `calib`, `hf`, `etaphi`.
+  (`elementsInBlocks()`: the key of the block, the index of the element); section 1 the candidates and the elements in
+  no / one / several candidates; section 2 the muons and the network scores of the electrons; section 3 the charged
+  hadrons against their tracks, the dropped tracks by iteration and link, the block balance (the tables
+  `balance_21_PFCand.txt` and `calib_21_PFCand.txt` for the pages) and the blocks of the b jet; section 4 the calibration
+  of the two blocks of the b jet (at the eta of their HCAL cluster) and the test of `PFAlgo`
+  (`neutralHadronEnergyResolution` x `nSigmaHCAL`); section 5 the photons and neutral hadrons by origin (a neutral
+  candidate made from an excess lists the tracks of its HCAL cluster among its elements; one made from a cluster without
+  a track does not) and region, and the b jet against the stable particles of the signal (`genParticles`, status 1),
+  with the tracking particle of each charged hadron (tree `recoDump/trk` of the dump of chapter 17: `frac` = 0 means no
+  particle; collision 0 of crossing 0 is the signal); section 6 the HF candidates. `ledger_21_PFCand.txt`: the energy
+  in and out, the candidates by kind, the two jets.
+- `21_PFCand/candPages_21_PFCand.py` (`common/recoDisplay.py`) draws `cand_21_PFCand.pdf`, pages 1 `types`, 2 `bjet`,
+  3 `balance`, 4 `calib`, 5 `hf`, 6 `etaphi`, and their PNGs `cand_21_PFCand_<page>_run1_event1.png`. The .tex includes
+  the simple plots as PDF pages (3, 4, 6) and the dense eta-phi displays as PNG (`types`, `bjet`, `hf`).
 
-## 4. The tables
+The short scripts behind the numbers that are not in these outputs are given in the steps below ("Our analysis
+code"); each is a copy-pastable `python3 - <args> <<'EOF' ... EOF` block, run from `test/`, with its output.
 
-### 4.1 The ledger (`ledger_21_PFCand.txt`, in full)
+## Step 1: muons and electrons first
 
-```
-== ledger_21_PFCand: the elements of chapter 20 -> the particle-flow candidates, event 1:1:1
-
--- 1. Energy [GeV]: what goes in (the elements) and what comes out (the candidates)
-   in : tracks |p|   3865.22 | ECAL (corrected)   357.18  HCAL  2701.90  HO  2.13 | HF  40821.59 | all  47748.04
-   out: charged (h, e, mu)   3742.80 | photons   254.26  neutral hadrons   945.71 | HF  40821.59 | all  45764.36
-   tracks in no candidate: 60, p 179.79 GeV; ECAL + HCAL + HO in: 3061.22, as photons and neutral hadrons: 1199.97 (the rest is behind the tracks: the double counting removed)
-
--- 2. The candidates by kind
-   kind        count      sum E     sum pT
-   h            1629     3687.1     1246.4
-   e               2       38.0       18.8
-   mu              4       17.7        4.7
-   gamma         164      254.3      132.0
-   h0             69      945.7      190.5
-   h_HF          693    39505.9     1215.7
-   egamma_HF     106     1315.7       85.3
-
--- 3. The jets: pT of the PF candidates in the cone (Delta R < 0.4) against the generator [GeV]
-   b    jet: charged  64.81  neutral  22.80  HF   0.00  all  87.61 | generator 117.8 (visible 80.3)
-   bbar jet: charged   0.00  neutral   0.00  HF 147.62  all 147.62 | generator 115.9 (visible 115.9)
-   b jet by truth: charged hadrons of the signal 37.42, of pileup 14.22, no particle 0.67; generator charged hadrons 27.18, photons 38.68 (PF 22.80), neutral hadrons 8.86 (PF 0.00)
-## ledger candidates=2667 E=45764.4 charged=3742.8 photons=254.3 h0=945.7 hf=40821.6 dropped_tracks=60 bjet_pt=87.6 bbarjet_pt=147.6
+```mermaid
+flowchart LR
+  blk["particleFlowBlock<br/>(chapter 20)"] --> pft
+  mu["muons1stStep<br/>MuonIdProducer (chapter 18)"] --> pfmu["PFMuonAlgo<br/>RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc"]
+  pfmu --> pft["particleFlowTmp<br/>PFProducer / PFAlgo<br/>RecoParticleFlow/PFProducer"]
+  blk --> egm["particleFlowEGamma<br/>PFEGammaProducer"]
+  egm --> ele["gedGsfElectronsTmp, gedPhotonsTmp<br/>(EleDNNPFid, PhotonDNNPFid)"]
+  ele --> fin["gedGsfElectrons, gedPhotons"]
+  fin --> filt["PFEGammaFilters<br/>passElectronSelection / passPhotonSelection"]
+  egm --> filt
+  filt --> pft
+  pft --> link["particleFlow<br/>PFLinker"]
+  fin --> link
 ```
 
-### 4.2 The numbers of the ingredients (`pfcands_21_PFCand.txt`, in full, and `cand_21_PFCand.log`)
+### The commands
+
+    grep -n "electron_\|photon_\|useElePFidDnn\|usePhotonPFidDnn\|useEBModelInGap\|muon_HCAL\|muon_ECAL\|muon_HO" 21_PFCand/out/params_21_PFCand.txt
+    sed -n 13,34p $R/RecoParticleFlow/PFProducer/python/particleFlow_cff.py     # the DNN thresholds (electrons, photons)
+    sed -n 44,49p $R/RecoParticleFlow/PFProducer/python/particleFlow_cff.py     # run3_common: "Activate Egamma PFID with DNN for Run3"
+    sed -n 15,17p $R/RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc         # ecalBarrelMaxEtaWithGap 1.566, NoGap 1.485
+    sed -n 160,233p $R/RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc       # passElectronSelection: DNN 182-203, TODO 202-203, legacy 204-231
+    sed -n 455,467p $R/RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc       # passGsfElePreSelWithOnlyConeHadem
+    sed -n 23,41p $R/RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py   # EleDNNPFid model files
+    sed -n 57,61p $R/RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py   # run3_common: enabled = True
+    sed -n 17,24p $R/RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py   # PhotonDNNPFid model files
+    sed -n 58,62p $R/RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py   # run3_common: enabled = True
+    sed -n 60,72p $R/RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc      # input names (64 dr03TkSumPt, 69-70 PF cluster iso)
+    sed -n 112,122p $R/RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc    # their values (115, 120-121)
+    sed -n 33,42p $R/RecoEgamma/PhotonIdentification/src/PhotonDNNEstimator.cc          # trkSumPtHollowConeDR03, Ecal/HcalPFClusterIso
+    sed -n 23p $R/Configuration/Eras/python/Era_Phase2_cff.py                           # Phase2 = Run3_noMkFit.copyAndExclude([...])
+    sed -n 20,32p $R/Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py   # SelectedCalos: no EcalEndcap, no EcalPreshower
+    sed -n 31,38p $R/RecoEgamma/EgammaElectronProducers/python/gsfElectrons_cfi.py      # ecalDrivenGsfElectronsHGC
+    sed -n 141,143p $R/RecoEgamma/EgammaPhotonProducers/python/photons_cfi.py           # photonsHGC
+    sed -n 11,12p $R/RecoParticleFlow/PFProducer/python/pfLinker_cff.py                 # phase2_hgcal: forceElectronsInHGCAL = True
+    sed -n 73,77p $R/RecoParticleFlow/PFProducer/plugins/PFLinker.cc; sed -n 193,202p $R/RecoParticleFlow/PFProducer/plugins/PFLinker.cc
+
+The parameters (`params_21_PFCand.txt`, `particleFlowTmp`): `muon_HCAL = (3, 3)`, `muon_ECAL = (0.5, 0.5)`, `muon_HO =
+(0.9, 0.9)` (the expected energy of a muon and its width, GeV); `PFEGammaFiltersParameters`: `electron_iso_pt = 10`,
+`useEBModelInGap = True`, `useElePFidDnn = True`, `usePhotonPFidDnn = True`, electron signal thresholds high pT barrel
+0.068, endcap 0.056, low pT 0.075, |eta| 2.5-2.65 0.113604, beyond 0.118044; background thresholds 0.8, 0.75, 0.75,
+0.7, 0.85; `electron_ecalDrivenHademPreselCut = 0.15`, `electron_maxElePtForOnlyMVAPresel = 50`, `endcapBoundary =
+2.5`, `extEtaBoundary = 2.65`; `photon_MinEt = 10`, photon thresholds 0.22 (barrel), 0.35 (endcap).
+
+#### The Phase-2 comparison
+
+The red boxes compare the 2025 RECO configuration of chapter 15 with a Phase-2 process built in python with the era of
+the default Phase-2 workflow `Run4D110` (`Phase2C17I13M9`, geometry `ExtendedRun4D110`, global tag
+`150X_mcRun4_realistic_v1`, as in `chapter_18_Lepton.md`) and the loads of a RECO job; nothing runs. Each era is built
+in its own python run (two eras cannot live in one process), the modules of this chapter are dumped
+(`dumpPython()`, after all the era modifiers) and compared:
+
+    d=/tmp/cmp21; mkdir -p $d
+    for era in Phase2C17I13M9 Run3_2025; do python3 - $era $d <<'EOF'
+    # the particle-flow and e/gamma modules of the RECO job for one era, built in python as cmsDriver.py would build them
+    import sys, importlib, FWCore.ParameterSet.Config as cms
+    era, d = sys.argv[1:3]
+    geom = 'Configuration.Geometry.GeometryExtendedRun4D110Reco_cff' if era.startswith('Phase2') else 'Configuration.StandardSequences.GeometryRecoDB_cff'
+    p = cms.Process('RECO', getattr(importlib.import_module('Configuration.Eras.Era_%s_cff' % era), era))
+    for m in ('Configuration.StandardSequences.Services_cff', geom, 'Configuration.StandardSequences.MagneticField_cff',
+              'Configuration.StandardSequences.RawToDigi_cff', 'Configuration.StandardSequences.Reconstruction_cff',
+              'Configuration.StandardSequences.FrontierConditions_GlobalTag_cff'):
+        p.load(m)
+    p.reconstruction_step = cms.Path(p.reconstruction)
+    run = set()
+    class V:
+        def enter(self, x):
+            try: run.add(x.label_())
+            except Exception: pass
+        def leave(self, x): pass
+    p.reconstruction_step.visit(V())
+    for l in ('particleFlowTmp', 'particleFlowTmpBarrel', 'pfTICL', 'particleFlow', 'particleFlowBlock', 'particleFlowEGamma',
+              'gedGsfElectronsTmp', 'gedGsfElectrons', 'gedPhotonsTmp', 'gedPhotons', 'muons1stStep', 'ecalDrivenGsfElectronsHGC', 'photonsHGC'):
+        m = getattr(p, l, None)
+        print('%-15s %-26s %-26s in the path: %s' % (era, l, m.type_() if m is not None else '-', l in run))
+        if m is not None:
+            open('%s/%s_%s.py' % (d, era, l), 'w').write(m.dumpPython())
+    EOF
+    done
+    echo "== particleFlowTmp (2025) against particleFlowTmpBarrel (Phase-2)"; diff $d/Run3_2025_particleFlowTmp.py $d/Phase2C17I13M9_particleFlowTmpBarrel.py
+    for l in particleFlow particleFlowEGamma gedGsfElectronsTmp gedGsfElectrons gedPhotonsTmp gedPhotons muons1stStep; do
+      cmp -s $d/Run3_2025_$l.py $d/Phase2C17I13M9_$l.py && echo "== $l: the same" || { echo "== $l differs:"; diff $d/Run3_2025_$l.py $d/Phase2C17I13M9_$l.py; }
+    done
+    echo "== pfTICL (Phase-2)"; grep -E 'ticlCandidateSrc|energyFromRegression|isTICLv5|useMTDTiming|timingQualityThreshold|useTimingAverage|trackTime' $d/Phase2C17I13M9_pfTICL.py
+    echo "== PFMuonAlgoParameters (2025) vs pfMuonAlgoParameters of pfTICL"
+    diff <(sed -n '/PFMuonAlgoParameters = cms.PSet/,/^    ),/p' $d/Run3_2025_particleFlowTmp.py | tail -n +2) \
+         <(sed -n '/pfMuonAlgoParameters = cms.PSet/,/^    ),/p' $d/Phase2C17I13M9_pfTICL.py | tail -n +2) && echo identical
+
+prints
 
 ```
-== pfCands_21_PFCand: the particle-flow candidates of the event 1:1:1, the mixed event
-bbar jet (generator): pt 115.9 eta -3.746 phi 1.008 E 2457.4, visible pt 115.9
-b    jet (generator): pt 117.8 eta -1.589 phi -2.084 E 301.0, visible pt 80.3
-
--- 1. The candidates (particleFlow): 2667, sum E 45764.4 GeV
-   kind        count      sum E    sum pT |  b jet: n    pT | bbar jet: n    pT   (Delta R < 0.4)
-   h            1629     3687.1    1246.4 |         25   52.3 |          0    0.0 |
-   e               2       38.0      18.8 |          1   12.5 |          0    0.0 |
-   mu              4       17.7       4.7 |          0    0.0 |          0    0.0 |
-   gamma         164      254.3     132.0 |         12   22.8 |          0    0.0 |
-   h0             69      945.7     190.5 |          0    0.0 |          0    0.0 |
-   h_HF          693    39505.9    1215.7 |          0    0.0 |         16  146.3 |
-   egamma_HF     106     1315.7      85.3 |          0    0.0 |          1    1.3 |
-   in the cones: b jet pT 87.6, bbar jet pT 147.6 GeV (scalar sums)
-   all candidates: scalar sum of pT 2893.4 GeV
-   b jet h    : 25 in the cone, 20 of them at |eta| > 1.48 (pT 49.4 of 52.3 GeV)
-   b jet gamma: 12 in the cone,  9 of them at |eta| > 1.48 (pT 19.4 of 22.8 GeV)
-   b jet e    :  1 in the cone,  1 of them at |eta| > 1.48 (pT 12.5 of 12.5 GeV)
-   particleFlowEGamma: 3 candidates; gedGsfElectrons 3; gedPhotons 0
-   the elements of chapter 20 in the candidates (elementsInBlocks): by kind, in no candidate / in one / in more
-     TRACK   1695: none    60 (E   179.79) | one  1315 | more  320
-     GSF        7: none     5 (E   203.62) | one     2 | more    0
-     BREM      81: none    52 (E     0.00) | one    29 | more    0
-     SC         2: none     1 (E    13.45) | one     1 | more    0
-     ECAL     201: none     2 (E     3.13) | one   185 | more   14
-     HCAL     197: none     0 (E     0.00) | one    44 | more  153
-     HO         6: none     5 (E     1.87) | one     1 | more    0
-     HFEM     662: none     0 (E     0.00) | one   662 | more    0
-     HFHAD    693: none     0 (E     0.00) | one   693 | more    0
-     PS1     1821: none  1821 (E     0.90) | one     0 | more    0
-     PS2     1893: none  1893 (E     0.95) | one     0 | more    0
-
--- 2. Muons and electrons first (PFMuonAlgo; particleFlowEGamma and PFEGammaFilters)
-   track with a muon of muons1stStep: p 4.03 pT 1.04 eta -2.029 -> h | truth: pileup, pdg 2212
-   track with a muon of muons1stStep: p 5.27 pT 1.35 eta -2.041 -> mu | truth: pileup, pdg 211
-   track with a muon of muons1stStep: p 4.20 pT 1.02 eta -2.092 -> mu | truth: pileup, pdg -211
-   track with a muon of muons1stStep: p 3.33 pT 0.84 eta 2.055 -> mu | truth: pileup, pdg 211
-   track with a muon of muons1stStep: p 2.87 pT 0.74 eta 2.037 -> h | truth: signal, pdg -211
-   track with a muon of muons1stStep: p 4.90 pT 1.46 eta -1.884 -> mu | truth: pileup, pdg -211
-   PF muon: pT 1.35 E 5.27 eta -2.041 | global False tracker True, matched stations 1, hcal 6.00 GeV
-   PF muon: pT 1.02 E 4.20 eta -2.092 | global True tracker False, matched stations 0, hcal 0.00 GeV
-   PF muon: pT 0.84 E 3.33 eta 2.055 | global False tracker True, matched stations 1, hcal 0.00 GeV
-   PF muon: pT 1.46 E 4.90 eta -1.884 | global False tracker True, matched stations 1, hcal 0.00 GeV
-   particleFlowEGamma: e E 9.27 pT 2.92 eta 1.824 phi -2.026 -> rejected by PFEGammaFilters: its elements go back to the hadron algorithm
-   particleFlowEGamma: e E 7.91 pT 7.36 eta 0.384 phi -2.773 -> PF electron E 6.79
-   particleFlowEGamma: e E 22.66 pT 9.07 eta -1.566 phi -2.012 -> PF electron E 31.19
-   the electron network of PFEGammaFilters (useElePFidDnn): signal = dnn_signal_Isolated + nonIsolated, background = dnn_bkg_nonIsolated;
-   pT > electron_iso_pt = 10 GeV: barrel (|eta| <= 1.566, useEBModelInGap) signal > 0.068 and bkg < 0.8, endcap > 0.056 and < 0.75; below 10 GeV: > 0.075 and < 0.75
-   gedGsfElectron: E 6.79 pT 6.30 eta 0.395 phi -2.866, ecalDriven True, E/p 1.63, H/E 0.000 | network signal 0.279 bkg 0.651, low pT cuts: passes
-   gedGsfElectron: E 12.98 pT 3.94 eta 1.861 phi -2.279, ecalDriven False, E/p 2.25, H/E 0.061 | network signal 0.034 bkg 0.670, low pT cuts: fails
-   gedGsfElectron: E 31.19 pT 12.50 eta -1.565 phi -2.086, ecalDriven False, E/p 1.33, H/E 1.280 | network signal 0.928 bkg 0.052, high pT, barrel cuts: passes
-   PF electron: E 6.79 pT 6.30 eta 0.395 | track p 4.76, ECAL 7.87 GeV | truth pileup pdg -321, true pT 4.25
-   PF electron: E 31.19 pT 12.50 eta -1.565 | track p 28.31, ECAL 37.81 GeV | truth signal pdg 11, true pT 11.87
-
--- 3. Charged hadrons: the track replaces the calorimeter
-   track elements 1695: charged hadrons 1629, electrons 2, muons 4; in no candidate 60 (p 179.79 GeV, pT 50.15 GeV)
-   the charged hadrons: E 3687.1 GeV for track p 3634.7 GeV (the pion mass: E = sqrt(p^2 + m^2))
-   candidates whose momentum differs from the track by more than 1%: 25
-     track p 4.77 -> candidate p 4.93 (initialStep, pileup)
-     track p 11.80 -> candidate p 25.18 (duplicateMerge, pileup)
-     track p 4.65 -> candidate p 4.93 (highPtTripletStep, no particle)
-     track p 11.03 -> candidate p 13.02 (highPtTripletStep, pileup)
-     track p 5.18 -> candidate p 5.41 (initialStep, pileup)
-     track p 7.88 -> candidate p 22.31 (highPtTripletStep, pileup)
-   the tracks in no candidate, by iteration and link (PFAlgo: rejectTracks_Step45, rejectTracks_Bad, recoTracksNotHCAL):
-     step 4-5 (pixelLessStep), linked to HCAL            35  p   91.48 GeV
-     step 4-5 (tobTecStep), linked to HCAL               16  p   24.22 GeV
-     other iteration, linked to HCAL                      7  p   58.49 GeV
-     other iteration, no calorimeter link                 1  p    0.94 GeV
-     other iteration, linked to ECAL only                 1  p    4.66 GeV
-   the five of highest momentum:
-     p  34.14 pT  4.10 sigma(pT)  1.12 GeV, highPtTripletStep, layers 4 | block of 19: tracks p 77.7, HCAL 16.6 GeV | pileup
-     p  16.16 pT  2.18 sigma(pT)  1.18 GeV, highPtTripletStep, layers 3 | block of 187: tracks p 459.0, HCAL 326.0 GeV | pileup
-     p   7.05 pT  1.67 sigma(pT)  0.04 GeV, pixelLessStep, layers 11 | block of 95: tracks p 203.6, HCAL 186.2 GeV | pileup
-     p   6.48 pT  1.44 sigma(pT)  0.05 GeV, pixelLessStep, layers 9 | block of 187: tracks p 459.0, HCAL 326.0 GeV | pileup
-     p   4.91 pT  1.26 sigma(pT)  0.02 GeV, pixelLessStep, layers 15 | block of 23: tracks p 68.3, HCAL 32.7 GeV | pileup
-   truth of the tracks in no candidate: pileup 47, no particle 8, signal 5
-   the blocks with tracks and an HCAL cluster: the momenta of their charged hadrons against the calibrated
-   calorimeter energy of the block (the ECAL and HCAL energy of its charged and neutral candidates):
-     compatible                  69 blocks
-     neutral excess              33 blocks
-     tracks dropped              13 blocks
-   the b jet: its blocks with charged hadrons
-     (p: the momenta of the charged hadrons; HCAL: the raw energy of the HCAL clusters of the block; to the
-      charged hadrons: the calibrated ECAL + HCAL energy given to them; photons, neutral hadrons: the excess)
-     block  148 ( 8 el.):  5 charged hadrons p  52.56 | HCAL raw  36.77 | to the charged hadrons  53.59 | photons  0.00, neutral hadrons  0.00 GeV
-     block 4242 (22 el.):  2 charged hadrons p  28.37 | HCAL raw  29.11 | to the charged hadrons  33.91 | photons  0.00, neutral hadrons  0.00 GeV
-     block   44 (15 el.): 14 charged hadrons p  25.04 | HCAL raw  38.45 | to the charged hadrons  25.04 | photons  0.00, neutral hadrons 27.71 GeV
-     block  259 (11 el.):  9 charged hadrons p  18.82 | HCAL raw  11.28 | to the charged hadrons  18.99 | photons  0.00, neutral hadrons  0.00 GeV
-     block  367 ( 6 el.):  5 charged hadrons p  17.06 | HCAL raw   1.44 | to the charged hadrons   4.15 | photons  0.00, neutral hadrons  0.00 GeV
-     block   11 (13 el.):  5 charged hadrons p  14.59 | HCAL raw   5.52 | to the charged hadrons  12.89 | photons  0.00, neutral hadrons  0.00 GeV
-     block  281 ( 4 el.):  3 charged hadrons p  10.42 | HCAL raw  12.10 | to the charged hadrons  16.55 | photons  0.00, neutral hadrons  0.00 GeV
-     block  434 ( 4 el.):  3 charged hadrons p   7.95 | HCAL raw   4.73 | to the charged hadrons   7.56 | photons  0.00, neutral hadrons  0.00 GeV
-     block  512 ( 3 el.):  2 charged hadrons p   7.75 | HCAL raw  13.77 | to the charged hadrons   7.75 | photons  0.00, neutral hadrons 10.69 GeV
-     block  171 ( 6 el.):  1 charged hadrons p   3.93 | HCAL raw   1.68 | to the charged hadrons   3.65 | photons  0.00, neutral hadrons  0.00 GeV
-     block  435 ( 2 el.):  1 charged hadrons p   2.65 | HCAL raw   2.05 | to the charged hadrons   2.65 | photons  0.00, neutral hadrons  0.00 GeV
-
--- 4. The calibration of the hadron energy (PFEnergyCalibration, payload PFCalibrationRcd of the global tag)
-   ECAL: 1 + cE a(t) E_raw (with HCAL) or 3.5 + cE a(t) E_raw; HCAL: 2.5 + cH b(t) E_raw (with ECAL) or 2.5 + cH c(t) E_raw (alone); t = max(track p, E_ECAL + E_HCAL)
-   block 148 (eta of the HCAL cluster -1.5923): t = track p 52.56; raw ECAL 3.39 -> 7.42 (x 2.189); raw HCAL 36.77 -> 46.16 (x 1.255); calibrated 53.59 against p 52.56
-     the test of PFAlgo: |p - E| = 1.02 against nsigma 1.591 x resolution 8.82 GeV = 14.04 GeV (the track errors add to it): compatible
-     ECAL with HCAL: cE a = (7.42 - 1.0)/3.39 = 1.894; HCAL: cH b = (46.16 - 2.5)/36.77 = 1.187
-     charged hadron p  32.35: ECAL 4.57 (raw 2.09), HCAL 28.41 (raw 22.63): its share p/sum p = 0.615
-     charged hadron p   9.08: ECAL 1.28 (raw 0.59), HCAL 7.97 (raw 6.35): its share p/sum p = 0.173
-     charged hadron p   5.84: ECAL 0.83 (raw 0.38), HCAL 5.13 (raw 4.09): its share p/sum p = 0.111
-     charged hadron p   3.44: ECAL 0.49 (raw 0.22), HCAL 3.02 (raw 2.40): its share p/sum p = 0.065
-     charged hadron p   1.85: ECAL 0.26 (raw 0.12), HCAL 1.63 (raw 1.30): its share p/sum p = 0.035
-   block 4242 (eta of the HCAL cluster -1.5234): t = track p 28.37; raw ECAL 0.00 -> 0.00 (x 0.000); raw HCAL 29.11 -> 33.91 (x 1.165); calibrated 33.91 against p 28.37
-     the test of PFAlgo: |p - E| = 5.53 against nsigma 1.753 x resolution 6.44 GeV = 11.29 GeV (the track errors add to it): compatible
-     HCAL alone: cH c = (33.91 - 2.5)/29.11 = 1.079
-     charged hadron p  26.78: ECAL 0.00 (raw 0.00), HCAL 31.99 (raw 27.46): its share p/sum p = 0.944
-     charged hadron p   1.59: ECAL 0.00 (raw 0.00), HCAL 1.91 (raw 1.64): its share p/sum p = 0.056
-   neutral hadrons from an HCAL cluster without a track: 28, raw HCAL 54.4 -> calibrated 58.6 GeV; by region:
-     |eta|<1.48  19: raw    39.8 ->    44.0 GeV (x 1.106)
-     1.48-2.5     9: raw    14.5 ->    14.5 GeV (x 1.000)
-   the ten neutral hadrons of highest energy: E, raw HCAL of their block, eta, made from (tracks in the block)
-     E   70.40 raw   77.52 eta -2.715 phi  2.981: excess over 12 tracks
-     E   68.44 raw   67.47 eta  2.809 phi -0.298: excess over 10 tracks
-     E   56.01 raw   55.03 eta  2.807 phi -2.893: excess over 13 tracks
-     E   51.95 raw   58.97 eta -2.712 phi  1.103: excess over 10 tracks
-     E   51.52 raw  137.48 eta -2.669 phi -1.615: excess over 21 tracks
-     E   46.09 raw   46.62 eta  2.825 phi  1.261: excess over 14 tracks
-     E   42.66 raw   46.44 eta  2.862 phi -1.162: excess over 7 tracks
-     E   42.31 raw   56.98 eta -2.093 phi  0.960: excess over 12 tracks
-     E   39.69 raw   60.53 eta -2.803 phi -1.105: excess over 14 tracks
-     E   38.77 raw   62.27 eta  2.782 phi  2.698: excess over 21 tracks
-
--- 5. Photons and neutral hadrons: what the tracks do not explain
-   photons 164 (E 254.3 GeV): from ECAL clusters without a track 150 (E 221.1), from an excess over tracks 14 (E 33.1)
-     |eta|<1.48 124 photons, E 129.3 GeV
-     1.48-2.5    40 photons, E 125.0 GeV
-   neutral hadrons 69 (E 945.7 GeV): from HCAL clusters without a track 28 (E 58.9), from an excess over tracks 41 (E 886.8)
-     |eta|<1.48  26 neutral hadrons, E 87.1 GeV, pT 55.0 GeV
-     1.48-2.5    27 neutral hadrons, E 232.5 GeV, pT 57.8 GeV
-     2.5-3.0     16 neutral hadrons, E 626.1 GeV, pT 77.7 GeV
-   the b jet (Delta R < 0.4): PF candidates against the stable particles of the signal (genParticles, status 1)
-     generator charged hadrons    6 pT  27.18
-     generator electrons          1 pT   4.95
-     generator muons              0 pT   0.00
-     generator photons           13 pT  38.68
-     generator neutral hadrons    2 pT   8.86
-     generator neutrinos          1 pT  37.46
-     PF        h signal           6 pT  37.42
-     PF        h pileup          18 pT  14.22
-     PF        h no particle      1 pT   0.67
-     PF        e                  1 pT  12.50
-     PF        mu                 0 pT   0.00
-     PF        gamma             12 pT  22.80
-     PF        h0                 0 pT   0.00
-   the charged hadrons of the signal in the cone, with the particle of their track (chapter 17: tracking particle)
-     h pT  13.21 eta  -1.544 | particle pdg    211 pT  13.31
-     h pT  11.05 eta  -1.532 | particle pdg   -211 pT  11.00
-     h pT   6.96 eta  -1.603 | particle pdg   -211 pT   6.85
-     h pT   3.64 eta  -1.565 | particle pdg    -11 pT   5.86
-     h pT   2.09 eta  -1.686 | particle pdg    211 pT   2.14
-     h pT   0.47 eta  -1.405 | particle pdg    211 pT   0.48
-   the stable charged particles of the signal in the cone (generator)
-     pdg    211 pT  13.31 eta  -1.545
-     pdg   -211 pT  11.00 eta  -1.533
-     pdg     11 pT   4.95 eta  -1.431
-     pdg    211 pT   2.14 eta  -1.685
-     pdg    211 pT   0.48 eta  -1.407
-     pdg   -211 pT   0.15 eta  -1.838
-     pdg   -211 pT   0.10 eta  -1.631
-
--- 6. HF candidates (calibHF_use = False: the HF energy is not calibrated; postHFCleaning = False)
-   h_HF from HFEM + HFHAD            556  E   34825.8 GeV
-   h_HF from HFHAD                   137  E    4680.0 GeV
-   egamma_HF from HFEM               106  E    1315.7 GeV
-   HF clusters 40821.59 GeV -> HF candidates 40821.59 GeV
-   the bbar jet: 17 HF candidates in the cone, pT 147.6 GeV (h_HF 16, egamma_HF 1); generator pT 115.9
-     h_HF      E 1894.35 pT  85.67 eta -3.789 phi  0.961 | EM 637.43 HAD 1256.92
-     h_HF      E  241.07 pT  12.99 eta -3.614 phi  0.960 | EM 10.95 HAD 230.12
-     h_HF      E  204.23 pT  11.00 eta -3.613 phi  1.135 | EM 0.00 HAD 204.23
-     h_HF      E  199.26 pT   9.01 eta -3.789 phi  1.135 | EM 60.95 HAD 138.31
-     h_HF      E  118.08 pT   6.36 eta -3.613 phi  1.309 | EM 23.56 HAD 94.52
-     h_HF      E   93.78 pT   3.56 eta -3.964 phi  0.961 | EM 23.26 HAD 70.52
+Phase2C17I13M9  particleFlowTmp            PFCandidateListMerger      in the path: True
+Phase2C17I13M9  particleFlowTmpBarrel      PFProducer                 in the path: True
+Phase2C17I13M9  pfTICL                     PFTICLProducer             in the path: True
+Phase2C17I13M9  particleFlow               PFLinker                   in the path: True
+Phase2C17I13M9  particleFlowBlock          PFBlockProducer            in the path: True
+Phase2C17I13M9  particleFlowEGamma         PFEGammaProducer           in the path: True
+Phase2C17I13M9  gedGsfElectronsTmp         GsfElectronProducer        in the path: True
+Phase2C17I13M9  gedGsfElectrons            GEDGsfElectronFinalizer    in the path: True
+Phase2C17I13M9  gedPhotonsTmp              GEDPhotonProducer          in the path: True
+Phase2C17I13M9  gedPhotons                 GEDPhotonProducer          in the path: True
+Phase2C17I13M9  muons1stStep               MuonIdProducer             in the path: True
+Phase2C17I13M9  ecalDrivenGsfElectronsHGC  GsfElectronProducer        in the path: True
+Phase2C17I13M9  photonsHGC                 GEDPhotonProducer          in the path: True
+Run3_2025       particleFlowTmp            PFProducer                 in the path: True
+Run3_2025       particleFlowTmpBarrel      PFProducer                 in the path: False
+Run3_2025       pfTICL                     PFTICLProducer             in the path: False
+Run3_2025       particleFlow               PFLinker                   in the path: True
+Run3_2025       particleFlowBlock          PFBlockProducer            in the path: True
+Run3_2025       particleFlowEGamma         PFEGammaProducer           in the path: True
+Run3_2025       gedGsfElectronsTmp         GsfElectronProducer        in the path: True
+Run3_2025       gedGsfElectrons            GEDGsfElectronFinalizer    in the path: True
+Run3_2025       gedPhotonsTmp              GEDPhotonProducer          in the path: True
+Run3_2025       gedPhotons                 GEDPhotonProducer          in the path: True
+Run3_2025       muons1stStep               MuonIdProducer             in the path: True
+Run3_2025       ecalDrivenGsfElectronsHGC  GsfElectronProducer        in the path: False
+Run3_2025       photonsHGC                 GEDPhotonProducer          in the path: False
+== particleFlowTmp (2025) against particleFlowTmpBarrel (Phase-2)
+180c180
+<     vetoEndcap = cms.bool(False)
+---
+>     vetoEndcap = cms.bool(True)
+== particleFlow differs:
+12c12
+<     forceElectronsInHGCAL = cms.bool(False),
+---
+>     forceElectronsInHGCAL = cms.bool(True),
+== particleFlowEGamma: the same
+== gedGsfElectronsTmp: the same
+== gedGsfElectrons: the same
+== gedPhotonsTmp: the same
+== gedPhotons: the same
+== muons1stStep: the same
+== pfTICL (Phase-2)
+    energyFromRegression = cms.bool(True),
+    isTICLv5 = cms.bool(False),
+    ticlCandidateSrc = cms.InputTag("ticlTrackstersMerge"),
+    timingQualityThreshold = cms.double(0.5),
+    trackTimeErrorMap = cms.InputTag("tofPID","sigmat0"),
+    trackTimeQualityMap = cms.InputTag("mtdTrackQualityMVA","mtdQualMVA"),
+    trackTimeValueMap = cms.InputTag("tofPID","t0"),
+    useMTDTiming = cms.bool(True),
+    useTimingAverage = cms.bool(False)
+== PFMuonAlgoParameters (2025) vs pfMuonAlgoParameters of pfTICL
+identical
 ```
 
-```
-etaphi page: HF 1301.0, neutral hadrons 190.5, photons 132.0, charged (h, e, #mu) 1269.9
-  page cand_21_PFCand_types_run1_event1.png
-  page cand_21_PFCand_bjet_run1_event1.png
-  page cand_21_PFCand_balance_run1_event1.png
-  page cand_21_PFCand_calib_run1_event1.png
-  page cand_21_PFCand_hf_run1_event1.png
-  page cand_21_PFCand_etaphi_run1_event1.png
-```
+(each of the two parameter blocks compared last is 21 lines long; `dumpPython()` of `particleFlowTmp` is 181 lines.) The
+2025 build is the configuration our job ran: the `particleFlowTmp` block of `params_21_PFCand.txt`, with its indentation
+and blank lines removed, has the same 181 lines as `$d/Run3_2025_particleFlowTmp.py`:
 
-### 4.3 The hadron calibration (`calibfunc_21_PFCand.txt`, in full; `pfcalib_21_PFCand.log`)
+    sed -n '/^-- particleFlowTmp/,/^-- particleFlow$/p' 21_PFCand/out/params_21_PFCand.txt | sed '1,2d;$d' | sed 's/^   //' | sed '/^$/d' > /tmp/job_pft.py
+    diff <(sed '/^$/d' $d/Run3_2025_particleFlowTmp.py) /tmp/job_pft.py && echo same     # same
 
-```
-== calibFunctions_21_PFCand: PFEnergyCalibration::energyEmHad with the payload /afs/cern.ch/work/r/rverma/public/JME/JitJet/CMSSW_15_0_5/src/JitJetSW/Journey/test/21_PFCand/out/pfcalib_21_PFCand.xml
--- the 20 formulas of the payload
-   aB       14.9081+(((-92.531+(-586.723/sqrt(x)))*exp(-(pow(x,0.03687)/0.281367)))-(13.0608*exp(-(pow(x,-0.583429)/0.450973))))
-   aE       37.7103+(((-318.409+(-1095.14/sqrt(x)))*exp(-(pow(x,-0.0049515)/0.298041)))-(23.6435*exp(-(pow(x,-0.631655)/0.326262))))
-   aEtaBEH  -0.0337473+(((40.0744+(-1.07833/sqrt(x)))*exp(-(pow(x,-2.83026)/1.7682e-05)))-(39.9921*exp(-(pow(x,-2.82365)/1.81186e-05))))
-   aEtaBH   -5.8631+(((42.9711+(0.647296/sqrt(x)))*exp(-(pow(x,-1.22073)/0.380114)))-(37.1128*exp(-(pow(x,-1.26553)/0.300629))))
-   aEtaEEH  -74.1841+(((165.064+(-35.0902/sqrt(x)))*exp(-(pow(x,0.00469653)/42.2696)))-(86.8144*exp(-(pow(x,-0.523986)/2.28983))))
-   aEtaEH   -21.2045+(((1.61199+(-0.924482/sqrt(x)))*exp(-(pow(x,-0.144766)/-0.356028)))-(-18.8272*exp(-(pow(x,-0.318)/0.957782))))
-   bB       2.414+(((-2.99257+(-3.10022/sqrt(x)))*exp(-(pow(x,0.401639)/2.4884)))-(1.49647*exp(-(pow(x,-0.848485)/0.0591164))))
-   bE       -2.24814+(0.0726289*(x-24.8456)*exp(-(x*0.0968119)))+((3.15142+(3.76944/sqrt(x)))*exp(-(pow(x,-0.609985)/1.06815)))
-   bEtaBEH  0.114298+(((0.260535+(-0.76894/sqrt(x)))*exp(-(pow(x,-19.212)/0.690161)))-(0.454889*exp(-(pow(x,-0.44035)/0.149286))))
-   bEtaBH   -26.3294+(((26.5531+(19.5048/sqrt(x)))*exp(-(pow(x,-0.435307)/1.6943)))-(0.116759*exp(-(pow(x,-0.7014)/0.0158723))))
-   bEtaEEH  -244.815+(((244.887+(13.679/sqrt(x)))*exp(-(pow(x,-0.573462)/13.778)))-(0.143508*exp(-(pow(x,-1.62602)/0.00139485))))
-   bEtaEH   0.00907483+(((62.9639+(-12.057/sqrt(x)))*exp(-(pow(x,-0.678145)/0.0878058)))-(62.8559*exp(-(pow(x,-0.675762)/0.0854849))))
-   cB       10.7719+(((6.36096+(-23.8131/sqrt(x)))*exp(-(pow(x,0.0447024)/1.77669)))-(12.6614*exp(-(pow(x,-0.636043)/0.722518))))
-   cE       1.63161+(((6.36717+(-33.0955/sqrt(x)))*exp(-(pow(x,0.0809049)/0.501949)))-(0.856495*exp(-(pow(x,-1.41804)/0.0255776))))
-   cEtaBEH  1*(pow((x-0),2))+0
-   cEtaBH   1*(pow((x-0),2))+0
-   cEtaEEH  0*(pow((x-0),0))+0
-   cEtaEH   0*(pow((x-0),0))+0.05
-   dEtaEEH  1*(pow((x-1.5),2))+0.6
-   dEtaEH   1*(pow((x-1.5),4))+-1.1
+In the Phase-2 dumps, `ecalDrivenGsfElectronsHGC` has `EleDNNPFid.enabled = False`, and the `SuperClusterImporter` of
+`particleFlowBlock` reads `particleFlowSuperClusterECALBarrel` and `particleFlowSuperClusterECALEndcapWithPreshower`, as
+in 2025.
 
--- the energy functions against t [GeV] (a: ECAL, b: HCAL with ECAL, c: HCAL alone)
-       t    aBarrel  bBarrel  cBarrel |  aEndcap  bEndcap  cEndcap
-     1.0    -5.946   -1.663   -2.341 |  -12.727   -1.106   -2.014
-     1.5    -2.860   -1.028   -0.949 |   -7.101   -0.716   -1.004
-     2.0    -1.305   -0.635   -0.287 |   -4.140   -0.465   -0.440
-     2.5    -0.392   -0.358    0.086 |   -2.357   -0.281   -0.073
-     3.0     0.195   -0.148    0.319 |   -1.192   -0.135    0.187
-     4.0     0.881    0.153    0.587 |    0.191    0.093    0.532
-     5.0     1.250    0.360    0.729 |    0.943    0.270    0.744
-     7.0     1.600    0.625    0.869 |    1.671    0.533    0.963
-    10.0     1.780    0.836    0.951 |    2.054    0.794    1.067
-    15.0     1.830    0.989    0.996 |    2.184    1.032    1.080
-    20.0     1.805    1.052    1.011 |    2.159    1.137    1.060
-    30.0     1.727    1.095    1.018 |    2.042    1.186    1.030
-    50.0     1.599    1.106    1.017 |    1.845    1.147    1.006
-   100.0     1.437    1.092    1.006 |    1.598    1.087    0.992
-   200.0     1.318    1.065    0.991 |    1.416    1.046    0.982
-   500.0     1.236    1.018    0.962 |    1.260    1.002    0.961
-   cBarrel < -0.25 (the protection: no calibration) up to t = 2.04 GeV
-   cEndcap < -0.25 (the protection: no calibration) up to t = 2.23 GeV
-   aBarrel < -0.25 (the protection: no calibration) up to t = 2.60 GeV
-   aEndcap < -0.25 (the protection: no calibration) up to t = 3.61 GeV
+### Our analysis code
 
--- a hadron seen by the HCAL alone (a neutral hadron: t = its raw energy)
-     raw E   |eta| 0.5   |eta| 1.2   |eta| 1.6   |eta| 2.0   |eta| 2.7
-       1.0        1.00        1.00        1.00        1.00        1.00
-       1.5        1.50        1.50        1.50        1.50        1.50
-       2.0        2.00        2.00        2.00        2.00        2.00
-       2.5        2.61        2.58        2.44        2.44        2.44
-       3.0        3.30        3.22        2.88        2.88        2.89
-       5.0        6.23        6.26        6.28        6.28        6.51
-      10.0       12.07       12.27       13.98       13.98       15.18
-      20.0       22.63       22.78       24.94       24.94       27.64
-      50.0       53.54       53.04       54.24       54.24       59.31
-     100.0      104.20      102.51      103.21      103.21      109.70
+`pfCands_21_PFCand.py`, section 2: for every track element with `muonRef()` of the block, the kind of the candidate it
+ends in and the truth of the track; the PF muons with `isGlobalMuon()`, `isTrackerMuon()`, `numberOfMatchedStations()`
+and the HCAL energy of the candidate; for each candidate of `particleFlowEGamma`, the PF candidate it became (matched by
+its GSF track) or "rejected"; for each `gedGsfElectrons`, `ecalDriven()`, `eSuperClusterOverP()`, `hadronicOverEm()`
+and the scores `dnn_signal_Isolated() + dnn_signal_nonIsolated()` and `dnn_bkg_nonIsolated()`, tested with the
+thresholds of `PFEGammaFilters` (pT against `electron_iso_pt`, |eta| against 1.566); the truth of the PF electrons'
+tracks.
 
--- a hadron with ECAL and HCAL energy, equal raw shares (t = e + h)
-   raw e + h   |eta| 0.5 (e, h)        |eta| 2.0 (e, h)
-         2.0     2.00 ( 1.00,  1.00)      2.00 ( 1.00,  1.00)
-         5.0     7.49 ( 4.09,  3.40)      6.03 ( 3.01,  3.03)
-        10.0    16.63 ( 9.95,  6.68)     18.10 (11.56,  6.53)
-        20.0    32.01 (18.98, 13.02)     37.88 (23.48, 14.40)
-        50.0    71.47 (41.31, 30.16)     80.84 (48.56, 32.28)
+## Step 2: charged hadrons, the track replaces the calorimeter
 
--- the two blocks of the b jet of chapter 21 (inputs: pfcands_21_PFCand.txt and chapter 20)
-   block 148: 5 tracks, 2 ECAL clusters, 1 HCAL cluster: t 52.56, raw ECAL 3.39, raw HCAL 36.77, eta -1.5923 -> ECAL 7.42, HCAL 46.16, sum 53.58
-     endcap a 1.826 b 1.141 at t 52.56; eta corrections E 1.037 H 1.040
-   block 4242: 2 tracks, 1 HCAL cluster: t 28.37, raw ECAL 0.00, raw HCAL 29.11, eta -1.5234 -> ECAL 0.00, HCAL 33.91, sum 33.91
-     endcap a 1.000 c 1.032 at t 29.11; eta corrections E 1.000 H 1.046
-
--- the neutral hadrons of the event from an HCAL cluster without a track: the job against this code
-   eta   1.234 raw ECAL  0.00 HCAL  2.568 HO 0.000 -> job   2.640, this code   2.640 | barrel a 1.000 c 0.124 at t 2.57; eta corrections E 0.388 H 0.443
-   eta  -1.134 raw ECAL  0.00 HCAL  1.887 HO 0.265 -> job   2.554, this code   2.556 | barrel a 1.000 c -0.153 at t 2.15; eta corrections E -0.253 H -0.170
-   eta  -1.270 raw ECAL  0.00 HCAL  2.336 HO 0.000 -> job   2.495, this code   2.495 | barrel a 1.000 c -0.017 at t 2.34; eta corrections E 0.048 H 0.128
-   eta   1.575 raw ECAL  0.00 HCAL  2.099 HO 0.000 -> job   2.099, this code   2.099 | endcap a 1.000 c -0.355 at t 2.10 (< -0.25: the protection, unchanged)
-   eta  -0.666 raw ECAL  0.00 HCAL  4.355 HO 0.000 -> job   5.348, this code   5.348 | barrel a 1.000 c 0.646 at t 4.35; eta corrections E 1.011 H 1.012
-   eta  -1.583 raw ECAL  0.00 HCAL  2.426 HO 0.000 -> job   2.421, this code   2.421 | endcap a 1.000 c -0.119 at t 2.43; eta corrections E 1.000 H 0.274
-   eta  -1.333 raw ECAL  0.00 HCAL  5.384 HO 0.000 -> job   6.796, this code   6.797 | barrel a 1.000 c 0.766 at t 5.38; eta corrections E 1.047 H 1.041
-   eta  -1.757 raw ECAL  0.00 HCAL  2.190 HO 0.000 -> job   2.190, this code   2.190 | endcap a 1.000 c -0.283 at t 2.19 (< -0.25: the protection, unchanged)
-   eta  -1.578 raw ECAL  0.00 HCAL  1.124 HO 0.000 -> job   1.124, this code   1.124 | endcap a 1.000 c -1.694 at t 1.12 (< -0.25: the protection, unchanged)
-   eta  -1.011 raw ECAL  0.00 HCAL  0.715 HO 0.000 -> job   0.715, this code   0.715 | t < 1 GeV: unchanged
-   eta  -1.184 raw ECAL  0.00 HCAL  1.670 HO 0.000 -> job   1.670, this code   1.670 | barrel a 1.000 c -0.675 at t 1.67 (< -0.25: the protection, unchanged)
-   eta  -1.097 raw ECAL  0.00 HCAL  1.337 HO 0.000 -> job   1.337, this code   1.337 | barrel a 1.000 c -1.283 at t 1.34 (< -0.25: the protection, unchanged)
-   eta  -1.088 raw ECAL  0.00 HCAL  4.341 HO 0.000 -> job   5.318, this code   5.318 | barrel a 1.000 c 0.644 at t 4.34; eta corrections E 1.006 H 1.007
-   eta  -1.097 raw ECAL  0.00 HCAL  1.124 HO 0.000 -> job   1.124, this code   1.124 | barrel a 1.000 c -1.874 at t 1.12 (< -0.25: the protection, unchanged)
-   eta   0.814 raw ECAL  0.00 HCAL  1.042 HO 0.000 -> job   1.042, this code   1.042 | barrel a 1.000 c -2.172 at t 1.04 (< -0.25: the protection, unchanged)
-   eta  -1.357 raw ECAL  0.00 HCAL  1.771 HO 0.000 -> job   1.771, this code   1.771 | barrel a 1.000 c -0.539 at t 1.77 (< -0.25: the protection, unchanged)
-   eta   0.289 raw ECAL  0.00 HCAL  1.714 HO 0.000 -> job   1.714, this code   1.714 | barrel a 1.000 c -0.614 at t 1.71 (< -0.25: the protection, unchanged)
-   eta  -1.662 raw ECAL  0.00 HCAL  2.155 HO 0.000 -> job   2.155, this code   2.155 | endcap a 1.000 c -0.311 at t 2.15 (< -0.25: the protection, unchanged)
-   eta   1.603 raw ECAL  0.00 HCAL  1.522 HO 0.000 -> job   1.522, this code   1.522 | endcap a 1.000 c -0.973 at t 1.52 (< -0.25: the protection, unchanged)
-   eta   1.689 raw ECAL  0.00 HCAL  0.552 HO 0.000 -> job   0.552, this code   0.552 | t < 1 GeV: unchanged
-   eta  -1.159 raw ECAL  0.00 HCAL  1.511 HO 0.000 -> job   1.511, this code   1.511 | barrel a 1.000 c -0.928 at t 1.51 (< -0.25: the protection, unchanged)
-   eta   0.641 raw ECAL  0.00 HCAL  0.920 HO 0.000 -> job   0.920, this code   0.920 | t < 1 GeV: unchanged
-   eta   1.602 raw ECAL  0.00 HCAL  0.897 HO 0.000 -> job   0.897, this code   0.897 | t < 1 GeV: unchanged
-   eta   0.141 raw ECAL  0.00 HCAL  2.866 HO 0.000 -> job   3.107, this code   3.107 | barrel a 1.000 c 0.266 at t 2.87; eta corrections E 0.796 H 0.796
-   eta   0.638 raw ECAL  0.00 HCAL  1.526 HO 0.000 -> job   1.526, this code   1.526 | barrel a 1.000 c -0.902 at t 1.53 (< -0.25: the protection, unchanged)
-   eta  -0.752 raw ECAL  0.00 HCAL  1.395 HO 0.000 -> job   1.395, this code   1.395 | barrel a 1.000 c -1.153 at t 1.40 (< -0.25: the protection, unchanged)
-   eta   0.375 raw ECAL  0.00 HCAL  1.357 HO 0.000 -> job   1.357, this code   1.357 | barrel a 1.000 c -1.236 at t 1.36 (< -0.25: the protection, unchanged)
-   eta  -1.994 raw ECAL  0.00 HCAL  1.581 HO 0.000 -> job   1.581, this code   1.581 | endcap a 1.000 c -0.893 at t 1.58 (< -0.25: the protection, unchanged)
-   28 neutral hadrons, 0 differ by more than 0.01 GeV (largest difference 0.0016 GeV)
+```mermaid
+flowchart LR
+  blk["a block: HCAL cluster,<br/>its tracks, their ECAL clusters"] --> cal["calibrate ECAL + HCAL<br/>PFEnergyCalibration::energyEmHad (Step 3)"]
+  cal --> cmp{"p - E against<br/>nsigma x resolution<br/>PFAlgo.cc 2193-2466"}
+  cmp -->|"p >> E"| bad["rejectTracks_Bad (2297)<br/>errorScale x ptError > pt_Error"]
+  bad --> s45["rejectTracks_Step45 (2361)<br/>pixelLessStep, tobTecStep"]
+  s45 --> ch["charged hadrons<br/>(track momentum)"]
+  cmp -->|"compatible"| avg["weighted average if dp/p > 0.1 (2483)"] --> ch
+  cmp -->|"E >> p"| neu["excess (Step 4)"]
+  neu --> ch
 ```
 
-```
-global tag 150X_mcRun3_2025_realistic_v1, tag PFCalibration_Run3_2024_offline_v1, payload 6515b419c286290aa372774a8ee2f63a330851b0
-[2026-12-12 09:48:49,654] INFO: Connecting to pro [frontier://PromptProd/cms_conditions]
-[2026-12-12 09:48:49,745] INFO: Found payload of type PerformancePayloadFromTFormula
-[2026-12-12 09:48:49,975] INFO: XML converter for payload class PerformancePayloadFromTFormula found in the built-in library.
-```
+### The commands
 
-### 4.4 The parameters (`params_21_PFCand.txt`)
+    grep -n "nsigma_TRACK\|pt_Error\|factors_45\|dptRel_DispVtx\|rejectTracks\|pf_nsigma" 21_PFCand/out/params_21_PFCand.txt
+    sed -n 1964,1977p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # dpt x errorScale (blowError), the key of associatedTracks
+    sed -n 2293,2340p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # rejectTracks_Bad: worst first, stop at |key| < ptError_
+    sed -n 2358,2384p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # rejectTracks_Step45: "drop all tracks from 4th and 5th iteration"
+    sed -n 2459,2535p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # compatible (2462), weighted average (2483)
+    sed -n 3375,3390p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # neutralHadronEnergyResolution, nSigmaHCAL
+    sed -n 86,115p $R/RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc   # errorScale: default 1E9
+    sed -n 232,234p $R/RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc  # step5: tobTecStep, pixelLessStep
+    sed -n 163,190p $R/RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc  # isFifthStep: tobTecStep and the default -> true
+    sed -n 365,392p $R/RecoParticleFlow/PFTracking/plugins/PFElecTkProducer.cc   # pfTrackElec drops GSF tracks of a "fifth step" KF track
+    sed -n 185,186p $R/RecoParticleFlow/PFTracking/plugins/PFElecTkProducer.cc   # useFifthStepFor{TrackerDriven,EcalDriven}Gsf default false
+    sed -n 3478,3496p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc               # isFromSecInt: T_TO_DISP / T_FROM_DISP
+    grep -c displacedRegionalStep $R/RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc   # 0
+    sed -n 117p $R/DataFormats/TrackReco/interface/TrackBase.h                 # displacedRegionalStep = 26
+    sed -n 117,119p $R/RecoTracker/IterativeTracking/python/iterativeTkConfig.py
+    sed -n 33p $R/Configuration/Eras/python/Era_Run2_2017_cff.py               # displacedRegionalTracking in the chain
+    sed -n 47,62p $R/RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py   # Phase-2 merger, vetoEndcap
+    sed -n 99,137p $R/RecoHGCal/TICL/plugins/PFTICLProducer.cc                 # four-momentum copied (101, 137)
+    grep -n "track_min_eta\|track_max_eta" $R/RecoHGCal/TICL/plugins/TrackstersMergeProducer.cc   # lines 620-621: 1.48, 3
 
-| module | parameter | value |
-|---|---|---|
-| `particleFlowTmp` (`PFProducer`) | `nsigma_TRACK`, `pt_Error`, `factors_45`, `dptRel_DispVtx` | 1, 1 GeV, (10, 100), 10 % |
-| | `rejectTracks_Bad`, `rejectTracks_Step45` | True, True |
-| | `pf_nsigma_ECAL`, `pf_nsigma_HCAL`, `pf_nsigma_HFEM`, `pf_nsigma_HFHAD` | 0, 1, 1, 1 |
-| | `useCalibrationsFromDB`, `calibrationsLabel` | True, '' (the payload of `PFCalibrationRcd`) |
-| | `calibHF_use`, `calibHF_eta_step`, `calibHF_a_EMonly` ... | False; the coefficients all 1 |
-| | `resolHF_square` | 7.834401, 0.012996, 0 (2.799^2, 0.114^2, 0) |
-| | `postHFCleaning`, `postMuonCleaning` | False, True |
-| | `useHO`, `useEGammaFilters`, `useProtectionsForJetMET`, `useVerticesForNeutral` | True, True, True, True |
-| | `muon_HCAL`, `muon_ECAL`, `muon_HO` | (3, 3), (0.5, 0.5), (0.9, 0.9) GeV: the expected energy of a muon and its width |
-| | `muons`, `PFEGammaCandidates`, `vertexCollection` | `muons1stStep`, `particleFlowEGamma`, `offlinePrimaryVertices` |
-| `PFEGammaFiltersParameters` | `electron_iso_pt`, `useEBModelInGap`, `useElePFidDnn`, `usePhotonPFidDnn` | 10 GeV, True, True, True |
-| | electron signal thresholds: high pT barrel, endcap; low pT; |eta| 2.5-2.65, beyond | 0.068, 0.056; 0.075; 0.113604, 0.118044 |
-| | electron background thresholds (the same order) | 0.8, 0.75; 0.75; 0.7, 0.85 |
-| | `photon_MinEt`, photon thresholds barrel, endcap | 10 GeV, 0.22, 0.35 |
-| `particleFlow` (`PFLinker`) | `PFCandidate`, `GsfElectrons`, `Photons`, `Muons` | `particleFlowTmp`, `gedGsfElectrons`, `gedPhotons`, `muons` |
+The parameters (`params_21_PFCand.txt`): `nsigma_TRACK = 1`, `pt_Error = 1`, `factors_45 = (10, 100)`,
+`dptRel_DispVtx = 10`, `rejectTracks_Bad = True`, `rejectTracks_Step45 = True`, `pf_nsigma_HCAL = 1`,
+`pf_nsigma_ECAL = 0`, `useProtectionsForJetMET = True`, `usePFNuclearInteractions = True`, `usePFConversions = True`,
+`usePFDecays = False`.
 
-The full effective configuration of the five modules, as the job ran them, is in
-`test/21_PFCand/out/params_21_PFCand.txt`.
+### Our analysis code
 
-The C++ behind the parameters (`R` = `$CMSSW_RELEASE_BASE/src`, `P` = `R/RecoParticleFlow`):
-`P/PFProducer/src/PFAlgo.cc`: `createCandidatesHCAL` from line 1700 (the muons at line 1848: a muon takes at most
-`muon_HCAL[0] + muon_HCAL[1]` of the HCAL energy; the calibration of the linked clusters, line 2137; the bad tracks,
-`rejectTracks_Bad`, line 2297, removed while `pT error > pt_Error` and the momenta stay above the calorimeter; the
-step-4/5 tracks, `rejectTracks_Step45`, line 2361; compatible, line 2466, weighted average if max dp/p > 0.1, line 2483;
-the neutral excess, line 2538, its split into photon and neutral hadron, line 2616, a neutral hadron only above 1 GeV,
-line 2659); `createCandidatesHCALUnlinked`, line 2827 (the calibration with t = -1, line 3001; HF skipped, lines
-2997-3002); `createCandidatesECAL`, line 3026 (a photon with the corrected energy, line 3057);
-`neutralHadronEnergyResolution`, line 3375 (barrel sqrt(1.02^2/E + 0.065^2), endcap sqrt(1.20^2/E + 0.028^2));
-`nSigmaHCAL`, line 3385 (`pf_nsigma_HCAL` x (1 + exp(-E/100)), `nSigmaEConstHCAL` = 100 in `P/PFProducer/interface/PFAlgo.h`,
-line 342); `postCleaning`, line 3507 (the HF cleaning, off). `P/PFTracking/src/PFTrackAlgoTools.cc`: `errorScale`
-lines 86-111 (`factors_45`: pixelLessStep x 10, tobTecStep x 100), `step5` line 232 (tobTecStep, pixelLessStep).
-`P/PFClusterTools/src/PFEnergyCalibration.cc` lines 195-296 (`energyEmHad`). `P/PFProducer/src/PFEGammaFilters.cc`
-lines 15-16 (the barrel limit 1.566 with the gap, 1.485 without) and 160-200 (the electron selection).
+`pfCands_21_PFCand.py`, section 3 (the charged hadrons, the dropped tracks, the block balance, the blocks of the b jet).
+The tracks by iteration and the `displacedRegionalStep` tracks (script "tracks by iteration", new in V2):
 
-### 4.5 The pages
+    python3 - 15_CaloHit/out/step7_RECO_15_CaloHit.root 17_Vertex/out/dump_17_Vertex.root <<'EOF'
+    # the tracks of the PF blocks by iteration: how many end in no PF candidate; the displacedRegionalStep tracks one by one
+    import sys, collections, ROOT
+    sys.path.insert(0, 'common')
+    import recoCommon as rc
+    ev = rc.Event(sys.argv[1])
+    blocks = ev.get('vector<reco::PFBlock>', 'particleFlowBlock')
+    KIND = {1: 'h', 2: 'e', 3: 'mu', 4: 'gamma', 5: 'h0', 6: 'h_HF', 7: 'egamma_HF'}
+    used = {}
+    for c in ev.get('vector<reco::PFCandidate>', 'particleFlow'):
+        for ref, i in c.elementsInBlocks():
+            used.setdefault((ref.key(), i), KIND.get(c.particleId(), '?'))
+    truth = {}
+    tf = ROOT.TFile.Open(sys.argv[2])
+    for e in tf.Get('recoDump/trk'):
+        if e.frac > 0:
+            truth[int(e.idx)] = (int(e.tpev), int(e.tpbx), int(e.tppdg))
+    tf.Close()
+    n, p, nd, pd = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
+    disp = []
+    for ib in range(blocks.size()):
+        blk = blocks[ib]
+        els = blk.elements()
+        for i in range(els.size()):
+            el = els[i]
+            if el.type() != ROOT.reco.PFBlockElement.TRACK:
+                continue
+            tk = el.trackRef()
+            algo = ROOT.reco.TrackBase.algoName(tk.algo())
+            n[algo] += 1; p[algo] += tk.p()
+            dropped = (ib, i) not in used
+            if dropped:
+                nd[algo] += 1; pd[algo] += tk.p()
+            if algo == 'displacedRegionalStep':
+                hcal = any(els[j].type() == ROOT.reco.PFBlockElement.HCAL and blk.dist(i, j, blk.linkData()) > 0 for j in range(els.size()))
+                ptk = sum(els[j].trackRef().p() for j in range(els.size()) if els[j].type() == ROOT.reco.PFBlockElement.TRACK)
+                tp = truth.get(tk.key())
+                who = 'no particle' if tp is None or tp[0] < 0 else ('signal' if tp[:2] == (0, 0) else 'pileup') + ' pdg %d' % tp[2]
+                disp.append('  %-7s p %5.2f pT %4.2f sigma(pT) %.3f dxy %+6.3f | block %3d (%3d el., tracks p %6.2f, HCAL link %s) | %s'
+                            % ('DROPPED' if dropped else 'in ' + used[(ib, i)], tk.p(), tk.pt(), tk.ptError(), tk.dxy(), ib, els.size(), ptk, hcal, who))
+    for a, k in n.most_common():
+        print('%-22s %4d tracks p %8.2f GeV | in no candidate %3d p %6.2f GeV' % (a, k, p[a], nd[a], pd[a]))
+    print('all %d tracks, in no candidate %d, p %.2f GeV' % (sum(n.values()), sum(nd.values()), sum(pd.values())))
+    print('the displacedRegionalStep tracks:')
+    print('\n'.join(sorted(disp)))
+    EOF
 
-| figure | file | what |
-|---|---|---|
-| 21.2 | `cand_21_PFCand_types_run1_event1.png` | 21.3.1: the candidates of the event in eta-phi, by kind |
-| 21.3 | `cand_21_PFCand_balance_run1_event1.png` | 21.3.2: the blocks with tracks and an HCAL cluster: momenta against calibrated energy |
-| 21.4 | `cand_21_PFCand_calib_run1_event1.png` | 21.3.3: calibrated / raw energy of the payload, the neutral hadrons without a track, the blocks 148 and 4242 |
-| 21.5 | `cand_21_PFCand_bjet_run1_event1.png` | 21.3.4: the b jet: PF candidates and the stable particles of the signal |
-| 21.6 | `cand_21_PFCand_hf_run1_event1.png` | 21.3.5: the bbar jet in the HF |
-| 21.7 | `cand_21_PFCand_etaphi_run1_event1.png` | ledger: the pT of the candidates against eta, stacked by kind |
-
-### 4.6 The open problems (relative to `$CMSSW_RELEASE_BASE/src`)
-
-The numbers of the event in section 21.5 come from `pfcands_21_PFCand.txt` (section 1: the b jet at |eta| > 1.48,
-20 of 25 charged hadrons, 9 of 12 photons, the electron, 81.3 of 87.6 GeV; the scalar sum of pT, 2893.4 GeV; section
-5: the 26 neutral hadrons of the barrel, 87.1 GeV; section 2: the signal score 0.928 of the electron of the b jet).
-The Phase-2 payload is evaluated with the same code as ours:
-
-```
-conddb --nocolors dump 148f185229cd6fd81e9261fb57776478bbe7cb14 > pfcalib_phase2.xml   # PFCalibration_Run3_mc_offline
-python3 $J/test/21_PFCand/calibFunctions_21_PFCand.py pfcalib_phase2.xml   # HCAL alone, |eta| 0.5: 10, 50, 100 GeV -> 11.41, 50.14, 96.78
-```
-
-The configurations compared (no cmsRun job; `process.dumpPython()` of every module of each configuration, after all
-the era modifiers, written by `dumpmods.py`; a module is counted only if it is reachable from the schedule,
-checked with `insched.py`):
-
-```
-cmsDriver.py step3 -s RAW2DIGI,RECO,RECOSIM,PAT --conditions auto:phase2_realistic_T33 --era Phase2C17I13M9 \
-  --geometry ExtendedRun4D110 --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
-  --filein file:dummy.root --fileout file:p2.root --python_filename p2_recopat_cfg.py --no_exec
-cmsDriver.py step3 -s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT --conditions auto:phase1_2025_realistic --era Run3_2025 \
-  --geometry DB:Extended --datatier GEN-SIM-RECO,MINIAODSIM --eventcontent FEVTDEBUGHLT,MINIAODSIM -n 1 \
-  --filein file:dummy.root --fileout file:r3.root --python_filename r3_recopat_cfg.py --no_exec
-conddb list 150X_mcRun4_realistic_v1 | grep -i PFCalib
-conddb list 150X_mcRun3_2025_realistic_v1 | grep -i PFCalib
-conddb list PFCalibration_Run3_mc_offline ; conddb list PFCalibration_Run3_2024_offline_v1
-conddb dump 148f185229cd6fd81e9261fb57776478bbe7cb14   # PFCalibration_Run3_mc_offline (Phase-2)
-conddb dump 6515b419c286290aa372774a8ee2f63a330851b0   # PFCalibration_Run3_2024_offline_v1 (2025)
-python3 $J/test/21_PFCand/calibFunctions_21_PFCand.py dump_p2.xml   # and dump_r3.xml: energyEmHad with each payload
-```
-
-The 2025 job of the book (`test/15_CaloHit/step7_RECO_15_CaloHit_cfg.py`) has the same `dumpPython()` as the 2025
-cmsDriver configuration for `particleFlowTmp`, `particleFlow`, `particleFlowEGamma`, `gedGsfElectronsTmp`,
-`gedGsfElectrons`, `gedPhotonsTmp`, `gedPhotons` and `particleFlowBlock` (global tag `150X_mcRun3_2025_realistic_v1`).
-
-The result of the comparison (Phase-2 against 2025):
+prints
 
 ```
-particleFlowTmp      DIFF  Phase-2: PFCandidateListMerger, src = particleFlowTmpBarrel, pfTICL; 2025: PFProducer
-particleFlowTmpBarrel      Phase-2 only (scheduled); its dumpPython() = 2025 particleFlowTmp except
-                           vetoEndcap = True (2025 False): 1 line of 181
-pfTICL                     Phase-2 only (scheduled): PFTICLProducer, ticlCandidateSrc = ticlTrackstersMerge,
-                           energyFromRegression = True, isTICLv5 = False, useMTDTiming = True,
-                           timingQualityThreshold = 0.5, useTimingAverage = False, trackTime* = tofPID / mtdTrackQualityMVA,
-                           pfMuonAlgoParameters identical to PFMuonAlgoParameters of the 2025 particleFlowTmp
-particleFlow         DIFF  forceElectronsInHGCAL = True (Phase-2) / False (2025); the rest identical
-particleFlowEGamma SAME; gedGsfElectronCores SAME; gedGsfElectronsTmp SAME; gedGsfElectronValueMapsTmp SAME;
-gedGsfElectrons SAME; gedPhotonCore SAME; gedPhotonsTmp SAME; gedPhotons SAME; particleFlowTmpPtrs SAME;
-particleFlowPtrs SAME; muons1stStep SAME; mvaElectrons SAME
-particleFlowBlock    DIFF  (chapter 20) track importers with vetoEndcap = True, vetoMode = 2, vetoSrc = pfTICL;
-                           + TrackTimingImporter (tofPID:t0, sigmat0, mtdTrackQualityMVA > 0.5); + TRACK:HFEM,
-                           TRACK:HFHAD links; the SuperClusterImporter identical (source_eb ECAL barrel,
-                           source_ee ECAL endcap with preshower)
-ecalDrivenGsfElectronCoresHGC (hgcalOnly = True), ecalDrivenGsfElectronsHGC (EleDNNPFid enabled = False),
-photonCoreHGC (scIslandEndcapProducer = particleFlowSuperClusterHGCal), photonsHGC: Phase-2 only, scheduled
-PFCalibrationRcd: Phase-2 PFCalibration_Run3_mc_offline (inserted 2021-11-29 15:57:57, payload 148f1852...),
-                  label HLT: PFCalibration_Run3Summer21_MC_hlt (2022-07-26)
-                  2025 PFCalibration_Run3_2024_offline_v1 (inserted 2024-03-07 16:10:47, payload 6515b419...),
-                  label HLT: PFCalibration_Run3_2024_online_v1 (2024-03-07)
-  both PerformancePayloadFromTFormula, XML converter built in; 20 formulas each, variable 2 (JetEt), limits 0-1000;
-  result codes 3001..3024 (PerformanceResult.h lines 41-65); the 20 formulas differ between the two payloads;
-  the four eta shapes PFfcEta_BARRELH (3019) and PFfcEta_BARRELEH (3020) are x^2 in both.
-  tag descriptions (conddb search): "New Tag" for both.
-energyEmHad, HCAL-only neutral hadron, |eta| = 0.5, raw -> calibrated (calibFunctions_21_PFCand.py; the line
-  "defaults" evaluates the hard-coded functions of PFEnergyCalibration.cc lines 16-152 with the same code):
-  Phase-2 payload  10 -> 11.41, 20 -> 21.51, 50 -> 50.14, 100 -> 96.78 GeV
-  2025 payload     10 -> 12.07, 20 -> 22.63, 50 -> 53.54, 100 -> 104.20 GeV   (Phase-2/2025 = 0.945, 0.951, 0.936, 0.929)
-  defaults (C++)   10 -> 12.29, 20 -> 22.52, 50 -> 51.43, 100 -> 98.37 GeV
-  at |eta| = 1.2:  Phase-2 10 -> 11.54, 50 -> 49.51; 2025 10 -> 12.27, 50 -> 53.04
-energyEmHad, ECAL+HCAL neutral hadron, e = h, |eta| = 0.5, raw e+h -> calibrated e+h:
-  Phase-2 5 -> 6.99, 10 -> 17.00, 20 -> 32.59, 50 -> 71.15; 2025 5 -> 7.49, 10 -> 16.63, 20 -> 32.01, 50 -> 71.47
-  (Phase-2/2025 = 0.933, 1.022, 1.018, 0.996)
-HF track-HF excess threshold for 50 GeV of tracks: sigma = sqrt(7.834401/50 + 0.012996) * 50 = 20.6 GeV,
-  nsigma = 1 * (1 + exp(-50/100)) = 1.61, nsigma*sigma = 33.1 GeV (plus the track errors in quadrature).
-e/gamma DNN files (resolved in CMSSW_SEARCH_PATH): .../external/el9_amd64_gcc12/data/RecoEgamma/... ->
-  data-RecoEgamma-ElectronIdentification/V01-14-00 and data-RecoEgamma-PhotonIdentification/V01-08-00;
-  scaler files list the inputs (Run3Summer21_120X/lowpT/lowpT_scaler.txt: 26 inputs incl. dr03TkSumPt,
-  ecalPFClusterIso, hcalPFClusterIso; Photon Run3Summer21_120X/EB/barrel_scaler.txt: 9 inputs incl.
-  trkSumPtHollowConeDR03, EcalPFClusterIso, HcalPFClusterIso)
+initialStep             471 tracks p  1315.32 GeV | in no candidate   0 p   0.00 GeV
+lowPtQuadStep           422 tracks p   500.69 GeV | in no candidate   0 p   0.00 GeV
+highPtTripletStep       251 tracks p   944.95 GeV | in no candidate   3 p  54.96 GeV
+lowPtTripletStep        215 tracks p   363.07 GeV | in no candidate   0 p   0.00 GeV
+pixelLessStep           112 tracks p   268.76 GeV | in no candidate  35 p  91.48 GeV
+detachedTripletStep      56 tracks p    99.08 GeV | in no candidate   2 p   3.15 GeV
+tobTecStep               53 tracks p    87.99 GeV | in no candidate  16 p  24.22 GeV
+duplicateMerge           42 tracks p   132.89 GeV | in no candidate   0 p   0.00 GeV
+detachedQuadStep         26 tracks p    30.08 GeV | in no candidate   0 p   0.00 GeV
+pixelPairStep            18 tracks p    68.94 GeV | in no candidate   0 p   0.00 GeV
+displacedRegionalStep    14 tracks p    22.62 GeV | in no candidate   4 p   5.98 GeV
+mixedTripletStep         13 tracks p    17.79 GeV | in no candidate   0 p   0.00 GeV
+muonSeededStepInOut       2 tracks p    13.04 GeV | in no candidate   0 p   0.00 GeV
+all 1695 tracks, in no candidate 60, p 179.79 GeV
+the displacedRegionalStep tracks:
+  DROPPED p  0.77 pT 0.72 sigma(pT) 0.009 dxy +0.455 | block 192 (255 el., tracks p 410.50, HCAL link True) | pileup pdg 211
+  DROPPED p  1.07 pT 0.59 sigma(pT) 0.016 dxy +7.246 | block 280 (187 el., tracks p 458.96, HCAL link True) | no particle
+  DROPPED p  1.43 pT 0.54 sigma(pT) 0.020 dxy -4.918 | block 280 (187 el., tracks p 458.96, HCAL link True) | pileup pdg -11
+  DROPPED p  2.70 pT 0.66 sigma(pT) 0.025 dxy -0.924 | block 125 (  9 el., tracks p  30.63, HCAL link True) | signal pdg 211
+  in h    p  0.74 pT 0.73 sigma(pT) 0.010 dxy -4.773 | block 508 (  4 el., tracks p   5.75, HCAL link True) | no particle
+  in h    p  1.49 pT 0.77 sigma(pT) 0.018 dxy -0.063 | block 503 (  2 el., tracks p   1.49, HCAL link True) | no particle
+  in h    p  1.52 pT 1.04 sigma(pT) 0.021 dxy +0.411 | block 309 (  4 el., tracks p   5.17, HCAL link True) | pileup pdg 321
+  in h    p  1.62 pT 1.21 sigma(pT) 0.012 dxy -5.600 | block 445 (  4 el., tracks p   4.37, HCAL link True) | pileup pdg 211
+  in h    p  1.67 pT 0.49 sigma(pT) 0.024 dxy -5.763 | block 504 ( 15 el., tracks p  30.97, HCAL link True) | pileup pdg -11
+  in h    p  1.71 pT 1.61 sigma(pT) 0.018 dxy -6.337 | block 192 (255 el., tracks p 410.50, HCAL link False) | pileup pdg -11
+  in h    p  1.72 pT 0.58 sigma(pT) 0.013 dxy -1.714 | block  68 (  8 el., tracks p  12.20, HCAL link True) | pileup pdg 211
+  in h    p  1.76 pT 0.59 sigma(pT) 0.016 dxy +0.608 | block 448 (  5 el., tracks p   6.18, HCAL link True) | no particle
+  in h    p  2.07 pT 1.57 sigma(pT) 0.021 dxy -0.367 | block 506 (  1 el., tracks p   2.07, HCAL link False) | no particle
+  in h    p  2.32 pT 1.27 sigma(pT) 0.024 dxy +0.159 | block 507 (  1 el., tracks p   2.32, HCAL link False) | pileup pdg 211
 ```
 
-The claims of section 21.5 and where they were checked (`R` = `$CMSSW_RELEASE_BASE/src`):
-- The default Phase-2 version and its global tag: as in chapter 15 (`doc/chapter/chapter_15_CaloHit.md`, section 4.5);
-  `_globaltag.txt` of the two dumps (`150X_mcRun4_realistic_v1`, `150X_mcRun3_2025_realistic_v1`).
-- The merger, the barrel producer, pfTICL: the comparison above; `R/RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py`
-  lines 47-56 (merger), 57-62 (`vetoEndcap = True` and its comment), 80-83 (task); `R/RecoParticleFlow/PFProducer/plugins/PFProducer.cc`
-  lines 128-130, 239-246 (vetoes from `pfTICL` given to PFMuonAlgo), 331-333 (`vetoes` default `pfTICL`);
-  `R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc` lines 734-742 (vetoed tracks in `addMissingMuons`);
-  `R/RecoHGCal/TICL/plugins/PFTICLProducer.cc` lines 101, 137 (four-momentum copied), 116-135 (type from the PDG code);
-  `R/RecoHGCal/TICL/plugins/TrackstersMergeProducer.cc` lines 620-621 (`track_min_eta` 1.48, `track_max_eta` 3);
-  `R/RecoHGCal/TICL/plugins/LinkingAlgoByDirectionGeometric.cc` line 572 (`cutTk`, not quoted in the text);
-  the thresholds of the 2025 `particleFlowTmp` dump (`nsigma_TRACK = 1`, `pf_nsigma_ECAL = 0`, `pf_nsigma_HCAL = 1`);
-  the electron of the b jet at eta = -1.431: chapter 18, section 18.5.
-- PFLinker: `R/RecoParticleFlow/PFProducer/python/pfLinker_cff.py` lines 11-12; `R/RecoParticleFlow/PFProducer/plugins/PFLinker.cc`
-  lines 75 (comment "Put Electrons within HGCAL coming from SimPFProducer"), 193-202 (forced in without GsfElectron).
-- The hadron calibration: `PFProducer.cc` lines 183-187, 219-227, 422-423; `R/RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc`
-  lines 16-152 (defaults, comment line 17), 195-295 (`energyEmHad`), 208 (`absEta < 1.48`), 239-283 (endcap branch,
-  `dEta = |absEta - 1.5|`, switch at 2.5 on lines 260 and 269), 298-307 (DB function or default); 
-  `R/RecoParticleFlow/PFClusterTools/interface/PFEnergyCalibration.h` lines 65, 160-161 (`threshE = 3.5`, `threshH = 2.5`);
-  `R/RecoParticleFlow/PFProducer/src/PFAlgo.cc` lines 2997-3002 (HF clusters not calibrated);
-  the payloads, dates and evaluated values above; the Phase-2 HCAL barrel thresholds: chapter 19, section 19.5.
-- The e/gamma networks: `R/RecoParticleFlow/PFProducer/python/particleFlow_cff.py` lines 13-34 (thresholds), 44-49
-  (`run3_common`, "Activate Egamma PFID with DNN for Run3"); `R/RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py`
-  lines 23-41 (model files), 57-61 (`run3_common`); `R/RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py`
-  lines 17-24, 58-62; `R/Configuration/Eras/python/Era_Phase2_cff.py` line 23 (`Run3_noMkFit.copyAndExclude(...)`, so
-  `run3_common` stays; the effective dumps have `enabled = True`, `useElePFidDnn = True`, `usePhotonPFidDnn = True` in both);
-  `R/RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc` lines 64-70, 115-121;
-  `R/RecoEgamma/PhotonIdentification/src/PhotonDNNEstimator.cc` lines 35-41, 52-58;
-  `R/RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc` lines 121-131 (photon DNN), 182-203 (electron DNN, the TODO
-  on lines 202-203); `PFAlgo.cc` `egammaFilters` (elements locked only for accepted candidates);
-  the 12.5 GeV electron of the b jet is a PF electron of `particleFlow` (event facts of the chapter), so it passed
-  `passElectronSelection` (pT > 10 GeV: the high-pT barrel model, thresholds 0.068 / 0.8).
-- Barrel-only e/gamma and the HGCAL collections: the `SuperClusterImporter` of the two `particleFlowBlock` dumps;
-  `R/Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py` lines 22-31 (no `EcalEndcap`, no `EcalPreshower`);
-  `R/RecoEgamma/EgammaElectronProducers/python/gsfElectrons_cfi.py` lines 31-38;
-  `R/RecoEgamma/EgammaElectronProducers/python/ecalDrivenGsfElectronCoresHGC_cff.py` lines 3-7;
-  `R/RecoEgamma/EgammaPhotonProducers/python/photons_cfi.py` lines 141-143; `photonCore_cfi.py` lines 20-25;
-  `PFLinker` reads `gedGsfElectrons` and `gedPhotons` only (dump).
-- The HF: `PFProducer.cc` lines 426-446 (`postHFCleaning = False` and its parameters, identical), 454-458 (`calibHF_use`,
-  coefficients 1), 461-463 (`resolHF_square`, comment "EPJC 53(2008)139"); `PFAlgo.cc` lines 1282-1606 (blocks with
-  tracks), 1548 (charged hadrons), 1483-1494 (excess), 1609 ("traditional PF HF candidate creation"), 3392-3402
-  (`hfEnergyResolution`), 3409-3412 (`nSigmaHFHAD`); `R/RecoParticleFlow/PFProducer/interface/PFAlgo.h` line 344
-  (`nSigmaEConstHFHAD = 100`); the track-HF links: `particleFlowBlock_cfi.py` lines 41-65 and chapter 19, section 19.5;
-  tracks up to |eta| = 4.1: chapter 16, section 16.5; the HF numbers of the event: the event facts of the chapter
-  (106 HF EM 1316 GeV + 693 HF HAD 39506 GeV = 40822 GeV = 89.2 % of 45764 GeV).
-- The time: `R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py` lines 80-105 (`phase2_timing_layer`
-  importer), 88-90 (no time for GSF tracks); `R/RecoParticleFlow/PFProducer/plugins/importers/TrackTimingImporter.cc`
-  lines 58-90; `PFAlgo.cc` lines 3189-3191, 3337; `R/RecoParticleFlow/PFProducer/src/PFEGammaAlgo.cc` lines 1554-1565;
-  `PFTICLProducer.cc` lines 169-201 (line 195: "Ignore HGCal timing until it will be TOF corrected"); the time of the
-  Phase-2 ECAL clusters: chapter 19, section 19.5; no `TrackTimingImporter` in the 2025 `particleFlowBlock` dump.
-- The muon cleaning: `PFMuonAlgo.cc` lines 620-631 (`sumetPU_ = 0.0` on line 622; no other assignment of `sumetPU_`
-  in the file), 633-722 (`postClean`), 845-897 (`cleanMismeasured`: significance > 4, MET^2 / 4, fraction 0.8),
-  899-922 (`tracksWithBetterMET`: significance > 3, MET^2 / 4, fraction 0.5), 966-968 (`max(2, 2000/...)`),
-  1043-1064 (defaults, `minPtForPostCleaning = 20`); `PFAlgo.cc` lines 209-215 (post-cleaning on the producer's own list);
-  `PFTICLProducer.cc` lines 52-53 (`postMuonCleaning = false`).
-- Not verified, and not claimed: what Phase-2 would do to our event (no Phase-2 job was run: the text says "would" and
-  "could"); the samples the PF calibration payloads were fitted on (only their names and insertion dates are known; the
-  tag descriptions are empty); the training samples and pileup of the e/gamma networks beyond the names of their
-  directories; the pseudorapidity reach of the Phase-2 timing layer; whether the barrel PF of Phase-2 meets clusters
-  beyond |eta| = 1.48 in practice. Placeholders for the main author: the number of b-jet candidates with |eta| > 1.48,
-  the neutral hadrons with |eta| < 1.48, the scalar sum of pT of the 2667 candidates.
+The 60 tracks and 179.79 GeV are those of `pfcands_21_PFCand.txt`, section 3. The 9 dropped tracks that are not of
+`pixelLessStep` or `tobTecStep` (3 `highPtTripletStep`, 54.96 GeV; 2 `detachedTripletStep`, 3.15 GeV; 4
+`displacedRegionalStep`, 5.98 GeV; together 64.09 GeV) are the 7 "other iteration, linked to HCAL" (58.49 GeV), the 1
+"no calorimeter link" (0.94 GeV) and the 1 "linked to ECAL only" (4.66 GeV) of section 3; the four
+`displacedRegionalStep` tracks are all linked to the HCAL (script above), so they are among the 7.
 
-The per-module dumps (`p2mods/`, `r3mods/`: one file per module label) and the helper scripts named above were made in a scratch directory and are not kept: `python3 test/common/recoParams.py <cfg> <module>...` on the two configurations of the cmsDriver.py commands gives the same dumps.
+## Step 3: the hadron calibration
+
+```mermaid
+flowchart LR
+  gt["global tag 150X_mcRun3_2025_realistic_v1"] --> rcd["PFCalibrationRcd, label ''<br/>PFCalibration_Run3_2024_offline_v1<br/>payload 6515b419..."]
+  rcd --> beg["PFProducer::beginRun<br/>setCalibrationFunctions (PFProducer.cc 218-228)"]
+  beg --> fn["20 TFormula: a, b, c (barrel, endcap),<br/>eta corrections"]
+  fn --> emhad["PFEnergyCalibration::energyEmHad<br/>PFEnergyCalibration.cc 195-295"]
+  emhad --> chg["PFAlgo::createCandidatesHCAL (2137)<br/>t = track momenta"]
+  emhad --> unl["createCandidatesHCALUnlinked (3001)<br/>t = raw energy"]
+```
+
+### The commands
+
+    grep -n "useCalibrationsFromDB\|calibrationsLabel\|useHO" 21_PFCand/out/params_21_PFCand.txt
+    sed -n 183,187p $R/RecoParticleFlow/PFProducer/plugins/PFProducer.cc; sed -n 218,228p $R/RecoParticleFlow/PFProducer/plugins/PFProducer.cc
+    sed -n 16,17p $R/RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc       # "calibChrisClean.C ... bhumika Nov, 2018"
+    sed -n 195,295p $R/RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc     # energyEmHad: 208 barrel, 215 protection, 222 new t,
+                                                                                      # 225-236 eta corrections and offsets, 239-283 endcap, 286-292 e<0/h<0
+    sed -n 160,161p $R/RecoParticleFlow/PFClusterTools/interface/PFEnergyCalibration.h    # threshE = 3.5, threshH = 2.5
+    grep -n "phase1_2024_realistic'\|phase1_2025_realistic'" $R/Configuration/AlCa/python/autoCond.py   # lines 95, 107
+    for gt in 150X_mcRun3_2024_realistic_v2 150X_mcRun3_2025_realistic_v1 150X_mcRun4_realistic_v1; do
+      conddb --nocolors list $gt | awk '$1 == "PFCalibrationRcd" || $1 == "HcalRespCorrsRcd" || $1 == "HcalPFCutsRcd" {print $1, $2, $3}'; done
+    for t in PFCalibration_Run3_2024_offline_v1 PFCalibration_Run3_2024_online_v1 PFCalibration_Run3_mc_offline PFCalibration_Run3Summer21_MC_hlt \
+             HcalRespCorrs_2025_MOY_v3_mc HcalRespCorrs_2024_v1.0_mc HcalPFCuts_2025_mc HcalPFCuts_2023_V1.0_mc; do conddb --nocolors list $t | tail -1; done
+
+give
+
+```
+150X_mcRun3_2024_realistic_v2: HcalPFCutsRcd - HcalPFCuts_2023_V1.0_mc | HcalRespCorrsRcd - HcalRespCorrs_2024_v1.0_mc
+                               PFCalibrationRcd - PFCalibration_Run3_2024_offline_v1 | PFCalibrationRcd HLT PFCalibration_Run3_2024_online_v1
+150X_mcRun3_2025_realistic_v1: HcalPFCutsRcd - HcalPFCuts_2025_mc | HcalRespCorrsRcd - HcalRespCorrs_2025_MOY_v3_mc
+                               PFCalibrationRcd - PFCalibration_Run3_2024_offline_v1 | PFCalibrationRcd HLT PFCalibration_Run3_2024_online_v1
+150X_mcRun4_realistic_v1:      PFCalibrationRcd - PFCalibration_Run3_mc_offline | PFCalibrationRcd HLT PFCalibration_Run3Summer21_MC_hlt
+PFCalibration_Run3_2024_offline_v1  1  2024-03-07 16:10:47  6515b419c286290aa372774a8ee2f63a330851b0  PerformancePayloadFromTFormula
+PFCalibration_Run3_2024_online_v1   1  2024-03-07 15:55:32  b1a3c654e88da59a1a2251cb634d258d70481950  PerformancePayloadFromTFormula
+PFCalibration_Run3_mc_offline       1  2021-11-29 15:57:57  148f185229cd6fd81e9261fb57776478bbe7cb14  PerformancePayloadFromTFormula
+PFCalibration_Run3Summer21_MC_hlt   1  2022-07-26 10:55:48  c02bb87d94dd5ea3ec199c876bc24f17b315adf6  PerformancePayloadFromTFormula
+HcalRespCorrs_2025_MOY_v3_mc        1  2025-01-31 21:13:18  b3f74de24363b7f60d5de311828bd7d1b36867f9  HcalRespCorrs
+HcalRespCorrs_2024_v1.0_mc          1  2023-11-28 17:18:13  d936bb82f0702af1eee99a5929f3a3de0028ba37  HcalRespCorrs
+HcalPFCuts_2025_mc                  1  2024-11-13 05:21:00  1b6d1abaacc48988a98dc3ad099c18003426b00b  HcalPFCuts
+HcalPFCuts_2023_V1.0_mc             1  2023-04-05 15:13:21  35418f79b9966c9607299c9cfb2484ccdf4a196f  HcalPFCuts
+```
+
+(the output condensed to one line per global tag and per tag; the columns of `conddb list <tag>` are since, insertion
+time, payload, type.)
+
+### Our analysis code
+
+`calibFunctions_21_PFCand.py` (all of `calibfunc_21_PFCand.txt`); `pfCands_21_PFCand.py`, section 4. The calibration
+near its protection threshold (script "protection", new in V2):
+
+    python3 - 21_PFCand/out/pfcalib_21_PFCand.xml <<'EOF'
+    # energyEmHad for a hadron seen by the HCAL alone (t = its raw energy) just above the protection threshold
+    import sys
+    sys.path.insert(0, '21_PFCand')
+    import calibFunctions_21_PFCand as cf
+    F = cf.load(sys.argv[1])
+    for eta in (0.5, 1.2):
+        for raw in (2.00, 2.03, 2.04, 2.05, 2.06, 2.10, 2.20, 2.30, 2.50, 3.00):
+            e, h, note = cf.energy_em_had(F, -1., 0., raw, eta)
+            print('|eta| %.1f raw %.2f -> %.3f (x %.3f) | %s' % (eta, raw, h, h / raw, note))
+    EOF
+
+prints
+
+```
+|eta| 0.5 raw 2.00 -> 2.000 (x 1.000) | barrel a 1.000 c -0.287 at t 2.00 (< -0.25: the protection, unchanged)
+|eta| 0.5 raw 2.03 -> 2.030 (x 1.000) | barrel a 1.000 c -0.259 at t 2.03 (< -0.25: the protection, unchanged)
+|eta| 0.5 raw 2.04 -> 2.602 (x 1.275) | barrel a 1.000 c -0.250 at t 2.04; eta corrections E -0.219 H -0.199
+|eta| 0.5 raw 2.05 -> 2.586 (x 1.261) | barrel a 1.000 c -0.241 at t 2.05; eta corrections E -0.193 H -0.174
+|eta| 0.5 raw 2.06 -> 2.571 (x 1.248) | barrel a 1.000 c -0.232 at t 2.06; eta corrections E -0.168 H -0.149
+|eta| 0.5 raw 2.10 -> 2.523 (x 1.201) | barrel a 1.000 c -0.197 at t 2.10; eta corrections E -0.073 H -0.056
+|eta| 0.5 raw 2.20 -> 2.464 (x 1.120) | barrel a 1.000 c -0.115 at t 2.20; eta corrections E 0.129 H 0.144
+|eta| 0.5 raw 2.30 -> 2.471 (x 1.074) | barrel a 1.000 c -0.041 at t 2.30; eta corrections E 0.290 H 0.303
+|eta| 0.5 raw 2.50 -> 2.615 (x 1.046) | barrel a 1.000 c 0.086 at t 2.50; eta corrections E 0.526 H 0.536
+|eta| 0.5 raw 3.00 -> 3.296 (x 1.099) | barrel a 1.000 c 0.319 at t 3.00; eta corrections E 0.826 H 0.831
+|eta| 1.2 raw 2.00 -> 2.000 (x 1.000) | barrel a 1.000 c -0.287 at t 2.00 (< -0.25: the protection, unchanged)
+|eta| 1.2 raw 2.03 -> 2.030 (x 1.000) | barrel a 1.000 c -0.259 at t 2.03 (< -0.25: the protection, unchanged)
+|eta| 1.2 raw 2.04 -> 2.757 (x 1.352) | barrel a 1.000 c -0.250 at t 2.04; eta corrections E -0.616 H -0.505
+|eta| 1.2 raw 2.05 -> 2.734 (x 1.334) | barrel a 1.000 c -0.241 at t 2.05; eta corrections E -0.584 H -0.475
+|eta| 1.2 raw 2.06 -> 2.713 (x 1.317) | barrel a 1.000 c -0.232 at t 2.06; eta corrections E -0.553 H -0.445
+|eta| 1.2 raw 2.10 -> 2.638 (x 1.256) | barrel a 1.000 c -0.197 at t 2.10; eta corrections E -0.435 H -0.334
+|eta| 1.2 raw 2.20 -> 2.524 (x 1.147) | barrel a 1.000 c -0.115 at t 2.20; eta corrections E -0.182 H -0.095
+|eta| 1.2 raw 2.30 -> 2.491 (x 1.083) | barrel a 1.000 c -0.041 at t 2.30; eta corrections E 0.022 H 0.097
+|eta| 1.2 raw 2.50 -> 2.581 (x 1.033) | barrel a 1.000 c 0.086 at t 2.50; eta corrections E 0.323 H 0.380
+|eta| 1.2 raw 3.00 -> 3.219 (x 1.073) | barrel a 1.000 c 0.319 at t 3.00; eta corrections E 0.722 H 0.751
+```
+
+The Phase-2 payload against ours (script "Phase-2 payload"; the dump of the Phase-2 payload is not kept in `out/`):
+
+    conddb --nocolors dump 148f185229cd6fd81e9261fb57776478bbe7cb14 > /tmp/pfcalib_phase2.xml    # PFCalibration_Run3_mc_offline
+    python3 - /tmp/pfcalib_phase2.xml 21_PFCand/out/pfcalib_21_PFCand.xml <<'EOF'
+    # a neutral hadron seen by the HCAL alone (t = its raw energy): the Phase-2 payload against ours
+    import sys
+    sys.path.insert(0, '21_PFCand')
+    import calibFunctions_21_PFCand as cf
+    for name, path in (('Phase-2 PFCalibration_Run3_mc_offline', sys.argv[1]), ('2025 PFCalibration_Run3_2024_offline_v1', sys.argv[2])):
+        F = cf.load(path)
+        print('%-40s' % name + ' '.join('%5.0f -> %6.2f' % (raw, cf.energy_em_had(F, -1., 0., raw, 0.5)[1]) for raw in (10., 20., 50., 100.)))
+    EOF
+
+prints
+
+```
+Phase-2 PFCalibration_Run3_mc_offline      10 ->  11.41    20 ->  21.51    50 ->  50.14   100 ->  96.78
+2025 PFCalibration_Run3_2024_offline_v1    10 ->  12.07    20 ->  22.63    50 ->  53.54   100 -> 104.20
+```
+
+## Step 4: photons and neutral hadrons, the excess
+
+```mermaid
+flowchart LR
+  ecal["ECAL cluster, no track"] --> ph["photon, corrected energy<br/>createCandidatesECAL (3026, 3057)"]
+  hcal["HCAL cluster, no track"] --> h0["neutral hadron, calibrated (t = raw)<br/>createCandidatesHCALUnlinked (2827, 3001)"]
+  exc["block: E - p > nsigma x resolution<br/>PFAlgo.cc 2538"] --> split{"excess / slopeEcal<br/>< raw ECAL? (2616)"}
+  split -->|"yes"| ph2["photon = excess / slopeEcal"]
+  split -->|"no"| both["photon = ECAL (e/gamma calibration)<br/>+ neutral hadron if > 1 GeV (2659)"]
+```
+
+### The commands
+
+    sed -n 2125,2150p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # the calibration of the linked clusters (2137), slopeEcal (2144)
+    sed -n 2538,2547p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # the excess, ePhoton = excess / slopeEcal, "This is a fuzzy case"
+    sed -n 2614,2672p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # the split (2616), "still needs review" (2634), > 1 GeV (2659)
+    sed -n 2995,3004p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # unlinked HCAL: energyEmHad(-1, ...), HF skipped (2998-3000)
+    sed -n 3050,3062p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # unlinked ECAL: the corrected energy (3057)
+    sed -n 3183,3192p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc     # setTime of the charged hadron (3189-3191)
+    sed -n 3337p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc          # "*TODO* cluster time is not reliable at the moment ..."
+    sed -n 1554,1565p $R/RecoParticleFlow/PFProducer/src/PFEGammaAlgo.cc
+    sed -n 80,105p $R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py   # TrackTimingImporter (phase2_timing_layer)
+    sed -n 169,201p $R/RecoHGCal/TICL/plugins/PFTICLProducer.cc       # times of pfTICL (176 MTD for charged; 195 the comment)
+
+### Our analysis code
+
+`pfCands_21_PFCand.py`, sections 4 (the neutral hadrons from an HCAL cluster without a track, the ten largest) and 5
+(photons and neutral hadrons by origin and region; the b jet against the generator).
+
+## Step 5: HF candidates and the cleaning
+
+```mermaid
+flowchart LR
+  hfb["HF blocks: HFEM + HFHAD,<br/>HFHAD alone, HFEM alone"] --> hf["createCandidatesHF<br/>PFAlgo.cc 1609-: h_HF, egamma_HF"]
+  hf --> list["the list of candidates"]
+  list --> hfc["postHFCleaning = False<br/>(PFAlgo.cc 205)"]
+  list --> muc["PFMuonAlgo::postClean (210)<br/>cosmics, mismeasured, fakes, punch-through"]
+  list --> add["addMissingMuons (214)"]
+  hfc --> out["particleFlowTmp + its lists Cleaned*, AddedMuonsAndHadrons"]
+  muc --> out
+  add --> out
+```
+
+### The commands
+
+    grep -n "calibHF\|resolHF_square\|postHFCleaning\|postMuonCleaning\|minPtForPostCleaning\|pf_nsigma_HF" 21_PFCand/out/params_21_PFCand.txt
+    sed -n 454,463p $R/RecoParticleFlow/PFProducer/plugins/PFProducer.cc   # calibHF_use false, coefficients 1; "EPJC 53(2008)139"; resolHF_square
+    sed -n 200,215p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc            # post-cleaning: HF (205), muons (210), missing muons (214)
+    sed -n 1480,1496p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc          # the HF excess over tracks (1483-1495)
+    sed -n 1546,1561p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc          # the tracks of an HF block become charged hadrons
+    sed -n 1604,1612p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc          # "traditional PF HF candidate creation" (1609)
+    sed -n 3392,3412p $R/RecoParticleFlow/PFProducer/src/PFAlgo.cc          # hfEnergyResolution, nSigmaHFEM, nSigmaHFHAD
+    sed -n 342,344p $R/RecoParticleFlow/PFProducer/interface/PFAlgo.h       # nSigmaEConstHCAL/HFEM/HFHAD = 100
+    sed -n 41,65p $R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py   # phase2_tracker: TRACK:HFEM, TRACK:HFHAD links
+    sed -n 620,631p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc         # sumetPU_ = 0.0 (622)
+    grep -n "sumetPU_ =" $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc     # line 622 only
+    sed -n 825,856p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc         # METX_ - pfc.px() (829-830, 851-852)
+    sed -n 884p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc; sed -n 899,920p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc
+    sed -n 943,972p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc         # METX_ - pfc.pt(), METY_ - pfc.pt() (953-954)
+    sed -n 1043,1064p $R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc       # the defaults
+    sed -n 52,53p $R/RecoHGCal/TICL/plugins/PFTICLProducer.cc                # PFMuonAlgo(..., false): postMuonCleaning off
+
+### Our analysis code
+
+`pfCands_21_PFCand.py`, section 6 (the HF candidates and the b-bar jet). The lists of the post-cleaning (script
+"post-cleaning", new in V2):
+
+    python3 - 15_CaloHit/out/step7_RECO_15_CaloHit.root <<'EOF'
+    # what the post-cleaning of particleFlowTmp removed or added (one product per kind of cleaning)
+    import sys
+    sys.path.insert(0, 'common')
+    import recoCommon as rc
+    ev = rc.Event(sys.argv[1])
+    for inst in ('CleanedHF', 'CleanedCosmicsMuons', 'CleanedTrackerAndGlobalMuons', 'CleanedFakeMuons',
+                 'CleanedPunchThroughMuons', 'CleanedPunchThroughNeutralHadrons', 'AddedMuonsAndHadrons'):
+        c = ev.get('vector<reco::PFCandidate>', ('particleFlowTmp', inst))
+        print('particleFlowTmp:%-34s %d candidates' % (inst, len(c)))
+    mu = [c for c in ev.get('vector<reco::PFCandidate>', 'particleFlow') if c.particleId() == 3]
+    print('PF muons %d, highest pT %.2f GeV (the cleaning looks at muons above 20 GeV)' % (len(mu), max(m.pt() for m in mu)))
+    EOF
+
+prints
+
+```
+particleFlowTmp:CleanedHF                          0 candidates
+particleFlowTmp:CleanedCosmicsMuons                0 candidates
+particleFlowTmp:CleanedTrackerAndGlobalMuons       0 candidates
+particleFlowTmp:CleanedFakeMuons                   0 candidates
+particleFlowTmp:CleanedPunchThroughMuons           0 candidates
+particleFlowTmp:CleanedPunchThroughNeutralHadrons  0 candidates
+particleFlowTmp:AddedMuonsAndHadrons               0 candidates
+PF muons 4, highest pT 1.46 GeV (the cleaning looks at muons above 20 GeV)
+```
+
+(the 20 GeV of the last line holds for the mismeasured, fake and punch-through muons, `cleanMismeasured` and
+`cleanPunchThroughAndFakes`, lines 856-857 and 950; the cosmic test, lines 692-712, has no threshold in pT.)
+
+## The output file
+
+The chapter makes no EDM file; it reads `15_CaloHit/out/step7_RECO_15_CaloHit.root` (56.6 MB for one event,
+`chapter_15_CaloHit.md`). The products it uses, of the process `RECO`:
+
+| product (type, label) | step | for our event | kB |
+|---|---|---|---|
+| `vector<reco::PFCandidate> particleFlow` | all | 2667 candidates | 109.4 |
+| `vector<reco::PFBlock> particleFlowBlock` | all | the blocks of chapter 20 | 52.8 |
+| `vector<reco::PFCandidate> particleFlowTmp:Cleaned*`, `:AddedMuonsAndHadrons` (7 lists) | 5 | all empty | 0.3 each |
+| `vector<reco::PFCandidate> particleFlowEGamma` (+ its superclusters, clusters, conversions) | 1 | 3 electron candidates | 0.8 (+ 0.7, 0.7, 0.6, 0.2) |
+| `vector<reco::GsfElectron> gedGsfElectrons`, `vector<reco::Photon> gedPhotons` | 1 | 3, 0 | 2.1, 0.2 |
+| `vector<reco::Muon> muons1stStep` | 1 | 6 muons | 3.4 |
+| `vector<reco::GenParticle> genParticles`, `vector<reco::GenJet> ak4GenJets` | 4, ledger | the stable particles of the signal, the two jets | (chapters 06, 07) |
+
+The `particleFlowTmp` list itself is not kept; `particleFlow` is the same list linked to the final electrons, photons
+and muons. The sizes:
+
+    python3 - 15_CaloHit/out/step7_RECO_15_CaloHit.root <<'EOF'
+    import sys, os, ROOT
+    f = sys.argv[1]
+    tf = ROOT.TFile.Open(f); t = tf.Get('Events')            # keep the file open while the tree is read
+    want = ('_particleFlow__', '_particleFlowTmp_', '_particleFlowEGamma_', 'recoGsfElectrons_gedGsfElectrons__',
+            'recoPhotons_gedPhotons__', 'recoPFBlocks_particleFlowBlock__', 'recoMuons_muons1stStep__')
+    rows = [(b.GetZipBytes('*') / 1024., b.GetName()) for b in t.GetListOfBranches()
+            if b.GetName().endswith('_RECO.') and any(w in b.GetName() for w in want)]
+    print('%s: %d bytes on disk; the %d particle-flow products of the process RECO read here: %.1f kB compressed' % (
+        os.path.basename(f), os.path.getsize(f), len(rows), sum(r[0] for r in rows)))
+    for kb, n in sorted(rows, key=lambda r: r[1]): print('  %7.1f kB  %s' % (kb, n))
+    EOF
+
+prints
+
+```
+step7_RECO_15_CaloHit.root: 56568151 bytes on disk; the 17 particle-flow products of the process RECO read here: 172.9 kB compressed
+      0.7 kB  recoCaloClusters_particleFlowEGamma_EBEEClusters_RECO.
+      0.6 kB  recoCaloClusters_particleFlowEGamma_ESClusters_RECO.
+      0.2 kB  recoConversions_particleFlowEGamma__RECO.
+      2.1 kB  recoGsfElectrons_gedGsfElectrons__RECO.
+      3.4 kB  recoMuons_muons1stStep__RECO.
+     52.8 kB  recoPFBlocks_particleFlowBlock__RECO.
+      0.8 kB  recoPFCandidates_particleFlowEGamma__RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_AddedMuonsAndHadrons_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedCosmicsMuons_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedFakeMuons_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedHF_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedPunchThroughMuons_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedPunchThroughNeutralHadrons_RECO.
+      0.3 kB  recoPFCandidates_particleFlowTmp_CleanedTrackerAndGlobalMuons_RECO.
+    109.4 kB  recoPFCandidates_particleFlow__RECO.
+      0.2 kB  recoPhotons_gedPhotons__RECO.
+      0.7 kB  recoSuperClusters_particleFlowEGamma__RECO.
+```
+
+## The numbers
+
+Every number of `chapter_21_PFCand.tex`, by section, with its source. `pfcands` is `21_PFCand/out/pfcands_21_PFCand.txt`
+(its sections 1-6), `ledger` is `21_PFCand/out/ledger_21_PFCand.txt`, `calibfunc` is
+`21_PFCand/out/calibfunc_21_PFCand.txt`, `params` is `21_PFCand/out/params_21_PFCand.txt`, `log` is
+`21_PFCand/out/cand_21_PFCand.log`; "script X" is a block of "Our analysis code" above.
+
+### What this chapter is about, From the previous chapter
+
+- 3061.2 GeV of ECAL, HCAL and HO clusters, 1200.0 GeV as photons and neutral hadrons; 60 tracks, 179.8 GeV; 47 748.0
+  GeV of elements, 2667 candidates of 45 764.4 GeV: `ledger` section 1. 1629 h, 2 e, 4 mu, 164 gamma, 69 h0, 799 HF
+  (693 h_HF + 106 egamma_HF): `ledger` section 2.
+- ECAL x up to 2, HCAL x 1.1 to 1.3 above a few GeV: `calibfunc`, "a hadron with ECAL and HCAL energy" (10 GeV at |eta|
+  2.0: e 5 -> 11.56) and "a hadron seen by the HCAL alone" (5 to 100 GeV: x 1.04 to 1.40); block 148: ECAL x 2.19.
+- A pion of 10 GeV to 1 % in the tracker, 30 % in the calorimeter: from the HCAL resolution of `PFAlgo.cc` line 3379,
+  sqrt(1.02^2/10 + 0.065^2) = 0.33; the tracker figure is the order of magnitude of chapter 16 (not a number of our event).
+- 995 collisions, crossings -12 to +3, 64 in its own: chapter 08 (`chapter_08_PU.tex`). b jet at eta -1.59, b-bar jet at
+  eta -3.75: `pfcands` header (-1.589, -3.746).
+- Photons to 0.3 GeV: 38.94 - 38.68 = 0.26 (Step 4). Four pions of pileup as muons, a kaon of pileup as an electron:
+  `pfcands` section 2. 89 % of the energy uncalibrated: 40 821.59 / 45 764.36 = 0.892 (`ledger` section 1).
+- 1695 tracks 3865.2 GeV, ECAL 357.2, HCAL 2701.9, HO 2.1, HF 40 821.6 GeV: `ledger` section 1.
+- The HLT PF made no electron: `chapter_14_HLT.tex`, section 14_pf (no GSF tracks).
+
+### Step 1: muons and electrons first
+
+- `muon_HCAL`, `muon_ECAL`, `muon_HO`, the DNN thresholds, `electron_iso_pt`, `useEBModelInGap`, `photon_MinEt`, the
+  photon thresholds: `params` (`particleFlowTmp`, `PFEGammaFiltersParameters`) and `particleFlow_cff.py` lines 13-34;
+  1.566: `PFEGammaFilters.cc` line 16, used at 185 and 189-193; `useElePFidDnn` by `run3_common`: `particleFlow_cff.py`
+  lines 44-49.
+- Six tracks with a muon, four PF muons (pT 0.84 to 1.46, |eta| 1.884 to 2.092, one global, three tracker with one
+  station, hcal 6.00 GeV), all pileup pions; the proton of pileup and the pi- of the signal as h: `pfcands` section 2.
+  6.00 GeV = `muon_HCAL[0] + muon_HCAL[1]` (`PFAlgo.cc` line 1848).
+- Three electron candidates, no photon: `pfcands` section 1 (`particleFlowEGamma: 3 candidates; gedGsfElectrons 3;
+  gedPhotons 0`). The rejected one: E 9.27 at eta 1.824, `GsfElectron` pT 3.94, signal 0.034 < 0.075: section 2. The
+  second: pT 6.30, eta 0.395, scores 0.279 / 0.651, K- of pileup of 4.25 GeV (true pT); the third: pT 12.50, E 31.19,
+  eta -1.565, 0.928 / 0.052, conversion electron, true pT 11.87: section 2. r = 2.98 cm: `chapter_18_Lepton.tex` (section
+  18_gsf). 0.001 inside the gap: 1.566 - 1.565. The positron as h of pT 3.64: section 5 (pdg -11). The electron of the B,
+  pT 4.95: section 5 (generator electrons).
+
+### Step 1, yellow: particle flow takes an electron on the word of a network, with no isolation (release CMSSW_15_0_5)
+
+- `R/RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc` lines 182-203 (the DNN branch; the TODO comment on lines
+  202-203), 204-231 (the legacy branch with `isoDr03` and the bad-HCAL tests), 232 (`passEleSelection &&
+  passGsfElePreSelWithOnlyConeHadem`), 455-466 (`passGsfElePreSelWithOnlyConeHadem`: `hadronicOverEm() >
+  ele_ecalDrivenHademPreselCut_` only in `passCutBased`; `!ecalDrivenSeed()` and pT <= `ele_maxElePtForOnlyMVAPresel_`:
+  `passMVA` alone). `electron_ecalDrivenHademPreselCut = 0.15`, `electron_maxElePtForOnlyMVAPresel = 50`,
+  low-pT background threshold 0.75: `params`.
+- The kaon: PF electron E 6.79, scores 0.279 and 0.651, `ECAL 7.87 GeV`: `pfcands` section 2. The b-jet electron:
+  `ecalDriven False`, `H/E 1.280`: `pfcands` section 2.
+
+### Step 1, yellow: the e/gamma networks of 2025 were trained on the simulation of 2021 (release CMSSW_15_0_5)
+
+- `R/RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py` lines 26-39 (model and scaler files of
+  `Run3Summer21_120X` and `Run3Winter22_122X`), 57-61 (`run3_common`, `enabled = True`);
+  `R/RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py` lines 18-24, 58-62. The effective 2025 dumps
+  (script of "The Phase-2 comparison") of `gedGsfElectronsTmp` and `gedPhotonsTmp` hold 6 and 4 file names with
+  `Run3Summer21_120X`. The data packages: `data-RecoEgamma-ElectronIdentification/V01-14-00`,
+  `data-RecoEgamma-PhotonIdentification/V01-08-00` (V1 companion, resolved in `CMSSW_SEARCH_PATH`). 12.0 and 12.2 read
+  from the directory names (`120X`, `122X`); "2021" from `Summer21`.
+- The working points the same for every Run-3 year: `particleFlow_cff.py` lines 13-34 have no year modifier (the only
+  modifier of the file for these, lines 44-49, is `run3_common`).
+
+### Step 1, red: the Run-3 e/gamma networks read isolation sums at 200 collisions (release CMSSW_15_0_5)
+
+- `R/Configuration/Eras/python/Era_Phase2_cff.py` line 23 (`Run3_noMkFit.copyAndExclude([...])`, `run3_common` not
+  excluded). The identical dumps: "The Phase-2 comparison" (Step 1).
+- `R/RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc` lines 64, 69-70 (names), 115, 120-121 (values);
+  `R/RecoEgamma/PhotonIdentification/src/PhotonDNNEstimator.cc` lines 35, 40-41 (names), 52, 57-58 (values).
+- 0.928: `pfcands` section 2.
+
+### Step 1, red: particle flow makes electrons and photons in the barrel only (release CMSSW_15_0_5)
+
+- `R/Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py` lines 22-31 (`SelectedCalos`: HCAL, ZDC,
+  EcalBarrel, TOWER, three HGCal; no EcalEndcap, no EcalPreshower); the `SuperClusterImporter` of the Phase-2
+  `particleFlowBlock` dump (barrel and endcap-with-preshower superclusters, as in 2025).
+- `R/RecoEgamma/EgammaElectronProducers/python/gsfElectrons_cfi.py` lines 31-38; `EleDNNPFid.enabled = False` in the
+  Phase-2 dump of `ecalDrivenGsfElectronsHGC`; `R/RecoEgamma/EgammaPhotonProducers/python/photons_cfi.py` lines 141-143;
+  both in the Phase-2 path only (comparison output).
+- `R/RecoParticleFlow/PFProducer/python/pfLinker_cff.py` lines 11-12; `R/RecoParticleFlow/PFProducer/plugins/PFLinker.cc`
+  line 75 (comment), lines 193-202; the dump difference `forceElectronsInHGCAL` (comparison output). eta -1.565:
+  `pfcands` section 2.
+
+### Step 2: charged hadrons, the track replaces the calorimeter
+
+- `PFAlgo.cc` lines 3375 (resolution: barrel 1.02, 0.065; endcap 1.20, 0.028), 3386 (`nSigmaHCAL_ * (1 + exp(-E /
+  nSigmaEConstHCAL))`, `nSigmaEConstHCAL = 100`, `PFAlgo.h` line 342), 2297 (`rejectTracks_Bad`), 2361
+  (`rejectTracks_Step45`), 2466 (compatible), 2483 (weighted average if `maxDPovP > 0.1`), 2538 (excess); the factor of
+  the iteration: `PFTrackAlgoTools.cc` lines 86-115 (1 for the listed iterations, `errorScale[0]` = 10 for
+  `pixelLessStep`, `errorScale[1]` = 100 for `tobTecStep`); `pt_Error = 1`, `factors_45 = (10, 100)`, `dptRel_DispVtx
+  = 10`, `nsigma_TRACK = 1`: `params`.
+- 1695 tracks: 1629 h, 2 e, 4 mu; 60 in no candidate, p 179.79, pT 50.15; h E 3687.1 for p 3634.7: `pfcands` section 3.
+  51 step 4-5 linked to HCAL (35 pixelLess 91.48, 16 tobTec 24.22), 7 others linked to HCAL 58.49, 1 no link, 1 ECAL
+  only: section 3. Four of the 7 are `displacedRegionalStep`: script "tracks by iteration".
+- The largest: p 34.14, pT 4.10 +- 1.12, 4 layers, block tracks 77.7, HCAL 16.6, pileup: section 3. Truth of the 60:
+  47 / 8 / 5: section 3. 25 rescaled, 7.88 -> 22.31 `highPtTripletStep` pileup: section 3.
+- 115 blocks: 69 compatible, 13 dropped, 33 excess: section 3 (69 + 33 + 13 = 115). Table 21_bjet_blocks: section 3,
+  "the b jet: its blocks with charged hadrons" (the nine first rows).
+- Block 148: five signal tracks, four charged pions (32.35 pi+, 5.84 pi+, 3.44 pi-, 1.85 pi+) and the positron of the
+  conversion (p 9.08, pT 3.64, pdg -11): `20_PFBlock/out/pfblocks_20_PFBlock.txt` section 4 (V1 said "the five charged
+  pions"; corrected after the chapter-20 agent's check). p 52.56, HCAL raw 36.77, ECAL raw 3.39, calibrated 53.59, |p - E| 1.02, window 1.591 x 8.82 = 14.04, the
+  pion of 32.35 with 61.5 %, ECAL 4.57 (raw 2.09), HCAL 28.41 (raw 22.63): section 4. Block 4242: 26.78 and the K- of
+  collision 20 (chapter 20), HCAL 29.11 -> 33.91, excess 5.53, window 11.29: section 4. Block 44: 14 tracks, 25.04, HCAL
+  38.45, h0 27.71: section 3.
+- Figure 21_balance: `cand_21_PFCand.pdf` page 3 (`balance_21_PFCand.txt`).
+
+### Step 2, yellow: the tracks of displacedRegionalStep are always "badly measured" (release CMSSW_15_0_5)
+
+- `R/Configuration/Eras/python/Era_Run2_2017_cff.py` line 33 (`displacedRegionalTracking` in the chain; the Run-3 eras
+  build on it); `R/RecoTracker/IterativeTracking/python/iterativeTkConfig.py` lines 117-119 (the step appended);
+  chapter 16, section 16_iterations (the step and its 14 tracks).
+- `R/RecoParticleFlow/PFProducer/src/PFAlgo.cc` lines 1967-1968 (`dpt`, `blowError = errorScale(algo, factors45_)`),
+  1970-1973 (blowError = 1 for a track of a recognised secondary interaction), 1976 (key `-dpt * blowError`), 2297-2330
+  (bad if `|key| >= ptError_`, removed worst first while the momenta stay above the calorimeter energy);
+  `R/RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc` lines 86-115 (`default: return 1E9`; `grep -c
+  displacedRegionalStep` gives 0); `R/DataFormats/TrackReco/interface/TrackBase.h` line 117.
+- 4 of 14 dropped, sigma(pT) 0.009 to 0.025, the signal pi+ of p 2.70; the 10 others charged hadrons (`in h`): script
+  "tracks by iteration".
+- `isFifthStep`: `PFTrackAlgoTools.cc` lines 163-190 (`tobTecStep` and `default` return true; `displacedRegionalStep`
+  not listed); `R/RecoParticleFlow/PFTracking/plugins/PFElecTkProducer.cc` lines 365-392 (line 367 the call), 185-186 (the
+  two switches default false); in our job both `False` (`process.pfTrackElec` of
+  `15_CaloHit/step7_RECO_15_CaloHit_cfg.py`: `useFifthStepForEcalDrivenGsf False useFifthStepForTrackerDrivenGsf
+  False`). Whether a GSF track of our event was dropped this way: not checked (chapter 20 territory). Not rerun: that
+  each of the four was removed by `rejectTracks_Bad` (the products do not say which rejection removed a track; they are
+  linked to an HCAL cluster and not of the step-4/5 iterations, so `rejectTracks_Bad` is the only rejection of
+  `createCandidatesHCAL` that can remove them).
+- In Phase-2 the era excludes `displacedRegionalTracking` (`Era_Phase2_cff.py` line 23): the pitfall is Run-3 only.
+
+### Step 2, red: Phase-2 runs this algorithm in the barrel and the HF only (release CMSSW_15_0_5)
+
+- `R/RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py` lines 47-56 (`particleFlowTmpBarrel`,
+  `PFCandidateListMerger`, `toReplaceWith`), 57-62 (`vetoEndcap = True` and its comment, lines 60-61); the dump
+  difference: one line of 181 (comparison output).
+- `R/RecoHGCal/TICL/plugins/PFTICLProducer.cc` lines 101 (`four_mom = ticl_cand.p4()`), 137 (`emplace_back(charge,
+  four_mom, part_type)`); `R/RecoHGCal/TICL/plugins/TrackstersMergeProducer.cc` lines 620-621 (1.48, 3).
+- 20 of 25 h (49.4 of 52.3 GeV), 9 of 12 gamma (19.4 of 22.8), the electron (12.5): `pfcands` section 1; 49.4 + 19.4 +
+  12.5 = 81.3 of 87.6.
+
+### Step 3: the hadron calibration
+
+- `PFEnergyCalibration.cc` lines 195-295, 215 (protection); `PFEnergyCalibration.h` lines 160-161; the formulas in the
+  text: lines 232-236 (barrel; e: threshE - threshH = 1 GeV with HCAL energy) and 280-282.
+- `useCalibrationsFromDB = True`, `calibrationsLabel = ''`: `params`. The tag and payload: `pfcalib_21_PFCand.log`;
+  20 formulas, 0-1000: `calibfunc` "the 20 formulas of the payload" and the XML.
+- Table 21_calib and the protection thresholds 2.04, 2.23, 2.60, 3.61: `calibfunc`, "the energy functions against t",
+  "a hadron seen by the HCAL alone".
+- Block 148 (t 52.56, raw 3.39 / 36.77, eta -1.5923, a 1.826, b 1.141, cE 1.037, cH 1.040, 7.42, 46.16, 53.58) and
+  block 4242 (t 29.11, c 1.032, cH 1.046, 33.91): `calibfunc`, "the two blocks of the b jet"; x 2.19, x 1.26: `pfcands`
+  section 4 (2.189, 1.255). 53.58 (calibfunc) and 53.59 (job, `pfcands`) differ by rounding.
+- The 28 neutral hadrons, largest difference 0.0016: `calibfunc` last block. 16 protected, 4 with t < 1 GeV, 8
+  calibrated (7 barrel raised; eta -1.583: 2.426 -> 2.421): the same block, line by line. 19 of the barrel 39.8 -> 44.0:
+  `pfcands` section 4.
+- Up to 40 % between 5 and 20 GeV: `calibfunc`, |eta| 2.0: 10 -> 13.98; up to 90 %: the equal-share table, |eta| 2.0,
+  10 GeV: e 5 -> 11.56 (the figure shows the ratio).
+- Figure 21_calib: `cand_21_PFCand.pdf` page 4.
+
+### Step 3, yellow: the hadron calibration of 2025 is the payload of 2024 (release CMSSW_15_0_5, conddb)
+
+- The `conddb list` block of Step 3 "The commands"; `R/Configuration/AlCa/python/autoCond.py` lines 95
+  (`phase1_2024_realistic`: `150X_mcRun3_2024_realistic_v2`) and 107 (`phase1_2025_realistic`:
+  `150X_mcRun3_2025_realistic_v1`). Block 148: 53.58 for 52.56 (`calibfunc`). The HLT: `chapter_14_HLT.tex`, section
+  14_calo (the yellow box "the 2025 corrections of the HLT are those of 2024").
+
+### Step 3, yellow: the calibration jumps by a quarter at 2.04 GeV, then runs backwards (release CMSSW_15_0_5, conddb)
+
+- `PFEnergyCalibration.cc` line 215 (`if (a < -0.25 || b < -0.25)`), lines 229-235 (`etaCorrH = 1.0 + aEtaBarrelH(t) +
+  bEtaBarrelH(t) * cEtaBarrelH(absEta)`; `h = threshH + etaCorrH * b * h`); no test of `etaCorrH`.
+- 2.03 -> 2.03, 2.04 -> 2.60 (x 1.275, c -0.250, cH -0.199), at 1.2: 2.76 (x 1.352, cH -0.505); 2.20 -> 2.46, 2.30 ->
+  2.47, 2.50 -> 2.62 (2.615): script "protection".
+- The three neutral hadrons: `calibfunc` last block: eta -1.134, HCAL 1.887 + HO 0.265 = 2.152 -> 2.554; eta -1.270,
+  2.336 -> 2.495; eta 1.234, 2.568 -> 2.640.
+
+### Step 3, red: the hadron calibration of Phase-2 is a Run-3 payload of 2021 (release CMSSW_15_0_5, conddb)
+
+- `PFProducer.cc` lines 183-187 (`useCalibrationsFromDB`, `calibrationsLabel`), 218-228 (`beginRun`, line 226
+  `setCalibrationFunctions`); `PFEnergyCalibration.cc` lines 16-152 (defaults; the comment on line 17), 208, 239-283;
+  `PFEnergyCalibration.h` lines 160-161. Empty label in both jobs: `params` and the Phase-2 dump of
+  `particleFlowTmpBarrel` (identical but for `vetoEndcap`).
+- `PFCalibration_Run3_mc_offline`, 2021-11-29, `PFCalibration_Run3Summer21_MC_hlt` for the label HLT: the `conddb`
+  block of Step 3. 10, 50, 100 -> 11.41, 50.14, 96.78 against 12.07, 53.54, 104.20 (ratios 0.945, 0.936, 0.929): script
+  "Phase-2 payload".
+- "A sixth to three quarters of ours" (the Phase-2 HCAL barrel PF thresholds against 2025): taken from the V1 chapter
+  19 (its Phase-2 section), not re-verified here.
+- 26 neutral hadrons of the barrel, 87.1 GeV: `pfcands` section 5.
+
+### Step 4: photons and neutral hadrons, the excess
+
+- `PFAlgo.cc` lines 3026, 3057, 2827, 2616, 2659; `pf_nsigma_HCAL = 1`, `pf_nsigma_ECAL = 0`, `useHO = True`: `params`;
+  HO 0.27 (0.265): `calibfunc` (eta -1.134).
+- 164 photons 254.3: 150 (221.1) + 14 (33.1); 124 barrel 129.3, 40 endcap 125.0; 69 neutral hadrons 945.7: 28 (58.9) +
+  41 (886.8); 26 / 87.1, 27 / 232.5, 16 / 626.1: `pfcands` section 5. The ten largest, 38.77 to 70.40, |eta| 2.09 to 2.86,
+  7 to 21 tracks: section 4.
+- The b jet: table 21_bjet from section 5; 6.96 = pi- of a K0S of 7.96 (generator K0S pT 7.96 at eta -1.606, and the
+  track's particle pdg -211 pT 6.85 not among the generator's charged particles: section 5 and the generator list); 3.64
+  the positron (pdg -11); 22.80 + 12.50 + 3.64 = 38.94 against 38.68; two K0S 8.86; 18 pileup h 14.22: section 5.
+- Two thirds of the neutral energy is pileup at the edge of the tracker (take-away): (232.5 + 626.1) / 945.7 = 0.91 of
+  the neutral hadrons lie beyond |eta| 1.48, 626.1 / 945.7 = 0.66 at 2.5 < |eta| < 3; the ten largest are excesses over
+  pileup tracks at |eta| 2.1 to 2.9 (section 4).
+- Figure 21_bjet: `cand_21_PFCand_bjet_run1_event1.png`.
+
+### Step 4, yellow: the test that makes a neutral hadron uses resolutions written in the C++ (release CMSSW_15_0_5)
+
+- `PFAlgo.cc` lines 3375-3383, 3385-3390 (the two branches of `nSigmaHCAL` identical). No parameter: `params` has
+  `pf_nsigma_HCAL` (the factor) but no resolution term for the HCAL. Block 4242: 5.53 against 11.29 (`pfcands` section 4).
+
+### Step 4, yellow: a photon made from an excess is calibrated as a hadron (release CMSSW_15_0_5)
+
+- `PFAlgo.cc` lines 2144 (`slopeEcal = calibEcal / totalEcal`), 2543-2545 (`ePhoton = (caloEnergy -
+  totalChargedMomentum) / slopeEcal`), 2545-2547 (the comment), 2634 ("this part still needs review"). 14 photons 33.1
+  GeV from an excess: `pfcands` section 5.
+
+### Step 4, red: a time for the tracks, none for the clusters (release CMSSW_15_0_5)
+
+- `R/RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py` lines 80-95 (the importer: `tofPID:t0`,
+  `timeQualityThreshold = 0.5`), 88-90 (comment), 102-105 (`phase2_timing_layer.toModify`); no `TrackTimingImporter`
+  in the 2025 `particleFlowBlock` dump.
+- `PFAlgo.cc` lines 3189-3191, 3337; `R/RecoParticleFlow/PFProducer/src/PFEGammaAlgo.cc` lines 1554 (comment) to 1565;
+  `PFTICLProducer.cc` lines 169-201 (176: MTD for charged candidates; 177 and 195: "Ignore HGCAL/HGCal timing until it
+  will be TOF corrected"; 172-174: the TICL time by default). MTD: chapter 17, section 17_fit (red box).
+- "The perfect one of the simulation" (the time of the Phase-2 ECAL clusters): from the V1 chapter 19 (its Phase-2
+  section), not re-verified here.
+- 799 HF candidates, 89 %: `ledger`.
+
+### Step 5: HF candidates and the cleaning
+
+- `calibHF_use = False`, `pf_nsigma_HFEM = pf_nsigma_HFHAD = 1`, `resolHF_square = (7.834401, 0.012996, 0)`
+  (2.799^2, 0.114^2), `postHFCleaning = False`, `postMuonCleaning = True`, `minPtForPostCleaning = 20`: `params`.
+- `PFAlgo.cc` lines 202-214 (205, 210, 214); the seven lists empty, PF muons below 1.5 GeV (highest 1.46): script
+  "post-cleaning".
+- 799 HF: 556 (34 825.8) + 137 (4680.0) + 106 (1315.7); 40 821.59 in and out; the b-bar jet: 17 candidates, 16 h_HF,
+  1 egamma_HF, pT 147.6 for 115.9; the tower 1894.35, pT 85.67, EM 637.43, HAD 1256.92: `pfcands` section 6. 27 %:
+  147.6 / 115.9 = 1.27 (V1 said 32 %, corrected).
+- Figure 21_hf: `cand_21_PFCand_hf_run1_event1.png`.
+
+### Step 5, yellow: the HF calibration of particle flow is off, and its coefficients are all 1 (release CMSSW_15_0_5)
+
+- `R/RecoParticleFlow/PFProducer/plugins/PFProducer.cc` lines 454-459 (`calibHF_use` false; the coefficient vectors);
+  `params` lines 109-129 (the four vectors all 1, `calibHF_use = cms.bool(False)`). 40 821.59 in and out: `ledger`.
+- The HLT: `chapter_14_HLT.tex`, section 14_pf (red box: `calibHF_use = False` in both menus).
+
+### Step 5, yellow: the muon cleaning subtracts the pT of a muon from both components of the missing ET (release CMSSW_15_0_5)
+
+- `R/RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc` lines 953-954 (`METX_ - pfc.pt()`, `METY_ - pfc.pt()`), against
+  829-830 (`getMinMaxMET2`), 851-852 (`cleanMismeasured`), 903-904 (`tracksWithBetterMET`): `pfc.px()`, `pfc.py()`.
+  `MET2NO` used on lines 963 (fake1), 968 (fake2), 972 (punch-through). `minPostCleaningPt_` line 950. Our event: script
+  "post-cleaning".
+
+### Step 5, red: HF: raw energies, a resolution of 2008, and tracks for the first time (release CMSSW_15_0_5)
+
+- `particleFlowBlock_cfi.py` lines 41-65 (`phase2_tracker`: TRACK:HFEM, TRACK:HFHAD); `PFAlgo.cc` lines 1285-1606 (the
+  branch with tracks), 1548, 1483-1495, 1609, 3409-3412; `PFAlgo.h` line 344; `PFProducer.cc` lines 461-463.
+- 33 GeV for 50 GeV of tracks: sigma = sqrt(7.834401/50 + 0.012996) x 50 = 20.6 GeV; nsigma = 1 + exp(-0.5) = 1.61;
+  1.61 x 20.6 = 33.1 GeV (plus the track errors in quadrature).
+- Tracks up to |eta| 4.1 in Phase-2: chapter 16, section 16_truth (red box, the cut |eta| < 4.1).
+
+### Step 5, red: the muon cleaning compares a missing energy with a sum that holds all the pileup (release CMSSW_15_0_5)
+
+- `PFMuonAlgo.cc` lines 620-631 (`sumetPU_ = 0.0` on line 622, the only assignment: `grep -n "sumetPU_ ="`), 884
+  (significance > `metSignificanceForRejection` = 4), 909-917 (`metSigForCleaning_` = 3, `metFactorCleaning` = 4), 966
+  (`max(2, 2000/(sumet - pt - sumetPU))`), 1043-1064 (defaults); `params` (`PFMuonAlgoParameters`); identical in
+  `pfTICL` (comparison output). `PFAlgo.cc` lines 209-214; `PFTICLProducer.cc` lines 52-53.
+- sum ET 2893.4 GeV over 2667 candidates: `pfcands` section 1.
+
+### Ledger and display
+
+- Table 21_ledger: `ledger` sections 1-3. 3742.8 out, 179.8 dropped, 1861.2 = 3061.22 - 1199.97 behind the tracks; b jet
+  87.6 (64.8 charged), generator 117.8, 80.3 without the neutrino (the ak4GenJet minus its neutrino; ak4GenJetsNoNu
+  gives 79.82, chapter 15), pileup 14.2; b-bar 147.6 for 115.9: `ledger` section 3.
+- Figure 21_types: `cand_21_PFCand_types_run1_event1.png`; figure 21_etaphi: `cand_21_PFCand.pdf` page 6, the sums
+  1269.9, 132.0, 190.5, 1301.0: `log`.
+
+### Moved, condensed or dropped from the V1 chapter
+
+- Section "From blocks to particles" (`sec:21_numbers`) removed: its five subsections are now the five steps, with
+  their labels kept as step labels: `sec:21_lep` (Step 1), `sec:21_chg` (Step 2), `sec:21_calib` (Step 3),
+  `sec:21_neu` (Step 4), `sec:21_hf` (Step 5, now also the post-cleaning). The "What it does / The parameters / The
+  numbers of the event" headings dropped; the texts kept.
+- Section "Ledger and display" kept (B4), without label (`sec:21_ledger` removed, not cited elsewhere); `tab:21_ledger`
+  and `fig:21_etaphi` kept; `fig:21_types` moved there from Step 1. `fig:21_etaphi`, `fig:21_balance` and
+  `fig:21_calib` now include the PDF pages 6, 3 and 4 of `cand_21_PFCand.pdf` instead of the PNGs (simple plots, Rule E);
+  `fig:21_types`, `fig:21_bjet`, `fig:21_hf` stay PNG (eta-phi displays).
+- Table `tab:21_glance` dropped (not cited elsewhere); its content is in B1 (the counts) and the take-aways. The TikZ
+  chain `fig:21_chain` redrawn with the steps.
+- Section "Open problems for Phase-2" (`sec:21_phase2`) removed, now red boxes: paragraph 1 (barrel and HF only,
+  `pfTICL`) -> Step 2 red, in `sec:21_chg`, except its last sentences (`forceElectronsInHGCAL`, `PFLinker`) -> Step 1 red
+  2; paragraph 2 (the 2021 calibration) -> Step 3 red; paragraph 3 (e/gamma) split into Step 1 red 1 (networks and
+  isolation) and Step 1 red 2 (barrel only); paragraph 4 (HF) -> Step 5 red 1; paragraph 5 (time) -> Step 4 red, in
+  `sec:21_neu`; paragraph 6 (muon cleaning) -> Step 5 red 2. The two citations of `sec:21_phase2` elsewhere:
+  `chapter_26_BReg.tex` line 360 (the pfTICL candidates beyond |eta| 1.48) -> `sec:21_chg`; `chapter_28_MiniAOD.tex`
+  line 309 (MTD time for the charged hadrons, none for the cluster candidates) -> `sec:21_neu`.
+- Pointers changed: `sec:19_phase2` (four places) -> `chapter~\ref{ch:19_PFCluster}`: the HGCAL replaces the endcaps
+  (Step 2 red), the Phase-2 HCAL thresholds a sixth to three quarters of ours (Step 3 red), the track-HF links (Step 5
+  red 1; chapter 20 is where the links are explained), the time of the Phase-2 ECAL clusters (Step 4 red); also the
+  thresholds `HcalPFCuts` (Step 3 yellow 1) cite chapter 19. "chapter 18, step 4" -> `sec:18_gsf`; the muons of chapter
+  18 -> `sec:18_muons`; `sec:17_fit` and `sec:16_truth` kept; new: `sec:16_iterations`, `sec:14_pf`, `sec:14_calo`,
+  `sec:15_hf`, chapters 22, 24, 27 at chapter level. Removed the PFAlgo.cc 2997-3002 citation (HF clusters skip the
+  calibration in the unlinked branch) from the calibration red box (kept in the commands of Step 4).
+- New boxes (all yellow boxes are new): Step 1 yellow 1 (the network alone, no isolation, no H/E below 50 GeV) and 2 (the
+  networks of 2021); Step 2 yellow (`displacedRegionalStep` unknown to PF); Step 3 yellow 1 (the payload of 2024) and 2
+  (the jump at 2.04 GeV); Step 4 yellow 1 (resolutions in the C++) and 2 (the photon from an excess, "fuzzy case");
+  Step 5 yellow 1 (`calibHF` off, coefficients 1) and 2 (`pfc.pt()` in both MET components). The take-aways are new.
+- New numbers (scripts of "Our analysis code"): the tracks by iteration and the 14 `displacedRegionalStep` tracks; the
+  calibration near the protection threshold; the seven post-cleaning lists (all empty); the sizes of the products.
+- Corrected against V1:
+  - "Of those 28, 16 are below the protection and keep their raw energy; the 12 others are raised" -> 16 protected and
+    4 below t = 1 GeV keep their raw energy; 8 are calibrated, the 7 of the barrel raised, one of the endcap (eta
+    -1.583) lowered from 2.426 to 2.421 GeV (`calibfunc`, last block).
+  - `rejectTracks_Bad`: V1 "tracks with a large pT error (sigma(pT) > 1 GeV)" -> the pT error times the factor of the
+    iteration (1, 10, 100, or 1E9 for an iteration not in the list) above 1 GeV; `factors_45` acts there, not only "in
+    the weighted average".
+  - "the largest change, a track of 7.88 GeV raised to 22.31 GeV": not the largest in GeV (a track of 24.74 GeV went to
+    43.92 GeV, FWLite check, not quoted); now quoted as an example.
+  - "Only `particleFlow` is in the file": the seven post-cleaning lists of `particleFlowTmp` are in it too.
+  - Block 148: V1 "the five charged pions of the signal" -> four charged pions and the positron of the converted
+    photon (`20_PFBlock/out/pfblocks_20_PFBlock.txt` section 4).
+  - The b-bar jet: V1 "The 32 % too much" -> 27 % (147.6 / 115.9 = 1.27).
+  - The line numbers: `calibHF` lines 454-458 -> 454-459; `energyEmHad` 195-296 ->
+    195-295; `beginRun` 219-227 -> 218-228; `PFEGammaFilters.cc` barrel limit lines 15-16 -> 16-17, electron DNN
+    185-192 -> 185-193; the HF track branch 1282-1606 -> 1285-1606, excess 1483-1494 -> 1483-1495; the post-cleaning
+    209-215 -> 209-214; `particleFlow_cff.py` thresholds 13-28 -> 13-34 (photons included).
+- Dropped as not needed or not re-verified: the V1 companion's full copies of `ledger`, `pfcands` and `calibfunc` (the
+  files are in `out/`); the V1 Phase-2 cmsDriver.py commands (replaced by the python build); `LinkingAlgoByDirectionGeometric.cc`
+  line 572 and `ecalDrivenGsfElectronCoresHGC_cff.py`, `photonCore_cfi.py` (not quoted); the "defaults (C++)" row of the
+  calibration comparison and the ECAL+HCAL Phase-2 comparison (-7 to +2 %) of V1 (not quoted in V2).
+- Not verifiable here: what Phase-2 would do to our event (no Phase-2 job); the samples the PF calibration payloads
+  and the e/gamma networks were trained on (only names and dates); which rejection removed each dropped track (the
+  products do not record it).

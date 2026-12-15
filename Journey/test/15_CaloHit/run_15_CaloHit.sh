@@ -12,20 +12,20 @@
 #   15.3.6  Offline and HLT side by side                 the rec-hits of 14_HLT (step 2) against the offline ones
 # ONE sample: the mixed event (Rule H). Input (Rule E): test/14_HLT/out/step6_HLT_14_HLT.root (the raw event of
 # 13_FED with the HLT decision, the digis and the truth of the earlier chapters next to it)
-# The job: the offline reconstruction of the book, ONE cmsRun job, run here and read by the chapters 16-23:
+# The job: the offline reconstruction of the book, ONE cmsRun job, run here and read by the chapters 16-29:
 #   cmsDriver step7 -s RAW2DIGI,L1Reco,RECO,RECOSIM --datatier GEN-SIM-RECO --eventcontent FEVTDEBUGHLT
 #   -> out/step7_RECO_15_CaloHit.root
 #   the first part of step 3 of the 2025 RelVals (upgradeStepDict['RecoNano'] in
 #   Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py runs RECO, PAT and NANO in one job); the book
 #   splits it at the same boundaries: RECO here, PAT in 24_JEC, NANO in 29_NanoAOD. FEVTDEBUGHLT keeps the raw data, the
 #   HLT products and the truth of the mixing (TrackingParticles, genJets) next to the RECO collections. Two customise
-#   lines, which change no reconstructed number: (1) keep *_*_*_RECO, every product of the job (FEVTDEBUGHLT drops the
-#   unpacked calorimeter digis, the uncalibrated ECAL rec-hits, the seeds and candidates of the tracking iterations and
+#   lines, which change no reconstructed number: (1) keepReco of python/recoKeep_cff.py, a list of labels (not
+#   keep *_*_*_RECO, which stops the 2025 job: chapter 15, step 1, yellow box) for what FEVTDEBUGHLT drops: the unpacked calorimeter digis, the uncalibrated ECAL rec-hits, the seeds and candidates of the tracking iterations and
 #   the particle-flow rec-hits that 15, 16 and 19 show; one event, so the file stays small); (2) hbhereco.saveInfos:
 #   the HBHE reconstructor also writes its input per channel (HBHEChannelInfo: the charge, pedestal and gain of every
-#   time sample), for the MAHI example of 15.3.4
+#   time sample), for the MAHI example of chapter 15, step 4
 # Output in test/15_CaloHit/out/:
-#   step7_RECO_15_CaloHit.root, .log, _cfg.driver.log      the RECO job (read by 16-23)
+#   step7_RECO_15_CaloHit.root, .log, _cfg.driver.log      the RECO job (read by 16-29)
 #   content_15_CaloHit.txt                                edmDumpEventContent of the RECO file
 #   dump_15_CaloHit.root, .log                            plugins/RecoDump.cc (test/common/recoDump_cfg.py, doCalo):
 #                                                         the position and the conditions of every cell with a frame or a
@@ -63,7 +63,7 @@ else
 fi
 (( RUN && ANALYZE )) || exit 0
 
-# the products of the RECO file (by process), for the companions of 15-23
+# the products of the RECO file (by process), for the companions of 15-29
 edmDumpEventContent "$OUT/$out" > "$OUT/content_${CHAPTER}.txt"
 awk 'NR > 2 {print $NF}' "$OUT/content_${CHAPTER}.txt" | sort | uniq -c | sed 's/^/  products of process /'
 

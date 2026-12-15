@@ -1,10 +1,11 @@
-% chapter_18_Lepton.tex -- chapter 18 of the JitJet book: the muons (segments, standalone, global and tracker muons)
-% and the electron candidates (ECAL superclusters, electron seeds, GSF tracks, conversions). A reconstruction-step
-% chapter (Rule L1: the layout of a checkpoint chapter, Rule G, for a stage that neither changes the energy nor decides
-% whether the event is kept: B1, B2, one section per step, B4, B5). Kind of stage: E0. ONE sample: the mixed event
-% (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of the book runs in chapter 15).
-% Every number comes from test/18_Lepton/out/ (leptons_18_Lepton.txt, ledger_18_Lepton.txt, params_18_Lepton.txt, the
-% PNG pages of lepton_18_Lepton.pdf); the companion doc/chapter/chapter_18_Lepton.md lists them.
+% chapter_18_Lepton.tex -- chapter 18 of the JitJet book: the offline muons (segments, standalone, global and tracker
+% muons) and the electron candidates (ECAL superclusters, electron seeds, GSF tracks, conversions). Constitution V2:
+% B1, B2, four steps, each ending with one take-away, its pitfall (yellow) and Phase-2 (red) boxes; no B4 ([E0]): the
+% ledger of V1 is in the steps (the electron of the B in step 4), the Phase-2 problems are red boxes in the steps.
+% ONE sample: the mixed event (Rule D4). Input: test/15_CaloHit/out/step7_RECO_15_CaloHit.root (Rule D2). Every number
+% comes from test/18_Lepton/out/ (leptons_18_Lepton.txt, ledger_18_Lepton.txt, params_18_Lepton.txt, the PNG pages of
+% lepton_18_Lepton.pdf), the scripts inlined in the companion, the earlier chapters or the release CMSSW_15_0_5; the
+% companion doc/chapter/chapter_18_Lepton.md lists them.
 
 \chapter{\Ezero{} 18 -- Lepton: muons and electrons, the particles with their own reconstruction}
 \label{ch:18_Lepton}
@@ -12,26 +13,27 @@
 \section{What this chapter is about}
 
 Two charged particles leave the detector a signature that no hadron leaves, and each has a reconstruction of its own.
-A \emph{muon} crosses the calorimeters and the iron of the magnet, losing only a few GeV, and is the only charged
-particle seen in the muon chambers outside them. An \emph{electron} stops in the electromagnetic calorimeter (ECAL),
-but on its way through the tracker it radiates photons (\emph{bremsstrahlung}) and changes its curvature at every
-emission: the Kalman filter of chapter~\ref{ch:16_Track}, which follows a pion, loses it. The RECO job therefore builds
-muons from the chambers and the tracks, and electron candidates from ECAL \emph{superclusters} and a track fit made for
-electrons, the \emph{Gaussian-sum filter} (GSF). Particle flow (chapters~20 and 21) takes these objects over and makes
-the final muons and electrons.
+A \emph{muon} crosses the calorimeters and the iron of the magnet and is the only charged particle that reaches the
+\emph{muon chambers} outside them. An \emph{electron} stops in the electromagnetic calorimeter (ECAL), but on its way
+through the tracker it radiates photons (\emph{bremsstrahlung}, section~\ref{sec:10_em}) and its curvature changes at
+every emission: the Kalman filter of chapter~\ref{ch:16_Track}, which follows a helix, loses it. The offline
+reconstruction therefore builds muons from the chambers and the tracks, and electron candidates from
+\emph{superclusters} of ECAL clusters and from a track fit made for electrons, the \emph{Gaussian-sum filter} (GSF); it
+also pairs tracks into photon \emph{conversions}. This chapter explains these objects for the rest of the book; particle
+flow (chapters~\ref{ch:20_PFBlock} and~\ref{ch:21_PFCand}) takes them over and makes the final muons, electrons and
+photons.
 
-Leptons matter for $b$ jets. A $b$ hadron decays to an electron or a muon and a neutrino about one time in five; the neutrino takes energy
-out of the jet, which the $b$-jet regression of chapter~26 (BReg) corrects using the lepton. Our $b$ jet has one: the
-$B^-$ decays into $D_0^*(2300)^0\,e^-\bar\nu_e$ (chapter~\ref{ch:06_Decay}), and its electron has $\pt=4.95\GeV$,
-$E=10.95\GeV$, at $\eta=-1.431$, $\Delta R=0.20$ from the axis of the jet, in the barrel, 0.05 short of its edge
-($\abseta=1.479$). No muon was made in the signal collision, and the trigger saw none (chapters~\ref{ch:12_L1T}
-and~\ref{ch:14_HLT}).
-
-The chapter follows both through four steps (figure~\ref{fig:18_chain}, table~\ref{tab:18_glance}): the muon chambers
-(step~1), the global and tracker muons (step~2), the ECAL superclusters and the electron seeds (step~3), the GSF tracks
-and the conversions (step~4). No energy is added or removed (\Ezero{}). What we learn is sobering: the six muons of the
-event are chamber hits of muons from other crossings glued to pions of ours, and the electron of the $B$ is not found;
-the only electrons that get a GSF track in the $b$ jet are the pair of a photon that converted in the beam pipe.
+Leptons matter for $b$ jets. In Pythia a $B^-$ decays to an electron, its antineutrino and hadrons 11.3\,\% of the time
+(section~\ref{sec:06_b}); the neutrino takes energy out of the jet, which the $b$-jet regression of
+chapter~\ref{ch:26_BReg} corrects with the help of the lepton. Our $b$ jet has one: the decay
+$B^-\to e^-\bar\nu_e D^{*0}_0(2300)$ of chapter~\ref{ch:06_Decay} gives an electron of $\pt=4.95\GeV$, $E=10.95\GeV$, at
+$\eta=-1.431$, $\Delta R=0.20$ from the axis of the jet, in the ECAL barrel 0.05 short of its edge ($\abseta=1.479$).
+No muon was made in the signal collision. The chapter follows both kinds through four steps
+(figure~\ref{fig:18_chain}): the muon chambers (step~1), the global and tracker muons (step~2), the ECAL superclusters
+and the electron seeds (step~3), the GSF tracks, the conversions and the electron of the $B$ (step~4). No energy is
+added or removed (\Ezero{}). What we learn is sobering: the six muons of the event are chamber hits of muons from other
+crossings glued to hadron tracks of ours, and the electron of the $B$ is not found; the only electrons with a GSF track
+in the $b$ jet are the pair of a photon that converted in the first pixel layer.
 
 \begin{figure}[!htb]
 \centering
@@ -51,129 +53,134 @@ the only electrons that get a GSF track in the $b$ jet are the pair of a photon 
 \draw[->] (cl) -- (sc); \draw[->] (sc) -- (sd); \draw[->] (sd) -- (gsf); \draw[->] (gsf) -- (cv); \draw[->] (cv.east) -- (pf);
 \draw[->] (tk) -- (glb); \draw[->] (tk) -- (sd);
 \end{tikzpicture}
-\caption{The lepton reconstruction of the RECO job and the steps of the chapter. Top: the muons, from the chambers
-(segments, standalone muons) and from the tracks (global and tracker muons). Bottom: the electrons and the conversions,
-from the ECAL superclusters and from the tracks (the seeds), fitted with the GSF. The superclusters are made of the
-particle-flow ECAL clusters that chapter~\ref{ch:19_PFCluster} explains; in the job they are made first.}
+\caption{The lepton reconstruction of the RECO job and the steps of the chapter (schematic). Top: the muons, from the
+chambers (segments, standalone muons) and from the tracks (global and tracker muons). Bottom: the electrons and the
+conversions, from the ECAL superclusters and from the tracks (the seeds), fitted with the GSF. The superclusters are
+made of the particle-flow ECAL clusters that chapter~\ref{ch:19_PFCluster} explains; in the job they are made first.}
 \label{fig:18_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The leptons at a glance, for our event (\code{leptons\_18\_Lepton.txt}, \code{ledger\_18\_Lepton.txt}).}
-\label{tab:18_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
-\toprule
-step & what & how & in our event \\
-\midrule
-1 & the muon chambers & segments in DT and CSC chambers, hits in RPC and GEM; a Kalman filter through the chambers & 7 CSC segments, 15 GEM and 4 RPC hits, no DT segment; 1 standalone muon. 28 muons of the truth reach the chambers, 1 of crossing 0, none of the signal \\
-2 & global and tracker muons & a standalone muon matched to a track and refitted; a track that finds a segment where it should & 1 global and 5 tracker muons; all six pair a pion or proton of crossing 0 with the hits of a muon of crossing $-1$ or $+1$ \\
-3 & superclusters, seeds & the mustache groups ECAL clusters; a seed needs $H/E<0.15$ and pixel hits, or a track that points at the ECAL & 7 superclusters; the 5 of the $b$ jet have $H/E$ from 1.09 to 3.51; 43 ECAL-driven seeds (pileup), 7 tracker-driven \\
-4 & GSF tracks, conversions & a fit that models the bremsstrahlung; pairs of tracks from one point & 11 GSF tracks, 2 of the signal: the conversion pair; the conversion found at $r=2.95\cm$. The electron of the $B$: no track \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{From the previous chapter}
 
-No job of its own: the offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}, and this
-chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} (Rule E), at the part that made the
-muons and the electron candidates. It uses the tracks of chapter~\ref{ch:16_Track} (\code{generalTracks}, 1957
-tracks) and the vertices of chapter~\ref{ch:17_Vertex}.
+The offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}; this chapter opens its output,
+\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}, at the modules that made the muons and the electron candidates.
+They use the 1957 tracks of \code{generalTracks} (chapter~\ref{ch:16_Track}), which miss the electron of the $B$, and
+the vertices of chapter~\ref{ch:17_Vertex}, whose vertex~0 is the signal collision at $z=3.114\cm$.
 
-Two earlier results set the scene. The muon chambers were digitised with long windows (chapter~\ref{ch:11_DIGI}): a CSC
-strip integrates from $-250$ to $+500\ns$, about ten crossings before and twenty after ours, so the chambers record
-the muons of other crossings too. The Level-1 trigger (chapter~\ref{ch:12_L1T}) found five CSC stubs, none in our
-crossing, and no muon candidate; the HLT (chapter~\ref{ch:14_HLT}) made no muon (\code{hltIterL3Muons} is empty).
+The muon chambers were digitised with long windows: a CSC strip integrates from $-250$ to $+500\ns$, ten crossings
+before ours and twenty after, and the 7611 muon digis come almost all from other crossings (section~\ref{sec:11_muon});
+the readout wrote 1601 of them (section~\ref{sec:13_muon}). The Level-1 trigger found five CSC stubs, none in our
+crossing, and no muon (section~\ref{sec:12_muon}). The particle flow of the HLT made no muon and no electron: it has no GSF,
+although its tracking made a track of $5.0\GeV$ of the electron of the $B$ (chapter~\ref{ch:14_HLT}).
 
-Two truths are used. The \emph{tracking particles} of the mixing (\code{mix:MergedTrackTruth}) cover all the
-crossings $-12$ to $+3$; they count the hits of each particle in the tracker and in the muon chambers. The Geant4 record
-of the signal collision (\code{g4SimHits}: the simulated tracks, vertices and calorimeter hits of the process
-\code{SIMFULL}, signal only) follows the electron of the $B$ photon by photon and tells which particle left the energy
-in each ECAL crystal. The script \path{test/18_Lepton/run_18_Lepton.sh} runs the dump \path{plugins/RecoDump.cc}
-(\code{doTracks}: the particle of every track; \code{doMuons}: the segments and hits of the muon chambers), then
-\path{recoParams.py} for the parameters, \path{leptons_18_Lepton.py} for the numbers and the ledger and
-\path{leptonPages_18_Lepton.py} for the figures; the positions and thresholds of the calorimeter cells come from the
-dump of chapter~\ref{ch:15_CaloHit}.
+Two truths are used. The \emph{tracking particles} of the mixing (\code{mix:MergedTrackTruth}) cover all the crossings
+$-12$ to $+3$ and count the hits of each particle in the tracker and in the muon chambers. The Geant4 record of the
+signal collision (\code{g4SimHits}, process \code{SIMFULL}) follows the electron of the $B$ photon by photon and tells
+which particle left the energy in each ECAL crystal. \path{test/18_Lepton/run_18_Lepton.sh} dumps the tracks and the
+chamber hits (\path{plugins/RecoDump.cc}), prints the parameters of the modules, and runs the two scripts of the
+chapter for the numbers and the figures; the companion lists them, with the short scripts behind the numbers that are
+not in their output.
 
-\section{Step 1: the muon chambers}
-\label{sec:18_step1}
+\FloatBarrier
+\section{Step 1: segments and standalone muons}
+\label{sec:18_chambers}
 
-\textbf{What the step does.} The muon chambers sit in the iron of the return yoke, outside the solenoid. Drift tubes
-(DT) cover the barrel, $\abseta<1.2$, in four stations at radii from about 4 to $7.5\,\mathrm{m}$; cathode strip
-chambers (CSC) cover the endcaps, $0.9<\abseta<2.4$, in four disks per side; resistive plate chambers (RPC), fast but
-coarse, are added in both; the gas electron multipliers GE1/1 (GEM) sit in front of the first CSC disk. Their hits
-are first combined inside each chamber: \code{dt4DSegments} and \code{cscSegments} fit the hits of the layers of a
-chamber (8 or 12 layers of tubes, 6 layers of strips and wires) into a \emph{segment}, a position and a direction;
-RPC and GEM give single hits (\code{gemSegments} makes no segment for GE1/1 in Run~3).
-\code{standAloneMuons} starts from seeds made of DT and CSC segments (\code{ancientMuonSeed}), and fits a track through
-the chambers with a Kalman filter, outward then backward, taking the hits of all four kinds within three standard
-deviations of its prediction (\code{NumberOfSigma = 3}); the result is extrapolated to the beam line and constrained to
-it (instance \code{UpdatedAtVtx}).
+The muon chambers sit in the iron of the return yoke, outside the solenoid: drift tubes (DT) in the barrel, cathode
+strip chambers (CSC) in the endcaps up to $\abseta=2.4$, resistive plate chambers (RPC) in both, and the GEM chambers
+GE1/1 in front of the first CSC disk (their digis: section~\ref{sec:11_muon}; the $\eta$ regions of the three track
+finders, table~\ref{tab:12_tf}). Their hits are first combined inside each chamber. \code{dt4DSegments} and
+\code{cscSegments} fit the hits of the layers of one chamber (the drift times of the layers of tubes, or the six
+layers of strips and wires of a CSC) into a \emph{segment}: a position and a direction. RPC and GEM give single hits;
+\code{gemSegments} would build segments only in a GE0 station, which Run~3 does not have (\code{enableGE0 = True},
+\code{enableGE12 = False}). \code{standAloneMuons} starts from seeds made of DT and CSC segments
+(\code{ancientMuonSeed}) and fits a track through the chambers with a Kalman filter, outward and then back, taking the
+hits of all four kinds that lie within three standard deviations of its prediction (\code{NumberOfSigma = 3};
+a hit may add a $\chi^2$ of at most 1000 outward and 100 back, \code{MaxChi2}; ME0 disabled); the result is extrapolated to the beam line and constrained to it.
 
-A muon from the beam must cross the calorimeters, the coil and part of the iron before the first station. At low
-\pt{} it never reaches the barrel chambers: a muon of $1\GeV$ turns on a circle of $88\cm$ in the field of $3.8$\,T, and
-only its motion along $z$ carries it out, into the endcaps. There a small \pt{} is still a momentum of a few GeV:
-$p=\pt\cosh\eta$ is $3.8\GeV$ for $\pt=1\GeV$ at $\eta=2$.
+\begin{plainwords}[Why the chambers see the muons of other crossings]
+A muon of $\pt=1\GeV$ turns on a circle of $88\cm$ radius in the field of $3.8$\,T (section~\ref{sec:10_field}): it
+never reaches the barrel chambers, and only its motion along $z$ carries it into the endcaps. There a small
+\pt{} is still a few GeV of momentum, $p=\pt\cosh\eta=3.8\GeV$ for $\pt=1\GeV$ at $\eta=2$, enough to cross the endcap
+calorimeters. Most such muons are not made in a collision but by pions and kaons that decay in flight in the tracker and
+the calorimeters. And a CSC integrates for $750\ns$, thirty crossings: whatever crossed it in that time is recorded, and
+nothing in a segment says to which crossing it belongs.
+\end{plainwords}
 
-\textbf{The numbers of the event.} The tracking particles of the 16 crossings hold 2831 muons, 2780 of them from the
-decays in flight of pions and kaons; 28 of them reach the chambers (figure~\ref{fig:18_muon}). Only one is of our
-crossing, a $\mu^+$ of $1.81\GeV$ made at $r=79\cm$, $z=152\cm$ by a particle of pileup collision~14; 27 are of other
-crossings, from $-12$ to $+3$; none is of the signal. Most were made far from the beam line, at $r=30$ to $150\cm$ and up to
-$|z|=370\cm$, in the tracker and the calorimeters; nearly all fly at $1.4<\abseta<2.4$, with \pt{} from 0.7 to
-$2.9\GeV$. What the chambers recorded is the same picture:
-no DT segment at all; 7 CSC segments, six in the first disks, one in the second; 15 GEM hits; 4 RPC hits.
-\code{standAloneMuons} built one muon: $\pt=1.57\pm0.30\GeV$ at $\eta=-1.91$, from 12 CSC and 2 GEM hits in two
-stations, $\chi^2=7.2$ for 7 degrees of freedom. Its hits are those of a $\mu^-$ of crossing $-1$, made by the decay of
-a $\pi^-$ at $r=45\cm$, $z=-218\cm$ (step~2).
+\textbf{The numbers of the event.} The tracking particles of the 16 crossings hold 2831 muons: 2780 from the decays in
+flight of pions (2195), charged kaons (568) and $K^0_L$ (17), 51 made in a collision. 28 of them reach the chambers
+(figure~\ref{fig:18_muon}): one of our crossing, a $\mu^+$ of $1.81\GeV$ made at $r=79\cm$, $z=152\cm$ by a particle of
+pileup collision~14, and 27 of the crossings $-12$ to $+3$; none of the signal. Twenty were made far from the beam line,
+at $r=33$ to $148\cm$, and all within $|z|=370\cm$; nearly all fly at $1.4<\abseta<2.4$ with \pt{} from 0.7 to $2.9\GeV$. The
+chambers show the same picture: no DT segment at all; 7 CSC segments, six in the first disks ($|z|=5.9$ to $6.2\,$m),
+one in the second ($z=-8.2\,$m); 15 GEM hits; 4 RPC hits; no GEM segment. \code{standAloneMuons} built one muon:
+$\pt=1.57\pm0.30\GeV$ at $\eta=-1.91$, from 12 CSC and 2 GEM hits in two stations, $\chi^2=7.2$ for 7 degrees of freedom.
+Its hits are those of a $\mu^-$ of crossing $-1$, made by the decay of a $\pi^-$ at $r=45\cm$, $z=-218\cm$ (step~2).
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{18_Lepton/out/lepton_18_Lepton_muon_run1_event1.png}
 \caption{Steps 1 and 2: the muon chambers in $r$ against $z$. Squares: CSC segments; dots: GEM hits; triangles: RPC
 hits; there is no DT segment. Open circles: where the 28 muons of the truth that reach the chambers were made (red: the
-one of crossing~0; grey: other crossings). $\mu_i$: the six reconstructed muons, written at the segment of their first
-matched chamber. Dotted: $\abseta=0.9$, 1.2 and 2.4.}
+one of crossing~0; grey: other crossings). $\mu_i$: the six reconstructed muons of step~2, written at the segment of
+their first matched chamber. Dotted: $\abseta=0.9$, 1.2 and 2.4.}
 \label{fig:18_muon}
 \end{figure}
 
+\begin{takeaway}
+The muon chambers record some thirty crossings at once. Of the 28 muons that reach them only one is of our crossing and
+none of the signal; the reconstruction makes 7 CSC segments and one standalone muon, and that muon belongs to the
+crossing before ours.
+\end{takeaway}
+
+\begin{phasetwo}[the Phase-2 chambers are placed with the alignment of 2013]
+The local muon reconstruction of the Phase-2 job (era \code{Phase2C17I13M9}, geometry \code{ExtendedRun4D110}, global
+tag \path{150X_mcRun4_realistic_v1}) is that of 2025, module for module (\code{dt4DSegments}, \code{cscSegments},
+\code{standAloneMuons}; the companion lists the comparison), but its payloads are not. The DT and CSC geometries apply
+the alignment of the global tag, and it is \path{DTAlignment_2011MC_v1} and \path{CSCAlignment_2011MC_v1}, inserted on
+27 November 2013, with the position errors \path{DTAlignmentErrorsExt_2016_Asymptotic_mc} of 3 March 2016
+(\code{conddb list}); 2025 has \path{DTAlignment_mc2024_v1} of 23 September 2024. The GEM chambers, the new GE2/1 and GE0
+included, get no alignment at all (\code{applyAlignment = False} for \code{phase2\_GEM},
+\path{Geometry/GEMGeometryBuilder/python/gemGeometry_cff.py}, line 11; no GEM record in the Phase-2 tag, where 2025
+has \path{GEMAlignment_mc2024_v1}). The DT drift-time pedestal and velocity are \path{DTTtrig_V02_mc} and
+\path{DTVdrift_V02_mc} of 15 November 2010 in both tags, and the RPC hits are made from the simulated digis
+(``\code{\#disabling DIGI2RAW,RAW2DIGI chain for Phase2}'', \path{RecoLocalMuon/RPCRecHit/python/rpcRecHits_cfi.py},
+lines 16--18). A Phase-2 muon resolution measured on the simulation is that of a detector placed with Run-1 constants.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 2: global and tracker muons}
-\label{sec:18_step2}
+\label{sec:18_muons}
 
-\textbf{What the step does.} A muon is built from both sides. \emph{Outside-in}, \code{globalMuons} looks for the
-tracker track of each standalone muon: in a region of $\Delta R=0.2$ around it, it compares the two tracks on a common
-surface, keeps the pair if the $\chi^2$ of the comparison is below 50 (200 at the loosest level) and $\Delta R$ below
-0.1, 0.2 or 1.0, and refits all the hits together (\path{GlobalMuonTrackMatcher_cff.py}); it considers only tracker
-tracks above $1\GeV$ in \pt{} and $2.5\GeV$ in $p$. \emph{Inside-out}, \code{muons1stStep} (\code{MuonIdProducer}) takes every
-track of \code{generalTracks} above $\pt=0.5\GeV$ and $p=2.5\GeV$, extrapolates it to the chambers and calls it a
-\emph{tracker muon} if at least one segment lies where it arrives, within $3\cm$ or 3 standard deviations in the
-bending direction (\code{minNumberOfMatches = 1}, \code{maxAbsDx = 3}, \code{maxAbsPullX = 3}). It merges both kinds
-into one collection, measures the time of the muon from its chamber hits, and \code{muons} (\code{MuonProducer}) adds
-the flags: \emph{particle-flow muon}, and the identifications of the muon group: \emph{loose} (a particle-flow muon,
-global or tracker), \emph{medium} (loose, with 80\,\% of the tracker hits valid and segments compatible with a muon),
-\emph{tight} (global, matched in two stations, with a pixel hit, within $2\mm$ in $d_{xy}$ and $5\mm$ in $d_z$ of
-vertex~0).
+A muon is built from both sides. \emph{Outside-in}, \code{globalMuons} looks for the tracker track of each standalone
+muon in a region of $\Delta R=0.2$ around it, compares the two on a common surface, keeps the pair if the $\chi^2$ of the
+comparison is below 50 (200 at the loosest level) and $\Delta R$ below 0.1, 0.2 or 1.0, and refits all the hits together;
+it considers tracker tracks above $1\GeV$ in \pt{} and $2.5\GeV$ in $p$
+(\path{RecoMuon/GlobalTrackingTools/python/GlobalMuonTrackMatcher_cff.py}, lines 5--22). \emph{Inside-out},
+\code{muons1stStep} (\code{MuonIdProducer}) extrapolates every track of \code{generalTracks} above $\pt=0.5\GeV$ and
+$p=2.5\GeV$ to the chambers and calls it a \emph{tracker muon} if at least one segment lies where it arrives:
+closer than $3\cm$, or than 3 standard deviations, across the bending plane, with no cut along it
+(\code{maxAbsDx = 3}, \code{maxAbsPullX = 3}, \code{maxAbsDy = maxAbsPullY = 9999}, \code{minNumberOfMatches = 1};
+\path{MuonIdProducer.cc}, lines 800--808 and 998--1011). It merges both kinds into one collection and measures the time
+of the muon at the interaction point from its chamber hits. \code{muons} (\code{MuonProducer}) adds the flags: the
+\emph{particle-flow muon}, and the identifications of the muon group (\path{DataFormats/MuonReco/src/MuonSelectors.cc},
+lines 876--910): \emph{loose}, a particle-flow muon that is global or tracker; \emph{medium}, loose with 80\,\% of its
+tracker hits valid and segments compatible with a muon; \emph{tight}, a global muon matched in two stations, with more
+than five tracker layers, a pixel hit, and within $2\mm$ in $d_{xy}$ and $5\mm$ in $d_z$ of vertex~0.
 
-\textbf{The numbers of the event.} \code{globalMuons} joined the standalone muon to a track of $1.02\GeV$: 21 tracker
-and 8 muon hits, $\chi^2=77.4$ for 45 degrees of freedom. \code{muons} has six muons: this global one and five tracker
-muons, all at $1.8<\abseta<2.1$ (table~\ref{tab:18_muons}). Four are particle-flow muons and pass the loose
-identification, two the medium one, none the tight one. Each muon has two truths, one for each half. The tracker track
-is, for all six, a hadron of our crossing: pions of pileup collisions, a proton, and once a pion of the signal. The
-chamber hits are, for all six, those of a muon of the crossing before ($-1$) or after ($+1$): the classifier
-\code{muonSimClassifier}, which follows the hits, finds a muon of another crossing, from a pion decay in all cases but
-one, and calls two of them \emph{ghosts}, a second reconstruction of the same muon.
-
-The chambers knew it. The time at the interaction point, from the hits, is $-26$, $-26$, $+22$, $+21$, $-27$ and
-$+29\ns$: one crossing early, or one late, within the $2$--$3\ns$ of the measurement. None is near $0\ns$. The low-\pt{}
-endcap muons of other crossings were found by tracks of our crossing that happened to point at their segments: a track
-of $1\GeV$, after the calorimeters and the iron, arrives with an uncertainty of many centimetres, and three
-standard deviations is a wide window.
+\begin{plainwords}[A tracker muon by numbers]
+Our muon $\mu_4$ is a track of $\pt=1.35\GeV$, $p=5.27\GeV$, at $\eta=-2.04$. Extrapolated through the calorimeters and
+the iron to the second CSC station, it arrives with an uncertainty of $21.2\cm$ across the bending plane: a soft track
+scatters a lot in two metres of material. A segment lies $25.8\cm$ away, far more than $3\cm$ but only 1.22 standard
+deviations, so it is matched; along the bending plane it is $29.5\cm$ away, which is not tested. For the six muons the
+track errors at the chamber are 9 to $21\cm$, the distances 2 to $26\cm$ across and 8 to $67\cm$ along the bending plane,
+and the pulls 0.15 to 1.24. Three standard deviations of a $1\GeV$ track is a window of half a metre.
+\end{plainwords}
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{3.5pt}
-\caption{The six muons of \code{muons} (\code{leptons\_18\_Lepton.txt}): type (G: global, T: tracker), particle flow
-and identification, the time from the chambers, and the two truths: the muon whose hits the chambers saw (crossing,
-origin) and the particle of the tracker track (all of crossing 0).}
+\caption{Step 2: the six muons of \code{muons} (\code{leptons\_18\_Lepton.txt}): type (G: global, T: tracker), particle
+flow and identification, the time from the chambers, and the two truths: the muon whose hits the chambers saw
+(crossing, origin) and the particle of the tracker track (all of crossing 0).}
 \label{tab:18_muons}
 \begin{tabular}{@{}rrrlllr>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{3.1cm}@{}}
 \toprule
@@ -181,7 +188,7 @@ origin) and the particle of the tracker track (all of crossing 0).}
 \midrule
 $\mu_0$ & 1.02 & $-2.09$ & G & yes & loose & $-26$ & $\mu^-$ of crossing $-1$, from a $\pi^-$ decay at $r=45\cm$, $z=-218\cm$ & $\pi^-$, pileup 35 \\
 $\mu_1$ & 1.04 & $-2.03$ & T & no & -- & $-26$ & the same muon (ghost) & $p$, pileup 13 \\
-$\mu_2$ & 1.46 & $-1.88$ & T & yes & medium & $+22$ & $\mu^-$ of crossing $+1$, made at the beam line & $\pi^-$, pileup 48 \\
+$\mu_2$ & 1.46 & $-1.88$ & T & yes & medium & $+22$ & $\mu^-$ of crossing $+1$, made in its collision & $\pi^-$, pileup 48 \\
 $\mu_3$ & 0.84 & $+2.06$ & T & yes & medium & $+21$ & $\mu^+$ of crossing $+1$, from a $\pi^+$ decay at $r=93\cm$, $z=283\cm$ & $\pi^+$, pileup 57 \\
 $\mu_4$ & 1.35 & $-2.04$ & T & yes & loose & $-27$ & the muon of $\mu_0$ (ghost) & $\pi^+$, pileup 35 \\
 $\mu_5$ & 0.74 & $+2.04$ & T & no & -- & $+29$ & $\mu^-$ of crossing $+1$, from a $\pi^-$ decay at $r=102\cm$, $z=315\cm$ & $\pi^-$, the signal \\
@@ -189,45 +196,134 @@ $\mu_5$ & 0.74 & $+2.04$ & T & no & -- & $+29$ & $\mu^-$ of crossing $+1$, from 
 \end{tabular}
 \end{table}
 
-So the event has four particle-flow muons and no muon. They are soft and far from our jets (all at $\Delta R>1.9$ from both), and particle flow (chapter~21) will treat them
-as muons: a pion of $1\GeV$ called a muon changes the jets little, but it is the kind of fake that a soft-muon $b$ tag
-would have to reject.
 
-\section{Step 3: ECAL superclusters and the electron seeds}
-\label{sec:18_step3}
+\textbf{The numbers of the event.} \code{globalMuons} joined the standalone muon of step~1 to a track of $1.02\GeV$: 21
+tracker and 8 muon hits, $\chi^2=77.4$ for 45 degrees of freedom. \code{muons} has six muons: this global one and five
+tracker muons, all at $1.8<\abseta<2.1$ (table~\ref{tab:18_muons}). Four are particle-flow muons and pass the loose
+identification, two the medium one, none the tight one. Each muon has two truths, one for each half. The tracker track is,
+for all six, a hadron of our crossing: pions of pileup collisions, a proton, and once a pion of the signal. The chamber
+hits are, for all six, those of a muon of the crossing before ($-1$) or after ($+1$): the classifier
+\code{muonSimClassifier}, which follows the hits, finds a muon of another crossing, from a pion decay in all cases but
+one, and calls two of them \emph{ghosts}, a second reconstruction of the same muon. The chambers knew it: the times at
+the interaction point are $-26$, $-26$, $+22$, $+21$, $-27$ and $+29\ns$, one crossing early or one late, within the
+2--$3\ns$ of the measurement; none is near $0\ns$.
 
-\textbf{What the step does.} The photons that an electron radiates in the tracker fly straight on, while the electron
-bends: its energy reaches the ECAL as a string of deposits along $\phi$, which, seen in $\eta$ and $\phi$, curves
-into the shape of a moustache. \code{particleFlowSuperClusterECAL} collects them. It starts from the particle-flow
-ECAL clusters (chapter~\ref{ch:19_PFCluster}), takes as seeds those with $E_T>1\GeV$ in the order of their $E_T$, adds to each seed the
-clusters that fall inside a mustache-shaped region around it (a parabola in $\Delta\eta$ against $\Delta\phi$, wider for
-low energies; the parameters are payloads of the global tag) and within a window in $\phi$ that also depends on the
-energy, and keeps the superclusters above $E_T=4\GeV$. A regression of the global tag corrects the raw energy, the sum
-of the clusters, for what the crystals and the gaps did not see.
+So the event has four particle-flow muons and no muon. They are soft and far from our jets ($\Delta R\ge1.9$ from both),
+and particle flow (chapter~\ref{ch:21_PFCand}) will treat them as muons: a pion of $1\GeV$ called a muon changes the
+jets little, but it is the kind of fake that a soft-muon $b$ tag must reject.
+
+\FloatBarrier
+\begin{takeaway}
+All six muons pair a hadron track of our crossing with the chamber hits of a muon of the crossing before or after; their
+times, $-26$ to $+29\ns$, say so, but no identification flag looks at the time. A track of $1\GeV$ arrives at the
+chambers with an error of 10 to $20\cm$, and the tracker-muon window of three standard deviations takes whatever
+segment is there.
+\end{takeaway}
+
+\begin{pitfall}[in Python, \code{passed()} takes a mask, not a selector]
+\path{DataFormats/MuonReco/interface/Muon.h} has two overloads: \code{passed(uint64\_t selection)}, true if all the bits
+of the mask are set (line 241), and \code{passed(Selector selection)}, which turns the enum into the mask
+\code{1UL << selection} (line 242). The enum values are bit numbers (\code{CutBasedIdLoose = 0},
+\code{CutBasedIdMedium = 1}, \code{CutBasedIdTight = 3}, \code{InTimeMuon = 23}, lines 202--239). C++ picks the second
+overload; PyROOT, given \code{ROOT.reco.Muon.CutBasedIdTight}, picks the first: the mask 3, ``loose and medium''. On our
+six muons \code{m.passed(ROOT.reco.Muon.CutBasedIdLoose)}, the empty mask, is true for all six although two are not
+loose, and \code{m.passed(ROOT.reco.Muon.CutBasedIdTight)} is true for $\mu_2$ and $\mu_3$, which are not tight (the
+script is in the companion). In Python, test the bit: \code{(m.selectors() >> ROOT.reco.Muon.CutBasedIdTight) \& 1},
+as \path{leptons_18_Lepton.py} does.
+\end{pitfall}
+
+\begin{pitfall}[the in-time flag keeps the muons of the crossing before]
+The flag \code{InTimeMuon} is set unless \code{outOfTimeMuon} says otherwise (\path{MuonSelectors.cc}, lines 1088--1089),
+and without an RPC time a muon is out of time only if its chamber time has more than 7 degrees of freedom and is above
+$+20\ns$ or below $-45\ns$ (lines 1013--1027). The window is not symmetric: a muon of the crossing before, at $-25\ns$, is
+in time, one of the crossing after is not. None of our muons has an RPC time; $\mu_0$, $\mu_1$ and $\mu_4$, at $-25.8$,
+$-25.8$ and $-26.7\ns$ with 12 degrees of freedom, carry \code{InTimeMuon}, two of them particle-flow muons;
+$\mu_2$, $\mu_3$ and $\mu_5$, at $+21$ to $+29\ns$, do not. The loose, medium and tight
+flags do not read the time at all (lines 876--910): a selection of in-time muons in 2025 must cut on the time itself.
+\end{pitfall}
+
+\begin{phasetwo}[the identification of Run~2 at 200 collisions]
+\code{globalMuons}, \code{muons1stStep} and \code{muons} are the same in the Phase-2 job as in 2025, and so are the
+flags: \code{muon::makeSelectorBitset} opens with a link to the Run-2 muon guide, \code{SWGuideMuonIdRun2}
+(\path{MuonSelectors.cc}, line 1032). The tight muon must lie within $0.2\cm$ in $d_{xy}$ and $0.5\cm$ in $d_z$ of the
+first vertex of \code{offlinePrimaryVertices} (lines 885--886; \path{RecoMuon/MuonIdentification/plugins/MuonProducer.cc},
+line 199), and the isolation flags take off half of the charged pileup in the cone, $0.5\times$\code{sumPUPt} (line
+1039): numbers written in the code. At our $z$ the beam spot predicts 5.2 pileup collisions per cm
+(chapter~\ref{ch:17_Vertex}), so the $d_z$ window of a tight muon holds about five of them at 64 collisions per crossing,
+and, scaled, about sixteen at 200. In Phase-2 the time of a track from the timing layer could separate them; the muon
+flags do not use it.
+\end{phasetwo}
+
+\begin{phasetwo}[GE0 makes tracker muons but never a station]
+\path{RecoLocalMuon/Configuration/python/RecoLocalMuon_cff.py} adds the ME0 chambers for \code{phase2\_muon} and takes them
+out again for \code{phase2\_GE0} (lines 53--66), as \path{muons1stStep_cfi.py} does with \code{useME0} (lines 100 and
+102); the era has both, so no ME0 module runs, and \code{isGoodME0Muon} still says ``\code{// need to update min cuts on
+pt}'' (\path{MuonIdProducer.cc}, line 842). The geometry has GE0 instead (line 83 of
+\path{Geometry/CMSCommonData/python/cmsExtendedGeometryRun4D110XML_cfi.py}), and \code{gemSegments} builds segments there
+only (\path{RecoLocalMuon/GEMSegment/plugins/GEMSegmentBuilder.cc}, lines 35--36 and 139--142). A GE0 segment on the
+path of a track makes a tracker muon, because the match count includes GEM matches
+(\path{DataFormats/MuonReco/src/Muon.cc}, lines 82--90); but the station count takes DT and CSC segment matches only (line 170; the GEM ones are kept apart,
+\path{MuonIdProducer.cc}, lines 1012--1018),
+the tight muon needs two stations (\path{MuonSelectors.cc}, line 880), and the standalone muons are seeded by DT and CSC
+segments only (\code{ancientMuonSeed}, \code{EnableME0Measurement = False}). A muon seen by GE0 alone can be a tracker
+muon, never a standalone, global or tight one: exactly the soft endcap tracker muons that our pileup made, with three
+times more pileup around them.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: ECAL superclusters and electron seeds}
+\label{sec:18_sc}
+
+The photons that an electron radiates in the tracker fly straight on while the electron bends: its energy reaches the
+ECAL as a string of deposits along $\phi$, which, seen in $\eta$ and $\phi$, curves into the shape of a moustache.
+\code{particleFlowSuperClusterECAL} collects them. It starts from the particle-flow ECAL clusters
+(chapter~\ref{ch:19_PFCluster}), takes as seeds those with $E_T>1\GeV$ in the order of their $E_T$
+(\code{thresh\_PFClusterSeedBarrel = 1}, \code{seedThresholdIsET = True}), adds to each seed the clusters inside a
+mustache-shaped region and within a window in $\phi$ that depends on their energy, and keeps the superclusters above
+$E_T=4\GeV$ (\code{thresh\_SCEt}). A regression of the global tag, \path{pfscecal_EBCorrection_offline_v2_Run3_120X_V3}
+(and \code{EE}), inserted on 7 February 2022, turns the raw energy, the sum of the clusters, into the corrected one, by a
+factor between 0.2 and 2 (\code{regressionMinEB}, \code{regressionMaxEB}, \path{SCEnergyCorrectorSemiParm.cc}, lines
+78--81).
+
+\begin{plainwords}[The mustache and the $\phi$ window in numbers]
+The mustache is one set of parabolas in $\Delta\eta$ against $\Delta\phi$ for every $\eta$ and energy, the payload
+\path{EcalMustacheSCParameters_average_mc}; its curvature and width depend on the $\eta$ of the seed and the energy of
+the cluster, with at least half a crystal, 0.0087, on either side (\path{RecoEcal/EgammaCoreTools/src/Mustache.cc},
+lines 8--62). The $\phi$ window, \path{EcalSCDynamicDPhiParameters_local_mc}, is a step in $\log_{10}E_T$ of the
+cluster, $\Delta\phi_{\max}=y_0+s/(1+e^{(\log_{10}E_T-x_0)/w})$, kept between a floor and a ceiling (lines 64--86), with
+four sets by the $\abseta$ of the seed (from 0, 1.479, 1.75, 2.0). For a barrel seed it is 0.60 (the ceiling) for a
+cluster of $E_T=0.1\GeV$, 0.45 for $1\GeV$ and 0.14 (the floor) for $10\GeV$: a soft brem photon may sit a third of a
+radian away in $\phi$, a hard one must be close. Both payloads were inserted on 2 December 2020.
+\end{plainwords}
 
 An electron needs a track, and the track a seed. There are two kinds. An \emph{ECAL-driven} seed
-(\code{ecalDrivenElectronSeeds}) starts from a supercluster: if its $H/E$, the energy of the HCAL rec-hits above their
-particle-flow thresholds within $\Delta R<0.15$ divided by its energy, is below 0.15, the two helices of charge $\pm1$
-from the beam spot to the supercluster are compared with the pairs and triplets of hits of twelve seed collections of
-the tracking (chapter~\ref{ch:16_Track}); the hits must lie on one of them, the first within a window in $\phi$ of
-$-0.125$ to $+0.075$ (energy dependent), the second within $0.008$ in the barrel. A \emph{tracker-driven} seed
-(\code{trackerDrivenElectronSeeds}, \code{GoodSeedProducer}) starts from a high-purity track of \code{generalTracks}
-above $2\GeV$: it is extrapolated to the ECAL and kept if it meets a particle-flow ECAL cluster with $E/p$ above
-a threshold, or if a boosted decision tree finds it electron-like (few hits, a poor $\chi^2$, a GSF pre-fit whose
-momentum drops along the track); above $50\GeV$ every track is kept. \code{electronMergedSeeds} joins the two lists.
+(\code{ecalDrivenElectronSeeds}) starts from a supercluster whose $H/E$ is below 0.15: $H$ is the energy of the HB and
+HE rec-hits above their particle-flow noise threshold within $\Delta R<0.15$ of the supercluster
+(\code{usePFThresholdsFromDB}, the record \code{HcalPFCutsRcd}), $E$ its energy (\path{ElectronSeedProducer.cc}, lines
+185--217). The two helices of charge $\pm1$ from the beam spot to the supercluster are then compared with the pairs and
+triplets of hits of twelve seed collections of the tracking (chapter~\ref{ch:16_Track}): the first hit must lie within
+a window in $\phi$ that shrinks with the energy (\code{dynamicPhiRoad = True}: 0.23 wide below $E_T=5\GeV$, 0.08
+above $35\GeV$, linear in $1/E_T$ between, 67.5\,\% of it on one side and 32.5\,\% on the other;
+\path{ElectronSeedGenerator.cc}, lines 207--221), the second within $\pm0.004$ in the barrel (\code{DeltaPhi2B = 0.008}). A \emph{tracker-driven} seed (\code{trackerDrivenElectronSeeds},
+\code{GoodSeedProducer}) starts from a high-purity track of \code{generalTracks} above $2\GeV$: it is extrapolated to
+the ECAL and kept if it meets a particle-flow ECAL cluster with $E/p$ above a threshold and has more than 10 hits, or if
+a boosted decision tree (BDT) finds it electron-like (few hits, a poor $\chi^2$, a GSF pre-fit whose \pt{} drops along
+the track); above $50\GeV$ every track is kept (\path{GoodSeedProducer.cc}, lines 510--593).
+\code{electronMergedSeeds} joins the two lists.
 
-\textbf{The numbers of the event.} Seven superclusters, two in the barrel and five in the endcaps
-(table~\ref{tab:18_sc}). Five are inside the $b$ jet, and the truth of the signal crystals says what made them: the
-largest, $46.2\GeV$, is a photon of $44.3\GeV$ from a $\pi^0$ of the decay of the $D_0^*(2300)^0$, which converted in the
-beam pipe (step~4); three more are photons of $\pi^0$ of the $b$ fragmentation; the barrel one, $11.31\GeV$ at
-$\eta=-1.458$, $\phi=-2.200$, holds $4.45\GeV$ of a photon of $5.2\GeV$ (another $\pi^0$) and $2.22\GeV$ from the
-electron of the $B$ and its photons. The two others have no signal energy in their crystals: pileup.
+\textbf{The numbers of the event.} Seven superclusters, two in the barrel and five in the endcaps (table~\ref{tab:18_sc});
+their corrected energies are 1.32 to 1.97 times the raw ones. Five are inside the $b$ jet, and the truth of the signal
+crystals says what made them: the largest, $46.24\GeV$, is a photon of $44.3\GeV$ ($\pt=17.7\GeV$) from a $\pi^0$ of
+the decay of the $D^{*0}_0(2300)$, which converted in the first pixel layer (step~4); three more are photons of
+$\pi^0$ of the $b$ fragmentation; the barrel one, $11.31\GeV$ at $\eta=-1.458$, $\phi=-2.200$, holds $4.45\GeV$ of a
+photon of $5.2\GeV$ (another $\pi^0$) and $2.22\GeV$ from the electron of the $B$ and its photons. The two others have
+no signal energy in their crystals: pileup.
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{3.5pt}
-\caption{The superclusters (\code{leptons\_18\_Lepton.txt}): energy (corrected and raw), $\eta$, $\phi$, number of
-clusters and width in $\phi$, the HCAL energy $H$ within $\Delta R<0.15$ and $H/E$ (recomputed as the seed producer
-does), the ECAL-driven seeds, and the signal energy (Geant4) in their crystals with its main source.}
+\caption{Step 3: the superclusters (\code{leptons\_18\_Lepton.txt}): energy (corrected and raw), $\eta$, $\phi$,
+number of clusters and width in $\phi$, the HCAL energy $H$ within $\Delta R<0.15$ and $H/E$ (recomputed as the seed
+producer does), the ECAL-driven seeds, and the signal energy (Geant4) in their crystals with its main source.}
 \label{tab:18_sc}
 \begin{tabular}{@{}rrrrrrrrrr>{\raggedright\arraybackslash}p{4.2cm}@{}}
 \toprule
@@ -245,222 +341,202 @@ $E$ & raw & $\eta$ & $\phi$ & cl. & $\phi$ width & $H$ & $H/E$ & seeds & signal 
 \end{table}
 
 None of the five superclusters of the $b$ jet passes $H/E<0.15$: behind them is the HCAL energy of the hadrons of the
-jet, $H$ from 15 to $51\GeV$ in each cone. The barrel one has $15.3\GeV$ of HCAL energy for $11.3\GeV$ of ECAL energy;
-the two charged pions from the $D^0$ of the $B$ decay, of 32.6 and $26.6\GeV$, pass at
-$\Delta R=0.15$ from it. An electron inside a
-jet is not \emph{isolated}, and the ECAL-driven seeding, made for isolated electrons, does not even try. The 43
-ECAL-driven seeds all come from the two pileup superclusters. The seven tracker-driven seeds come from two tracks of
-the signal, the two legs of the conversion ($3.64$ and $11.34\GeV$), three hadrons of pileup and two fake tracks.
-\code{electronMergedSeeds} has 49 seeds.
+jet, $H$ from 15 to $51\GeV$ in each cone, out of 2061 HB and HE rec-hits above their thresholds in the event. The barrel
+one has $15.3\GeV$ of HCAL energy for $11.3\GeV$ of ECAL energy, $H/E=1.35$; the two charged pions from the $D^0$ of the
+$B$ decay, of 32.6 and $26.6\GeV$, pass at $\Delta R=0.15$ from it. An electron inside a jet is not \emph{isolated}, and
+the ECAL-driven seeding, made for isolated electrons, does not even try. The 43 ECAL-driven seeds all come from the two
+pileup superclusters; for the barrel one, of $E_T=7.71\GeV$, the first hit had to lie between $-0.114$ and
+$+0.055$ in $\phi$ from the helix of a negative charge. The 7 tracker-driven seeds come from two tracks of the signal,
+the two legs of the conversion ($3.64$ and $11.34\GeV$), three hadrons of pileup and two fake tracks; all seven were
+chosen by the BDT, none by the ECAL match. \code{electronMergedSeeds} has 49 seeds.
 
-\section{Step 4: GSF tracks, conversions, and the electron of the \texorpdfstring{$B$}{B}}
-\label{sec:18_step4}
+\begin{takeaway}
+The five superclusters of the $b$ jet all have $H/E$ above 1: an electron in a jet is not isolated, and the ECAL-driven
+seeding never starts there. The only electron seeds of the jet are tracker-driven, the two legs of a converted photon;
+the electron of the $B$, which has no track, gets none.
+\end{takeaway}
 
-\textbf{What the step does.} From each seed, \code{electronCkfTrackCandidates} collects the hits with the pattern
-recognition of chapter~\ref{ch:16_Track}, but with a propagation that includes the radiation loss and a very wide
-window for the hits (\code{MaxChi2 = 2000}), and \code{electronGsfTracks} fits them with the Gaussian-sum filter.
-The energy lost by bremsstrahlung in a layer of material is far from Gaussian: mostly nothing, sometimes most of the
-energy. The GSF describes it as a sum of six Gaussians (the Bethe--Heitler parametrisation
-\path{BetheHeitler_cdfmom_nC6_O5.par}), so the state of the track becomes a mixture of Gaussians, which grows at each
-layer and is merged back to at most 12 components (\code{CloseComponentsMerger5D}). The track keeps two momenta: the
-mean of the mixture and its most probable value, the \emph{mode}, which follows the electron better.
+\begin{pitfall}[the tracker-driven seeds are chosen by a BDT of 2014]
+\code{trackerDrivenElectronSeeds} reads nine BDT files, \path{MVA_BDTTrackDrivenSeed_cat1.xml} to \code{cat9}, one per
+bin of $\abseta$ (0.8, 1.479) and \pt{} (6, $12\GeV$), and the cuts of \path{Threshold.dat}, from the data package
+\path{data-RecoParticleFlow-PFTracking/V13-01-00} of the release; the header of each file says TMVA 4.1.4, ROOT 5.34/10,
+and a date of 16 April 2014. The first of its ten inputs is the number of hits of the track, and the four-layer pixel detector
+came three years later (the modifier \code{phase1Pixel} of \path{Configuration/Eras/python/Era_Run2_2017_cff.py}, line
+32); \path{trackerDrivenElectronSeeds_cfi.py} changes nothing for Run~3 (its modifiers are for heavy ions, FastSim and
+\code{egamma\_lowPt\_exclusive}). In our event the ECAL match (more than 10 hits and $E/p$ above a cut of \path{Threshold.dat},
+\path{GoodSeedProducer.cc}, line 514) chose no track: the $e^+$ leg has $E/p=0.66$ against 0.75, the $e^-$ leg 9 hits
+and 0.82 against 0.85. The BDT chose all seven seeds: the two conversion legs at outputs $-0.59$ and $-0.77$ against
+cuts of $-0.82$ and $-0.86$, and five tracks of pileup or fakes between $-0.83$ and
+$-0.75$ (the \code{PreId} records, companion). Every GSF track of the signal in this event, and every electron that
+particle flow will make of it, passes through a classifier trained on the detector of 2014.
+\end{pitfall}
 
-A photon that converts gives an $e^+e^-$ pair whose tracks start at the same point, parallel. \code{allConversions}
-(\code{ConversionProducer}) pairs tracks of opposite charge from a merged collection (GSF tracks, general tracks and the
-tracks of a tracking seeded by the ECAL for conversions): the two must be nearly parallel ($\Delta\cot\theta<0.1$), their
-circles in the transverse plane must touch or nearly ($-0.25$ to $1\cm$), and a fit must give them one vertex. It keeps
-all the pairs it finds; the choice of the best pair for each photon and the photons themselves come with particle flow
-(chapter~21).
+\begin{phasetwo}[the barrel superclusters and the $H/E$ veto are those of Run~3]
+\code{particleFlowSuperClusterECAL} and \code{ecalDrivenElectronSeeds} for the barrel are the same in the Phase-2 job
+(\code{isPhaseII = False}), and so are the payloads of the mustache, the $\phi$ windows and the regression of
+2020--2022: both global tags list the same tags. Only the ECAL thresholds below them change
+(\path{EcalPFRecHitThresholds_phase2_mixed}, 18 April 2019). The $H/E$ veto reads \code{HcalPFCutsRcd}, and in Phase-2
+the era carries \code{hcalHardcodeConditions} (\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 24), which adds
+\code{PFCuts} to the hard-coded HCAL conditions (\path{Hcal_Conditions_forGlobalTag_cff.py}, lines 218 and 233--237)
+that \code{es\_prefer\_hcalHardcode} prefers (line 197) over the \path{HcalPFCuts_2023_V1.0_mc} of the tag: 0.1, 0.2,
+0.3 and $0.3\GeV$ for the four depths of HB (\path{CalibCalorimetry/HcalAlgos/src/HcalDbHardcode.cc}, line 190; the
+red box of section~\ref{sec:11_hcal}), where 2025 has 0.4 to $1.2\GeV$. Lower thresholds can only add HCAL energy
+behind a supercluster, and at 200 collisions there is more of it: the veto that stopped the electron of our $B$ would
+stop it again, and an electron in a Phase-2 jet is seeded by the cuts and payloads of Run~3.
+\end{phasetwo}
 
-\textbf{The conversion of the $b$ jet.} The photon of $44.3\GeV$ converted at $r=2.98\cm$, $z=-3.72\cm$, into an $e^-$
-of $\pt=11.87\GeV$ and an $e^+$ of $5.86\GeV$. Both made tracks of \code{generalTracks} (chapter~\ref{ch:16_Track}):
-the electron one of $11.34\GeV$ with only 9 hits, the positron one of $3.64\GeV$, too low by more than a third: the Kalman fit,
-which assumes a pion, reads the energy lost to radiation as curvature. Both seeded a tracker-driven seed, and the GSF
-gave them 19 hits each and the momenta 12.34 (mode 11.44) and 6.62 (mode $6.12\GeV$), close to the truth.
-\code{allConversions} found the pair at $r=2.95\cm$, $z=-3.65\cm$, with a pair \pt{} of $18.96\GeV$, and once more at
-$r=3.83\cm$, pairing the GSF electron with the general track of the positron (fit probability 0.001). Of its seven
-candidates, two more pair an electron and a positron of one pileup collision (at $r=2.40$ and $41.3\cm$) and three
-involve fake tracks.
-Of the 11 GSF tracks, these two are the only ones of the signal; six follow pileup hadrons, among them three of
-collision~18 at $\eta\approx0.4$ seeded by the pileup supercluster there, and three match no particle.
+\begin{phasetwo}[in the HGCAL, the superclusters start from a network and an ECAL mustache]
+Four of the five superclusters of our $b$ jet, and the conversion pair at $\eta=-1.57$, lie just beyond the barrel
+edge, where Phase-2 has the HGCAL and no ECAL endcap (\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py},
+lines 22--31). The default job keeps the TICL tracksters to which a network
+(\path{RecoHGCal/TICL/data/ticlv4/onnx_models/energy_id_v0.onnx}, \path{CLUE3DHighStep_cff.py}, lines 30--39) gives a
+photon plus electron probability of at least 0.8 (\path{particleFlowClusterHGC_cfi.py}, lines 53--55), turns them into
+PF clusters, and gives them to \code{particleFlowSuperClusterHGCal}: the producer of the barrel with
+\code{isPhaseII = True}, a cluster threshold of $0.15\GeV$ and the regression \path{superclus_hgcal_mean_offline_hlttdr_v0}
+of 11 February 2021 (\path{particleFlowSuperClusteringSequence_cff.py}, lines 14--33). Its code treats an HGCAL seed as
+an ECAL endcap one (``\code{case PFLayer::HGCAL: case PFLayer::ECAL\_ENDCAP:}'',
+\path{RecoEcal/EgammaClusterAlgos/src/PFECALSuperClusterAlgo.cc}, lines 340--341), so the mustache and the $\phi$
+windows of the ECAL endcap above decide what belongs to an HGCAL electron. TICL~v5, where a network makes the
+supercluster (\path{supercls_v2p1.onnx}), is only a variant workflow for a few samples
+(\path{upgradeWorkflowComponents.py}, lines 777--806). These superclusters seed the electrons
+(\path{ecalDrivenElectronSeeds_cff.py}, lines 16--21) with the pixel windows of Run~3 (\path{ElectronSeedProducer.cc},
+lines 259--270) in 3 seed collections instead of 12 (\path{RecoTracker/IterativeTracking/python/ElectronSeeds_cff.py},
+lines 274--277), make the photons \code{photonCoreHGC} (\path{photonCore_cfi.py}, lines 20--25), and the electrons
+\code{ecalDrivenGsfElectronsHGC} are identified with the Run-3 networks \path{Ele_PFID_dnn/Run3Summer21_120X} and
+\path{Run3Winter22_122X} (\path{GsfElectronProducer.cc}, lines 312--316).
+\end{phasetwo}
 
-\textbf{The electron of the $B$.} Geant4 tells its story (figure~\ref{fig:18_brem}). Made at $r=0.32\cm$ with
-$10.95\GeV$, it crosses three pixel layers and the first strip layer without loss, then radiates seven photons between
-$r=26$ and $78\cm$, of 0.67 to $2.02\GeV$ each: $8.86\GeV$, 81\,\% of its energy. It leaves the last emission with
-$1.52\GeV$ and curls toward the ECAL. Five of the seven photons convert before the ECAL. No track of
-\code{generalTracks} is it: the Kalman filter did not follow a particle whose curvature changed seven times, and the
-tracks near it belong to other particles. Without a track there is no tracker-driven seed, and its
-supercluster, shared with a $\pi^0$ photon, was vetoed by $H/E$: no ECAL-driven seed either. No seed, no GSF track, no
-electron. The low-\pt{} electron reconstruction made for $B$ physics (\code{lowPtGsfElectrons}, 7 candidates, seeded
-from \code{generalTracks}) does not find it either.
+\FloatBarrier
+\section{Step 4: GSF tracks, conversions and the electron of the \texorpdfstring{$B$}{B}}
+\label{sec:18_gsf}
+
+From each seed, \code{electronCkfTrackCandidates} collects the hits with the pattern recognition of
+chapter~\ref{ch:16_Track}, but with a propagation that includes the radiation loss and a very wide window for the hits
+(\code{MaxChi2 = 2000}, \path{TrackingTools/GsfTracking/python/CkfElectronCandidateMaker_cff.py}, lines 5--8), and
+\code{electronGsfTracks} fits them with the Gaussian-sum filter. The energy lost by bremsstrahlung in a layer of
+material is far from Gaussian: mostly little, sometimes most of the energy. The GSF describes it as a sum of six
+Gaussians (the Bethe--Heitler parametrisation \path{BetheHeitler_cdfmom_nC6_O5.par},
+\path{GsfElectronMaterialEffects_cfi.py}, line 4), so the state of the track becomes a mixture of Gaussians, which grows
+at each layer and is merged back to at most 12 components (\path{CloseComponentsTSOSMerger_cfi.py}, line 5). The track
+keeps two momenta: the mean of the mixture and its most probable value, the \emph{mode}, which follows the electron
+better.
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{18_Lepton/out/lepton_18_Lepton_brem_run1_event1.png}
 \caption{Step 4: the electron of the $B$ in the transverse plane (Geant4). Red: its path, from the momentum of each of
-its pieces; dots 1--7: where it radiates a photon (orange dashed), open circles: where five of the photons convert.
-Blue and grey: the tracks of \code{generalTracks} above $0.9\GeV$ within $\Delta R<0.3$ of it (signal, other); thick
-dashed: the two GSF tracks of the conversion pair; stars: the superclusters of the $b$ jet. Dashed arc: the front of the
-ECAL barrel.}
+its pieces; dots 1--7: where it radiates a photon (orange dashed: the seven photons); open circles: where five of them
+convert. Blue and grey: the tracks of \code{generalTracks} above $0.9\GeV$ within $\Delta R<0.3$ of it (signal, other);
+thick dashed: the two GSF tracks of the conversion pair; stars: the superclusters of the $b$ jet. Dashed arc: the front
+of the ECAL barrel.}
 \label{fig:18_brem}
 \end{figure}
 
-Where did its energy go? Of the $10.95\GeV$, Geant4 puts $7.39\GeV$ into 555 ECAL crystals, $4.75\GeV$ in the barrel
-and $2.64\GeV$ in the endcap: thin deposits of the photons, of the pairs they made and of the electron itself, spread
-along $\phi$ across the jet (figure~\ref{fig:18_ecal}). Only $2.31\GeV$ of it lies in crystals that were read out, 57
-crystals. The 498 others hold $5.08\GeV$, on average $10\MeV$ each; the ten of them in the barrel with more than $50\MeV$
-all sit in towers of low interest, where the zero suppression of chapter~\ref{ch:13_FED} drops a crystal below about
-$0.33\GeV$ (the largest dropped one held $0.455\GeV$). Of the $2.31\GeV$, $2.22\GeV$ are in the barrel
-supercluster. For particle flow, the electron of the $B$ will be part of a photon-like ECAL cluster and a few soft
-deposits; its neutrino, of course, was never seen.
+
+A photon that converts gives an $e^+e^-$ pair whose tracks start at the same point, parallel. \code{allConversions}
+(\code{ConversionProducer}) pairs tracks of opposite charge from a merged collection (GSF tracks, general tracks and the
+tracks of a tracking seeded by the ECAL for conversions): the two must be nearly parallel ($\Delta\cot\theta<0.1$), their
+circles in the transverse plane must touch or nearly ($-0.25$ to $1\cm$), and a fit must give them one vertex; pairs
+with a GSF track skip the first two cuts (\code{bypassPreselGsf = True}). It keeps all the pairs it finds; the choice of
+the best pair for each photon and the photons themselves come with particle flow (chapter~\ref{ch:21_PFCand}).
+
+\begin{plainwords}[Seven circles instead of one]
+The electron of the $B$ starts with $\pt=4.95\GeV$: in $3.8$\,T a circle of $0.88\,\mathrm{m}\times4.95=4.4\,$m radius
+(section~\ref{sec:10_field}). Between $r=26$ and $78\cm$ it radiates seven photons and keeps $1.52\GeV$ of its
+$10.95\GeV$; its direction hardly changes, so its \pt{} falls to about $4.95\times1.52/10.95=0.69\GeV$ and its radius
+to $0.6\,$m. Seen by the tracker it is seven arcs of shrinking circles, each a sudden bend at a layer of material. A
+Kalman filter expects one circle and a little scattering; the GSF expects these jumps, with the probability of each size
+of loss.
+\end{plainwords}
 
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{18_Lepton/out/lepton_18_Lepton_ecal_run1_event1.png}
 \caption{Steps 3 and 4: the ECAL around the $b$ jet in $\eta$ and $\phi$ (circle: the generator jet, $R=0.4$). Colours:
-the ECAL rec-hits; crosses: the superclusters, numbered by energy; red squares: the crystals with more than $50\MeV$
-of the electron of the $B$ and its photons (solid: read out; dashed: dropped by the zero suppression); open red star: the
+the ECAL rec-hits; crosses: the superclusters, numbered by energy; red squares: the crystals with more than $50\MeV$ of
+the electron of the $B$ and its photons (solid: read out; dashed: dropped by the zero suppression); open red star: the
 electron at its birth; full red star: where its last $1.5\GeV$ reach the ECAL; triangles: its photons that do not
 convert; blue squares: the two GSF tracks of the conversion at the ECAL.}
 \label{fig:18_ecal}
 \end{figure}
 
+
+\textbf{The conversion of the $b$ jet.} The photon of $44.3\GeV$ converted at $r=2.98\cm$, $z=-3.72\cm$, into an $e^-$
+of $\pt=11.87\GeV$ and an $e^+$ of $5.86\GeV$. Both made tracks of \code{generalTracks}: the electron one of $11.34\GeV$
+with only 9 hits, the positron one of $3.64\GeV$, too low by more than a third, since the Kalman fit, which assumes a
+pion, reads the energy lost to radiation as curvature. Both gave a tracker-driven seed, and the GSF gave them 19 hits each
+and the momenta 12.34 (mode 11.44) and 6.62 (mode $6.12\GeV$), close to the truth. \code{allConversions} found the pair
+at $r=2.95\cm$, $z=-3.65\cm$, with a pair \pt{} of $18.96\GeV$, and once more at $r=3.83\cm$, pairing the GSF electron
+with the general track of the positron (fit probability 0.001). Of its seven candidates, two more each pair an electron and a
+positron of the same pileup collision (collision~14 at $r=2.40\cm$, 26 at $41.3\cm$), and three involve fake tracks. The conversions seeded by the
+ECAL, \code{conversions}, need a supercluster above $E_T=20\GeV$ with $H/E<0.15$, and there is none. Of the 11 GSF tracks, these two are the only ones of the
+signal; six follow pileup hadrons, among them three of collision~18 at $\eta\approx0.4$ seeded by the pileup
+supercluster there, and three match no particle.
+
+\textbf{The electron of the $B$.} Geant4 tells its story (figure~\ref{fig:18_brem}). Made at $r=0.32\cm$ with
+$10.95\GeV$, it radiates its seven photons between $r=26$ and $78\cm$, of 0.67 to $2.02\GeV$ each: $8.86\GeV$, 81\,\% of
+its energy. Five of the seven convert before the ECAL. No track of \code{generalTracks} is it (chapter~\ref{ch:16_Track});
+the HLT tracking of chapter~\ref{ch:14_HLT} did make one of $5.0\GeV$, and why the offline iterations did not keep it
+is not established here. Without a track there is no tracker-driven seed, and its supercluster, shared with a $\pi^0$
+photon, was vetoed by $H/E=1.35$: no ECAL-driven seed either. No seed, no GSF track, no electron. The low-\pt{} electron
+reconstruction made for $B$ physics, which starts from the tracks of \code{generalTracks} above $1\GeV$, makes
+seven \code{lowPtGsfElectrons}, two of them on the legs of the conversion, and not this one.
+
+Where did its energy go? Of the $10.95\GeV$, Geant4 puts $7.39\GeV$ into 555 ECAL crystals, $4.75\GeV$ in the barrel
+and $2.64\GeV$ in the endcap: thin deposits of the photons, of the pairs they made and of the electron itself, spread
+along $\phi$ across the jet (figure~\ref{fig:18_ecal}). Only $2.31\GeV$ of it lies in crystals that were read out, 57
+crystals; $2.22\GeV$ of these are in the barrel supercluster. The 498 others hold $5.08\GeV$, on average $10\MeV$ each;
+19 of them hold more than $50\MeV$, and the ten of those in the barrel all sit in towers of low interest, read with the
+zero suppression of section~\ref{sec:13_ecal}, which drops a crystal below 9.5 ADC counts, about $0.5\GeV$ in the barrel
+(the largest dropped crystal held $0.455\GeV$). For particle flow the electron of the $B$ will be part of a photon-like
+ECAL cluster and a few soft deposits; its neutrino, of course, was never seen.
+
 \textbf{The electron candidates.} The final electrons are made with particle flow (\code{gedGsfElectrons},
-chapter~21), but they can be looked at already: three, of 12.50, 6.30 and $3.94\GeV$. The first is the electron of the
-conversion, with a supercluster of $22.66\GeV$: a photon in disguise, which the conversion veto of the electron
-identification is meant to catch. The second is a $K^-$ of pileup collision~18, the third matches no particle.
+chapter~\ref{ch:21_PFCand}), but they can be looked at already: three, of 12.50, 6.30 and $3.94\GeV$. The first is the
+electron of the conversion, with a supercluster of $22.66\GeV$: a photon in disguise, which the conversion veto of the
+electron identification is meant to catch. The second is a $K^-$ of pileup collision~18, the third matches no particle.
+So no lepton of our event is found, and the lepton objects that are found are not ours: the regression of
+chapter~\ref{ch:26_BReg} and the soft-lepton information of the $b$ tagging (chapter~\ref{ch:25_BTag}) will see no
+electron of the $B$ in the jet.
 
 \FloatBarrier
-\section{Ledger and display}
-\label{sec:18_ledger}
+\begin{takeaway}
+The electron of the $B$ radiates 81\,\% of its energy in seven photons before the ECAL; with no track and $H/E=1.35$ it
+gets no seed, no GSF track and no electron, and only $2.31\GeV$ of its $7.39\GeV$ in the crystals is read out. The GSF
+tracks of the $b$ jet are the two legs of a converted photon of $44.3\GeV$, which \code{allConversions} finds at
+$r=2.95\cm$, and its electron of $12.50\GeV$ is a photon in disguise.
+\end{takeaway}
 
-\textbf{Energy.} Nothing added, nothing removed: the muons and the electron candidates are made of the tracks of
-chapter~\ref{ch:16_Track}, the chamber hits and the ECAL clusters, and the calorimeters keep the energy of
-chapter~\ref{ch:15_CaloHit}. What the chapter decides is which of these objects are called leptons
-(table~\ref{tab:18_ledger}).
+\begin{pitfall}[the low-\pt{} electrons of 2025 use models named for 2018]
+\code{lowPtGsfElectronSeeds}, the seeding of the low-\pt{} electrons of $B$ physics, scores the tracks with two BDTs,
+\path{RunII_Autumn18_LowPtElectrons_unbiased.root} and \path{RunII_Autumn18_LowPtElectrons_displaced_pt_eta_biased.root}
+(\path{RecoEgamma/EgammaElectronProducers/python/lowPtGsfElectronSeeds_cfi.py}, lines 24--28, working point ``T''), named
+after the simulation of 2018; their identification is \path{LowPtElectrons_ID_2020Nov28.root}
+(\path{LowPtGsfElectronIDProducer.cc}, line 278). The file has no modifier for Run~3 (its modifiers, lines 35--57, are
+for FastSim, B parking, heavy ions and \code{egamma\_lowPt\_exclusive}), and the 2025 job runs them as they are. In our
+event they make seven low-\pt{} electrons, two on the legs of the conversion, none on the electron of the $B$, which has
+no track to start from. A 2025 analysis of soft electrons inherits a seeding and an identification trained before the
+Run-3 detector and pileup.
+\end{pitfall}
 
-\begin{table}[!htb]
-\centering\small
-\caption{Ledger of chapter 18 (\code{ledger\_18\_Lepton.txt}): the leptons of the truth and what became of them.}
-\label{tab:18_ledger}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{11.2cm}@{}}
-\toprule
-truth & reconstructed \\
-\midrule
-the $e^-$ of the $B$: $\pt=4.95\GeV$, $E=10.95\GeV$, $\eta=-1.431$ & radiates $8.86\GeV$ (81\,\%) in 7 photons; no track, no seed, no GSF track, no electron. In the ECAL $7.39\GeV$, $2.31\GeV$ read out, $2.22\GeV$ in a supercluster of $11.31\GeV$ with $H/E=1.35$ \\
-the conversion of a $\gamma$ of $44.3\GeV$ at $r=2.98\cm$ & two general tracks, two tracker-driven seeds, two GSF tracks ($e^-$ 12.34, $e^+$ $6.62\GeV$); \code{allConversions} at $r=2.95\cm$ (and 3.83); an electron candidate of $12.50\GeV$ \\
-muons: none of the signal; 28 of the crossings $-12$ to $+3$ reach the chambers, 1 of crossing 0 & 6 muons (1 global, 5 tracker), 4 particle-flow muons (loose 4, medium 2, tight 0): each a hadron track of crossing~0 with the chamber hits of a muon of crossing $\pm1$, at $-26$ to $+29\ns$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{phasetwo}[the GSF tracks are given a time from the simulation]
+The GSF fit of the Phase-2 job is that of 2025 (\code{electronGsfTracks}, the six-Gaussian model and the merging to 12
+components). \code{phase2\_timing} adds \code{gsfTrackTimeValueMapProducer}
+(\path{TrackingTools/GsfTracking/python/GsfElectronTracking_cff.py}, lines 36--43), a clone of a module of
+\path{SimTracker/TrackAssociation} that gives each GSF track the time of the simulated vertex of its matched particle,
+smeared with a Gaussian of $30\ps$ (\code{resolutionInNs = 0.030}, \path{trackTimeValueMapProducer_cfi.py}, lines
+10--11; \path{TrackTimeValueMapProducer.cc}, lines 1, 211--213 and 229--238). It is
+not a measurement: the timing layer is not read, and no other module of the reconstruction takes the value map as
+input. Whatever the time of an electron is meant to do against 200 collisions, the release has it from the truth.
+\end{phasetwo}
 
-\textbf{The decision.} No lepton of our event is found, and the lepton objects that are found are not ours. For the
-$b$ jet this means that its semileptonic decay stays hidden: the regression of chapter~26 (BReg) and the soft-lepton
-information of the $b$ tagging (chapter~25) will see no electron in it. The figures of the chapter are the displays:
-figure~\ref{fig:18_muon} for the muons, figures~\ref{fig:18_brem} and~\ref{fig:18_ecal} for the electrons.
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:18_phase2}
-
-This section describes CMSSW\_15\_0\_5, the release of the book, as it is in \path{$CMSSW_RELEASE_BASE/src}, not the
-development branch, which changes every day. The Phase-2 job is the reconstruction step of the default Phase-2 version
-\code{Run4D110} (\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}, lines 3171--3177): era
-\code{Phase2C17I13M9}, global tag \path{150X_mcRun4_realistic_v1} (\path{Configuration/AlCa/python/autoCond.py}, line
-111), steps \code{RAW2DIGI}, \code{RECO} and \code{RECOSIM} (\path{relval_steps.py}, line 4770); its pileup workflows
-have 200 collisions per crossing (\path{AVE_200_BX_25ns}, line 4617). It was written with \code{cmsDriver.py --no\_exec}
-next to the 2025 job of chapter~\ref{ch:15_CaloHit}, and the two were compared module by module, after all the era
-modifiers.
-
-\textbf{The Phase-2 muons are the Run-3 muons, parameter for parameter.} \code{dt4DSegments}, \code{cscSegments},
-\code{standAloneMuons}, \code{globalMuons}, \code{tevMuons}, \code{muons1stStep} and \code{muons} are identical in the
-two jobs. A tracker track joins a standalone muon with the cuts of
-\path{RecoMuon/GlobalTrackingTools/python/GlobalMuonTrackMatcher_cff.py} (lines 5--22: $\chi^2<50$ or 200, $\Delta R<0.1$,
-0.2 or 1.0), and the identification flags are set by \code{muon::makeSelectorBitset}, which opens with a comment naming
-the Run-2 muon guide, \code{SWGuideMuonIdRun2} (\path{DataFormats/MuonReco/src/MuonSelectors.cc}, line 1032). A tight
-muon must pass within $0.2\cm$ ($d_{xy}$) and $0.5\cm$ ($d_z$) of one vertex (lines 885--886), the first of
-\code{offlinePrimaryVertices} (\path{RecoMuon/MuonIdentification/plugins/MuonProducer.cc}, line 199), and the isolation
-flags take off half of the charged pileup in the cone, $0.5\times$\code{sumPUPt} (line 1039): numbers written in the
-code, the same for the 64 pileup collisions of our crossing and for 200. Only the detector lines change: \code{rpcRecHits} reads
-the simulated digis (``\code{\#disabling DIGI2RAW,RAW2DIGI chain for Phase2}'', \path{rpcRecHits_cfi.py}, lines 16--18)
-and \code{gemRecHits} switches GE2/1 on (\code{ge21Off = False}, \path{gemRecHits_cfi.py}, line 20). The time of
-step~2, which told our six muons from muons of our crossing, is measured in Phase-2 as in 2025.
-
-\textbf{ME0 is switched on and off again, and its successor GE0 never counts as a muon station.}
-\path{RecoLocalMuon/Configuration/python/RecoLocalMuon_cff.py} adds the ME0 hits and segments for \code{phase2\_muon}
-(lines 54--55, 63--64) and removes them for \code{phase2\_GE0} (lines 57, 65--66), \path{muons1stStep_cfi.py} does the
-same with \code{useME0} (lines 100, 102). The era has both modifiers: no ME0 module runs, yet the event content keeps
-\code{me0Segments} (\path{RecoLocalMuon_EventContent_cff.py}, lines 25--28) and \code{isGoodME0Muon} still says
-``\code{// need to update min cuts on pt}'' (\path{MuonIdProducer.cc}, line 842). The geometry has GE0 instead (line 83
-of \path{Geometry/CMSCommonData/python/cmsExtendedGeometryRun4D110XML_cfi.py}), read as station~0 of the GEM:
-\code{gemSegments} builds segments there and nowhere else (\code{enableGE0 = True}, \code{enableGE12 = False},
-\path{RecoLocalMuon/GEMSegment/plugins/GEMSegmentBuilder.cc}, lines 35--36, 140--143), GE1/1 and GE2/1 give single hits.
-A GE0 segment on the path of a tracker track makes a tracker muon (the \code{NoArbitration} count includes GEM matches,
-\path{DataFormats/MuonReco/src/Muon.cc}, line 88), but the station count, ``\code{eight stations, eight bits}'' (line
-126), takes DT and CSC segments only (line 170), the tight muon needs two stations (\path{MuonSelectors.cc}, line 880),
-and the standalone muons are seeded by DT and CSC segments only (\code{ancientMuonSeed}: \code{EnableME0Measurement =
-False}, no GEM input). A muon seen only by GE0 can be a tracker muon, never a standalone, global or tight one: the
-kind of muon that our soft endcap tracks made in step~2.
-
-\textbf{The muon chambers are placed with payloads of 2013 and calibrated with payloads of 2010.} The DT and CSC
-geometries of the Phase-2 job apply the alignment of the global tag (\code{applyAlignment = True}):
-\path{DTAlignment_2011MC_v1} and \path{CSCAlignment_2011MC_v1}, inserted on 27 November 2013, with the position
-uncertainties \path{*AlignmentErrorsExt_2016_Asymptotic_mc} of 3 March 2016 (\code{conddb list}), where the 2025 global
-tag has \path{DTAlignment_mc2024_v1} and \path{CSCAlignment_mc2024_v1} of 23 September 2024. The GEM chambers, GE0
-included, get no alignment at all (\code{applyAlignment = False}, no GEM alignment in the Phase-2 global tag; 2025 has
-\path{GEMAlignment_mc2024_v1}). The drift-time pedestal and drift velocity of \code{dt1DRecHits}
-(\code{readLegacyTTrigDB}, \code{readLegacyVDriftDB = True}) are \path{DTTtrig_V02_mc} and \path{DTVdrift_V02_mc},
-inserted on 15 November 2010, in both global tags.
-
-\textbf{The barrel superclusters of Phase-2 are those of Run~3, payload for payload.} \code{particleFlowSuperClusterECAL}
-of section~\ref{sec:18_step3} is identical in the two jobs (\code{isPhaseII = False}), and so are the 68 entries of the
-two global tags for the mustache, the $\phi$ windows, the supercluster regressions and the ECAL cluster corrections: the
-mustache \path{EcalMustacheSCParameters_average_mc}, one set of parabolas for every $\eta$ and energy (\code{conddb
-dump}), and the windows \path{EcalSCDynamicDPhiParameters_local_mc}, both inserted on 2 December 2020, the regression
-\path{pfscecal_EBCorrection_offline_v2_Run3_120X_V3} of 7 February 2022. Only the rec-hit thresholds under them differ
-(\path{EcalPFRecHitThresholds_phase2_mixed} of 18 April 2019). The $H/E$ veto of the electron seeds reads the HCAL
-thresholds of the record \code{HcalPFCutsRcd}: \path{HcalPFCuts_2025_mc} in 2025; in Phase-2 the hardcoded values of
-\code{makePFCut}, 0.1 to $0.3\GeV$ in the barrel (chapter~\ref{ch:19_PFCluster}), lower than those of 2025, and not the
-\path{HcalPFCuts_2023_V1.0_mc} (5 April 2023) that the Phase-2 global tag lists, which \code{es\_prefer\_hcalHardcode}
-overrides (section~\ref{sec:15_phase2}). At 200 collisions per crossing the barrel groups and corrects the clusters of
-an electron as the 2025 job does at 64; lower thresholds only add HCAL energy behind a supercluster, so the veto that
-stopped the electron of our $B$ in step~3 would stop it again.
-
-\textbf{In the HGCAL, our endcap superclusters would start from a neural network and an ECAL mustache.} Four of the five
-superclusters of our $b$ jet, and the conversion pair at $\eta=-1.57$, lie just beyond the barrel edge
-($\abseta=1.479$), where Phase-2 has the HGCAL and no ECAL endcap (the calorimeters of
-\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31: \code{HCAL}, \code{ZDC},
-\code{EcalBarrel}, \code{TOWER} and three HGCAL parts); the electron of the $B$, at $\eta=-1.431$, would stay in the
-barrel, but $2.64\GeV$ of its photons went to the endcap. The default job keeps the TICL tracksters to which a network
-(\path{RecoHGCal/TICL/data/ticlv4/tf_models/energy_id_v0.pb}) gives a photon plus electron probability of at least 0.8
-(\path{particleFlowClusterHGC_cfi.py}, lines 54--55), turns them into PF clusters and gives them to the mustache:
-\code{particleFlowSuperClusterHGCal} is the producer of the barrel with \code{isPhaseII = True}, whose code treats an
-HGCAL seed as an ECAL endcap one (``\code{case PFLayer::HGCAL: case PFLayer::ECAL\_ENDCAP:}'',
-\path{RecoEcal/EgammaClusterAlgos/src/PFECALSuperClusterAlgo.cc}, lines 340--341), with the payloads above: the $\phi$
-windows of the bins that begin at the barrel edge, $\abseta=1.479$, then at 1.75 and 2.0 (\code{conddb dump}). Its
-regression is \path{superclus_hgcal_mean_offline_hlttdr_v0} of 11 February 2021. TICL~v5, where a network makes the
-supercluster (\path{RecoHGCal/TICL/data/superclustering/supercls_v2p1.onnx}), is only a variant workflow
-(\code{--procModifiers ticl\_v5}, \path{upgradeWorkflowComponents.py}, lines 777--806) for a few samples (line 786).
-The seeds take the HGCAL superclusters (\path{ecalDrivenElectronSeeds_cff.py}, lines 16--21) with every pixel window
-of Run~3 (\code{DeltaPhi2F = 0.012},
-\code{r2MaxF = 0.15}, \ldots, \path{ElectronSeedProducer.cc}, lines 259--270), among 3 seed collections instead of 12
-(\path{RecoTracker/IterativeTracking/python/ElectronSeeds_cff.py}, lines 259--277, modifier \code{trackingPhase2PU140}).
-The electrons that come out, \code{ecalDrivenGsfElectronsHGC}, are a clone of the Run-3 \code{ecalDrivenGsfElectrons}
-with six settings changed (\path{RecoEgamma/EgammaElectronProducers/python/gsfElectrons_cfi.py}, lines 31--38).
-
-\textbf{The GSF fit is that of Run~3, the GSF tracks are given a time from the simulation, and the conversions get a
-line without a reason.} \code{electronGsfTracks}, its six-Gaussian model of the bremsstrahlung
-(\path{BetheHeitler_cdfmom_nC6_O5.par}, \path{GsfElectronMaterialEffects_cfi.py}, line 4) and its merging to at most 12
-components (\path{CloseComponentsTSOSMerger_cfi.py}, line 5) are identical in the two jobs; \code{phase2\_common} only
-asks for 5 hits instead of 3 above $\abseta=2.5$, and says why: ``\code{Phase2 has extended outer-tracker coverage so no
-need to relax cuts on number of hits at high eta}'' (\path{GsfElectronFittingSmoother_cfi.py}, lines 12--17).
-\code{phase2\_timing} adds \code{gsfTrackTimeValueMapProducer} (\path{GsfElectronTracking_cff.py}, lines 36--43), a
-module of \path{SimTracker/TrackAssociation} that ``assigns vertex times (with a specified resolution) to tracks'': the
-time of the simulated vertex of the particle matched to the GSF track, smeared by 30\,ps (\code{resolutionInNs =
-0.030}); no module of the job reads it, \code{FEVTDEBUGHLT} does not keep it. The conversion finder gets
-\code{bypassPreselGsf = False} for \code{phase2\_hgcal} (\path{allConversions_cfi.py}, line 66, against ``\code{\#bypass
-preselection for gsf + X pairs}'', line 58), with no comment: a pair with a GSF track must now pass the geometric cuts of
-the other pairs (\path{ConversionProducer.cc}, lines 515--531). Our conversion at $r=2.95\cm$ was such a pair, two GSF
-tracks. And the finder still takes its endcap superclusters from \code{particleFlowSuperClusterECAL} (line 12), which has
-no ECAL endcap in Phase-2: the HGCAL superclusters feed the photons (\code{photonCoreHGC}, \path{photonCore_cfi.py},
-line 22), not the conversions.
+\begin{phasetwo}[the conversions lose a bypass, and look for an ECAL endcap that is gone]
+For \code{phase2\_hgcal} the conversion finder gets \code{bypassPreselGsf = False}
+(\path{RecoEgamma/EgammaPhotonProducers/python/allConversions_cfi.py}, line 66, against the comment ``\code{\#bypass
+preselection for gsf + X pairs}'' of line 58), with no reason given: a pair with a GSF track must then pass the preselection of the other pairs, on $\Delta\cot\theta$ and on where the
+two circles come closest (\path{ConversionProducer.cc}, lines 515--531). Our conversion at $r=2.95\cm$ is such a pair, two GSF tracks; whether it passes those cuts was not checked
+here. The finder also still takes its endcap superclusters from \code{particleFlowSuperClusterECAL} (line 12), which in
+Phase-2 has no ECAL endcap to cluster; the HGCAL superclusters of step~3 feed the photons, not the conversions. The
+endcap photon of $44.3\GeV$ of our $b$ jet would reach the Phase-2 conversion finder with neither its supercluster nor
+the bypass that found it in 2025.
+\end{phasetwo}

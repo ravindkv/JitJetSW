@@ -1,10 +1,11 @@
-% chapter_28_MiniAOD.tex -- chapter 28 of the JitJet book: the PAT objects and the slimming: packed PF candidates,
-% slimmed jets and MET, pruned generator particles. Kind of stage: removes energy, a little (E-). Layout (Rule L2): the
-% five sections of Rule B, B3 in one subsection per ingredient. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/24_JEC/out/step8_MINIAOD_24_JEC.root, test/15_CaloHit/out/step7_RECO_15_CaloHit.root.
-% Every number comes from test/28_MiniAOD/out/ (mini_28_MiniAOD.txt, ledger_28_MiniAOD.txt, params_28_MiniAOD.txt,
-% size_reco/size_mini_28_MiniAOD.txt, the PNG pages of mini_28_MiniAOD.pdf); the companion
-% doc/chapter/chapter_28_MiniAOD.md lists them.
+% chapter_28_MiniAOD.tex -- Chapter 28, MiniAOD: what the analysis format keeps of the event: the content of the data
+% tiers, the packed PF candidates, the slimmed jets, MET, generator particles and vertices. Written under
+% ConstitutionV2.txt: B1, B2, three steps (B3, one blue box each), B4 ([E-]). ONE sample: the mixed event (Rule D4). No
+% job of its own: it reads the RECO file of chapter 15 (test/15_CaloHit/out/step7_RECO_15_CaloHit.root) and the MiniAOD
+% of chapter 24 (test/24_JEC/out/step8_MINIAOD_24_JEC.root) with edmEventSize, ROOT and FWLite. Script:
+% test/28_MiniAOD/run_28_MiniAOD.sh; numbers from test/28_MiniAOD/out/ (mini_28_MiniAOD.txt, ledger_28_MiniAOD.txt,
+% params_28_MiniAOD.txt, size_reco/size_mini_28_MiniAOD.txt, the pages of mini_28_MiniAOD.pdf), the scripts inlined in
+% the companion and the release; every number, script and release line is in doc/chapter/chapter_28_MiniAOD.md.
 
 \chapter{\Eminus{} 28 -- MiniAOD: what the analysis format keeps}
 \label{ch:28_MiniAOD}
@@ -12,22 +13,26 @@
 \begin{sloppypar}
 \section{What this chapter is about}
 
-The RECO file of chapter~\ref{ch:15_CaloHit} holds everything the reconstruction made: hits, clusters, tracks of every
-iteration, PF blocks, jets of every kind. No analysis reads all of it, and no computing budget stores it for billions of
-events. \emph{MiniAOD} keeps what an analysis needs, in a form that costs less: the PF candidates \emph{packed} into a
-few bytes each, the jets and leptons as PAT objects that carry their corrections, identifications and b-tag scores,
-the generator truth \emph{pruned} to its essentials. Chapter~\ref{ch:24_JEC} ran the PAT job that writes it, and
-chapters~\ref{ch:25_BTag} to~\ref{ch:27_MET} read it; this chapter looks at what that job kept and what it dropped.
+The RECO file of chapter~\ref{ch:15_CaloHit} holds everything the reconstruction made: hits, clusters, tracks with
+all their hits, PF blocks, jets of every kind. No analysis reads all of it, and no computing budget stores it for
+billions of events. \emph{MiniAOD} keeps what an analysis needs, in a form that costs less: the PF candidates
+\emph{packed} into a few bytes each, the jets and leptons as PAT objects that carry their corrections,
+identifications and $b$-tagging scores, the generator truth \emph{pruned} to its essentials. The PAT job of
+chapter~\ref{ch:24_JEC} (section~\ref{sec:24_pat}) wrote it, and chapters~\ref{ch:25_BTag} to~\ref{ch:27_MET} read it;
+this chapter looks at what that job kept and what it dropped.
 
-The slimming removes energy, a little, and the chapter carries the tag \Eminus{}: the PF candidates are rounded, the jets
-below a threshold are dropped, the generator particles are pruned. Figure~\ref{fig:28_chain} shows what becomes of
-what, table~\ref{tab:28_glance} the result.
+The slimming removes energy, a little, and the chapter carries the tag \Eminus{}: the PF candidates are rounded, the
+jets below a threshold are dropped, the generator particles are pruned. Counted by the numbers its objects hold, our
+event goes from $14.5\,$MB in the standard content of RECO to $0.64\,$MB in that of MiniAOD, 4.4\,\%, while the PF
+candidates keep their summed energy to $2\times10^{-5}$. The three steps follow figure~\ref{fig:28_chain}: which
+products a data tier keeps (step~1), how a PF candidate is packed (step~2), and what the selections leave of the jets,
+the MET, the generator particles and the vertices (step~3).
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
-  r/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2pt, text width=4.2cm, fill=black!6},
-  m/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2pt, text width=4.6cm, fill=blue!8}]
+  r/.style={draw=histline, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2pt, text width=4.2cm, fill=black!6},
+  m/.style={draw=histline, rounded corners=2pt, minimum height=8mm, align=center, inner sep=2pt, text width=4.6cm, fill=histfill!12}]
 \node[r] (pf) at (0,2.4) {\code{particleFlow} (2667)};
 \node[r] (tk) at (0,1.2) {\code{generalTracks} (1957)};
 \node[r] (jt) at (0,0) {\code{patJets} (127), \code{patJetsPuppi} (11)};
@@ -35,195 +40,404 @@ what, table~\ref{tab:28_glance} the result.
 \node[r] (vx) at (0,-2.4) {\code{offlinePrimaryVertices} (50)};
 \node[m] (pk) at (8.2,2.4) {\code{packedPFCandidates} (2667): rounded};
 \node[m] (lt) at (8.2,1.2) {track details in the packed ones (1635), \code{lostTracks} (67)};
-\node[m] (sj) at (8.2,0) {\code{slimmedJets} (9, $\pt>15$), \code{slimmedJetsPuppi} (9, $\pt>10$)};
+\node[m] (sj) at (8.2,0) {\code{slimmedJets} (9, $\pt>15\GeV$), \code{slimmedJetsPuppi} (9, $\pt>10\GeV$)};
 \node[m] (gm) at (8.2,-1.2) {\code{prunedGenParticles} (114), \code{packedGenParticles} (605)};
 \node[m] (vm) at (8.2,-2.4) {\code{offlineSlimmed\allowbreak PrimaryVertices} (50), without tracks};
-\foreach \a/\b in {pf/pk, tk/lt, jt/sj, gp/gm, vx/vm} \draw[->] (\a) -- (\b);
-\node[font=\scriptsize, align=center] at (4.1,3.2) {the PAT job of chapter~\ref{ch:24_JEC}};
+\foreach \a/\b/\s in {pf/pk/2, tk/lt/2, jt/sj/3, gp/gm/3, vx/vm/3}
+  \draw[->, thick, histline] (\a) -- node[above, font=\scriptsize] {step \s} (\b);
+\node[font=\scriptsize, align=center] at (4.1,3.3) {step 1: the content of the tier decides what is written at all};
 \end{tikzpicture}
-\caption{RECO (left) to MiniAOD (right) for the collections this chapter follows, with their sizes in our event.}
+\caption{RECO (left) to MiniAOD (right) for the collections this chapter follows, with their sizes in our event, and
+the step that treats each.}
 \label{fig:28_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{MiniAOD at a glance (\code{mini\_28\_MiniAOD.txt}, \code{ledger\_28\_MiniAOD.txt}).}
-\label{tab:28_glance}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
-\toprule
-ingredient & what it is & our event \\
-\midrule
-the event content & the products of the data tier \code{MINIAODSIM} & 136 products, $812\,$kB against 646 and $4024\,$kB of \code{RECOSIM}: 20\,\% \\
-packed PF candidates & one per PF candidate, 16-bit numbers & 2667 of 2667; \pt{} within $4.8\times10^{-4}$; 29\,B each \\
-slimmed jets, generator & thresholds on the jets; rules on the generator particles & CHS jets 127 $\to$ 9, PUPPI 11 $\to$ 9; generator particles 1846 $\to$ $114+605$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/28_MiniAOD/run_28_MiniAOD.sh}), the event of chapters~\ref{ch:11_DIGI}
-to~\ref{ch:27_MET}: the signal with the 995 collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own
-crossing (Rule H). Section~\ref{sec:28_numbers} has one subsection per ingredient; the ledger of
-section~\ref{sec:28_ledger} follows the collections from RECO to MiniAOD.
-
 \section{From the previous chapter}
 
-The inputs are the two files the book has written so far for the reconstruction: the RECO file of
-chapter~\ref{ch:15_CaloHit}, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}, and the MiniAOD of
-chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root} (Rule E). Both keep more than their data
-tier: the RECO file the products the book needed for its displays (the simulated hits, the digis, the tracks of every
-iteration), the MiniAOD the PAT jets before the selection, \code{patJets} and \code{patJetsPuppi}. The chapter
-separates the two by applying to each file the keep and drop rules of its data tier, as the release defines them for
-our era. \code{edmEventSize} gives the size of every product; the script \path{mini_28_MiniAOD.py} compares the
-collections with FWLite.\footnote{All numbers of this chapter are in \path{test/28_MiniAOD/out/}:
-\path{mini_28_MiniAOD.txt} (the numbers of the subsections), \path{ledger_28_MiniAOD.txt}, \path{size_reco_28_MiniAOD.txt}
-and \path{size_mini_28_MiniAOD.txt} (\code{edmEventSize -v}), \path{params_28_MiniAOD.txt} (the parameters of the
-slimming, as the PAT job ran them); the companion lists them.}
+The inputs are the two files the book has written for the reconstruction. The RECO file of
+chapter~\ref{ch:15_CaloHit}, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}, was written with the event
+content \code{FEVTDEBUGHLT} and the additions of the book (section~\ref{sec:15_reco}): it keeps the raw data, the
+simulation and intermediate products of the reconstruction next to the RECO collections. The MiniAOD of
+chapter~\ref{ch:24_JEC}, \path{test/24_JEC/out/step8_MINIAOD_24_JEC.root}, was written with the content
+\code{MINIAODSIM} plus the PAT jets before the selection, \code{patJets} (127 CHS jets) and \code{patJetsPuppi} (11
+PUPPI jets). Both hold the event of chapters~\ref{ch:11_DIGI} to~\ref{ch:27_MET}: our collision with the 995 pileup
+collisions of the bunch crossings $-12$ to $+3$, 64 of them in its own. No job runs here: the chapter separates in each
+file the standard content of its tier from what the book added, measures the products with \code{edmEventSize} and
+ROOT, and compares the collections with FWLite (\path{mini_28_MiniAOD.py}).\footnote{The numbers of this chapter are
+in \path{test/28_MiniAOD/out/}: \path{mini_28_MiniAOD.txt} (the numbers of the steps), \path{ledger_28_MiniAOD.txt},
+\path{size_reco_28_MiniAOD.txt} and \path{size_mini_28_MiniAOD.txt} (\code{edmEventSize -v}),
+\path{params_28_MiniAOD.txt} (the parameters of the slimming as the PAT job ran them), and in the outputs of the
+scripts of the companion, which lists them all.}
 
-\section{MiniAOD, ingredient by ingredient}
-\label{sec:28_numbers}
-
-\subsection{The event content}
+\section{Step 1: the event content}
 \label{sec:28_content}
 
-\textbf{What it is.} An output module writes the products that its list of \code{keep} and \code{drop} commands
-selects, by type, module, instance and process; the last command that matches a product decides. The data tiers of
-CMS are such lists: \code{RECOSIMEventContent} and \code{MINIAODSIMEventContent}
-(\path{Configuration/EventContent/python/EventContent_cff.py};
-\path{PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py}), modified by the era.
+An \emph{output module} writes the products of the event that its list of commands selects. A product is named by four
+fields joined by underscores, \emph{type\_module\_instance\_process}. The packed candidates of step~2, for instance, are
+\code{patPackedCandidates\_\allowbreak packedPFCandidates\_\_PAT}: a vector of \code{pat::PackedCandidate}, made by the
+module \code{packedPFCandidates} of the process \code{PAT}, without instance name. A command is \code{keep} or
+\code{drop} with a pattern for each field (\code{*} matches anything); the commands are read in order, and the last one
+that matches a product decides. A \emph{data tier} of CMS is such a list: \code{RECOSIMEventContent}
+(\path{Configuration/EventContent/python/EventContent_cff.py}, lines 442--456: \code{drop *}, then the RECO lists of
+every subsystem and of the simulation) and \code{MINIAODSIMEventContent} (lines 952--959: \code{drop *}, then
+\code{MicroEventContentMC} of \path{PhysicsTools/PatAlgos/python/slimming/MicroEventContent_cff.py} and the HLT
+products of MiniAOD, compressed with LZMA), both changed by the modifiers of the era.
 
-\textbf{The parameters}: the PAT job of chapter~\ref{ch:24_JEC} writes \code{--eventcontent MINIAODSIM} and adds
-\code{keep *\_patJets\_*\_PAT} and \code{keep *\_patJetsPuppi\_*\_PAT}; the RECO job of chapter~\ref{ch:15_CaloHit}
-writes \code{RECOSIM} with the additions of the book (\path{python/recoKeep_cff.py}).
+\begin{plainwords}[The last rule that matches decides]
+Line 20 of \path{MicroEventContent_cff.py} keeps the large jets, \code{keep *\_slimmedJetsAK8\_*\_*}, and line 22
+drops a part of them, \code{drop recoBaseTagInfosOwned\_\allowbreak slimmedJetsAK8\_*\_*}: the jets are written and their tag infos are not,
+because the drop comes last. In the other order the drop would do nothing. A list can therefore not be read line by
+line on its own: whether a product is kept depends on the last line that matches it. The 33 rules that prune the
+generator particles in step~3 work the same way.
+\end{plainwords}
 
-\textbf{The numbers of the event} (table~\ref{tab:28_content}, figure~\ref{fig:28_content}). The RECO file has 4079
-products; 646 of them are \code{RECOSIM}, $4024\,$kB per event compressed, and the book's additions take
-$19\,761\,$kB more, the largest being the simulated hits and tracks of Geant4 and the tracks of each tracking
-iteration. The MiniAOD has 146 products; 136 are \code{MINIAODSIM}, $812\,$kB, and the PAT jets of the book add
-$44\,$kB. MiniAOD is 20\,\% of RECO. Where the saving is made is in table~\ref{tab:28_content}: the hits and tracks go
-from 881 to $45\,$kB, the calorimeter from 1118 to $76\,$kB, the simulation from 368 to $57\,$kB. The PF candidates
-shrink from 223 to $85\,$kB (\code{particleFlow} alone from 114 to $78\,$kB). The jets do not shrink: 233 to
-$241\,$kB, because a PAT jet carries what the analysis would otherwise have to remake, among it the 125 b-tag
-discriminators of chapter~\ref{ch:25_BTag} with their names. These are the sizes of a file of \emph{one} event, and
-they are too large for every small product: each product pays a fixed cost for its baskets, which a file of thousands
-of events shares. An empty product shows that cost: \code{slimmedPhotons}, with no photon in our event, takes
-$2.27\,$kB. For the large products that cost matters little: 29 bytes per packed candidate.
+For the era \code{Run3\_2025}, \code{MINIAODSIM} has 118 commands. To find the standard content of each file the
+chapter applies the commands of its tier to every product, field by field. Of the 4102 products of the RECO file, 650
+match \code{RECOSIM}. One of them, \code{HBHEChannelInfosSorted\_hbhereco}, is kept by \code{keep *\_hbhereco\_*\_*} but is
+in the file only because the RECO job asked the HBHE reconstruction to write it (section~\ref{sec:15_reco}): it holds
+$3894\,$kB of numbers, $768\,$kB compressed, and a standard job has not got it. The comparison of the tiers leaves it
+out and counts the 649 products of a standard job; \path{ledger_28_MiniAOD.txt} counts the 650. Of the 146 products of
+the MiniAOD, 136 are \code{MINIAODSIM}; the other 10 are the PAT jets of the book and their parts.
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{5pt}
-\caption{The standard content by kind of object (\code{mini\_28\_MiniAOD.txt}, section~1): compressed size in kB per
-event of the products of \code{RECOSIM} and \code{MINIAODSIM}, from \code{edmEventSize}; ``PF candidates'' includes the
-PF blocks of RECO.}
+The size of a product is measured in two ways: the bytes of the numbers it holds for our event (what ROOT reads back
+for the entry, before compression) and the compressed bytes of its baskets in the file. \code{RECOSIM} holds
+$14\,452\,$kB of numbers, $4748\,$kB compressed; \code{MINIAODSIM} $636.5\,$kB and $216.7\,$kB, 4.4 and 4.6\,\% of
+RECO (table~\ref{tab:28_content}, figure~\ref{fig:28_content}). The tracks and their hits go from $6940\,$kB to
+$8.8\,$kB: the strip and pixel clusters ($2284$ and $573\,$kB), the track extras and the hits of each track ($1473$ and
+$1365\,$kB) and the 1957 tracks themselves ($679\,$kB, 347 bytes each) are dropped, and the parameters of the tracks
+are kept inside the packed candidates (step~2). The calorimeter goes from $3117$ to $3.2\,$kB: rec-hits, towers and PF
+clusters are dropped. The PF candidates go from $2041$ to $195\,$kB: the 2667 candidates of \code{particleFlow} hold
+$956.5\,$kB, 359 bytes each, the packed ones $189.4\,$kB, 71 bytes each, and the PF blocks ($869\,$kB) are dropped. The
+jets shrink least, from $353$ to $156\,$kB, because a PAT jet carries what an analysis would otherwise have to remake.
+The 9 jets of \code{slimmedJetsPuppi} hold $70.5\,$kB, $7.8\,$kB each: every jet stores its 125 $b$-tagging
+discriminators (chapter~\ref{ch:25_BTag}) with their names, 6323 characters per jet, $57\,$kB for the nine. A jet of
+\code{patJetsPuppi}, before the $b$ tagging of MiniAOD, has 7. The trigger keeps most of its size ($195$ to
+$125\,$kB): MiniAOD keeps the trigger objects and the scouting products of the HLT.
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{6pt}
+\caption{Step 1: the standard content of the two tiers by kind of object, in kB (1000 bytes) per event: the bytes of
+the numbers of our event and the compressed bytes of the baskets (the Step 1 block of the companion). ``PF candidates''
+includes the PF blocks of RECO; \code{RECOSIM} is that of a standard job, without the HBHE channel infos.}
 \label{tab:28_content}
-\begin{tabular}{@{}l r r l r r@{}}
+\begin{tabular}{@{}l r r r r@{}}
 \toprule
-kind & RECOSIM & MINIAODSIM & kind & RECOSIM & MINIAODSIM \\
+ & \multicolumn{2}{c}{numbers of the event} & \multicolumn{2}{c}{compressed} \\
+kind & \code{RECOSIM} & \code{MINIAODSIM} & \code{RECOSIM} & \code{MINIAODSIM} \\
 \midrule
-PF candidates & 223.3 & 84.9 & muons & 148.8 & 26.1 \\
-jets & 232.7 & 240.8 & taus & 65.8 & 9.6 \\
-MET & 24.5 & 7.9 & vertices & 52.3 & 42.7 \\
-tracks and hits & 880.5 & 45.0 & generator, simulation & 368.3 & 57.4 \\
-e/$\gamma$ & 116.5 & 39.6 & trigger & 200.4 & 125.9 \\
-calorimeter & 1118.2 & 75.5 & other & 592.5 & 57.1 \\
+PF candidates & 2041.1 & 195.1 & 179.8 & 48.7 \\
+jets & 352.8 & 156.1 & 97.0 & 54.4 \\
+MET & 2.1 & 2.0 & 3.8 & 1.9 \\
+tracks and hits & 6940.3 & 8.8 & 2914.5 & 7.8 \\
+e/$\gamma$ & 98.4 & 29.6 & 35.2 & 11.9 \\
+calorimeter & 3117.1 & 3.2 & 954.8 & 9.0 \\
+muons & 30.8 & 13.0 & 28.8 & 6.8 \\
+taus & 57.3 & 9.5 & 16.3 & 3.5 \\
+vertices & 112.5 & 11.3 & 21.8 & 11.2 \\
+generator and simulation & 1336.5 & 77.7 & 339.6 & 17.6 \\
+trigger & 194.8 & 124.5 & 62.7 & 36.0 \\
+other & 168.4 & 5.7 & 93.7 & 8.1 \\
 \midrule
-all & 4023.9 & 812.5 & & & \\
+all (649 and 136 products) & 14\,452.1 & 636.5 & 4748.0 & 216.7 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_content_run1_event1.png}
-\caption{The size of the event by kind of object (\code{mini\_28\_MiniAOD\_content\_run1\_event1.png}): the standard
-content of RECO (grey) and of MiniAOD (blue), on a logarithmic scale.}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize]
+\foreach \k/\r/\m [count=\i] in {PF candidates/2041.1/195.1, jets/352.8/156.1, MET/2.1/2.0,
+    tracks and hits/6940.3/8.8, e and $\gamma$/98.4/29.6, calorimeter/3117.1/3.2, muons/30.8/13.0, taus/57.3/9.5,
+    vertices/112.5/11.3, generator and simulation/1336.5/77.7, trigger/194.8/124.5, other/168.4/5.7} {
+  \pgfmathsetmacro{\y}{-0.55*\i}
+  \pgfmathsetmacro{\xr}{2.4*log10(\r)}
+  \pgfmathsetmacro{\xm}{2.4*log10(\m)}
+  \node[anchor=east] at (-0.1,\y) {\k};
+  \fill[black!30] (0,\y) rectangle (\xr,\y+0.2);
+  \fill[histfill] (0,\y-0.2) rectangle (\xm,\y);
+}
+\draw[histline] (0,-6.9) -- (9.6,-6.9);
+\foreach \t/\l in {0/1, 2.4/10, 4.8/100, 7.2/1000, 9.6/10\,000}
+  \draw[histline] (\t,-6.9) -- (\t,-6.8) node[pos=0, below=1pt] {\l};
+\node at (4.8,-7.55) {bytes of the numbers of the event per kind of object [kB], logarithmic};
+\fill[black!30] (6.3,-0.15) rectangle (6.7,0.05); \node[anchor=west] at (6.75,-0.05) {\code{RECOSIM}};
+\fill[histfill] (8.2,-0.15) rectangle (8.6,0.05); \node[anchor=west] at (8.65,-0.05) {\code{MINIAODSIM}};
+\end{tikzpicture}
+\caption{The size of the event by kind of object in the standard content of RECO (grey) and of MiniAOD (blue): the
+bytes of the numbers of table~\ref{tab:28_content}, on a logarithmic scale.}
 \label{fig:28_content}
 \end{figure}
 
-\subsection{Packed PF candidates}
+\begin{takeaway}
+A data tier is a list of keep and drop commands, and the last that matches a product decides. Applied to our files,
+\code{MINIAODSIM} keeps 136 products with $636.5\,$kB of numbers against 649 products and $14\,452\,$kB in
+\code{RECOSIM}: 4.4\,\%. The saving is in what MiniAOD does not keep at all, the hits, clusters and rec-hits of the
+tracker and the calorimeters ($10\,057$ of the $14\,452\,$kB), and in the PF candidates, packed from 359 to 71 bytes.
+The jets keep most of their size: they carry their $b$-tagging scores, with the names.
+\end{takeaway}
+
+\begin{pitfall}[a file of one event measures the description of its products]
+\code{edmEventSize}, the tool of the release that lists the size of every product, divides the size of each branch by
+the number of events (\path{PerfTools/EdmEvent/src/EdmEventSize.cc}, line 113), and for a branch without compressed
+bytes of its own, as the top branch of every product of our two files, it counts the branch object itself: the
+description of the product and of its sub-branches (lines 51--53 and 60--66), which the file stores once, in the
+header of the tree. In a file of many events this cost is shared; in a file of one event it is most of the size.
+\code{edmEventSize} gives \code{MINIAODSIM} $812.5\,$kB per event compressed, where the baskets of its 136 products
+hold $216.7\,$kB, and \code{RECOSIM} $6277.9\,$kB against $4748.0\,$kB; the ratio of the tiers becomes 12.9\,\% instead
+of 4.6\,\% (11.5\,\% in \path{ledger_28_MiniAOD.txt}, whose $7048.7\,$kB add the $770.7\,$kB of the HBHE infos). The empty \code{slimmedPhotons} (no photon in our event: 13 bytes of numbers, 235 compressed) takes
+$2.27\,$kB, the 67 \code{MINIAODSIM} products with fewer than 100 bytes of numbers take $194.6\,$kB, and a packed
+candidate comes out at 29 bytes ($78\,042/2667$) where its baskets hold 17 and its numbers 71. With one event, quote the
+numbers of the event, per object, or the compressed baskets, not \code{edmEventSize}.
+\end{pitfall}
+
+\begin{pitfall}[sizes from a megabyte on are printed as 1.475e+06]
+\code{edmEventSize} keeps the sizes as \code{double} (\path{PerfTools/EdmEvent/interface/EdmEventSize.h}, lines 40--41)
+and prints them with the default format of a C++ stream (\path{EdmEventSize.cc}, line 156): six significant digits, in
+exponent notation from $10^6$ bytes on. Of the 4102 products of the RECO file 23 come out like
+\code{1.475e+06}, $40.5\,$MB of the $64.2\,$MB it reports compressed, and a script that reads the columns as integers
+drops them without a word. The script of this chapter, \path{mini_28_MiniAOD.py}, did so until 14 December 2026: it
+lost four \code{RECOSIM} products, the strip clusters, the track extras, the hits of the tracks and the HBHE channel
+infos, $3024.8\,$kB, and gave \code{RECOSIM} 646 products and $4023.9\,$kB, MiniAOD 20.2\,\% of RECO. It now reads the
+columns as floating-point numbers and gives 650 products and $7048.7\,$kB, 11.5\,\%.
+\end{pitfall}
+
+\begin{phasetwo}[Phase-2 MiniAOD: e/$\gamma$ of the HGCAL and vertices with a time, in the simulation content only]
+Under the Phase-2 era \path{MicroEventContent_cff.py} adds three collections, and only to \code{MicroEventContentMC}:
+\code{slimmedElectronsHGC} and \code{slimmedPhotonsHGC} under \code{phase2\_hgcal}, \code{offlineSlimmedPrimaryVertices4D}
+under \code{phase2\_timing} (lines 220--226). The electrons and photons of the HGCAL, the Phase-2 endcap calorimeter,
+``are not yet in GED'', the particle-flow e/$\gamma$ (\code{gedGsfElectrons}, \code{gedPhotons},
+chapter~\ref{ch:21_PFCand}) from which \code{slimmedElectrons} and \code{slimmedPhotons} are made, ``so add companion collections for Phase-II
+MiniAOD production'' (\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py},
+lines 489--493). The 4D vertices are those found in $z$ and time (\code{offlinePrimaryVertices4D},
+section~\ref{sec:17_fit}). The Phase-2 \code{MINIAODSIM} has 119 commands against our 118: these three added, and the
+two lines that keep the CICADA score of the Level-1 trigger (chapter~\ref{ch:12_L1T}) gone: they come with the
+modifier of the Level-1 of 2024, ``Make CICADA available in AOD and miniAOD from 2024 on''
+(\path{L1Trigger/Configuration/python/L1Trigger_EventContent_cff.py}, lines 103--115), which the Phase-2 era does not
+carry. The data content \code{MINIAOD} of the same era has 95 commands and none of the three: a Phase-2 MiniAOD of collisions would have neither
+the e/$\gamma$ of the HGCAL nor the vertices with a time (the configurations are in the companion).
+\end{phasetwo}
+
+\begin{phasetwo}[the Phase-2 Level-1 trigger is not in MiniAOD]
+The \code{MINIAODSIM} commands keep two Level-1 triggers, the legacy one and that of Run~2 and Run~3, the Level-1 of
+our event (\path{MicroEventContent_cff.py}, lines 66--76: ``\code{\# old L1 trigger}'', ``\code{\# stage 2 L1
+trigger}''). \code{patTrigger}, whose L1 prescales
+of the HLT paths (\code{l1min}, \code{l1max}, lines 63--65) the MiniAOD keeps, is the same in the 2025 and the Phase-2
+configurations: it reads the stage-2 global trigger, \code{gtStage2Digis}, with \code{stageL1Trigger = 2}
+(\path{PhysicsTools/PatAlgos/python/triggerLayer1/triggerProducer_cfi.py}, lines 9 and 37). The 75 commands the
+release lists for the Phase-2 Level-1 (``\code{\# adding phase2 trigger}'', \path{L1Trigger_EventContent_cff.py},
+lines 183--262), among them the tracks of the track trigger and the Phase-2 global trigger (\code{l1tGTProducer},
+\code{l1tGTAlgoBlockProducer}, lines 259--260), are all in the \code{FEVTDEBUGHLT} content of the Phase-2 job and none
+in its \code{MINIAODSIM}. An analysis of a Phase-2 MiniAOD would find no Level-1 object of the trigger that selected
+its events.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 2: the packed PF candidates}
 \label{sec:28_packed}
 
-\textbf{What it does.} \code{packedPFCandidates} (\code{PATPackedCandidateProducer}) makes one
-\code{pat::PackedCandidate} for every PF candidate. Its \pt{} is kept as a 16-bit floating-point number, $\eta$ and
-$\phi$ as 16-bit integers over $\pm6$ and $\pm3.2$, its mass as a 16-bit float
+\code{packedPFCandidates} (\code{PATPackedCandidateProducer}) makes one \code{pat::PackedCandidate}, the object that
+the taggers of chapter~\ref{ch:25_BTag} read, for every PF candidate
+(\path{PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc}, line 236). Its \pt{} and mass are kept as 16-bit
+floating-point numbers, $\eta$ and $\phi$ as 16-bit integers over $\pm6$ and $\pm3.2$
 (\path{DataFormats/PatCandidates/src/PackedCandidate.cc}, lines 19--22). A charged candidate keeps the vertex it is
-associated with and the quality of that association (\code{fromPV()}, which CHS reads), and its track details: impact
-parameters, hits and a packed covariance, in one of four schemas according to its \pt{} and pixel hits. The PUPPI
-weights of chapter~\ref{ch:22_PUMit} are stored in each candidate in steps of $1/255$, both \code{puppiWeight} and the
-\code{puppiWeightNoLep} of chapter~\ref{ch:27_MET}. The tracks that are no PF candidate go to \code{lostTracks}.
+associated with and the quality of that association, which \code{fromPV()} reads (section~\ref{sec:17_assoc}), and its
+track: impact parameters, hits and 8 of the 15 elements of the covariance matrix, packed by one of four schemas
+according to its \pt{} and pixel hits (lines 293--321 of the producer). The PUPPI weights of
+section~\ref{sec:22_puppi} are stored in 8 bits, \code{puppiWeight} and \code{puppiWeightNoLep}, the weight of the PUPPI
+MET (chapter~\ref{ch:27_MET}). The tracks of no PF candidate go to \code{lostTracks} if they belong to a secondary
+vertex, are of high purity, or have $\pt>0.95\GeV$ with 8 hits and a pixel hit, or $\pt>2\GeV$
+(\path{PhysicsTools/PatAlgos/plugins/PATLostTracks.cc}, lines 224 and 265--269).
 
-\textbf{The parameters} (\path{params_28_MiniAOD.txt}): \code{inputCollection = particleFlow},
-\code{minPtForTrackProperties = 0.95} (full track details above it, or for a track of a secondary vertex),
-\code{minPtForLowQualityTrackProperties = 0}, \code{covariancePackingSchemas = 8, 264, 520, 776, 0} (with and without
-pixel hits above 0.95\,GeV, the same below, photons;
-\path{PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc}, lines 293--321), \code{covarianceVersion = 1},
-\code{minPtForChargedHadronProperties = 3} (the isolation flag), \code{PuppiSrc = puppi},
-\code{PuppiNoLepSrc = puppiNoLep}, \code{storeTiming = False}. \code{lostTracks}: \code{minPt = 0.95},
-\code{minHits = 8}, \code{minPixelHits = 1}, \code{passThroughCut = pt>2}.
+\begin{plainwords}[A number in 16 bits]
+A 32-bit float keeps 23 bits of mantissa, a 16-bit float 10: between two powers of two it has 1024 values, a relative
+step of $2^{-10}$, so rounding to the nearest loses at most half of it, $2^{-11}=4.9\times10^{-4}$ of the \pt. $\eta$ is
+an integer from $-32\,767$ to $32\,767$ over $\pm6$, a step of $1.83\times10^{-4}$; $\phi$ the same over $\pm3.2$, a step
+of $9.77\times10^{-5}$, plus a deliberate shift of at most $10^{-5}$ when it is read back, ``to break degeneracies in
+angular separations'' (\path{PackedCandidate.cc}, lines 62--66). Our candidates move by at most $4.83\times10^{-4}$
+in \pt, $9.2\times10^{-5}$ in $\eta$ and $5.8\times10^{-5}$ in $\phi$: half a step each, the shift included.
+\end{plainwords}
 
-\textbf{The numbers of the event} (figure~\ref{fig:28_packed}). The 2667 packed candidates match the 2667 PF
-candidates one for one, by type and direction. The rounding of \pt{} is at most $4.8\times10^{-4}$ of it, the median
-$1.7\times10^{-4}$: half a step of the 10-bit mantissa of a 16-bit float is $2^{-11}=4.9\times10^{-4}$. $\eta$ moves by
-at most $9.2\times10^{-5}$, $\phi$ by $5.8\times10^{-5}$. Summed over the event, the energy goes from $45\,764.36$ to
-$45\,765.29\GeV$, $+0.94\GeV$ or $2\times10^{-5}$ of it, and the \pt{} from $2893.36$ to $2893.40\GeV$. All 1635 charged
-candidates keep their track details: 341 in schema 8 and 16 in 264 (above $0.95\GeV$ or in a secondary vertex: 352
-are above), 1238 in 520 and 40 in 776; six charged hadrons above $3\GeV$ carry the flag ``isolated''. Of the 1957
-\code{generalTracks}, 1635 are in charged candidates and 67 in \code{lostTracks}: 255 are dropped. The weights are
-multiples of $1/255$: 2543 at 0, 98 at 1, 26 between, 20 values in all. Our $b$ jet has 14 daughters, packed
-candidates, eight of weight 1 and six between; their weighted sum has $69.59\GeV$, the raw jet $69.65\GeV$.
+The parameters (\path{params_28_MiniAOD.txt}): the input is \code{particleFlow}; the full track details go to the
+candidates above \code{minPtForTrackProperties} $=0.95\GeV$ and to the tracks of a secondary vertex; the schemas of
+\code{covariancePackingSchemas} are 8, 264, 520, 776 and 0 (with and without pixel hits above $0.95\GeV$, the same
+below, photons), with the tables of \code{covarianceVersion} 1; the charged hadrons above
+\code{minPtForChargedHadronProperties} $=3\GeV$ get the flag ``isolated''; the weights come from \code{puppi} and
+\code{puppiNoLep}; \code{storeTiming} is \code{False}, \code{pfCandidateTypesForHcalDepth} empty. \code{lostTracks}
+takes \code{minPt} $=0.95\GeV$, \code{minHits} $=8$, \code{minPixelHits} $=1$, the quality \code{highPurity} and the
+cut \code{pt>2}. The energy fractions of the PF candidates in the depths of the HCAL (section~\ref{sec:19_hcal}),
+which 2018 kept for the endcap, are not stored in Run~3: no type is listed, ``For now''
+(\path{PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py}, lines 41--45;
+\path{MicroEventContent_cff.py}, lines 137--139), and 2023 of our 2667 RECO candidates carry them.
 
-\begin{figure}[!htb]
+The 2667 packed candidates match the 2667 PF candidates one for one, by type and direction
+(figure~\ref{fig:28_packed}): the \pt{} moves by a median $1.68\times10^{-4}$ of itself, and summed over the event the
+energy goes from $45\,764.36$ to $45\,765.29\GeV$, $+0.94\GeV$ or $2\times10^{-5}$ of it. All 1635 charged candidates
+keep their track details: 341 in schema 8 and 16 in 264 (above $0.95\GeV$, 352 of them, or in a secondary vertex), 1238
+in 520 and 40 in 776; six charged hadrons above $3\GeV$ carry the flag ``isolated''. Of the 1957 \code{generalTracks},
+1635 are in charged candidates and 67 in \code{lostTracks}; the 255 dropped are all below $1.8\GeV$ and none is of high
+purity. The weights take 20 values, all multiples of $1/255$: 2543 at 0, 98 at 1 and 26 between. Our $b$ jet has 14
+daughters, packed candidates: seven charged particles and one photon of weight 1, and six photons of weight 0.9961.
+Their sum weighted with the stored weights has $69.592\GeV$, the raw jet $69.652\GeV$.
+
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_packed_run1_event1.png}
-\caption{The rounding of \pt{} in the packed candidates (\code{mini\_28\_MiniAOD\_packed\_run1\_event1.png}): the
-relative change against \pt, charged (blue) and neutral (orange), and half a step of the 16-bit float (red).}
+\includegraphics[width=0.8\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_packed_run1_event1.png}
+\caption{The rounding of \pt{} in the packed candidates (\code{mini\_28\_MiniAOD.pdf}, page 2): the relative change
+against the \pt{} of the PF candidate, charged (blue) and neutral (orange), and half a step of the 16-bit float, $2^{-11}$
+(red); candidates kept exactly are drawn at $1.2\times10^{-7}$.}
 \label{fig:28_packed}
 \end{figure}
 
-\subsection{Slimmed jets, MET and the generator}
+\begin{takeaway}
+A packed candidate holds a PF candidate in 71 bytes instead of 359: \pt, $\eta$, $\phi$ and mass in 16 bits each, the
+vertex and the quality of the association, the track in 8 packed elements of its covariance, the PUPPI weights in 8
+bits. The rounding is below $5\times10^{-4}$ per candidate and $2\times10^{-5}$ for the energy of the event; what goes
+for good are the links to the tracks, the clusters and the blocks, and the HCAL depths.
+\end{takeaway}
+
+\begin{pitfall}[the PUPPI weights are cut down, not rounded]
+\code{setPuppiWeight} stores \code{packedPuppiweight\_ = std::numeric\_limits<uint8\_t>::max() * p}
+(\path{PackedCandidate.cc}, line 431): the product, a \code{float}, is converted to an 8-bit integer, which drops its
+fraction. A weight is stored as the multiple of $1/255$ below it, not the nearest: all 2667 of our candidates follow
+$\lfloor255w\rfloor/255$, 2653 would follow rounding. The 26 weights between 0 and 1 lose 0.0022 on average and up to
+0.0039, a whole step, always downward, and a weight just below 1 becomes $254/255=0.9961$: the six photons of our $b$
+jet, of weights 0.99947 to 0.999998 in RECO, lose 0.3 to 0.4\,\% each. The weight without leptons, stored as a
+difference in 8 bits (line 432), is cut the same way. A jet or a MET rebuilt from MiniAOD with \code{puppiWeight()} is
+lower than the one PUPPI made: our $b$ jet $69.592\GeV$ against its raw $69.652\GeV$, the weighted \pt{} of the event
+$331.708$ against $331.901\GeV$. It is small, but it is a bias, not a resolution: it does not average out over jets.
+\end{pitfall}
+
+\begin{phasetwo}[the track errors of a Phase-2 candidate are packed against the table of the old pixel detector]
+A packed candidate stores each of the 8 elements of its covariance as the logarithm of its ratio to the mean of tracks
+of the same \pt, \abseta{} and number of hits, read from a table, in 2 to $16\,384$ steps (\path{PackedCandidate.cc},
+lines 85--93; \path{CovarianceParameterization.cc}, lines 151--195; \path{DataFormats/Math/interface/liblogintpack.h},
+lines 27--43). For schema 8 the squared error of $d_{sz}$ has $16\,384$ steps between $e^{-4}$ and $e^4$ times the
+table: it survives the table. For schema 520 the squared error of $q/p$ has two values, the table or $e^{-3}$ times it:
+1035 of our 1238 such candidates carry exactly the table, 202 the lower value, so their error is that of the table, not
+their own. The table is chosen by \code{covarianceVersion}, ``\code{0 is Phase0, 1 is Phase1}''
+(\path{packedPFCandidates_cfi.py}, line 21): 1 under \code{phase1Pixel} (lines 31--32), which the eras carry from 2017
+on (\path{Configuration/Eras/python/Era_Run2_2017_cff.py}, line 32) and the Phase-2 era removes
+(\path{Era_Phase2_cff.py}, line 23). The Phase-2 job packs with version 0, the pixel detector of Run~1, in
+\code{packedPFCandidates} and \code{lostTracks} alike; the release holds no table for the Phase-2 tracker (the
+external \path{data-DataFormats-PatCandidates} V01-01-00 has versions 0 and 1 only), and both stop at $\abseta=2.5$,
+where the Phase-2 tracker goes to 4: 173 of our 1635 candidates, up to $\abseta=2.93$, already fall in the last bin. At
+our candidates version 0 is 0.44 to 1.14 times version 1 for the $q/p$ error of schema 520. And one process loads one
+version only (``Attempting to load multiple covariance version in same process'',
+\path{PackedCandidate.h}, lines 1114--1119): a job cannot read the track errors of a 2025 and of a Phase-2 MiniAOD
+together. The $b$-tagging side of it is in chapter~\ref{ch:25_BTag}.
+\end{phasetwo}
+
+\begin{phasetwo}[a time in each Phase-2 candidate, and nothing links it to the 4D vertices]
+Under \code{phase2\_timing} the Phase-2 configuration sets \code{storeTiming = True} (\path{packedPFCandidates_cfi.py},
+lines 47--48) with an empty \code{timeMap}, so the producer copies the time of the PF candidate when it has one
+(\path{PATPackedCandidateProducer.cc}, lines 405--417): the time of the MTD for the charged hadrons, none for the
+candidates made of clusters (section~\ref{sec:21_neu}). It is stored relative to the time of the vertex of the
+candidate (\path{PackedCandidate.h}, lines 993--1013), its error in 8 bits on a logarithmic scale from $2\ps$ to
+$0.5\ns$, ``constant *relative* precision of about 2\%'' (\path{PackedCandidate.cc}, lines 474--484), the time in
+steps of $1/64$ of that error (lines 515--530). That vertex is the slimmed copy of \code{offlinePrimaryVertices}, found
+in $z$ alone and given a time after the fit (section~\ref{sec:17_fit}). The vertices found in $z$ and time are written
+beside them as \code{offlineSlimmedPrimaryVertices4D} (step~1), but no packed candidate points to them, \code{fromPV()}
+is decided without the time (section~\ref{sec:17_assoc}), and the PUPPI weights stored next to it are computed without
+it (chapter~\ref{ch:22_PUMit}). In our 2025 file \code{timeError()} is $-1$ for all 2667 candidates.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: slimmed jets, MET, generator particles and vertices}
 \label{sec:28_slim}
 
-\textbf{What it does.} The PAT jets are selected by their corrected \pt{} and then \emph{slimmed}: they keep references
-to their packed candidates instead of their PF candidates, and the b tagging, the corrections and the generator match
-of chapters~\ref{ch:24_JEC} and~\ref{ch:25_BTag}. The MET is one \code{pat::MET} per kind, with the variants of
-chapter~\ref{ch:27_MET}. The generator particles are split in two: \code{prunedGenParticles}, the history (hard
-process, heavy hadrons and their decays, leptons, neutrinos), chosen by a list of rules, and
-\code{packedGenParticles}, the stable particles, packed like the PF candidates. The vertices lose their tracks.
+The PAT jets are selected by their corrected \pt{} and then \emph{slimmed}: they keep references to their packed
+candidates instead of their PF candidates, with the $b$ tagging, the corrections and the generator match of
+chapters~\ref{ch:24_JEC} and~\ref{ch:25_BTag}. The MET is one \code{pat::MET} per kind with the variants of
+chapter~\ref{ch:27_MET}: \code{slimmedMETs} $42.50\GeV$ ($60.80\GeV$ raw), \code{slimmedMETsPuppi} $24.14\GeV$. The
+generator particles are split in two: \code{prunedGenParticles}, the history (hard process, heavy hadrons and their
+decays, leptons, neutrinos), chosen by a list of rules, and \code{packedGenParticles}, the stable particles, packed like
+the PF candidates. The vertices lose their tracks. The calorimeter jets (\code{ak4CaloJets},
+section~\ref{sec:23_others}) and the \emph{JPT jets} (jet plus tracks: calorimeter jets whose energy is corrected with
+the momenta of the tracks inside them) are kept above a threshold.
 
-\textbf{The parameters}: \code{selectedPatJets}: \code{pt > 15}; \code{selectedPatJetsPuppi}: \code{pt > 10};
-\code{slimmedJets}, \code{slimmedJetsPuppi}, \code{slimmedGenJets} (from \code{ak4GenJetsNoNu}): no further cut.
-\code{prunedGenParticles}: 33 rules, beginning with \code{drop *} and keeping, among others, the leptons, the neutrinos,
-the $B$ and $D$ hadrons with their daughters (\code{keep++ (400 < abs(pdgId) < 600) || (4000 < abs(pdgId) < 6000)}),
-the quarks and gluons of the hard process; \code{packedGenParticles}: the stable particles with \code{maxRapidity = 6}.
+The parameters. MiniAOD keeps the CHS jets above a corrected \pt{} of $15\GeV$ and the PUPPI jets above $10\GeV$
+(\code{selectedPatJets} and \code{selectedPatJetsPuppi}, \path{miniAOD_tools.py}, lines 104 and 424); the slimmers
+\code{slimmedJets} and \code{slimmedJetsPuppi}, and \code{slimmedGenJets}, made from \code{ak4GenJetsNoNu}, cut no
+further; \code{slimmedCaloJets} keeps \code{pt>20},
+\code{slimmedJPTJets} \code{pt>25 \&\& abs(eta) < 2.2}. \code{prunedGenParticles} applies 33 rules in order, each
+setting the flag of every particle it matches (\path{PhysicsTools/HepMCCandAlgos/plugins/GenParticlePruner.cc}, lines
+198--233), so that, as in step~1, the last match decides. Rules 4 to 6 show it: \code{keep++} the $B$ and $D$ hadrons
+with all their descendants, \code{drop status == 1}, \code{keep+} the $B$ and $D$ hadrons with their first daughters;
+a heavy hadron keeps its own decay products, stable or not, and loses the stable particles further down.
+\code{packedGenParticles} keeps the stable particles within \code{maxRapidity} $=6$.
+\code{offlineSlimmedPrimaryVertices} (\code{PATVertexSlimmer}) rewrites each vertex with its position, covariance,
+time, $\chi^2$ and degrees of freedom and no track (\path{PATVertexSlimmer.cc}, line 59), the covariance of every
+vertex but the first cut to a 10-bit mantissa (lines 52--58).
 
-\textbf{The numbers of the event} (figure~\ref{fig:28_slim}). Of the 127 CHS jets, 9 pass $15\GeV$; the 118 dropped
-have $426\GeV$ of corrected and $1542\GeV$ of raw \pt{} between them: soft jets of pileup, whose raw \pt{} the L1 of
-chapter~\ref{ch:24_JEC} mostly removes. Of the 11 PUPPI jets 9 pass $10\GeV$ (the two dropped have 8.3 and $9.2\GeV$).
-All 27 generator jets are kept, from 3.2 to $115.9\GeV$. Of the 1846 generator particles, 114 are pruned in and 605
-packed: those of the 634 stable ones within $\lvert y\rvert<6$. The truth of our event survives: both $b$ quarks, the $B^-$ with
-its three daughters ($\bar\nu_e$, $e^-$, $D^*_0(2300)^0$), the $B^+$ with its five, the antineutrino ($37.46\GeV$). The
-vertices keep their positions, all 50, but none of their 1115 tracks. Electrons 3 of 3, muons 4 of 6, photons none of
-none, taus 2 of 47 pass their selections.
+Of the 127 CHS jets 9 pass $15\GeV$ (figure~\ref{fig:28_slim}); the 118 dropped have $426.3\GeV$ of corrected and
+$1541.9\GeV$ of raw \pt{} between them: soft jets of pileup, whose raw \pt{} \code{L1FastJet} mostly removes
+(chapter~\ref{ch:24_JEC}). Of the 11 PUPPI jets 9 pass $10\GeV$; the two dropped have $17.5\GeV$ between them. All 27
+generator jets are kept, from 3.2 to $115.9\GeV$. Of the 1846 generator particles, 114 are pruned in, and 605 of the
+634 stable ones, those within $\lvert y\rvert<6$, are packed. The truth of our event survives: both $b$ quarks of the
+hard process with their later copies (13 $b$ quarks in all), the $B^-$ with its three daughters ($\bar\nu_e$, $e^-$,
+$D^*_0(2300)^0$), the $B^+$ with its five, the antineutrino of $37.46\GeV$. The 50 vertices keep their positions and
+none of their 1115 tracks; the covariance of the first is unchanged, that of the others within $8.9\times10^{-4}$.
+Electrons 3 of 3, muons 4 of 6, photons none of none and taus 2 of 47 pass their selections; 28 calorimeter jets pass
+$20\GeV$.
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_slim_run1_event1.png}
-\caption{The jets of the PAT job before the selection (\code{mini\_28\_MiniAOD\_slim\_run1\_event1.png}): CHS (blue,
-$\pt>15\GeV$) and PUPPI (red, $\pt>10\GeV$); full: kept, open: dropped.}
+\includegraphics[page=3,width=0.8\textwidth]{28_MiniAOD/out/mini_28_MiniAOD.pdf}
+\caption{The jets of the PAT job before the selection (\code{mini\_28\_MiniAOD.pdf}, page 3): CHS (blue, $\pt>15\GeV$)
+and PUPPI (red, $\pt>10\GeV$) against their corrected \pt; full: kept, open: dropped; the rows only separate the
+markers.}
 \label{fig:28_slim}
 \end{figure}
 
+\begin{takeaway}
+MiniAOD keeps the jets an analysis will use, 9 CHS jets above $15\GeV$ and 9 PUPPI jets above $10\GeV$, with
+everything attached; the 118 CHS jets it drops are pileup. The generator record keeps the hard process and the decays
+of our $b$ hadrons, and the stable particles; the vertices keep their positions and lose their tracks: from here on the
+tracks of a vertex are found only through the packed candidates that point to it.
+\end{takeaway}
+
+\begin{pitfall}[slimmedJPTJets keeps the JPT jets it was meant to link, and drops the others]
+\code{JPTJetSlimmer} looks for the calorimeter jet of each selected JPT jet in \code{slimmedCaloJets}
+(\path{PhysicsTools/PatAlgos/plugins/JPTJetSlimmer.cc}, lines 49--58), ``necessary for recalibration JPTJet at
+MiniAod'' (lines 47--48), but it writes the JPT jet only inside \code{if (icalo < 0)} (lines 60--71), when that
+calorimeter jet is \emph{not} found, together with a copy of it; when it is found, nothing is written. The cuts make
+the second case the rule: a JPT jet above $25\GeV$ (\path{slimmedJPTJets_cfi.py}, line 6) mostly has its calorimeter
+jet above the $20\GeV$ of \code{slimmedCaloJets} (\path{slimmedCaloJets_cfi.py}, line 5). In our event 3 of the 52 JPT
+jets pass, $81.31\GeV$ at $\eta=-1.563$ (the JPT version of our $b$ jet, from a calorimeter jet of $64.19\GeV$), $31.24$
+and $26.52\GeV$; all three calorimeter jets are in \code{slimmedCaloJets}, and \code{slimmedJPTJets}, which the 2025
+MiniAOD keeps (\path{MicroEventContent_cff.py}, line 16), is empty. Only JPT jets whose calorimeter jet stays below
+$20\GeV$ reach MiniAOD.
+\end{pitfall}
+
+\begin{phasetwo}[the HGCAL e/$\gamma$ come with cuts that the 2025 ones do not have]
+The Phase-2 companions of step~1 are selected with \code{"!isEB \&\& pt >= 10."} for the electrons and
+\code{"!isEB \&\& pt >= 15."} for the photons (\path{RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py}, lines 46
+and 97), made from \code{cleanedEcalDrivenGsfElectronsHGC} and \code{photonsHGC}, while \code{selectedPatElectrons} and
+\code{selectedPatPhotons} have an empty cut in both configurations. Two of our three electrons are outside the barrel:
+the one of $12.50\GeV$ at $\eta=-1.565$, the electron of a photon conversion in our $b$ jet
+(section~\ref{sec:18_gsf}), would be kept, the one of $3.94\GeV$ at $\eta=1.861$ not. A soft electron in the endcap
+reaches a Phase-2 MiniAOD only above $10\GeV$. Everything else this step reads is the same in both configurations: \code{selectedPatJets},
+\code{selectedPatJetsPuppi}, \code{slimmedJets}, \code{slimmedJetsPuppi}, \code{slimmedMETs}, \code{prunedGenParticles},
+\code{packedGenParticles}, \code{slimmedGenJets}, \code{slimmedCaloJets} and \code{slimmedJPTJets}; only
+\code{selectedPatMuons} gains the identifications of the new GEM and ME0 muon chambers (\path{miniAOD_tools.py}, lines
+107--108).
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:28_ledger}
 
 The ledger (table~\ref{tab:28_ledger}) follows each collection from RECO to MiniAOD. \emph{Energy}: the PF candidates
-keep their \pt{} to $10^{-5}$; the tracks keep 93\,\% of theirs, as packed candidates and lost tracks; the CHS jets
-45\,\%, the PUPPI jets 95\,\%; the stable generator particles 98\,\%. \emph{Found}: the event is 20\,\% of its RECO
-size. Figure~\ref{fig:28_event} shows the packed candidates around our $b$ jet.
+keep their summed \pt{} to $1.5\times10^{-5}$ ($2893.36$ to $2893.40\GeV$); the tracks keep 92.8\,\% of theirs, as packed
+candidates and lost tracks; the CHS jets 44.9\,\%, the PUPPI jets 94.6\,\%; the stable generator particles 98.1\,\%. The
+energy that goes is that of the soft pileup jets and of soft tracks of low quality, not of our collision: our two jets,
+their daughters and the history of their $b$ hadrons are all kept. \emph{Found}: the event is 4.4\,\% of its RECO size
+by its numbers; the file gives 11.5\,\%, the \code{edmEventSize} of the 650 products (step~1, first yellow box). Figure~\ref{fig:28_event} shows the packed candidates around our $b$ jet.
 
-\begin{table}[!htb]
+\begin{table}[htb]
 \centering\footnotesize\setlength{\tabcolsep}{2.5pt}
-\caption{The ledger of the slimming (\code{ledger\_28\_MiniAOD.txt}): count and scalar sum of \pt{} (GeV) of each
-collection in RECO (for the jets: the PAT jets before the selection) and in MiniAOD.}
+\caption{The ledger of the slimming (\code{ledger\_28\_MiniAOD.txt}, section 1): count and scalar sum of \pt{} (GeV)
+of each collection in RECO (for the jets: the PAT jets before the selection) and in MiniAOD; the sizes: section 2 of
+the file (\code{edmEventSize}, 650 products) and the numbers of step~1 (649 products of a standard job).}
 \label{tab:28_ledger}
 \begin{tabular}{@{}l l r r l r r r@{}}
 \toprule
@@ -241,15 +455,17 @@ electrons & \code{gedGsfElectrons} & 3 & 22.73 & \code{slimmedElectrons} & 3 & 2
 muons & \code{muons} & 6 & 6.44 & \code{slimmedMuons} & 4 & 4.66 & 72.4\,\% \\
 taus & \code{hpsPFTauProducer} & 47 & 221.78 & \code{slimmedTaus} & 2 & 79.19 & 35.7\,\% \\
 \midrule
-\multicolumn{8}{@{}l}{size: \code{RECOSIM} $4023.9\,$kB $\to$ \code{MINIAODSIM} $812.5\,$kB per event (20.2\,\%);
-PF candidates $114.2\to78.0\,$kB} \\
+\multicolumn{8}{@{}l}{size (section 2, \code{edmEventSize}): $7048.7\to812.5\,$kB, 11.5\,\%; PF candidates
+$114.2\to78.0\,$kB, 29.3 bytes each} \\
+\multicolumn{8}{@{}l}{size (step~1): numbers $14\,452.1\to636.5\,$kB, 4.4\,\%; baskets $4748.0\to216.7\,$kB,
+4.6\,\%; PF candidate 359 $\to$ 71 bytes} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\includegraphics[width=\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_event_run1_event1.png}
+\includegraphics[width=0.8\textwidth]{28_MiniAOD/out/mini_28_MiniAOD_event_run1_event1.png}
 \caption{The packed candidates around our $b$ jet (\code{mini\_28\_MiniAOD\_event\_run1\_event1.png}): their PUPPI
 weight (colour), type (shape), whether they keep track details (black ring), and the \pt{} of the daughters of the jet
 above $2\GeV$.}
@@ -257,113 +473,4 @@ above $2\GeV$.}
 \end{figure}
 
 \FloatBarrier
-\end{sloppypar}
-\section{Open problems for Phase-2}
-\label{sec:28_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:24_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the RECO, PAT and NANO job of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the same job in
-the settings of our event (\code{-s RAW2DIGI,L1Reco,RECO,RECOSIM,PAT,NANO}, \code{Run3\_2025},
-\code{150X\_mcRun3\_2025\_realistic\_v1}; our MiniAOD was written by the PAT job of chapter~\ref{ch:24_JEC}). The
-\code{outputCommands} of the two \code{MINIAODSIM} output modules, the lists of what the file keeps, were compared line
-by line, and the reference tables of the track errors shipped with the release were read with ROOT. No Phase-2 job was
-run on the event.
-
-\textbf{The track errors of a Phase-2 packed candidate are written against the table of the old pixel detector.} A
-packed candidate does not store the 15 numbers of the covariance matrix of its track (the errors of $q/p$, of the two
-angles and of the two impact parameters $d_{xy}$ and $d_{sz}$, and their correlations). It stores 8 of them, each as its
-ratio to the average of tracks with the same \pt, \abseta{} and number of hits, read from a table, on a logarithmic
-scale of 2 to 16384 steps (\path{DataFormats/PatCandidates/src/PackedCandidate.cc}, lines 85--93;
-\path{CovarianceParameterization.cc}, lines 151--195; \path{DataFormats/Math/interface/liblogintpack.h}, lines 27--43).
-The table is chosen by \code{covarianceVersion}, ``\code{0 is Phase0, 1 is Phase1}''
-(\path{PhysicsTools/PatAlgos/python/slimming/packedPFCandidates_cfi.py}, line 21): the default 0 becomes 1 only under
-the modifier \code{phase1Pixel} (lines 31--32), which the eras carry from \code{Run2\_2017} on
-(\path{Configuration/Eras/python/Era_Run2_2017_cff.py}, line 32) and which the Phase-2 era removes
-(\code{Run3\_noMkFit.copyAndExclude([phase1Pixel,\ldots])}, \path{Era_Phase2_cff.py}, line 23).
-\code{packedPFCandidates} differs between the two dumps in two parameters, and this is one: 1 in our job, 0 in Phase-2
-(the same in \code{lostTracks}). The external \path{data-DataFormats-PatCandidates} V01-01-00 pinned by the release
-holds the tables of versions 0 and 1 only, nothing for the Phase-2 tracker, and both stop at $\abseta=2.5$: a Phase-2
-track between 2.5 and 4.0, where its vertices still take tracks (section~\ref{sec:17_phase2}), would be read in the
-overflow bin, as 173 of the 1635 charged candidates of our event (up to $\abseta=2.93$) already are. How much a wrong
-table matters depends on the element. The squared error of $d_{sz}$, from which \code{dzError()} is taken, is kept in
-steps of 0.05\,\% between $e^{-4}$ and $e^{4}$ times the table for the tracks with pixel hits above $0.95\GeV$ or in a
-secondary vertex (schema 8): it survives a wrong table unless the ratio leaves that range, which with the right table
-already happens for 7 of the 341 such candidates of our event. The squared error of $q/p$ of a candidate below
-$0.95\GeV$ with pixel hits (schema 520) has two possible values, the table or $e^{-3}$ times it: 1035 of our 1238 such
-candidates, more than half of the 1635 charged ones, carry exactly the value of the table, 202 the lower one. The errors
-of \pt, $\eta$ and $\phi$ of the track rebuilt from a packed candidate are ``\code{parameterized}'' by design
-(\path{PackedCandidate.h}, lines 787--788); in Phase-2 they would be built on the averages of the old pixel detector. At
-the \pt, \abseta{} and hits of our candidates, the table of version 0 is already a median 0.85 times that of version 1
-for the squared $q/p$ error (0.44 to 1.13 for 80\,\% of the schema-520 candidates) and 1.83 times for that of $d_{sz}$
-(schema 8: 1.01 to 2.74). And one process can load one table only (``\code{Attempting to load multiple covariance
-version in same process. This is not supported.}'', \path{PackedCandidate.h}, lines 1114--1119): a job could not read
-the track errors of a 2025 and of a Phase-2 MiniAOD together.
-
-\textbf{Phase-2 writes a time into the packed candidates, and decides \code{fromPV} without it.} Under
-\code{phase2\_timing} the Phase-2 dump has \code{storeTiming = True} (\path{packedPFCandidates_cfi.py}, lines 47--48;
-\code{False} in ours) with an empty \code{timeMap}, so the producer copies the time of the PF candidate when it is valid
-(\path{PhysicsTools/PatAlgos/plugins/PATPackedCandidateProducer.cc}, lines 405--417): the time measured by the timing
-layer MTD for the charged hadrons, none for the candidates made of clusters (section~\ref{sec:21_phase2}). It is stored
-relative to the time of the vertex of the candidate (\path{PackedCandidate.h}, line 1013), with its error in 8 bits on a
-logarithmic scale, ``\code{minimum value 0.002 = 2ps}'', ``\code{maximum value 0.5 ns}'', ``\code{constant *relative*
-precision of about 2\%}'' (\path{PackedCandidate.cc}, lines 474--484), and the time in steps of $1/64$ of that error up
-to about 260 errors (lines 515--530). That vertex is the slimmed copy of \code{offlinePrimaryVertices}, which keeps the
-time computed after the fit from its tracks (\code{fromTracksPID},
-\path{RecoVertex/Configuration/python/RecoVertex_cff.py}, lines 87--90; \path{PATVertexSlimmer.cc}, line 59); the
-vertices of the annealing in $z$ and $t$ are written beside them as \code{offlineSlimmedPrimaryVertices4D}
-(\path{MicroEventContent_cff.py}, lines 224--226), but no packed candidate points to them. The vertex of each charged
-candidate and the quality read later by \code{fromPV()}, and through it by CHS on MiniAOD (section~\ref{sec:17_phase2}),
-come from \code{primaryVertexAssociation}, the same in both dumps, with \code{useTiming = False}
-(\path{CommonTools/RecoAlgos/plugins/PrimaryVertexSorter.h}, line 377). A track fitted into a vertex takes that vertex
-(\path{CommonTools/RecoAlgos/src/PrimaryVertexAssignment.cc}, lines 78--79); any other takes the vertex nearest in $z$,
-and is called compatible with it (\code{CompatibilityDz}) only if $\Delta z<0.1\cm$, $\Delta z$ is below 5 times its
-error and the error of the track below $0.05\cm$ (lines 114--122; \path{PrimaryVertexSorter.h}, lines 366--368). In our
-event 1022 of the 1635 charged candidates got their vertex from a fit and 166 from this window; the first of the 50
-vertices, that of our signal ($z=3.114\cm$, chapter~\ref{ch:17_Vertex}), has two others within $1\mm$, at 0.65 and
-$0.92\mm$. With the luminous regions of section~\ref{sec:17_phase2} ($\sigma_z=4.257\cm$ in the Phase-2 beam spot,
-$3.594\cm$ in ours and in our file), a window of $\pm1\mm$ at the centre holds on average 3.7 collisions at 200 against
-1.4 at 64, if the collisions are spread as a Gaussian of that width. The time that could separate them would be in the
-file, next to a \code{fromPV} computed without it. The PUPPI weights stored in each candidate, in steps of $1/255$
-(\path{PackedCandidate.cc}, lines 428--442; in our event 2543 of the 2667 weights are 0, 98 are 1 and 26 lie between),
-would be those of the Phase-2 tune of section~\ref{sec:22_phase2}, which has no time input either. In our 2025 file no
-candidate has a time: \code{timeError()} is $-1$ for all 2667, and the vertices have $t=0$.
-
-\textbf{The e/$\gamma$ of the HGCAL go into companion collections with cuts; the rest of the slimming is that of 2025.}
-The Phase-2 \code{MINIAODSIM} has 119 commands, ours 118. Phase-2 lacks the two lines that keep the CICADA score of the
-L1 (``\code{Make CICADA available in AOD and miniAOD from 2024 on}'',
-\path{L1Trigger/Configuration/python/L1Trigger_EventContent_cff.py}, lines 105--112) and adds three collections:
-\code{slimmedElectronsHGC} and \code{slimmedPhotonsHGC} under \code{phase2\_hgcal}, and
-\code{offlineSlimmedPrimaryVertices4D} under \code{phase2\_timing} (\path{MicroEventContent_cff.py}, lines 220--226).
-The electrons and photons of the HGCAL, the Phase-2 endcap calorimeter, ``\code{are not yet in GED}'' (not among the
-\code{reducedGedGsfElectrons} and \code{reducedGedPhotons}, the e/$\gamma$ of particle flow from which
-\code{slimmedElectrons} and \code{slimmedPhotons} are made), ``\code{so add companion collections for Phase-II MiniAOD
-production}'' (\path{miniAOD_tools.py}, lines 489--493), made from \code{cleanedEcalDrivenGsfElectronsHGC} and
-\code{photonsHGC}. Where \code{selectedPatElectrons} and \code{selectedPatPhotons} have an empty cut in both dumps, the
-companions keep ``\code{!isEB \&\& pt >= 10.}'' for the electrons and 15 for the photons
-(\path{RecoEgamma/EgammaTools/python/slimmedEgammaHGC_cff.py}, lines 46 and 97). Two of the three
-\code{slimmedElectrons} of our event are outside the barrel (\code{isEB} false): with that cut, the one of $12.5\GeV$ at
-$\eta=-1.565$ would be kept, the one of $3.9\GeV$ at $\eta=1.861$ not. Everything else this chapter reads is the same in
-both dumps: the thresholds of \code{packedPFCandidates} (track details above $0.95\GeV$, isolation flags above $3\GeV$),
-\code{selectedPatJets} ($\pt>15\GeV$), \code{selectedPatJetsPuppi} ($\pt>10\GeV$), \code{slimmedJets},
-\code{slimmedJetsPuppi}, \code{slimmedMETs}, \code{prunedGenParticles}, \code{packedGenParticles} and
-\code{slimmedGenJets}; only \code{selectedPatMuons} gains the muon IDs of the new GEM and ME0 chambers
-(\path{miniAOD_tools.py}, lines 107--108). There is one packed candidate per PF candidate
-(\path{PATPackedCandidateProducer.cc}, lines 236, 283 and 332), 29 bytes each after compression in our file (78.0\,kB
-for 2667, \code{edmEventSize}); Phase-2 fills their time fields, empty in our file, and adds a second vertex collection.
-
-\textbf{The trigger information of the Phase-2 MiniAOD is that of Run~3.} The \code{MINIAODSIM} commands keep the
-``\code{old L1 trigger}'' and the ``\code{stage 2 L1 trigger}'' of Run~2 and Run~3 (\path{MicroEventContent_cff.py},
-lines 66--76), the L1 of our event (chapter~\ref{ch:12_L1T}). \code{patTrigger}, whose L1 prescales of the HLT paths
-(\code{l1min}, \code{l1max}; \path{MicroEventContent_cff.py}, lines 63--65) the MiniAOD keeps, is the same in both
-dumps: it reads the L1 from \code{gtStage2Digis}, the unpacker of the stage-2 global trigger (FED 1404), with
-\code{stageL1Trigger = 2} (\path{PhysicsTools/PatAlgos/python/triggerLayer1/triggerProducer_cfi.py}, lines 9 and 37).
-The 75 commands that the release lists for the Phase-2 L1 trigger (``\code{\# adding phase2 trigger}'',
-\path{L1Trigger_EventContent_cff.py}, lines 183--265), among them the tracks of the track trigger
-(\code{l1tTTTracksFromTrackletEmulation}) and its global trigger (\code{l1tGTProducer}, \code{l1tGTAlgoBlockProducer}),
-are all in the \code{FEVTDEBUGHLT} content of the same Phase-2 job and none is in its \code{MINIAODSIM}. An analysis of
-a Phase-2 MiniAOD would have only the collections of the stage-2 trigger to look at, and none of the Phase-2 L1 products
-that the same job keeps in its larger output.
 \end{sloppypar}

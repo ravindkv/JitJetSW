@@ -1,7 +1,58 @@
 # Writing a chapter of the JitJet book
 
-The rules are `Journey/ConstitutionV1.txt`; this file is the practical companion for whoever writes or extends a chapter
-(a student, or a tool). One chapter = one stage of the journey of the ONE bbbar event (run 1, lumi 1, event 1).
+The rules are `Journey/ConstitutionV2.txt` (since 13 December 2026; the earlier rules are `ConstitutionV1.txt`, git tag
+`ConstitutionV1`); this file is the practical companion for whoever writes or extends a chapter (a student, or a tool).
+One chapter = one stage of the journey of the ONE bbbar event (run 1, lumi 1, event 1).
+
+## The migration to ConstitutionV2
+
+The chapters move to V2 one by one in reading order, so that every word, argument and number is explained once, in the
+first chapter that needs it: 01_ME .. 29_NanoAOD are done (01_ME is the model of the layout below); 30_TTbar
+(Rule G1) still follows V1, described in the sections after this one. A chapter with `\begin{takeaway}` boxes is checked against V2 by
+`doc/chapter/checkChapter.sh <XX_YYY>`, the others against V1.
+
+### The .tex chapter under V2 (Rule B)
+
+```latex
+\chapter{\Eplus{} XX -- Name: one line that says what happens to the event here}   % B0: the energy tag
+\label{ch:XX_YYY}
+\section{What this chapter is about}      % B1: the physics in 1-2 paragraphs; optionally a TikZ chain of the steps
+\section{From the previous chapter}        % B2: the file, the products and the numbers it starts from (Rule D2)
+\section{Step 1: ...}                      % B3: one section per step, label sec:XX_<step>, in this order:
+                                           %   B3-1 the maths/physics in plain words (a grey plainwords box per key idea)
+                                           %   B3-2 the objects, the parameters (value and where set), the numbers of the
+                                           %        event, a worked example
+                                           %   B3-3 a few plots: a page of out/, or TikZ drawn from numbers of out/
+\begin{takeaway} ... \end{takeaway}        %   B3-4 blue: exactly one per step
+\begin{pitfall}[short title] ... \end{pitfall}     % B3-5 yellow, Run-3 (2025): none or more, one per problem
+\begin{phasetwo}[short title] ... \end{phasetwo}   % B3-6 red, Phase-2: none or more, one per problem
+\section{Step 2: ...}
+\section{Ledger and display}               % B4: only if the tag is not [E0]: the ledger table + the eta-phi display
+```
+
+- Every box is ONE paragraph (no blank line inside; `checkChapter.sh` warns), under half a page: a framed minipage
+  cannot break across pages. The boxes go at the end of their step, blue, then yellow, then red.
+- There is no "Open problems for Phase-2" section any more: each open problem is a red box in the step it concerns,
+  and one that belongs to another stage moves there (01_ME: `ParticleDecays:limitTau0` went to 06_Decay). Yellow and red
+  boxes are written only when there is something to say, after checking every step in CMSSW_15_0_5 (Rule D6): the
+  box names the file and line or the payload, and the companion lists the evidence under "The numbers".
+- Page targets (Rule F): 01-07 =< 10, 08-11 and 13 =< 15, 12 and 14-23 =< 20, 24-30 =< 15; targets, not limits.
+- Figures (Rule E): simple plots as PDF (`\includegraphics[page=N]{...pdf}`), dense ones (TH2, event displays) as
+  the PNG that `pdftoppm` makes from the PDF; `checkChapter.sh` lists the PNGs.
+
+### The .md companion under V2 (Rule C)
+
+```markdown
+# [E+] Chapter XX, Name: technical companion
+## Overview             % C1: a mermaid flowchart of the chapter; how to run; the cmsDriver/cmsRun commands; the analysis of B4
+## Step 1: ...          % C2: the same titles as the .tex, each with a mermaid flowchart of its plugins (C2-1),
+### The commands        %     the NEW arguments only, an earlier one as a pointer ("--era: see chapter_01_ME.md") (C2-2),
+### Our analysis code   %     the NEW analyzers and scripts (C2-3)
+## The output file      % C3: the NEW products of the job, or the products a chapter without a job reads
+## The numbers          % C4: every number of the .tex with its file, and the release evidence of every yellow/red box
+```
+
+Every command is copy-pastable from `test/` of an initialized CMSSW_15_0_5; the mermaid blocks render on GitHub.
 
 ## Files (Rule A)
 

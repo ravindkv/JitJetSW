@@ -1,174 +1,112 @@
-% chapter_09_G4.tex -- chapter 09 of the JitJet book: the hand-over of the generator final state to Geant4.
-% Every number comes from test/09_G4/out/ (ledger_09_G4.txt, extras_09_G4.txt, simAnalyzer_signal_09_G4.log,
-% simAnalyzer_pileup_09_G4.log, step2_G4_signal_09_G4.log, the PNG pages), from the FWLite extras and the release files
-% listed in doc/chapter/chapter_09_G4.md, section 4.
-
+% chapter_09_G4.tex -- Chapter 09, G4: the hand-over of the generator final state to Geant4.
+% Written under ConstitutionV2.txt: B1, B2, three steps (B3-1..6, one blue box each), B4 ([E--]).
+% Script: test/09_G4/run_09_G4.sh; numbers from test/09_G4/out/ (ledger_09_G4.txt, extras_09_G4.txt,
+% simAnalyzer_signal_09_G4.log, simAnalyzer_pileup_09_G4.log, the cmsRun logs, the PNG pages of page 6), from the FWLite
+% blocks of the companion run on the two SIM files, and from the release; every number and every release file is listed
+% in doc/chapter/chapter_09_G4.md ("The numbers").
 \chapter{\Emm{} 09 -- G4: the 634 stable particles are handed to Geant4, 571 are accepted}
 \label{ch:09_G4}
 
 \section{What this chapter is about}
 
-Everything up to here was Pythia8: a list of particles with four-momenta and production vertices, but no
-detector. From this chapter on the list is given to Geant4 (``GEometry ANd Tracking''), the toolkit with which
-the LHC experiments simulate how particles cross matter. In CMSSW this is the \code{SIM} step
-(\code{cmsDriver.py -s SIM}), one module, \code{g4SimHits} (\code{OscarMTProducer}, configured by
-\path{SimG4Core/Application/python/g4SimHits_cfi.py}). Its first job is the \emph{hand-over}: it reads the HepMC
-record \code{generatorSmeared}, decides which of the stable particles are worth simulating, turns them into Geant4
-\emph{primaries} and only then starts tracking them. This chapter is about that decision alone, for the signal and
-for its 64 in-time pileup collisions: the detector the decision is made for (section~\ref{sec:09_detector}), the
-cuts that hand a stable particle over or drop it (section~\ref{sec:09_cuts}), and the decays that Pythia already
-made (section~\ref{sec:09_decays}). What Geant4 then does with the primaries, the magnetic field, the decays in
-flight, the showers and the hits, is chapter~\ref{ch:10_SIM}.
+Everything up to here was Pythia8: a list of particles with four-momenta and production points, but no detector.
+From this chapter on the list is given to Geant4 (``GEometry ANd Tracking''), the toolkit with which the LHC
+experiments simulate how particles cross matter. In CMSSW this is the \code{SIM} step (\code{cmsDriver.py -s SIM}),
+one module, \code{g4SimHits} (C++ type \code{OscarMTProducer}, configured by
+\path{SimG4Core/Application/python/g4SimHits_cfi.py}). Its first job is the \emph{hand-over}: it reads the generator
+record, decides which stable particles are worth simulating, turns them into Geant4 \emph{primaries} and only then
+starts to track them. The decision removes much energy, hence the tag \Emm: of the $13.6\TeV$ of our collision only
+$6923\GeV$ enter Geant4, and of the $870\TeV$ of the 64 pileup collisions of its bunch crossing only $246\TeV$ start
+at the collision point. The rest is the remnants of the protons, which leave along the beam pipe where no detector
+is simulated, and one neutrino. What Geant4 then does with the primaries (the magnetic field, the decays in flight,
+the showers, the hits) is chapter~\ref{ch:10_SIM}.
 
-The hand-over is done before Geant4 takes its first step, so the list of primaries does not depend on the physics
-that follows. The job of this chapter therefore runs Geant4 with the physics reduced to the transportation (no
-magnetic field, no process registered: the physics list \code{JourneyTransportPhysics} of
-\path{JitJetSW/Journey/plugins/JourneyTransportPhysics.cc}), about three and a half minutes for the 1000 library
-collisions, and its files are the ones on which chapter~\ref{ch:10_SIM} switches the physics on, piece by piece,
-with the same 571 primaries. Figure~\ref{fig:09_chain} is the chain the particles go through, and
-table~\ref{tab:09_glance} what each link of it does to our event.
+The hand-over is made before Geant4 takes its first step, so the list of primaries does not depend on the physics
+that follows. The job of this chapter therefore runs Geant4 with the physics reduced to the transportation: no
+magnetic field and no physics process at all (the physics list \code{JourneyTransportPhysics} of this package,
+\path{JitJetSW/Journey/plugins/JourneyTransportPhysics.cc}), so every primary flies in a straight line. It takes less than a
+minute for the signal and about three minutes for the 1000 collisions of the pileup library, and its files are those on
+which chapter~\ref{ch:10_SIM} switches the physics on, piece by piece, with the same 571 primaries. The chapter has
+three steps (figure~\ref{fig:09_chain}): the detector that Geant4 is given (step~1), the cuts that turn a stable
+particle into a primary or drop it (step~2), and the decays that Pythia8 has already made (step~3).
 
-\begin{plainwords}[The hand-over]
-Geant4 does not read \code{genParticles}; it reads the HepMC event. The two hold the same particles in two
-different shapes. \code{generatorSmeared} (an \code{edm::HepMCProduct}) wraps the generator's own record, a
-\code{HepMC::GenEvent}: a graph of \emph{vertices}, each with a position and a time in mm, between which the
-particles hang, each particle labelled by its \emph{barcode} and attached to a production vertex and, if it
-decayed, to an end vertex. \code{genParticles} is the CMSSW copy of that record, written by
-\code{GenParticleProducer}: a flat \code{reco::GenParticleCollection} in the same order (index $i$ is barcode
-$i+1$), with no vertex objects; each \code{reco::GenParticle} carries its four-momentum, \code{pdgId()},
-\code{status()}, the CMSSW \code{statusFlags()}, its production point \code{vertex()} converted to cm and
-\code{edm::Ref} links to its mothers and daughters. It is the format the generator jets and the analyses use.
-Geant4 needs the vertices instead: \code{Generator.cc} loops over the HepMC vertices, starts each primary at the
-position of its vertex and, for a particle the generator has decayed, takes the decay length from its end vertex.
-\par\smallskip
-From this record Geant4 builds a \code{G4PrimaryParticle} for every generator particle that passes the cuts of the \code{Generator} parameter set: a momentum above
-$40\MeV$, a direction within $\abseta<5.5$, and, for particles the generator has already decayed, a decay vertex
-outside a cylinder of radius $2.9\cm$ around the beam (the beam pipe), in which case Geant4 is given the
-undecayed parent instead. Neutrinos pass these cuts and are killed by the \code{StackingAction}
-(\code{TrackNeutrino = False}) before their first step. Each accepted particle becomes a \code{SimTrack} whose
-\code{genpartIndex()} is the HepMC barcode of the generator particle, so the link between the generator record
-and the simulation is kept, particle by particle. The dropped ones leave no trace in the simulation at all.
-\end{plainwords}
-
-Section~\ref{sec:09_numbers} follows figure~\ref{fig:09_chain} in three subsections, one per ingredient; each
-says what the ingredient does, where its parameters are set, and what it gives for the signal and for the pileup.
-
-\begin{figure}[!htb]
+\begin{figure}[htb]
 \centering
-\begin{tikzpicture}[x=0.93cm, font=\footnotesize, >={Stealth[length=2mm]},
-  box/.style={draw, rounded corners=2pt, minimum height=10mm, text width=3.0cm, align=center, inner sep=2.5pt},
-  gen/.style={box, fill=yellow!18}, hand/.style={box, fill=orange!15}, prod/.style={box, fill=green!12},
-  geo/.style={box, fill=black!6, text width=5.4cm}]
-\node[gen] (hep) at (0,0.9) {the generator event\\{\tiny\ttfamily generatorSmeared (HepMC)}};
-\node[hand] (cut) at (4.25,1.8) {stable particles:\\the hand-over cuts\\{\tiny\ttfamily Generator.cc}};
-\node[hand] (dec) at (4.25,0) {decayed particles:\\Pythia's decays\\{\tiny\ttfamily Generator.cc, RDecLenCut}};
-\node[hand] (pri) at (8.5,0.9) {Geant4 primaries\\{\tiny\ttfamily G4PrimaryParticle}};
-\node[hand] (stk) at (12.75,0.9) {neutrinos killed\\{\tiny\ttfamily StackingAction}};
-\node[prod] (out) at (12.75,-1.2) {the \texttt{SIM} products\\{\tiny\ttfamily SimTrack, SimVertex}};
-\node[geo] (det) at (4.25,-2.1) {the detector: beam pipe, tracker, calorimeters, HF, beam line\\{\tiny\ttfamily GeometryFileRcd: 141DD4hepV2\_Extended2024}};
-\draw[->] (hep.east) -- ++(0.22,0) |- (cut.west); \draw[->] (hep.east) -- ++(0.22,0) |- (dec.west);
-\draw[->] (cut.east) -- ++(0.22,0) |- (pri.west); \draw[->] (dec.east) -- ++(0.22,0) |- (pri.west);
-\draw[->] (pri) -- (stk); \draw[->] (stk) -- (out);
-\draw[->, dashed] (det.north) -- (dec.south)
-  node[midway, right, font=\scriptsize, text=black!60] {its edges set the cuts};
-\draw[->, dashed] (out.west) -- ++(-1.1,0) node[left, align=center, font=\scriptsize] {chapter 10:\\tracking};
-\node[font=\scriptsize, text=black!60] at (4.25,2.75) {\ref*{sec:09_cuts}};
-\node[font=\scriptsize, text=black!60, anchor=north east] at (dec.south west) {\ref*{sec:09_decays}};
-\node[font=\scriptsize, text=black!60] at (12.75,1.75) {\ref*{sec:09_cuts}};
-\node[font=\scriptsize, text=black!60, anchor=east] at (det.west) {\ref*{sec:09_detector}};
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=4.4cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the detector Geant4 is given:\\volumes, edges, beam line};
+\node[box, right=0.5cm of s1] (s2) {\textbf{2} the hand-over cuts:\\stable particle $\to$ primary};
+\node[box, right=0.5cm of s2] (s3) {\textbf{3} the decays Pythia8 made:\\inside or outside $2.9\cm$};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3);
+\node[mod, below=1mm of s1] {GeometryFileRcd (global tag)\\g4SimHits: DD4hep world};
+\node[mod, below=1mm of s2] {g4SimHits: Generator,\\StackingAction, LHCTransport};
+\node[mod, below=1mm of s3] {g4SimHits: Generator\\RDecLenCut, SimVertex};
 \end{tikzpicture}
-\caption{The hand-over of this chapter: from the generator record to the Geant4 primaries. Orange: the hand-over,
-which decides what Geant4 simulates (a stable particle passes the cuts or is dropped; a particle that Pythia has
-decayed is replaced by its daughters or given with its decay); grey: the detector, read from the global tag, whose
-edges the cuts follow; green: the \code{SIM} products that this chapter counts. What Geant4 does with the primaries is
-chapter~\ref{ch:10_SIM}. The grey numbers are the subsections of section~\ref{sec:09_numbers} that explain each
-box.}
+\caption{The three steps of the chapter, with the parts of \code{g4SimHits} (\code{OscarMTProducer}) and the
+conditions that make them (the companion draws them plugin by plugin).}
 \label{fig:09_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The chapter at a glance: one subsection of section~\ref{sec:09_numbers} per ingredient of
-figure~\ref{fig:09_chain}, what it does and what it gives for the signal and for the 64 in-time pileup collisions.}
-\label{tab:09_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
-\toprule
-section & what & what it does & in our event \\
-\midrule
-\ref{sec:09_detector} & the detector & the 2024 geometry of the global tag: where the material starts (the beam pipe) and where the detector ends (the hole of the HF at $\abseta=5.18$--$5.32$, the beam line) & signal: 58 of 634 stable particles beyond $\abseta=5.5$; pileup: 2153 of $10\,893$ \\
-\ref{sec:09_cuts} & the hand-over cuts & keeps a stable particle with $p>40\MeV$ whose straight line leaves a $2.9\cm$ cylinder before $|z|=354.8\cm$; kills the neutrinos & signal: 571 primaries, 63 dropped; pileup: 8786 primaries and 18 protons at the Roman pots \\
-\ref{sec:09_decays} & the decays Pythia made & keeps the generator decays inside the $2.9\cm$ cylinder; the daughters start where the parent decayed & 29 \code{SimVertex}s, the farthest $25.8\cm$ from the collision \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{From the previous chapter}
 
-Two inputs enter (Rule E): the signal, \path{test/07_GenJet/out/step2_GENJET_07_GenJet.root}, the full
-generator event of chapter~\ref{ch:06_Decay} with its generator jets, 634 stable particles carrying
-$13\,600\GeV$ and $528.9\GeV$ of scalar \pt{}; and the pileup library,
-\path{test/08_PU/out/step1_GEN_MinBias_08_PU.root}, the 1000 minimum-bias collisions of chapter~\ref{ch:08_PU},
-of which library events 747 to 810 are the 64 in-time collisions of our bunch crossing (the draw of
-chapter~\ref{ch:08_PU} over the 16 bunch crossings $-12$ to $+3$ of the Run-3 scenarios of the release: seed 12345,
-Poisson with mean 60, library events 1--746 going to the twelve early crossings, table~\ref{tab:draw}),
-$10\,893$ stable particles with $870.4\TeV$ and $4507\GeV$ of \pt{}.\footnote{All numbers of this chapter are in
-\path{test/09_G4/out/ledger_09_G4.txt} (the output of \code{common/g4Ledger.py}),
-\path{extras_09_G4.txt} (the output of \path{test/09_G4/g4Extras_09_G4.py}), \path{simAnalyzer_signal_09_G4.log}
-and \path{simAnalyzer_pileup_09_G4.log}; the few extra ones (the dropped particles by kind, the displaced vertices)
-were read from the SIM files with FWLite, and the dimensions of the detector from the XML of the release; the
-companion lists them all in section~4.} Nothing in the generator record changes: the \code{SIM} process copies
-\code{genParticles}, \code{generatorSmeared} and the jets unchanged and adds its own products under the
-process name \code{SIM}: the \code{SimTrack}s and \code{SimVertex}s that this chapter counts, and the hit
-collections of the tracker, the muon system and the calorimeters, which chapter~\ref{ch:10_SIM} explains. The smeared primary vertex of the signal, drawn in chapter~\ref{ch:06_Decay}, is where all
-primaries start: $(0.028, -0.017, 3.11)\cm$ for the signal, $(0.028, -0.018, 2.16)\cm$ for library event~747. The
-$3.11\cm$ of the signal will matter for the $\eta$ cut (section~\ref{sec:09_cuts}).
+Two inputs enter (Rule D2). The signal is \path{test/07_GenJet/out/step2_GENJET_07_GenJet.root}, the complete
+generator event of chapter~\ref{ch:06_Decay} with the generator jets of chapter~\ref{ch:07_GenJet}: 634 stable
+particles with $13\,600\GeV$ and $528.9\GeV$ of scalar \pt{}. The pileup is the library
+\path{test/08_PU/out/step1_GEN_MinBias_08_PU.root}, the 1000 minimum-bias collisions of chapter~\ref{ch:08_PU}. The
+draw of chapter~\ref{ch:08_PU} (table~\ref{tab:draw}) puts library events 1--746 into the twelve early bunch crossings
+$-12$ to $-1$, events 747--810 into our crossing (the 64 in-time collisions, $10\,893$ stable particles with
+$870.4\TeV$ and $4507\GeV$ of \pt{}) and events 811--995 into the three late ones. This chapter hands all 1000 to
+Geant4 and counts the 64 in-time and the 931 out-of-time collisions apart; chapter~\ref{ch:10_SIM} mixes 995 of them
+into the 16 crossings. Every primary starts at the smeared vertex of its collision: $(0.028, -0.017, 3.11)\cm$ for the
+signal (drawn in chapter~\ref{ch:01_ME}), $(0.028, -0.018, 2.16)\cm$ for library event~747, the first in-time
+collision.
 
-The \code{SIM} job runs with the 2025 settings of the release (global tag \code{auto:phase1\_2025\_realistic},
-era \code{Run3\_2025}; the signal was generated with those of 2024, which at generator level are the same,
-chapter~\ref{ch:08_PU}). The detector given to Geant4 comes from the global tag, and in this release the 2025 tag
-has the geometry and the field map of 2024: \code{GeometryFileRcd} \code{Extended} is
-\code{141DD4hepV2\_Extended2024} in both, the field \code{MFGeometry\_160812} at 3.8\,T too. None of the five
-modifiers that \code{Run3\_2025} adds to \code{Run3\_2024} appears in \code{g4SimHits\_cfi.py}. Rerun with the
-2025 settings, both files of this chapter are the 2024 ones, primary for primary and hit for hit (companion,
-section~4): the 2025 detector of CMSSW\_15\_0\_5 differs from that of 2024 only in conditions and modifiers
-that the simulation does not read.
+Nothing in the generator record changes: the new job copies the generator products and the jets and adds its own
+under the process name \code{SIM}: the \code{SimTrack}s and \code{SimVertex}s that this chapter counts, and the hit
+collections that chapter~\ref{ch:10_SIM} explains. The job runs
+with the 2025 settings of the release (Rule D5: global tag \code{auto:phase1\_2025\_realistic}, era
+\code{Run3\_2025}). For the simulation they are those of 2024: the 2025 tag gives Geant4 the same geometry and field
+(step~1), and the parameters of \code{g4SimHits} are the same in both eras. Both files of this chapter, rerun with the
+2024 settings when the chapter was first written, were identical primary for primary and hit for hit (companion). The two objects to follow are the $b$
+and $\bar b$ systems of chapter~\ref{ch:07_GenJet}: the nine stable decay products of the $B^-$ ($\pt=94.3\GeV$,
+$\eta=-1.57$, among them the $95.5\GeV$ antineutrino) and the 16 of the $B^{*+}$ ($\pt=114.2\GeV$, $\eta=-3.75$).
 
-Chapter~\ref{ch:10_SIM} takes both files on, the library with all its 1000 collisions, and mixes 995 of them into
-the same 16 crossings, events 747--810 in time.
-
-The two objects to follow are the $b$ and $\bar b$ systems of chapter~\ref{ch:07_GenJet}: the nine stable
-decay products of the $B^-$ ($\pt=94.3\GeV$, $\eta=-1.57$, among them the $95.5\GeV$ antineutrino) and the
-16 of the $B^{*+}$ ($\pt=114.2\GeV$, $\eta=-3.75$, no neutrino).
-
-\section{The numbers of the event}
-\label{sec:09_numbers}
-
-\subsection{The detector that Geant4 is given}
+\section{Step 1: the detector that Geant4 is given}
 \label{sec:09_detector}
 
-\textbf{What it does.} Geant4 cannot move a particle without a world to move it in. The world of the \code{SIM}
-step is read from the global tag: the record \code{GeometryFileRcd}, label \code{Extended}, holds
-\code{141DD4hepV2\_Extended2024}, the description of the 2024 detector in the DD4hep format, the same description
-that the release carries as XML in \path{Geometry/CMSCommonData/data/dd4hep/cmsExtendedGeometry2024.xml} (a list of
-374 included files, a few per subdetector). Each \emph{volume} has a shape, a material and a place inside a
-\emph{mother} volume, so the detector is a tree. Its trunk is a chain of air-filled envelopes (\code{World}, \code{OCMS},
-\code{CMSE}); inside them five mothers matter for this book (figure~\ref{fig:09_rz}): \code{BEAM}, the beam pipe;
-\code{Tracker}, the silicon detectors and their supports, a cylinder of radius $123.3\cm$ and half-length
-$293.2\cm$, with a thin ``nose'' around the beam pipe that continues to $|z|=355.1\cm$; \code{CALO}, the
-electromagnetic and hadronic calorimeters of the barrel and the endcaps, out to $r=295\cm$; \code{MUON}, the
-solenoid, the iron yoke and the muon chambers beyond; and, $11.15$\,m from the collision point on either side,
-\code{VCAL}, the forward calorimeter HF, a tube from $r=12.5$ to $159.5\cm$.
+Geant4 cannot move a particle without a world to move it in. The world is a tree of \emph{volumes}: each has a shape, a
+material and a place inside a \emph{mother} volume. Its trunk is a chain of air-filled envelopes (\code{World},
+\code{OCMS}, \code{CMSE}); inside them five mothers matter for this book (figure~\ref{fig:09_rz}): \code{BEAM}, the
+beam pipe; \code{Tracker}, the silicon detectors and their supports, a cylinder of radius $123.3\cm$ and half-length
+$293.2\cm$ with a thin ``nose'' around the beam pipe that continues to $|z|=355.1\cm$; \code{CALO}, the
+electromagnetic and hadronic calorimeters of the barrel and the endcaps, out to $r=295\cm$; \code{MUON}, the solenoid,
+the iron yoke and the muon chambers beyond; and, $11.15$\,m from the collision point on either side, \code{VCAL}, the
+forward calorimeter HF, a tube from $r=12.5$ to $159.5\cm$. What else the description attaches to the volumes, the
+labels that make a volume \emph{sensitive} (it records the particles that cross it) and the regions with their
+production cuts, acts only once Geant4 tracks the particles, in chapter~\ref{ch:10_SIM}.
 
-For the hand-over only the edges of this world matter: where the material starts, and where a particle must go
-to be seen. The material starts with the beam pipe, a beryllium tube around the vacuum of the beams, whose central
-part ends at $r=2.25\cm$. Forward, the calorimeters end with the HF, which leaves a hole for the beams: a line from
-the centre misses the front face of the HF beyond $\abseta=5.18$ and passes through the whole hole beyond
-$\abseta=5.32$, and there no calorimeter can see the particle. Further out the detector is the beam line itself: the
-Zero Degree Calorimeter (ZDC) at $|z|=140$\,m, for the neutral particles that stay along the beam, and the Roman
-pots of the proton spectrometer PPS at $|z|=203$\,m, for the forward protons that the magnets of the LHC carry out
-of it. The cuts of the next subsection follow these edges. What else the XML attaches to the volumes, the labels
-that make a volume \emph{sensitive} (it records the particles that cross it) and the regions with their production
-cuts, acts only once Geant4 tracks the particles, in chapter~\ref{ch:10_SIM}.
+\paragraph{The parameters.} The \code{SIM} step reads the world from the global tag: the record
+\code{GeometryFileRcd}, label \code{Extended} (\code{-{}-geometry DB:Extended}), holds the payload
+\code{141DD4hepV2\_Extended2024}, the description of the 2024 detector in the DD4hep format. The release also carries
+it as XML: \path{cmsExtendedGeometry2024.xml} in \path{Geometry/CMSCommonData/data/dd4hep}, with 374 included files. The
+dimensions of figure~\ref{fig:09_rz} are constants of \path{cms/2021/v3/cms.xml} of the same package: the
+tracker radius \code{TrackCalorR = 1.233\,m}, its half-length \code{TrackBeamZ2 = 2.932\,m} and its nose
+\code{PIXNoseLength = 619.5\,mm}, the calorimeter radius \code{CalorMuonR = 2.950\,m}, the HF between \code{ForwdVcalZ1 = 11.1495\,m} and \code{ForwdVcalZ2 = 12.8005\,m} with the inner radius
+\code{ForwdBeamR1 = 12.495\,cm}; the central beam pipe ends at \code{BeampipeRout1 = 2.25\,cm}
+(\path{beampipe/2021/v1/beampipe.xml}). The hand-over reads none of them: its numbers, $2.9\cm$ and $\abseta=5.5$ and
+$8.2$, are written by hand in \code{g4SimHits\_cfi.py} (step~2).
+
+\paragraph{The edges.} For the hand-over only the edges of this world matter: where the material starts and where a
+particle must go to be seen. The material starts with the beam pipe, a beryllium tube around the vacuum of the beams.
+Forward, the calorimeters end with the HF, which leaves a hole for the beams. A line from the centre misses the
+front face of the HF beyond $\abseta = \operatorname{asinh}(1114.95/12.495) = 5.18$ and passes through the whole hole
+beyond $\operatorname{asinh}(1280.05/12.495) = 5.32$: there no calorimeter can see the particle. Further out the
+detector is the beam line itself. From $|z|=27.5$ to $139$\,m the beams run through the volume \code{CMStoZDC}, which
+the description marks as a dead region (\code{InterimRegion}, \path{extend/v3/cmsextent.xml}); at $|z|=140$\,m sits
+the Zero Degree Calorimeter (ZDC, \path{cmszdc.xml}), for the neutral particles that stay along the beam; at
+$|z|=203$\,m the Roman pots of the proton spectrometer PPS, for the protons that the magnets of the LHC carry out of
+the beam. The cuts of step~2 follow these edges.
 
 \begin{figure}[!htb]
 \centering
@@ -205,65 +143,85 @@ cuts, acts only once Geant4 tracks the particles, in chapter~\ref{ch:10_SIM}.
 \end{tikzpicture}
 \caption{The detector of the \code{SIM} step in the $r$--$z$ plane, for $z<0$, where both jets of the event go
 (\code{cms.xml} and \code{hcalforwardalgo.xml} of the release; the $r$ and $z$ scales differ; not drawn: the muon
-system beyond $|z|=554\cm$ and the beam line beyond the HF, with the ZDC at $|z|=140$\,m and the Roman pots at
-$203$\,m). Blue: the \code{Tracker} volume with its nose along the beam pipe; green: \code{CALO}; red: the HF; grey:
-the $2.9\cm$ cylinder of the hand-over cuts. Lines: the straight flights from the signal vertex at $z=+3.11\cm$ of
-the $b$ system (red) and of the $\bar b$ system (blue), and the line $|\eta|=5.5$ from the centre (dotted).}
+system beyond $|z|=554\cm$ and the beam line beyond the HF). Blue: the \code{Tracker} volume with its nose along the beam
+pipe; green: \code{CALO}; red: the HF; grey: the $2.9\cm$ cylinder of the hand-over cuts. Lines: the straight flights
+from the signal vertex at $z=+3.11\cm$ of the $b$ system (red) and of the $\bar b$ system (blue), and the line
+$|\eta|=5.5$ from the centre (dotted).}
 \label{fig:09_rz}
 \end{figure}
 
-\textbf{The parameters.} The dimensions of figure~\ref{fig:09_rz} are constants of
-\path{Geometry/CMSCommonData/data/cms/2021/v3/cms.xml}: \code{TrackCalorR = 1.233\,m}, \code{TrackBeamZ2 = 2.932\,m},
-\code{PIXNoseLength = 619.5\,mm}, \code{CalorMuonR = 2.950\,m} and the inner radius of the HF, \code{ForwdBeamR1 =
-12.495\,cm}; the HF lies between $|z|=11.1495$ and $12.8005$\,m
-(\path{Geometry/HcalCommonData/data/hcalforwardalgo.xml}); the beam pipe is \code{BeampipeRout1 = 2.25\,cm} of
-\path{Geometry/CMSCommonData/data/beampipe/2021/v1/beampipe.xml}. The hand-over reads none of them: its numbers,
-$2.9\cm$ and $\abseta=5.5$ and $8.2$, are parameters of \code{g4SimHits\_cfi.py}, written there by hand
-(section~\ref{sec:09_cuts}).
+\paragraph{The numbers of the event.} From our vertex at $z=+3.11\cm$ both $b$ systems fly well inside the detector
+(figure~\ref{fig:09_rz}): the $b$ system at $\eta=-1.55$ to the barrel calorimeters, $0.06$ from the corner of the
+\code{Tracker} volume ($\eta = -\operatorname{asinh}\bigl((293.2+3.11)/123.3\bigr) = -1.611$), the $\bar b$ system at
+$\eta=-3.75$ along the nose of the tracker into the HF. The edges matter for the beam remnants: 58 of the 634 stable
+particles of the signal, with $6817\GeV$, and 2153 of the $10\,893$ of the 64 pileup collisions, with $804\TeV$ of
+their $870\TeV$, fly beyond $\abseta=5.5$, into the hole of the HF and down the beam line.
 
-\textbf{The numbers of the event.} Our vertex is at $z=+3.11\cm$, and both $b$ systems fly from it well inside
-the detector (figure~\ref{fig:09_rz}): the $b$ system at $\eta=-1.55$ towards the barrel calorimeters, close to the
-corner where the barrel meets the endcap, the $\bar b$ system at $\eta=-3.75$ along the nose of the tracker into
-the HF. The edges matter for the remnants of the beams: 58 of the 634 stable particles of the signal, with
-$6817\GeV$ of its $13\,600\GeV$, and 2153 of the $10\,893$ of the 64 pileup collisions, with $804\TeV$ of their
-$870\TeV$, fly beyond $\abseta=5.5$, into the hole of the HF and down the beam line (table~\ref{tab:09_ledger}).
+\begin{takeaway}
+Geant4 simulates a world read from the global tag, a tree of volumes with shapes and materials. For the hand-over
+only its edges count: the beam pipe where the material starts, the hole of the HF beyond $\abseta=5.2$--$5.3$ where
+no calorimeter sees a particle, and the beam line with the ZDC at $140$\,m and the Roman pots at $203$\,m. Half the
+energy of our collision, $6817\GeV$, and $92\%$ of that of its 64 pileup collisions fly beyond $\abseta=5.5$.
+\end{takeaway}
 
-\subsection{The hand-over cuts}
+\begin{pitfall}[a 2025 job simulates the 2024 detector]
+The 2025 global tag of the release (\code{auto:phase1\_2025\_realistic}, \path{autoCond.py} line 107) holds for
+\code{GeometryFileRcd Extended} the payload of 2024, \code{141DD4hepV2\_Extended2024} (\code{conddb list}), and the
+2025 workflows of the release use \code{DB:Extended} (\path{upgradeWorkflowComponents.py}, lines 2974--2979). Yet the
+release has a 2025 description (\path{dd4hep/cmsExtendedGeometry2025.xml}, \code{-{}-geometry Extended2025}) that
+differs in four files: three more GE2/1 chambers in the negative endcap (\path{gem21/2025/v2/gem21.xml}, lines
+2390--2415), one more RPC algorithm (\path{rpcf/2025/v1}), new neutron shields at the MB4 chambers
+(\path{mb4Shield/2021/v2}) and their borated polyethylene (\path{materials/2021/v4}). Our event does not reach them; a
+muon or neutron-background study of 2025 does.
+\end{pitfall}
+
+\section{Step 2: the hand-over cuts}
 \label{sec:09_cuts}
 
-\textbf{What it does.} The class \code{Generator} (\path{SimG4Core/Generators/src/Generator.cc}) loops over the
-vertices of the HepMC event and, for every particle, decides whether Geant4 gets it. A stable particle (status 1)
-is tested in a fixed order: if it is a neutron, antineutron or photon so forward that it would stay in the beam
-pipe for 52.8\,m, it is kept (the ``very-forward'' rule); otherwise it must have a momentum between $40\MeV$ and
-$99\,999\GeV$, and its straight line must leave the beam-pipe cylinder in time (the $\eta$ cut, box below). A
-particle that passes becomes a \code{G4PrimaryParticle} attached to a \code{G4PrimaryVertex} at its production
-point, with \code{setGenId} set to its HepMC barcode. Particles that the generator already decayed (status 2) are
-treated in section~\ref{sec:09_decays}. The \code{StackingAction}, which sees every track before Geant4 starts it,
-then kills the neutrinos.
+\begin{plainwords}[Two shapes of one record]
+Geant4 does not read \code{genParticles}; it reads the HepMC event \code{generatorSmeared}, an
+\code{edm::HepMCProduct} that wraps the generator's own record: a graph of \emph{vertices}, each with a position and a
+time in mm, between which the particles hang, each labelled by its \emph{barcode}. \code{genParticles} is the flat
+CMSSW copy of the same record (\code{GenParticleProducer}; index $i$ is barcode $i+1$, the vertex converted to cm,
+mothers and daughters as references), the format of the generator jets and of the analyses. Geant4 needs the vertices:
+the class \code{Generator} (\path{SimG4Core/Generators/src/Generator.cc}) loops over them, starts each primary at the
+position and time of its vertex and, for a particle that the generator has decayed, reads the decay length from its end
+vertex. Each accepted particle becomes a \code{SimTrack} whose \code{genpartIndex()} is its barcode: the link from the
+simulation back to the generator, particle by particle.
+\end{plainwords}
 
-\textbf{The parameters.} Table~\ref{tab:09_cuts} lists the four reasons for which a stable particle gets no
-\code{SimTrack}, with the parameter that implements it and its effect on the signal and on the 64 pileup
-collisions.
+For every stable particle (status 1) the \code{Generator} makes its tests in a fixed order. First it follows the
+straight line of the particle to $|z|=52.8$\,m: if the line is still inside the $2.9\cm$ cylinder there, the particle
+would stay in the beam pipe all the way, and only a neutron, an antineutron or a photon is kept, for the ZDC (the
+``very-forward'' rule, lines 307--309). Any other particle must have a total momentum between $40\MeV$ and
+$99\,999\GeV$ (line 318) and must leave the cylinder in time (the $\eta$ cut, box below, lines 330--356). A particle
+that passes becomes a \code{G4PrimaryParticle} at its production point, with its barcode attached (line 394).
+Before Geant4 moves it, the \code{StackingAction} sees every new track and kills the neutrinos (\code{TrackNeutrino =
+False}, \path{StackingAction.cc} line 189). A last door bypasses all of this: in Run~3 the beam-line transport
+\code{LHCTransport} (chapter~\ref{ch:01_ME}) has carried the forward protons to the Roman pots, and \code{g4SimHits}
+adds them as primaries there, at $|z|=203$\,m (\code{LHCTransport = True} of \code{run3\_common},
+\path{g4SimHits_cfi.py} line 694; \path{RunManagerMTWorker.cc} lines 666--670). Table~\ref{tab:09_cuts} lists the
+reasons for which a stable particle gets no \code{SimTrack}, with their effect on the signal and on the 64 in-time
+pileup collisions.
 
 \begin{table}[htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{Why a stable particle gets no \code{SimTrack}: the cuts of \code{g4SimHits\_cfi.py} and what they remove
-from the signal and from the 64 in-time pileup collisions (\code{ledger\_09\_G4.txt}; the split by kind from the
-\code{g4Ledger.py}). The row PPS is the forward protons that the beam-line transport hands to Geant4 at the
-Roman pots; the last line counts the primaries beyond $\abseta=5.5$, mostly the very forward neutrals that an
-exception keeps.}
+\caption{Why a stable particle gets no \code{SimTrack} at the collision: the cuts of \code{g4SimHits\_cfi.py}
+(lines 273--283, 308) and what they remove from the signal and from the 64 in-time pileup collisions (energies in GeV,
+\code{ledger\_09\_G4.txt}; the split by kind from the FWLite block of the companion). The row PPS is the forward protons
+that enter Geant4 at the Roman pots; the last row counts the primaries beyond $\abseta=5.5$.}
 \label{tab:09_cuts}
-\begin{tabular}{p{1.9cm}p{3.5cm}p{4.0cm}p{4.7cm}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{3.65cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
 \toprule
 cut & parameter & signal (634 stable) & 64 collisions ($10\,893$ stable) \\
 \midrule
-$\abseta>5.5$ & \code{Generator}: \code{ApplyEtaCuts}, \code{MinEtaCut} / \code{MaxEtaCut} $=\mp5.5$; the line inside $r<2.9\cm$ at $|z|=355\cm$ & 56, $6581\GeV$, $19.6\GeV$ \pt{}: 27 charged hadrons (3869, of which 4 protons 1277), 8 neutral hadrons (1580), 21 photons (1132); $5.52<\abseta<8.04$ & 1981, $519.4\TeV$, $682.3\GeV$ \pt{}: 1047 charged hadrons ($371.8\TeV$, 111 protons and antiprotons with $85.2\TeV$), 203 neutral hadrons (83.7), 710 photons (62.6), 19 electrons (0.9), a $\mu^+$ and a $\nu_\mu$ (0.4); 192 beyond $\abseta=8.2$ ($239.9\TeV$) \\
-$p<40\MeV$ & \code{ApplyPCuts}, \code{MinPCut = 0.04} & 6 photons from $\pi^0$, $0.2\GeV$ & 102 (93 photons, 3 charged hadrons, 6 electrons), $3.0\GeV$ \\
-neutrino & \code{StackingAction}: \code{TrackNeutrino = False} & 1 ($\bar\nu_e$ of the $B^-$: $95.5\GeV$, $\pt=37.5$) & 0 (the one $\nu_\mu$, at $\eta=7.11$, is in the row above) \\
-other & the $\eta$ line from a displaced vertex & 0 & 6 ($292.0\GeV$): 4 photons, 2 charged hadrons at $\abseta=5.48$--$5.50$ \\
-PPS & \code{LHCTransport} (\code{run3\_common}): the beam line to the Roman pots, Geant4 from $|z|=203$\,m on & 0 & 18 protons, $104.9\TeV$, $5.6\GeV$ \pt{}, $9.52<\abseta<11.97$ \\
+$\abseta>5.5$ & \code{ApplyEtaCuts}, \code{MinEtaCut} / \code{MaxEtaCut} $=\mp5.5$: the line inside $r<2.9\cm$ at $|z|=354.8\cm$ & 56, $E=6581$: 27 charged hadrons (3869, of which 4 protons 1277), 8 neutral hadrons (1580), 21 photons (1132); $5.52<\abseta<8.04$ & 1981, $E=519\,402$: 1047 charged hadrons (371\,758; 111 protons and antiprotons, 85\,246), 203 neutral hadrons (83\,719), 710 photons (62\,618), 19 electrons, a $\mu^+$ and a $\nu_\mu$; 192 beyond $\abseta=8.2$ \\
+$p<40\MeV$ & \code{ApplyPCuts}, \code{MinPCut = 0.04} & 6 photons from $\pi^0$ decays, $27$--$38\MeV$ & 102 (93 photons, 3 charged hadrons, 6 electrons), $3.0$ \\
+neutrino & \code{StackingAction}: \code{TrackNeutrino = False} & 1: the $\bar\nu_e$ of the $B^-$, $95.5$, $\pt=37.5$ & 0 (the one $\nu_\mu$, at $\eta=7.11$, is in the first row) \\
+other & the $\eta$ line from a displaced vertex & 0 & 6 ($292.0$): 4 photons, 2 charged hadrons at $\abseta=5.48$--$5.50$ \\
+PPS & \code{LHCTransport}: Geant4 from $|z|=203$\,m on & 0 & 18 protons, $104\,857$, $9.52<\abseta<11.97$ \\
 \midrule
-kept beyond 5.5 & forward $n$, $\bar n$, $\gamma$ inside $r<2.9\cm$ at $|z|=52.8$\,m; the $\eta$ line from a displaced vertex & 2: a neutron ($151\GeV$, $\eta=9.72$), a $\pi^+$ ($84.6\GeV$, $\eta=-5.50$) & 154, $180.2\TeV$: 147 forward $n$, $\bar n$, $\gamma$ ($179.7\TeV$), 7 at $\abseta=5.50$--$5.52$ \\
+kept beyond 5.5 & the very-forward rule (\code{EtaCutForHector = 8.2}); the line from a displaced vertex & 2: a neutron ($151$, $\eta=9.72$), a $\pi^+$ ($84.6$, $\eta=-5.50$) & 154 ($180\,231$): 147 $n$, $\bar n$, $\gamma$ (179\,667), 7 at $\abseta=5.50$--$5.52$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -277,68 +235,102 @@ $84.6\GeV$ at $\eta=-5.5002$ flies towards negative $z$: from the nominal point 
 $r=354.8/\sinh5.5002=2.899\cm$, $6\um$ inside, and be dropped; from our vertex it flies $357.9\cm$ and arrives at
 $2.940\cm$: kept. The photon of $12.9\GeV$ at $\eta=-5.5240$ arrives at $2.887\cm$: dropped. Towards positive $z$
 the vertex shortens the flight: the $K^0_S$ at $\eta=+5.4824$ arrives at $2.903\cm$ instead of $2.951\cm$, kept by
-$30\um$. The very-forward rule uses the same construction with $\eta=8.2$: $2.9\cm\times\sinh8.2 = 2.9\times1820.5 =
-5279\cm$, the 52.8\,m of the table.
+$26\um$. The very-forward rule uses the same construction with $\eta=8.2$: $2.9\cm\times\sinh8.2 = 5279\cm$, the
+52.8\,m of the text.
 \end{plainwords}
 
-\textbf{The numbers of the event.} The $\eta$ cut is where almost all the energy goes: 56 particles with
-$6581\GeV$ of the signal, at $5.52<\abseta<8.04$, and in the pileup six particles at $\abseta = 5.48$--$5.50$
-with vertices displaced by $1.8$--$7.3\cm$ in $z$, towards the side they fly to, are dropped although their
-momentum points just inside $5.5$ (the
-``other'' column of the ledger, the box above at work). The very-forward rule
-(\code{EtaCutForHector = 8.2}) hands the $151\GeV$ neutron at $\eta = 9.72$ of the signal and 147 neutrons,
-antineutrons and photons with $179.7\TeV$ of the 64 pileup collisions to Geant4 for the Zero Degree Calorimeter (whether they reach
-it is section~\ref{sec:09_open}). The other 7
-pileup primaries beyond $\abseta=5.5$ are border particles ($\abseta=5.50$--$5.52$) whose line from a displaced
-vertex leaves the cylinder. A last group never meets the cut: the PPS transport (\code{LHCTransport}) carries 18
-forward protons of the 64 collisions, $104.9\TeV$ at $9.52<\abseta<11.97$, along the beam line and hands them to
-Geant4 at the Roman pots, $|z|=203$\,m (their \code{SimTrack}s point into the record of the transport, not into the
-generator record, so the ledger finds them by their vertex and matches them to their generator protons by
-energy). The $40\MeV$ cut removes six
-photons from $\pi^0$ decays ($27$--$38\MeV$), $0.2\GeV$ in all. The one neutrino is the $\bar\nu_e$ of the
-semileptonic $B^-$ decay with $95.5\GeV$ and $37.5\GeV$ of \pt{}: the $b$ system enters Geant4 with 8 of its 9
-particles and $56.8$ of its $94.3\GeV$ of \pt{}, while the $\bar b$ system enters complete, 16 of 16,
-$114.2\GeV$. The net $b+\bar b$ \pt{}, $20.3\GeV$ at hadron level, is $57.5\GeV$ among the primaries: a detector
-cannot see the neutrino, and the imbalance it will measure for this event is decided here.
+\paragraph{The numbers of the event.} The $\eta$ cut is where almost all the energy goes: 56 particles of the signal
+with $6581\GeV$, at $5.52<\abseta<8.04$. In the pileup, six particles at $\abseta = 5.48$--$5.50$ come from vertices
+displaced by $1.8$ to $7.3\cm$ towards the side they fly to and are dropped although their momentum points just inside
+$5.5$ (the row ``other'', the box at work), while seven at $5.50$--$5.52$ are kept for the opposite reason. The
+very-forward rule hands the $151\GeV$ neutron at $\eta = 9.72$ of the signal and 147 neutrons, antineutrons and
+photons with $179.7\TeV$ of the 64 pileup collisions to Geant4 (where they end is the yellow block below). The PPS
+transport carries 18 forward protons of the 64 collisions, $104.9\TeV$, to the Roman pots; their \code{SimTrack}s point
+into the record of the transport, not into the generator record, so the ledger finds them by their vertex and matches
+them to their generator protons by energy (companion). The $40\MeV$ cut removes six photons from $\pi^0$ decays,
+$0.2\GeV$ in all. The cut at $5.5$ is generous: the 16 particles of the signal at $5.2<\abseta<5.5$, $836\GeV$, are
+handed over, and 12 of them fly through the hole of the HF without entering a calorimeter (341 and 194 in the 64
+collisions). The one neutrino is the $\bar\nu_e$ of the semileptonic $B^-$ decay, $95.5\GeV$ with $37.5\GeV$ of
+\pt{}: the $b$ system enters Geant4 with 8 of its 9 particles and $56.8$ of its $94.3\GeV$ of \pt{}, the $\bar b$
+system complete, 16 of 16, $114.2\GeV$. The net $b+\bar b$ \pt{}, $20.3\GeV$ at hadron level, is $57.5\GeV$ among
+the primaries: a detector cannot see the neutrino, and the imbalance it will measure for this event is decided here.
+In a Phase-2 job the forward protons would take the other path: there is no \code{LHCTransport} (the red block
+``no forward-proton transport'' of chapter~\ref{ch:01_ME}) and \code{g4SimHits} does not read one
+(\code{phase2\_common}, \path{g4SimHits_cfi.py} line 759), so they meet the very-forward rule, which keeps only $n$,
+$\bar n$ and $\gamma$: our 18 protons with $104.9\TeV$ would be dropped with the other beam remnants.
 
-\subsection{The decays that Pythia already made}
+\begin{takeaway}
+The hand-over is a selection, not a transformation: a stable particle enters Geant4 unchanged, at its own vertex, or
+not at all. Three cuts decide, all written for the edges of the detector: the straight line must leave a $2.9\cm$
+cylinder before $|z|=354.8\cm$ (the $\eta$ cut, a line from the vertex), the momentum must exceed $40\MeV$, and a
+neutrino is never tracked. For our signal they keep 571 of 634 particles, $89\%$ of the \pt{} but $51\%$ of the
+energy, and turn a $20\GeV$ \pt{} imbalance of the $b$ systems into $57\GeV$.
+\end{takeaway}
+
+\begin{pitfall}[the very-forward particles never reach the ZDC]
+The rule \code{EtaCutForHector = 8.2} hands over neutrons, antineutrons and photons that stay inside the beam pipe
+($\abseta>8.2$) for the ZDC at $|z|=140$\,m, which the 2025 geometry contains with its sensitive detector
+(\path{zdcsens.xml}, \code{ZdcSensitiveDetector} and \code{ZDCHITS} in the \code{run3\_common} lists,
+\path{g4SimHits_cfi.py} lines 695--698). On the way they enter \code{CMStoZDC} at $|z|=27.5$\,m, a dead region, where
+\path{SteppingAction.cc} (lines 143--145) kills every track unless \code{CMStoZDCtransport} is set, and it is
+\code{False} (line 351). The heavy-ion line that would set it is commented out (lines 701--707): in the pp, PbPb and
+UPC eras of 2025 the flag stays off (effective configurations, companion). The 147 primaries with $180\TeV$ of our 64
+collisions are handed over for a detector they cannot reach: they die at the latest at $|z|=27.5$\,m.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 stepping has no way to the ZDC]
+The Phase-2 geometry D110 has its own ZDC (\path{zdc/2030/v1/zdc.xml}, \path{zdcsens.xml},
+\path{cmsExtendedGeometryRun4D110XML_cfi.py} lines 90--115) and the same dead \code{CMStoZDC}, while the
+\code{Generator} and \code{SteppingAction} parameters of \code{Phase2C17I13M9} are those of \code{Run3\_2025}
+(effective configurations, companion). As soon as the geometry has an HGCal or MTD region (\path{RunManagerMT.cc}, lines
+348--356), the workers use \code{Phase2SteppingAction} (\path{RunManagerMTWorker.cc}, lines 454--455), which never
+reads \code{CMStoZDCtransport} and kills in every dead region without exception (\path{Phase2SteppingAction.cc} lines
+147--149). For Phase-2 the transport to the ZDC has to be written first; the very-forward rule hands over particles
+that no Phase-2 configuration can bring there.
+\end{phasetwo}
+
+\section{Step 3: the decays that Pythia already made}
 \label{sec:09_decays}
 
-\textbf{What it does.} Pythia8 decays every unstable hadron whose mean decay length $c\tau$ is below $10\mm$ and
-leaves the others to the detector simulation; the $B$ and $D$ mesons of our event ($c\tau$ of $0.5$ and
-$0.12\mm$) are decayed by the generator, the $K^0_S$ ($27\mm$), the $\Lambda$ ($79\mm$), the charged pions and
-kaons (metres) are not. A decayed hadron stays in the record with status 2 and a decay vertex. The
-\code{Generator} then asks where that vertex is. Inside the $2.9\cm$ cylinder around the beam, the decay
-happened in the vacuum of the beam pipe and is kept as Pythia made it: Geant4 gets the daughters as primaries,
-starting at the decay point, which is stored as a \code{SimVertex} without a parent track. Outside the cylinder the
-parent itself is given to Geant4, with Pythia's decay attached as a ``predefined decay channel'', so that it decays
-where the generator decided but inside the material, after having crossed it.
+Pythia8 decays every unstable hadron with a mean proper decay length $c\tau_0$ below $10\mm$ and leaves the others to
+the detector simulation (chapter~\ref{ch:06_Decay}): the $B$ and $D$ mesons of our event ($c\tau_0$ of $0.491$ and
+$0.123\mm$) are decayed by the generator, the $K^0_S$ ($26.8\mm$), the $\Lambda$ ($78.9\mm$) and the charged pions and
+kaons (metres) are not. A decayed hadron stays in the record with status~2 and a decay vertex. The \code{Generator}
+then asks where that vertex is. Inside the $2.9\cm$ cylinder around the beam the decay is kept as Pythia made it:
+Geant4 gets the daughters as primaries, starting at the decay point, and the parent is not simulated. Outside it, the
+parent itself is given to Geant4 with Pythia's decay attached as a ``predefined decay channel'' (the proper time is
+the decay length divided by $\beta\gamma c$): it crosses the material and decays where the generator decided.
 
-\textbf{The parameters.} \code{ParticleDecays:limitTau0 = on}, \code{ParticleDecays:tau0Max = 10} (in mm,
-\path{Configuration/Generator/python/Pythia8CommonSettings_cfi.py}); \code{RDecLenCut = 2.9} (cm) in the
-\code{Generator} parameter set; its partner \code{LDecLenCut = 30.0}, a length in $z$, is read and never used
-(section~\ref{sec:09_open}).
+\paragraph{The parameters.} \code{RDecLenCut = 2.9} (cm, ``the cut on vertex radius'', \path{g4SimHits_cfi.py}
+line 282) is used in \path{Generator.cc} for the vertex (line 193) and for the particle (line 369), whose comment calls
+it ``the radius of beampipe cylinder'' (lines 186--187). Its partner \code{LDecLenCut = 30.0} (``decay volume
+length'', line 283) is read (line 56) and only printed (line 90): the cylinder is closed in $z$ only at the $52.8$\,m
+of the very-forward rule (line 369). The boundary of $10\mm$ is \code{ParticleDecays:tau0Max} of
+\path{Pythia8CommonSettings_cfi.py}, whose open problem is told in chapter~\ref{ch:06_Decay}.
 
-\textbf{The numbers of the event.} The file holds 29 \code{SimVertex}s for the signal although nothing decayed in
-Geant4: the smeared primary vertex and 28 generator decay vertices, all inside the cylinder, so every daughter of
-the event starts as a primary. Table~\ref{tab:09_decays} follows three of the four weak decays of the two $b$
-systems (the fourth, the $D^0$ of $84.7\GeV$ that the $B^-$ gives through a $D_0^*(2300)^0$, decayed $0.1\mm$ after
-it was made, to $K^{*-}\rho^+$). The
-distance a particle flies before it decays is a random number, exponential with mean $\beta\gamma c\tau$, and the
-three in the table illustrate it: the $B^+$ flew half of its mean, the $\bar D^0$ more than twice its own, which
-happens one time in ten. The $\bar D^0$ of the $\bar b$ jet decayed $25.8\cm$ from the collision, still inside the
-beam pipe at $r = 1.2\cm$, because a particle at $\eta=-3.76$ moves $21$ times faster along the beam than away from
-it. The primaries of these decays start from those points (figure~\ref{fig:09_rz}).
+\paragraph{The numbers of the event.} The 302 decays of the signal all happened inside the cylinder, the farthest at
+$r=1.21\cm$, so every daughter starts as a primary and nothing is decayed in Geant4. The file holds 29
+\code{SimVertex}s, none of them with a parent track: the collision point and the 28 points where Pythia8's decays
+started primaries: 21 $\pi^0$ decays, 1 to $50\um$ from where the $\pi^0$ was made, the decays of the $B^-$, the
+$B^+$ and of four $D^0$ or $\bar D^0$, and the point where a $\bar K^0$ became a $K^0_S$ (Geant4 starts a new vertex for a primary more than
+$1\um$ from those it already has, \path{SimTrackManager.cc} lines 35 and 208). Table~\ref{tab:09_decays} follows three
+of the four weak decays of the two $b$ systems (the fourth, the $D^0$ of $84.7\GeV$ that the $B^-$ gives through a
+$D_0^*(2300)^0$, decayed $0.1\mm$ after it was made). The distance a particle flies before it decays is a random
+number, exponential with mean $\beta\gamma c\tau_0$, and the table shows it: the $B^-$ flew $0.36$ of its mean, which a
+$B^-$ exceeds with the probability $e^{-0.36} = 0.70$, the $B^+$ $0.53$ of its mean, the $\bar D^0$ $2.34$ of its own,
+which happens one time in ten ($e^{-2.34} = 0.10$). The $\bar D^0$ of the $\bar b$ jet decayed $25.8\cm$ from the
+collision, still inside the beam pipe at $r = 1.2\cm$, because at $\eta=-3.76$ it moves $\sinh3.76 = 21$ times faster
+along the beam than away from it.
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{Three of the four weak decays of the $b$ and $\bar b$ systems, kept from the generator (FWLite extras of the
-companion; $m$ and $c\tau$ from the Particle Data Group: $B^\pm$ $5.279\GeV$, $491\um$; $D^0$ $1.865\GeV$,
-$123\um$). The flight is measured from the point where the hadron was made.}
+\caption{Three of the four weak decays of the $b$ and $\bar b$ systems, kept from the generator (FWLite block of the
+companion; $m$ and $c\tau_0$ from the Pythia8 particle data of chapter~\ref{ch:06_Decay}: $B^\pm$ $5.279\GeV$,
+$0.4911\mm$; $D^0$ $1.865\GeV$, $0.1229\mm$). The flight is measured from the point where the hadron was made.}
 \label{tab:09_decays}
 \begin{tabular}{@{}l rrr r r rr l@{}}
 \toprule
-hadron & $E$ & \pt{} & $\eta$ & $\beta\gamma$ & mean $\beta\gamma c\tau$ & flight & decay $(r,z)$ & daughters \\
+hadron & $E$ & \pt{} & $\eta$ & $\beta\gamma$ & mean $\beta\gamma c\tau_0$ & flight & decay $(r,z)$ & daughters \\
  & [GeV] & [GeV] & & & [cm] & [cm] & [cm] & \\
 \midrule
 $B^-$ ($b$ jet) & 235.9 & 94.3 & $-1.57$ & 44.7 & 2.2 & 0.78 & $(0.32, 2.39)$ & $\bar\nu_e$, $e^-$, $D_0^*(2300)^0$ \\
@@ -348,34 +340,81 @@ $\bar D^0$ (from the $B^+$) & 911.9 & 42.4 & $-3.76$ & 489 & 6.0 & 14.1 & $(1.21
 \end{tabular}
 \end{table}
 
+\paragraph{Where the cylinder ends.} The $2.9\cm$ is not the beam pipe, whose central tube ends at $r=2.25\cm$, and it
+is not clear of the first pixel layer either. Our transport-only file shows where that layer is: every primary flies
+in a straight line from its vertex, so the time of flight of a pixel hit gives the point where the line enters the
+sensor (companion). The 362 hits of the signal in the first barrel layer lie at $r=2.72$ to $3.36\cm$, in two rings
+(figure~\ref{fig:09_l1}): the inner modules of the layer, 200 hits in 45 modules, enter at $2.72$ to $2.87\cm$, inside
+the cylinder; the outer ones at $3.04$ to $3.36\cm$. The second layer starts at $6.56\cm$.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.42cm, y=0.028cm, lab/.style={font=\scriptsize, align=center}]
+\fill[black!10] (0,0) rectangle (14,100);
+\histbar{10}{87} \histbar{11}{71} \histbar{12}{41} \histbar{13}{1}
+\histbar{16}{38} \histbar{17}{41} \histbar{18}{27} \histbar{21}{36} \histbar{22}{16} \histbar{23}{4}
+\draw[->] (0,0) -- (25.6,0) node[right, font=\scriptsize] {$r$ [cm]};
+\draw[->] (0,0) -- (0,104) node[above, font=\scriptsize] {hits};
+\foreach \b/\r in {0/2.2, 4/2.4, 8/2.6, 12/2.8, 16/3.0, 20/3.2, 24/3.4} {\draw (\b,0) -- (\b,-3) node[below, font=\tiny] {\r};}
+\foreach \y in {0, 50, 100} {\draw (0,\y) -- (-0.2,\y) node[left, font=\tiny] {\y};}
+\draw[very thick, black!70] (1,0) -- (1,100);
+\node[lab, anchor=south west] at (1.2,78) {beam pipe\\$r=2.25\cm$};
+\draw[very thick, dashed, red!70!black] (14,0) -- (14,100);
+\node[lab, anchor=south west, red!70!black] at (14.2,78) {\code{RDecLenCut}\\$r=2.9\cm$};
+\node[lab, anchor=south] at (5.6,30) {generator decays kept;\\the parent is not simulated};
+\node[lab, anchor=south] at (11.6,96) {inner modules};
+\node[lab, anchor=south] at (19.6,60) {outer modules};
+\end{tikzpicture}
+\caption{Where the straight lines of the signal primaries enter the sensors of the first barrel pixel layer of the 2025
+detector: the 362 hits of \code{TrackerHitsPixelBarrelLowTof} in layer~1, by the radius computed from their time of
+flight, in bins of $0.5\mm$ (FWLite block of the companion, \code{step2\_G4\_signal\_09\_G4.root}). Grey: inside the
+cylinder of \code{RDecLenCut}, where a decay of the generator is kept as it is.}
+\label{fig:09_l1}
+\end{figure}
+
+\begin{takeaway}
+Short-lived hadrons are decayed by Pythia8, and the hand-over keeps those decays as they are if they happened inside a
+cylinder of $2.9\cm$ around the beam: Geant4 sees only the daughters, starting at the decay point. Every decay of our
+event, the $B$ and $D$ mesons included, happened there (the farthest $25.8\cm$ down the beam pipe, at $r=1.2\cm$):
+no $b$ or $c$ hadron of the event is ever given to Geant4.
+\end{takeaway}
+
+\begin{pitfall}[the decay cylinder reaches into the first pixel layer]
+\code{RDecLenCut = 2.9} is described in \path{Generator.cc} as ``the radius of beampipe cylinder'' (lines 186--187),
+but the beam pipe of the 2025 geometry ends at $2.25\cm$ (\code{BeampipeRout1}, \path{beampipe/2021/v1/beampipe.xml}
+line 30) and the inner modules of the first barrel pixel layer begin at $2.72\cm$: 200 of the 362 layer-1 hits of our
+signal lie inside the cylinder (figure~\ref{fig:09_l1}). A charged $B$ or $D$ that decays at $2.72<r<2.9\cm$ is never
+given to Geant4, so it leaves no hit in the module it crosses, and its daughters start at the decay point, at or past
+the sensor. For a $B^-$ like ours ($\pt/m\times c\tau_0 = 8.8\mm$ in the transverse plane) this happens with the
+probability $e^{-2.72/0.877}-e^{-2.9/0.877} = 0.8\%$.
+\end{pitfall}
+
+\begin{phasetwo}[the decay cylinder does not follow the Phase-2 tracker]
+\code{RDecLenCut} carries no era modifier: the effective \code{Generator} of \code{Phase2C17I13M9} has the same
+$2.9\cm$ (companion). Geometry D110 keeps the beam pipe ($2.25\cm$, \path{beampipe/2030/v3/beampipe.xml} identical to the
+2025 file) but replaces the pixel detector by the inner tracker, whose first layer starts at $r=26.905\mm$ with rods
+at $27.5$ and $32.5\mm$ (\code{ITLayer1}, \path{Tracker_DD4hep_compatible_IT711_2023_05/pixel.xml} lines 6596, 12381,
+12392). The cylinder again ends between its two rings. For Phase-2 the radius has to be set for the new detector, below
+$2.69\cm$, or read from the geometry instead of being written by hand.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Ledger and display}
 
-Table~\ref{tab:09_ledger} is the ledger of the hand-over, by region and by kind, for the signal, for the 64
-collisions and for their sum. For the signal the stage removes 63 of 634 particles, but $6677\GeV$ of
-$13\,600$: 90\,\% of the particles, 89\,\% of the \pt{} and 51\,\% of the energy go into Geant4. Everything in
-$2.5<\abseta<5.5$ passes untouched; the central region loses the six soft photons and the neutrino; beyond
-$5.5$ only the forward neutron and the border $\pi^+$ survive. For the pileup the picture is more extreme:
-81\,\% of the particles and 85\,\% of the \pt{} enter, but only 28\,\% of the energy, because $804$ of the
-$870\TeV$ of a bunch crossing's minimum-bias collisions sit beyond $\abseta=5.5$ in the beam remnants:
-$519\TeV$ of them never enter Geant4, and $105\TeV$, 18 forward protons, enter only at the Roman pots, $203$\,m
-from the collision. What remains per collision is on average 137 primaries, $3.8\TeV$
-and $60\GeV$ of \pt{}, of which 65 particles and $30\GeV$ of \pt{} in the tracker region. The sum of signal and
-64 collisions is what the in-time bunch crossing of our event hands to Geant4: 9357 primaries with $253\TeV$ and
-$4287\GeV$ of \pt{}, the signal being 6\,\% of the particles and 11\,\% of the \pt{} of its own bunch crossing.
-The 931 out-of-time collisions pass the same hand-over in the same proportions ($140\,749$ primaries, 341 Roman-pot
-protons); they are kept out of the sum (caption of table~\ref{tab:09_ledger}).
-
-\begin{plainwords}[What the pileup brings into Geant4]
-A minimum-bias collision carries $13.6\TeV$, the same as the signal, but almost all of it goes down the beam
-pipe: in the 64 collisions $804\TeV$ of $870$ are beyond $\abseta=5.5$, where there is no detector, and the
-hand-over drops $519\TeV$ of them before Geant4 does a single step (another $105\TeV$, 18 protons, reach Geant4
-only at the Roman pots). What enters is small per collision, 137
-particles and $60\GeV$ of \pt{}, but there are 64 of them: $3815\GeV$ of \pt{} against the $472$ of the
-signal. In the tracker region alone the pileup primaries carry $1920\GeV$ of \pt{} to the signal's $241$,
-$1920/(5\times2\pi) = 61\GeV$ per unit of $\eta$--$\phi$ area; at the HL-LHC, with 200 collisions, the same
-hand-over would deliver about $190\GeV$.
-\end{plainwords}
-
+Table~\ref{tab:09_ledger} is the ledger of the hand-over, by region and by kind, for the signal, its 64 in-time and the
+931 out-of-time pileup collisions. For the signal the stage removes 63 of 634 particles, but $6677\GeV$ of $13\,600$:
+$90\%$ of the particles, $89\%$ of the \pt{} and $51\%$ of the energy go into Geant4. Everything in $2.5<\abseta<5.5$
+passes untouched; the central region loses the six soft photons and the neutrino; beyond $5.5$ only the forward neutron
+and the border $\pi^+$ survive. For the pileup the picture is more extreme: $81\%$ of the particles and $85\%$ of the
+\pt{} enter, but only $28\%$ of the energy, because $804$ of the $870\TeV$ of the 64 collisions sit beyond
+$\abseta=5.5$ in the beam remnants: $519\TeV$ of them never enter Geant4, and $105\TeV$, the 18 forward protons, enter
+only at the Roman pots. What remains per collision is on average 137 primaries, $3.8\TeV$ and $60\GeV$ of \pt{}, of
+which 65 particles and $30\GeV$ in the tracker region. A minimum-bias collision brings little, but there are 64: in the
+tracker region the pileup primaries carry $1920\GeV$ of \pt{} against the $241\GeV$ of the signal, $1920/(5\times2\pi)
+= 61\GeV$ per unit of $\eta$--$\phi$ area, which scales to about $190\GeV$ for 200 collisions. The sum of signal and
+in-time pileup is what our bunch crossing hands to Geant4: 9357 primaries with $253\TeV$ and $4287\GeV$ of \pt{}, the
+signal being $6\%$ of the particles and $11\%$ of the \pt{}. The 931 out-of-time collisions pass the same hand-over in
+the same proportions ($140\,749$ primaries, 341 Roman-pot protons).
 
 \begin{table}[htbp]
 \centering\scriptsize\setlength{\tabcolsep}{2.5pt}
@@ -426,20 +465,19 @@ signal + in-time pileup & before: $11\,527$ stable particles, $884\,000\GeV$, $5
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:09_prim} is the $\eta$--$\phi$ display of the hand-over, for the signal and for library
-event~747, the first in-time pileup collision: the primaries in the colour of their kind, marker size growing with
-\pt{}, and the stable particles without a \code{SimTrack} as grey crosses. For the signal the $b$ system is in red
-at $(\eta,\phi) = (-1.55, -2.09)$ and the $\bar b$ system in blue at $(-3.75, 1.01)$, and the 63 crosses are where
-the ledger says: a column at each border of the plot (37 of the 56 forward particles sit beyond the $|\eta|=6$ edge
-of the display and are drawn on it), six faint ones scattered over the centre (the photons below $40\MeV$) and one
-at the $b$ system (the neutrino). Compared with page~5 of the same PDF, the stage-5 display of
-chapter~\ref{ch:06_Decay}, nothing has moved: the hand-over is a selection, not a transformation. Library event~747,
-the single-diffractive collision of chapter~\ref{ch:08_PU}, has 37 stable particles, of which 21 become primaries,
-all at $\eta>0$: 15 beyond $\abseta=5.5$ with $6449$ of its $13\,600\GeV$ are dropped, and the proton that
-survived the collision, $6799.8\GeV$ at $\eta=-11.97$, is carried by the PPS transport to the Roman pots and handed
-to Geant4 there (the grey cross on the left border). No jet, no $b$ system, nothing between $\eta=-12$ and $0$: the
-rapidity gap of chapter~\ref{ch:08_PU} as Geant4 receives it. Over the 64 collisions the number of primaries runs
-from 0 (event 774: 4 stable particles, all beyond $\abseta=5.5$) to 754 (event 760), 137 on average.
+Figure~\ref{fig:09_prim} is the $\eta$--$\phi$ display of the hand-over, for the signal and for library event~747, the
+first in-time pileup collision: the primaries in the colour of their kind, marker size growing with \pt{}, and the stable
+particles without a \code{SimTrack} as grey crosses. For the signal the $b$ system is in red at $(\eta,\phi) = (-1.55,
+-2.09)$ and the $\bar b$ system in blue at $(-3.75, 1.01)$, and the 63 crosses are where the ledger says: a column at
+each border of the plot (37 of the 56 forward particles sit beyond the $|\eta|=6$ edge of the display and are drawn on
+it), six faint ones scattered over the centre (the photons below $40\MeV$) and one at the $b$ system (the neutrino).
+Compared with the display of chapter~\ref{ch:06_Decay}, nothing has moved: the hand-over is a selection. Library
+event~747, the single-diffractive collision of chapter~\ref{ch:08_PU}, has 37 stable particles, of which 21 become
+primaries, all at $\eta>0$: 15 beyond $\abseta=5.5$ with $6449$ of its $13\,600\GeV$ are dropped, and the proton that
+survived the collision, $6799.8\GeV$ at $\eta=-11.97$, is carried to the Roman pots and handed to Geant4 there (the grey
+cross on the left border). No jet, nothing between $\eta=-12$ and $0$: the rapidity gap of chapter~\ref{ch:08_PU} as
+Geant4 receives it. Over the 64 collisions the number of primaries runs from 0 (event 774: 4 stable particles, all
+beyond $\abseta=5.5$) to 754 (event 760), 137 on average.
 
 \begin{figure}[htbp]
 \centering
@@ -453,57 +491,9 @@ from 0 (event 774: 4 stable particles, all beyond $\abseta=5.5$) to 754 (event 7
 Roman-pot proton, whose link points into the record of the transport).}
 \end{subfigure}
 \caption{The hand-over in the $\eta$--$\phi$ plane, page 6 of \code{simAnalyzer\_signal\_09\_G4.pdf} and of
-\code{simAnalyzer\_pileup\_09\_G4.pdf} (\code{\_page-06.png}): the primaries (\code{SimTrack}s with a generator
-link) by kind, marker size growing with \pt{}, and the stable particles without a \code{SimTrack} as grey crosses;
-for the signal the $b$ and $\bar b$ systems in red and blue with their vector sum (star). The right panel of each
-page names the SIM stage of the sample: transport only.}
+\code{simAnalyzer\_pileup\_09\_G4.pdf} (the PNG made by \code{pdftoppm -cropbox}): the primaries (\code{SimTrack}s
+with a generator link) by kind, marker size growing with \pt{}, and the stable particles without a \code{SimTrack} as
+grey crosses; for the signal the $b$ and $\bar b$ systems in red and blue with their vector sum (star). The right
+panel of each page names the SIM stage of the sample: transport only.}
 \label{fig:09_prim}
 \end{figure}
-
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:09_open}
-
-The problems below are the state of CMSSW\_15\_0\_5, the release of this book, as read in
-\code{\$CMSSW\_RELEASE\_BASE/src} and its externals, not of the development branch of CMSSW. The hand-over is
-configured once for all eras in \path{SimG4Core/Application/python/g4SimHits_cfi.py}; loaded in python with the
-default Phase-2 era of the release, \code{Phase2C17I13M9} (geometry D110, \code{DEFAULT\_VERSION} of
-\path{defaultPhase2ConditionsEra_cff.py}), its parameters after all modifiers were compared with those of \code{Run3\_2025}.
-
-\textbf{The $\eta$ cut is not era-dependent.} \code{Generator.MinEtaCut = -5.5}, \code{MaxEtaCut = 5.5} and
-\code{RDecLenCut = 2.9} carry no modifier; only customisation functions change them (\path{SimWithCastor_cff.py},
-$-7.0$; \path{NeutronBGforMuons_cff.py}, $\pm7.0$; a PPS one, $\pm13$). In this event the particles with
-$5.2<\abseta<5.5$ (16, $836\GeV$) are accepted and 12 of them never enter a calorimeter volume (the hole of the HF,
-section~\ref{sec:09_detector}). Phase-2 keeps the hole: \path{cmsExtendedGeometryRun4D110XML_cfi.py} builds the HF
-from the same \path{hcalforwardalgo.xml} and the same constants of \path{cms.xml} (\code{ForwdVcalZ1 = 11.1495\,m},
-\code{ForwdVcalZ2 = 12.8005\,m}, inner radius \code{ForwdBeamR1 = 12.495\,cm}), i.e.\ $\abseta = 5.18$ at its front
-face and $5.32$ at its back, while the Phase-2 Level-1 regions (\path{l1ctLayer1_cff.py}) assume the HF up to $5.5$.
-The very-forward rule (\code{EtaCutForHector = 8.2}; 147 primaries with $180\TeV$ in our 64 collisions) is unchanged
-too. With \code{SteppingAction.CMStoZDCtransport = False} these neutrons and photons are killed when they enter the
-beam-line volume \code{CMStoZDC} ($|z|=27.5$ to $139$\,m, the dead region \code{InterimRegion} of
-\path{extend/v2/cmsextent.xml}, as in 2025), in front of the ZDC at $|z|=140$\,m (\path{cmszdc.xml}), and the
-Phase-2 stepping (\code{Phase2SteppingAction}, which \path{RunManagerMT.cc} chooses as soon as the HGCal or the MTD
-exists) does not even read that flag: the ZDC of the HL-LHC geometry is simulated, and the
-very-forward particles never reach it.
-
-\textbf{The $40\MeV$ cut and the decay cylinder.} \code{MinPCut = 0.04}, a cut on the total momentum of a primary
-(\code{Generator.cc}, line 318), has no modifier either; with \code{HGCSD.EminHit = 0.0} and \code{MtdSD.EminHit =
-0.0} it remains the only lower limit on what enters Geant4. \code{LDecLenCut = 30.0} is read into a local variable
-(line 56), printed (line 90) and never used: the decay cylinder is its radius, $2.9\cm$, up to the $52.8$\,m of the
-very-forward rule (line 369). This radius is not the beam pipe, whose central tube ends at $r=2.25\cm$
-(\code{BeampipeRout1}, \path{beampipe/2021/v1/beampipe.xml}); the $\bar D^0$ of this event decayed at $r = 1.2\cm$,
-$z = -22.7\cm$, inside both, so Pythia's decay was kept. Phase-2 keeps the beam pipe (\path{beampipe/2030/v3/beampipe.xml}
-of D110 has the same content) but puts the rods of its first inner-tracker layer at $r=2.75$ and $3.25\cm$
-(\code{ITLayer1} in \path{PhaseII/Tracker_DD4hep_compatible_IT711_2023_05/pixel.xml}): the cylinder ends between
-them, and a decay at $2.75<r<2.9\cm$ is kept as Pythia made it although its parent may have crossed silicon.
-
-\textbf{What \code{phase2} changes in the hand-over.} Compared with \code{Run3\_2025}, the module under
-\code{Phase2C17I13M9} differs in four places only: \code{phase2\_hgcal} and \code{phase2\_timing} change what the
-calorimeters record, \code{phase2\_common} sets the lists of sensitive detectors and hit collections and
-\code{LHCTransport = False}, and \path{Era_Phase2_cff.py} excludes the \code{dd4hep} modifier, which changes the
-source of the geometry. Nothing is era-modified in the parameter sets \code{Generator} and \code{StackingAction}.
-One change touches the hand-over: without \code{LHCTransport} (which \code{run3\_common} switches on) the forward
-protons are no longer carried to the Roman pots, and the very-forward rule, which beyond $\abseta=8.2$ keeps only
-neutrons, antineutrons and photons (\code{Generator.cc}, line 309), drops them with the other beam remnants: the 18
-protons with $105\TeV$ of our 64 collisions would not enter Geant4 at all. Apart from the Roman pots, the hand-over
-of the HL-LHC is, parameter for parameter, the hand-over of this chapter.

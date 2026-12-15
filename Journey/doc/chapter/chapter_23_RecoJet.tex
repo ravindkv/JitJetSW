@@ -1,123 +1,145 @@
-% chapter_23_RecoJet.tex -- chapter 23 of the JitJet book: the particles clustered into jets: anti-kT jets of the PF
-% candidates (PF, CHS, PUPPI), the jet areas and the energy density rho, the other jets of the RECO job, and our two
-% jets against their generator jets. Kind of stage: a reconstruction step, the energy unchanged (E0). Layout (Rule L1):
-% B1, B2, one section per step, B4, B5. ONE sample: the mixed event (Rule H). Input (Rule E):
-% test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of chapter 15), and the small job of the chapter
-% (jets_23_RecoJet_cfg.py: the AK4 jets clustered again with jetPtMin = 0).
-% Every number comes from test/23_RecoJet/out/ (recojets_23_RecoJet.txt, ledger_23_RecoJet.txt, params_23_RecoJet.txt,
-% jet_23_RecoJet.log, the PNG pages of jet_23_RecoJet.pdf); the companion doc/chapter/chapter_23_RecoJet.md lists them.
+% chapter_23_RecoJet.tex -- chapter 23 of the JitJet book: the particles clustered into jets. Constitution V2: B1, B2,
+% four steps (the anti-kT jets of the PF candidates; jet areas and rho; the other jets of the RECO job; our two jets and
+% their generator jets), each ending with one take-away, its pitfalls (yellow) and Phase-2 open problems (red); no B4
+% ([E0]): what the clustering does with the energy is told in step 1 (every candidate in one jet) and step 4 (our jets
+% found, the pileup jets, the display). ONE sample: the event with its pileup (Rule H). Input (Rule E): the RECO file of
+% chapter 15, test/15_CaloHit/out/step7_RECO_15_CaloHit.root, and the small job of the chapter (jets_23_RecoJet_cfg.py:
+% the AK4 jets clustered again with jetPtMin = 0). Every number comes from test/23_RecoJet/out/ (recojets_23_RecoJet.txt,
+% ledger_23_RecoJet.txt, params_23_RecoJet.txt, jet_23_RecoJet.log, jet_23_RecoJet.pdf and its PNG pages), the inline
+% scripts of the companion or the release CMSSW_15_0_5; the companion doc/chapter/chapter_23_RecoJet.md lists them.
+% The anti-kT algorithm is explained in chapter 07, the PF candidates in chapter 21, CHS and PUPPI in chapter 22, the
+% towers in chapter 14; this chapter explains the jet area, rho, the track jets and the soft drop; chapters 24-30 point here.
+\providecommand{\antikt}{anti-$k_{\mathrm{T}}$}
 
 \chapter{\Ezero{} 23 -- RecoJet: the particles clustered into jets}
 \label{ch:23_RecoJet}
 
 \section{What this chapter is about}
 
-Chapter~\ref{ch:07_GenJet} clustered the stable particles of the generator into jets with the anti-$k_T$ algorithm.
-This chapter does the same with the particles that the detector reconstructed: the 2667 particle-flow candidates of
-chapter~\ref{ch:21_PFCand}, all of them (\code{ak4PFJets}), the 1720 that CHS keeps (\code{ak4PFJetsCHS}), and the
-124 that PUPPI gives a weight above zero, each scaled by its weight (\code{ak4PFJetsPuppi}), with the PUPPI and CHS of
-chapter~\ref{ch:22_PUMit}. The clustering adds nothing and removes nothing: it only groups the particles, and a jet is
-the sum of its constituents. Re-clustered without a threshold on the jet \pt, the 2667 candidates, $45\,764.4\GeV$, make
-217 jets of $45\,764.4\GeV$. What the clustering adds is a \emph{jet area}, the size of the region in $\eta$ and $\phi$
-that a jet claims, which, multiplied by the pileup density $\rho$ of the event, says how much pileup a jet has collected
-on average; chapter~24 subtracts it.
+Chapter~\ref{ch:07_GenJet} clustered the stable particles of the generator into jets with the \antikt{} algorithm.
+This chapter clusters, with the same algorithm, the particles that the detector reconstructed: the 2667 particle-flow
+candidates of chapter~\ref{ch:21_PFCand}, all of them (\code{ak4PFJets}), the 1720 that CHS keeps
+(\code{ak4PFJetsCHS}), and the 124 to which PUPPI gives a weight above zero, each scaled by its weight
+(\code{ak4PFJetsPuppi}), with the CHS and PUPPI of chapter~\ref{ch:22_PUMit}. A jet is the sum of its constituents: the
+clustering adds no energy and removes none, and the chapter carries the tag \Ezero{}. What it adds is the \emph{area} of
+each jet, the region of rapidity and azimuth that the jet claims, and the pileup density $\rho$ of the event: their
+product says how much pileup a jet has collected on average, and chapter~\ref{ch:24_JEC} subtracts it.
 
-The chapter carries the tag \Ezero{}. In four steps it makes the jets (step~1), measures their areas and $\rho$
-(step~2), looks at the other jets of the RECO job, made of calorimeter towers, of tracks, or with $R=0.8$ (step~3), and
-compares our two jets with the generator jets of chapter~\ref{ch:07_GenJet} (step~4). Figure~\ref{fig:23_chain} shows
-the chain, table~\ref{tab:23_glance} what each step does to our event.
+The chapter has four steps (figure~\ref{fig:23_chain}): the AK4 jets of the candidates (step~1), their areas and $\rho$
+(step~2), the other jets that the RECO job makes, of calorimeter towers, of tracks, and with a radius of 0.8 (step~3),
+and our two jets against their generator jets (step~4).
 
 \begin{figure}[!htb]
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=2mm]},
   box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
   st/.style={box, fill=blue!8, text width=2.9cm}, res/.style={box, fill=green!12, text width=2.8cm}]
-\node[box, fill=black!8, text width=2.6cm] (pf) at (0,1.2) {PF, CHS, PUPPI candidates (ch.~\ref{ch:21_PFCand}, \ref{ch:22_PUMit})};
+\node[box, fill=black!8, text width=2.6cm] (pf) at (0,1.2) {PF candidates, CHS, PUPPI weights (ch.~\ref{ch:21_PFCand}, \ref{ch:22_PUMit})};
 \node[box, fill=black!8, text width=2.6cm] (tw) at (0,-1.2) {towers, tracks, vertices (ch.~\ref{ch:15_CaloHit}--\ref{ch:17_Vertex})};
-\node[st] (s1) at (3.9,1.2) {step 1: anti-$k_T$, $R=0.4$\\[2pt]{\tiny\ttfamily ak4PFJets, ak4PFJetsCHS,\\ ak4PFJetsPuppi}};
+\node[st] (s1) at (3.9,1.2) {step 1: \antikt, $R=0.4$\\[2pt]{\tiny\ttfamily ak4PFJets, ak4PFJetsCHS,\\ ak4PFJetsPuppi}};
 \node[st] (s2) at (7.6,1.2) {step 2: areas and $\rho$\\[2pt]{\tiny\ttfamily ghosts, fixedGridRho*}};
 \node[st] (s3) at (3.9,-1.2) {step 3: the other jets\\[2pt]{\tiny\ttfamily ak4CaloJets, ak4TrackJets,\\ ak8PFJetsPuppi}};
 \node[res] (s4) at (11.4,0) {step 4: our two jets against the generator jets (ch.~\ref{ch:07_GenJet})};
-\node[box, fill=orange!20, text width=2.4cm] (jec) at (11.4,-2.2) {to the corrections of chapter~24 (JEC)};
+\node[box, fill=orange!20, text width=2.4cm] (jec) at (11.4,-2.2) {to the corrections of chapter~\ref{ch:24_JEC}};
 \draw[->] (pf) -- (s1); \draw[->] (s1) -- (s2); \draw[->] (tw) -- (s3);
 \draw[->] (s2.east) -| (s4.north); \draw[->] (s3.east) -- ++(4.6,0) |- (s4.west);
 \draw[->] (s4) -- (jec);
 \end{tikzpicture}
-\caption{The jets in the RECO job of chapter~\ref{ch:15_CaloHit}, and the steps of this chapter. All jets are made by
+\caption{The jets of the RECO job of chapter~\ref{ch:15_CaloHit} and the steps of this chapter. All jets are made by
 the same producer, \code{FastjetJetProducer}, from different inputs.}
 \label{fig:23_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The jets at a glance, for our event (\code{recojets\_23\_RecoJet.txt}, \code{ledger\_23\_RecoJet.txt}).}
-\label{tab:23_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
-\toprule
-step & what & what it does & in our event \\
-\midrule
-1 & anti-$k_T$, $R=0.4$ & groups the candidates around the hardest ones; keeps the jets above $5\GeV$ & 152 PF, 127 CHS, 11 PUPPI jets; every candidate in one jet, the energy unchanged \\
-2 & areas and $\rho$ & the area from ghost particles; $\rho$, the median \pt{} density of 198 cells & areas 0.499 (PF, CHS) and 0.509 (PUPPI) for both jets; $\rho=39.565\GeV$, redone exactly \\
-3 & the other jets & towers, tracks of each vertex, $R=0.8$ & $b$ jet: calorimeter $64.19\GeV$, tracks of vertex~0 $37.62\GeV$; AK8 PUPPI $87.81\GeV$ \\
-4 & against the generator & the raw \pt{} over the generator jet without neutrinos & $b$ jet $1.073$ (PF) to $0.804$ (calorimeter); $\bar b$ jet $1.264$ (PF) and $1.074$ (PUPPI) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The chapter follows \emph{one} event (\path{test/23_RecoJet/run_23_RecoJet.sh}), the event of
-chapters~\ref{ch:11_DIGI} to~\ref{ch:22_PUMit}: the signal with the 995 collisions of the bunch crossings $-12$ to
-$+3$, 64 of them in its own crossing (Rule H). The two jets of the signal are the yardstick, as since
+The event is that of chapters~\ref{ch:11_DIGI} to~\ref{ch:22_PUMit}: the signal with the 995 collisions of the bunch
+crossings $-12$ to $+3$, 64 of them in its own crossing (Rule H). Its two jets are the yardstick since
 chapter~\ref{ch:07_GenJet}: the $b$ jet at $\eta=-1.59$, $117.79\GeV$ with its neutrino and $79.82\GeV$ without it
-(\code{ak4GenJetsNoNu}), and the $\bar b$ jet at $\eta=-3.75$, $115.94\GeV$, in the HF.
+(\code{ak4GenJetsNoNu}), inside the tracker, and the $\bar b$ jet at $\eta=-3.75$, $115.94\GeV$, in the HF.
 
 \section{From the previous chapter}
 
 The jets are made in the offline reconstruction, the one \code{cmsRun} job of chapter~\ref{ch:15_CaloHit}, whose file
-\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here (Rule E); it keeps every jet collection of this
-chapter, the towers and the values of $\rho$. The generator jets of chapter~\ref{ch:07_GenJet} are in the same file.
-A small job of this chapter, \path{jets_23_RecoJet_cfg.py}, clusters the AK4 jets again with the modules of the
-release and \code{jetPtMin = 0}, so that no jet is thrown away; above the thresholds of the RECO job its jets are those
-of the file. The script \path{recoJets_23_RecoJet.py} reads both and recomputes $\rho$.\footnote{All numbers of this
-chapter are in \path{test/23_RecoJet/out/}: \path{recojets_23_RecoJet.txt} (the numbers of the steps),
-\path{ledger_23_RecoJet.txt}, \path{jets_23_RecoJet.txt} (the jets, the candidates, the cells of $\rho$ and the
-towers, for the pages), \path{params_23_RecoJet.txt} (the parameters of the modules, as the job ran them); the
-companion lists them.} The HLT of chapter~\ref{ch:14_HLT} made its own PF jets with the same producer: its raw AK4 PF
-jets were $79.52\GeV$ for the $b$ jet and $146.52\GeV$ for the $\bar b$ jet.
+\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here (Rule E). It holds every jet collection of this
+chapter, the towers, the values of $\rho$, and the inputs: the particle-flow candidates of chapter~\ref{ch:21_PFCand}
+with their PUPPI weights (chapter~\ref{ch:22_PUMit}), the tracks and vertices of chapters~\ref{ch:16_Track}
+and~\ref{ch:17_Vertex}, and the generator jets of chapter~\ref{ch:07_GenJet}. It holds the jets only above the
+thresholds of the job, and not the CHS candidates (\code{pfNoPileUpJME}). The small job of the chapter,
+\path{jets_23_RecoJet_cfg.py}, therefore clusters the AK4 jets again with the modules of the release and
+\code{jetPtMin = 0}, after making the CHS candidates again as chapter~\ref{ch:22_PUMit} does; above the thresholds of
+the RECO job its jets are those of the file, jet by jet. The script \path{recoJets_23_RecoJet.py} reads both files and
+recomputes $\rho$; \path{jetPages_23_RecoJet.py} draws the figures.\footnote{All numbers of this chapter are in
+\path{test/23_RecoJet/out/}: \path{recojets_23_RecoJet.txt} (the numbers of the steps), \path{ledger_23_RecoJet.txt},
+\path{jets_23_RecoJet.txt} (the jets, the candidates, the cells of $\rho$ and the towers, for the figures),
+\path{params_23_RecoJet.txt} (the parameters of the modules, as the job ran them); a few more come from the scripts of
+the companion, which lists them all.}
 
-\section{Step 1: anti-kT, R = 0.4}
-\label{sec:23_step1}
+The HLT of chapter~\ref{ch:14_HLT} made its own jets with the same producer: towers, calorimeter jets and their
+$\rho$ (section~\ref{sec:14_calo}), and PF jets (section~\ref{sec:14_pf}). Its raw AK4 PF jets were $79.52\GeV$ for the
+$b$ jet (22 constituents) and $146.52\GeV$ for the $\bar b$ jet (17).
 
-\textbf{What the step does.} \code{FastjetJetProducer} hands the candidates to FastJet. Anti-$k_T$ computes for every
-pair of particles $i,j$ the distance $d_{ij}=\min(p_{\mathrm{T},i}^{-2},p_{\mathrm{T},j}^{-2})\,\Delta R_{ij}^2/R^2$ and
-for every particle $d_{iB}=p_{\mathrm{T},i}^{-2}$, merges the pair of smallest $d_{ij}$ by adding their four-momenta,
-and calls a particle a jet when its $d_{iB}$ is the smallest of all. Because the distance carries the $1/\pt^2$ of the
-harder particle, a hard particle eats everything within $R$ of it before any soft particle grows: hard jets come out as
-discs of radius $R$, as in chapter~\ref{ch:07_GenJet}. Soft particles far from hard ones cluster among themselves into
-soft jets. For PUPPI the producer multiplies each four-momentum by its weight and drops the candidates of weight~0.
+\FloatBarrier
+\section{Step 1: anti-kT jets of the particle-flow candidates}
+\label{sec:23_antikt}
 
-\begin{sloppypar}
-\textbf{The parameters} (\path{RecoJets/JetProducers/python/ak4PFJets_cfi.py}, \path{PFJetParameters_cfi.py},
-\path{params_23_RecoJet.txt}). \code{jetAlgorithm = AntiKt}, \code{rParam = 0.4}, the four-momenta added (the
-E-scheme of FastJet); \code{src = particleFlow} (PF), \code{pfNoPileUpJME} (CHS), or \code{particleFlow} with
-\code{applyWeight = True} and \code{srcWeights = puppi} (PUPPI); no cut on the inputs (\code{inputEtMin = 0}); and
-\code{jetPtMin = 5}: a jet below $5\GeV$ of raw \pt{} is not written.
-\end{sloppypar}
+\code{FastjetJetProducer} hands the candidates to FastJet, which runs the \antikt{} algorithm of
+section~\ref{sec:07_antikt}: it merges the pair of objects closest in the distance $d_{ij}$, which carries the
+$1/\pt^2$ of the harder one, or calls an object a jet when its distance to the beam is the smallest, until none is
+left. A hard particle therefore takes everything within $R$ of it before a soft one can grow, and hard jets come out
+as discs of radius $R$; soft particles far from hard ones make soft jets among themselves. Merging adds the
+four-momenta (the E-scheme of FastJet), so a jet is the sum of its constituents. The three AK4 collections differ only
+by their input: \code{ak4PFJets} clusters all candidates; \code{ak4PFJetsCHS} those left after CHS has removed the
+charged hadrons of pileup vertices (\code{pfNoPileUpJME}); \code{ak4PFJetsPuppi} all candidates again, but the producer
+multiplies the four-momentum of each by its PUPPI weight $w$ and drops those with $w=0$ before FastJet sees them
+(\path{RecoJets/JetProducers/plugins/VirtualJetProducer.cc}, lines 481--493).
 
-\textbf{The numbers of the event.} Without the threshold, the 2667 candidates make 217 jets; each candidate is a
-constituent of exactly one of them, and the jets add up to the $45\,764.4\GeV$ of the candidates (the ledger, section
-\ref{sec:23_ledger}). 65 of the jets are below $5\GeV$, $151.7\GeV$ of \pt{} in all, 22 of them a single particle. With
-the threshold there remain 152 PF jets, 127 CHS jets and 11 PUPPI jets; above $30\GeV$, 10, 6 and 2
-(figure~\ref{fig:23_ptmin}). The two hardest PF jets are ours, the $\bar b$ jet ($146.56\GeV$, 17 constituents) and the
-$b$ jet ($85.63\GeV$, 38); of the next eight, between 31 and $49\GeV$, five have no generator jet within $\Delta R=0.4$
-and three only a soft one ($13.76$, $4.59$ and $3.70\GeV$): jets of pileup. The $b$ jet is the disc of anti-$k_T$
-(figure~\ref{fig:23_bjet}): 37 of its 38 constituents lie within 0.4 of its axis, and one charged hadron of
-$0.13\GeV$, at 0.705, came in through a soft neighbour; a charged hadron of $1.48\GeV$ at 0.397 belongs to another jet.
-Its four-momentum is the sum of its constituents to the last digit: $\pt=85.6254\GeV$, $E=218.3446\GeV$, mass
-$14.9567\GeV$.
+\textbf{The parameters} (\code{params\_23\_RecoJet.txt}). The algorithm is \code{AntiKt} with \code{rParam = 0.4}
+(lines 6--12 of \path{RecoJets/JetProducers/python/ak4PFJets_cfi.py}); CHS reads \code{src = pfNoPileUpJME} (lines
+15--17), PUPPI sets \code{applyWeight = True} and \code{srcWeights = puppi} (lines 19--23). From
+\path{PFJetParameters_cfi.py}, in the same directory: no cut on the inputs (\code{inputEtMin = 0}, line 9) and
+\code{jetPtMin = 5} (line 7), a cut on the raw \pt{} of the clustered jet, the weighted one for PUPPI
+(\code{inclusive\_jets(jetPtMin\_)}, \path{RecoJets/JetProducers/plugins/FastjetJetProducer.cc}, line 367). In the RECO
+job the taus and the HCAL noise filter read \code{ak4PFJets}, the $b$ tagging of chapter~\ref{ch:25_BTag} reads
+\code{ak4PFJetsCHS}, and no module reads \code{ak4PFJetsPuppi}: the PUPPI jets go to the corrections and PAT
+(chapters~\ref{ch:24_JEC} and~\ref{ch:28_MiniAOD}).
+
+\textbf{The numbers of the event.} The small job clusters the candidates without the threshold
+(table~\ref{tab:23_energy}): the 2667 candidates make 217 jets, every candidate is a constituent of exactly one of them,
+and the jets hold the $45\,764.4\GeV$ of the candidates to the last digit; so do the CHS and PUPPI jets. 65 PF jets are
+below $5\GeV$, $151.7\GeV$ of \pt{} in all, 13 of them below $1\GeV$; 22 jets are a single particle. With the threshold
+there remain 152 PF jets, 127 CHS jets and 11 PUPPI jets, the jets of the RECO file one by one; above $30\GeV$, 10, 6
+and 2 (figure~\ref{fig:23_ptmin}). The two hardest PF jets are ours, the $\bar b$ jet ($146.56\GeV$, 17 constituents)
+and the $b$ jet ($85.63\GeV$, 38); of the next eight, between 31 and $49\GeV$, five have no generator jet within
+$\Delta R=0.4$ and three only a soft one ($13.76$, $4.59$ and $3.70\GeV$): they are jets of pileup.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Step 1: the clustering keeps every candidate (\code{ledger\_23\_RecoJet.txt}, part 1). The inputs and the
+jets of the small job without threshold (\code{jetPtMin = 0}), energies in GeV; for PUPPI the candidates of weight
+above 0 and their weighted energy. Last columns: the jets that the RECO job writes ($\pt>5\GeV$) and those above
+$30\GeV$.}
+\label{tab:23_energy}
+\begin{tabular}{@{}l rr rr rr@{}}
+\toprule
+ & inputs & $E$ & jets & $E$ & $>5\GeV$ & $>30\GeV$ \\
+\midrule
+\code{ak4PFJets} & 2667 & 45\,764.4 & 217 & 45\,764.4 & 152 & 10 \\
+\code{ak4PFJetsCHS} & 1720 & 44\,092.9 & 205 & 44\,092.9 & 127 & 6 \\
+\code{ak4PFJetsPuppi} & 124 & 3655.0 & 51 & 3655.0 & 11 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Worked example: the $b$ jet.} It is the disc of \antikt{} (figure~\ref{fig:23_bjet}): 37 of its 38 constituents
+lie within 0.4 of its axis; one charged hadron of $0.13\GeV$, at 0.705, came in through a soft neighbour that merged
+into it, and a charged hadron of $1.48\GeV$ at 0.397 went to another jet. The sum of its constituents has
+$\pt=85.6254\GeV$, $E=218.3446\GeV$ and a mass of $14.9567\GeV$, and so has the jet. Weight each of the 38 constituents
+by its PUPPI weight: 24 get $w=0$ and 14 a weight between 0.9995 and 1, and the weighted sum has $\pt=69.65\GeV$, the
+PUPPI jet. For the $\bar b$ jet, 5 of the 17 constituents, all HF hadrons, keep $w=1$, the other 12 get 0, and the
+sum is the PUPPI jet of $124.47\GeV$. In our event PUPPI acts almost as a switch: of the 2667 candidates, 2543 have
+$w=0$, 98 have $w=1$ and only 26 lie in between.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_bjet_run1_event1.png}
+\includegraphics[width=0.93\textwidth]{23_RecoJet/out/jet_23_RecoJet_bjet_run1_event1.png}
 \caption{Step 1: every candidate within 0.9 of the $b$ jet, coloured by the AK4 PF jet that took it (\code{jetPtMin =
 0}; \code{jet\_23\_RecoJet\_bjet\_run1\_event1.png}). Red: the $b$ jet and its circle of $R=0.4$; dashed: the other jets
 above $5\GeV$; star: the generator jet.}
@@ -126,295 +148,343 @@ above $5\GeV$; star: the generator jet.}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_ptmin_run1_event1.png}
+\includegraphics[page=2,width=0.93\textwidth]{23_RecoJet/out/jet_23_RecoJet.pdf}
 \caption{Step 1: the number of jets above a \pt{} threshold, from the jets of the small job without threshold
-(\code{jet\_23\_RecoJet\_ptmin\_run1\_event1.png}): PF, CHS, PUPPI, calorimeter (dashed) and the generator jets of the
-signal (dotted). Grey lines: the thresholds of the RECO job, $5\GeV$ (PF), $10\GeV$ (calorimeter), and $30\GeV$.}
+(\code{jet\_23\_RecoJet.pdf}, page 2): PF, CHS, PUPPI, calorimeter (dashed) and the generator jets of the signal
+(dotted). Grey lines: the thresholds of the RECO job, $5\GeV$ (PF), $10\GeV$ (calorimeter), and $30\GeV$.}
 \label{fig:23_ptmin}
 \end{figure}
 
-\section{Step 2: jet areas and rho}
-\label{sec:23_step2}
+\begin{takeaway}
+Anti-$k_{\mathrm{T}}$ with $R=0.4$ groups the 2667 candidates into 217 jets and keeps every one of them: the jets carry the
+$45\,764.4\GeV$ of the candidates exactly. The RECO job writes those above $5\GeV$ of raw \pt{}: 152 PF, 127 CHS and 11
+PUPPI jets. Our two jets are the two hardest PF jets, $146.56$ and $85.63\GeV$; the next eight are pileup. A PUPPI jet
+is the PF jet with each constituent scaled by its weight.
+\end{takeaway}
 
-\textbf{What the step does.} FastJet adds to the event a carpet of \emph{ghosts}, particles of vanishing \pt{} spread
-uniformly in rapidity and $\phi$, each standing for a small area; the ghosts are clustered with the real particles
-without changing them, and the area of a jet is the area of the ghosts it collects. $\rho$, the pileup density, is
-measured on the whole event: \code{fixedGridRhoFastjetAll} cuts the plane of rapidity $|y|<5$ and $\phi$ into cells,
-sums the \pt{} of the candidates in each, divides by the cell area, and takes the median over all cells. The hard jets
-fill a few cells, the pileup all of them: the median follows the pileup. A jet of area $A$ is expected to hold
-$\rho A$ of pileup and underlying event.
+\begin{phasetwo}[Phase-2 clusters its jets with the producers of 2025]
+The default Phase-2 reconstruction of the release (\code{Run4D110}, era \code{Phase2C17I13M9}) runs the same jet
+producers as our 2025 job: \code{ak4PFJets}, \code{ak4PFJetsCHS}, \code{ak4PFJetsPuppi}, \code{ak8PFJetsPuppi} and its
+soft drop, \code{ak4CaloJets}, \code{ak4CaloJetsForTrk} and \code{ak4TrackJets} have the same \code{dumpPython()} in
+both configurations, and their files know no modifier but \code{pp\_on\_AA} (\path{ak4PFJets_cfi.py}, lines 38--41;
+\path{ak8PFJets_cfi.py}, lines 28--30). No jet is made of the HGCAL alone or of TICL objects: the HGCAL reaches the
+jets only as the candidates of \code{pfTICL}, merged into \code{particleFlow}
+(\path{RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py}, lines 46--56; section~\ref{sec:19_topo}),
+and between the candidates and the jets only \code{puppi} changes (chapter~\ref{ch:22_PUMit}). So \code{jetPtMin}
+stays at $5\GeV$ of raw \pt{} (\path{PFJetParameters_cfi.py}, line 7), before any pileup correction. At 64 collisions
+it lets 152 PF and 127 CHS jets through for our two \bbbar{} jets; at 200 collisions the same cut would write PF and
+CHS collections whose size the pileup sets.
+\end{phasetwo}
 
-\begin{sloppypar}
-\textbf{The parameters} (\path{PFJetParameters_cfi.py}, \path{RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc},
-\path{params_23_RecoJet.txt}). \code{doAreaFastjet = True}, \code{Ghost\_EtaMax = 5.0}, \code{GhostArea = 0.01},
-\code{useDeterministicSeed = True} (the ghosts are placed with a seed from the event number, so a rerun gives the same
-areas). For $\rho$: \code{maxRapidity = 5}, \code{gridSpacing = 0.55}: 18 rows of $0.5556$ in $y$ and 11 columns of
-$0.5712$ in $\phi$, cells of area $0.3173$. Siblings use $|y|<2.5$ (\code{Central}), only the charged hadrons of pileup
-vertices (\code{CentralChargedPileUp}), only the neutral candidates (\code{CentralNeutral}), or the towers
-(\code{AllCalo}, \code{CentralCalo}).
-\end{sloppypar}
+\FloatBarrier
+\section{Step 2: jet areas and the pileup density rho}
+\label{sec:23_rho}
+
+FastJet measures the area of a jet with \emph{ghosts}: it adds to the event a carpet of particles of vanishing \pt{},
+spread uniformly in rapidity $y$ and azimuth $\phi$, each standing for a small area, and clusters them with the real
+particles. The ghosts change no jet, and the area of a jet is the area of the ghosts it collects. The pileup density
+$\rho$ is measured on the whole event: \code{fixedGridRhoFastjetAll} cuts the plane $|y|<5$, $0\leq\phi<2\pi$ into
+cells, sums the scalar \pt{} of the candidates in each, divides by the cell area and takes the median over all cells,
+empty or not. The hard jets fill a few cells, the pileup and the underlying event all of them: the median follows the
+pileup, and a jet of area $A$ is expected to hold $\rho A$ of it.
+
+\textbf{The parameters} (\code{params\_23\_RecoJet.txt}). For the jet areas, the switch \code{doAreaFastjet} is true,
+\code{Active\_Area\_Repeats} 1, \code{GhostArea} 0.01 and \code{Ghost\_EtaMax} 5.0 (\path{PFJetParameters_cfi.py},
+lines 17 and 20--22). They make a \code{GhostedAreaSpec} (\path{VirtualJetProducer.cc},
+line 240), with which FastJet~3.4.1 places 6300 ghosts of area 0.00997 up to $|y|=5$, with a seed from the event
+number (\code{useDeterministicSeed}, line 25), so that a rerun gives the same areas. $\rho$ is the
+\code{GridMedianBackgroundEstimator} of FastJet with \code{maxRapidity} 5.0 and \code{gridSpacing} 0.55
+(\path{RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc}, lines 30, 40--45 and 50--51), which makes 18 rows
+of 0.5556 in $y$ and 11 columns of 0.5712 in $\phi$, 198 cells of area 0.3173. Siblings of the same producer use
+$|y|<2.5$ (\code{fixedGridRhoFastjetCentral}), the charged hadrons of pileup vertices or the neutral candidates within
+$|y|<2.5$ (\code{...CentralChargedPileUp}, \code{...CentralNeutral}; lines 16--28 of
+\path{RecoJets/Configuration/python/RecoPFJets_cff.py}), the towers of step~3 (\code{...AllCalo}, \code{...CentralCalo}),
+or \code{particleFlowTmp}, the candidates before their final link to the photons and electrons of
+chapter~\ref{ch:18_Lepton}, which need a $\rho$ before \code{particleFlow} exists (\code{...AllTmp}).
 
 \textbf{The numbers of the event.} Both our jets have an area of 0.499 as PF and CHS jets and 0.509 as PUPPI jets, close
-to $\pi R^2=0.503$. Soft jets are smaller and irregular: the 217 jets without threshold have a mean area of 0.288, those
-above $20\GeV$ 0.484 (0.319 to 0.608); together they cover 62.5 of the 62.8 units of the ghosts. The script recomputes
-$\rho$ from the candidates with the cells and the median of FastJet and finds the value of the file, $39.565\GeV$ per
-unit area, with no empty cell; on $|y|<2.5$, 99 cells, $39.886\GeV$; on the 1958 towers, $26.545\GeV$
-(figure~\ref{fig:23_rho}). The other values in the file: $30.436\GeV$ for the charged pileup and $6.404\GeV$ for the
-neutral candidates within $|y|<2.5$, $17.101\GeV$ for the central towers, and $37.673\GeV$ for \code{fixedGridRhoAll},
-an older code with a grid of its own. For our jets $\rho A$ is $19.73\GeV$ (PF and CHS) and $20.12\GeV$ (PUPPI): about a
-quarter of the $b$ PF jet, an eighth of the $\bar b$ PF jet. For CHS and PUPPI jets most of that pileup is already gone;
-chapter~24 shows how the corrections deal with it.
+to $\pi R^2=0.503$: the ghosts carry no weight, and the PUPPI $b$ jet claims a full disc with its 14 constituents. Soft
+jets are smaller and irregular: the 217 jets without threshold have a mean area of 0.288, those above $20\GeV$ 0.484
+(0.319 to 0.608); together they cover 62.5 of the 62.8 units of the ghosts. The carpet ends at $|y|=5$, the HF at
+$\abseta=5.191$: 36 candidates, $71.5\GeV$ of \pt{}, lie beyond the ghosts and the grid. They enter jets but not $\rho$,
+and the 18 PF jets above $5\GeV$ at $|y|>4.6$ have areas from 0.509 down to 0.030 (a jet of $5.1\GeV$ at $y=5.07$).
+
+\emph{Worked example: $\rho$ by hand.} The other 2631 candidates put $2821.9\GeV$ of \pt{} into the 198 cells; none is
+empty. The cell of the $\bar b$ jet holds $423.9\GeV$ per unit area, that of the $b$ jet $252.1$, and only 9 cells
+exceed $2\rho$ (figure~\ref{fig:23_rho}). Sorted, the 99th and 100th cells hold $39.516$ and $39.614\GeV$ per unit
+area; FastJet takes the point $N/2-0.5=98.5$ between them and gives $\rho=39.565\GeV$, the value of the file, which the
+FastJet of the release, run from python on the same candidates, returns too. On $|y|<2.5$, 99 cells, $\rho=39.886\GeV$;
+on the 1958 towers, one cell empty, $26.545\GeV$. The file holds the other siblings: $30.436\GeV$ for the charged
+pileup and $6.404\GeV$ for the neutral candidates within $|y|<2.5$, $17.101\GeV$ for the central towers, $39.565\GeV$
+again on \code{particleFlowTmp}. For our jets $\rho A$ is $19.73\GeV$ (PF and CHS) and $20.12\GeV$ (PUPPI): about a
+quarter of the $b$ PF jet, an eighth of the $\bar b$ PF jet. For CHS and PUPPI jets most of that pileup is already
+gone; chapter~\ref{ch:24_JEC} subtracts, from $\rho$ and the area, what remains.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_rho_run1_event1.png}
-\caption{Step 2: the 198 cells of \code{fixedGridRhoFastjetAll}, \pt{} per unit area
-(\code{jet\_23\_RecoJet\_rho\_run1\_event1.png}); $\rho$ is their median. Circles: the two generator jets.}
+\includegraphics[width=0.93\textwidth]{23_RecoJet/out/jet_23_RecoJet_rho_run1_event1.png}
+\caption{Step 2: the scalar \pt{} per unit area in the 198 cells of \code{fixedGridRhoFastjetAll}; $\rho$ is their
+median. Circles: the two generator jets. File: \code{jet\_23\_RecoJet\_rho\_run1\_event1.png}.}
 \label{fig:23_rho}
 \end{figure}
 
+\begin{takeaway}
+The area of a jet is counted in ghosts: 0.499 for our PF and CHS jets, 0.509 for the PUPPI ones, near $\pi R^2$. The
+pileup density is the median of 198 cells of $0.56\times0.57$ up to $|y|=5$: $\rho=39.565\GeV$ per unit area, redone to
+the last digit by hand and by FastJet. A jet of our size holds on average $\rho A=19.7\GeV$ of pileup, a quarter of our
+$b$ PF jet.
+\end{takeaway}
+
+\begin{pitfall}[every jet collection announces a $\rho$ it never writes]
+\code{VirtualJetProducer} declares the products \code{rho}, \code{sigma}, \code{rhos} and \code{sigmas} for every jet
+collection (\path{RecoJets/JetProducers/plugins/VirtualJetProducer.cc}, lines 258--261) but fills them only if
+\code{doRhoFastjet} is true (lines 617--676), and the RECO job sets it false (\path{PFJetParameters_cfi.py}, line 18).
+The RECO file therefore lists \code{ak4PFJets:rho}, \code{ak4PFJetsCHS:rho}, \code{ak4PFJetsPuppi:rho}, those of the
+calorimeter, track and AK8 jets and those of the generator and HLT jets, 14 collections, as branches of $0.2\,$kB, and
+every one of them is empty: \code{getByLabel} returns a handle that is not valid. \code{Rho\_EtaMax = 4.4} (line 23 of
+the same file), which looks like the reach of that $\rho$, acts only in the unused block (the selector of line 249,
+used at line 665). The $\rho$ of the corrections is \code{fixedGridRhoFastjetAll}.
+\end{pitfall}
+
+\begin{pitfall}[\code{fixedGridRhoAll} is not the $\rho$ of the jet corrections]
+Two products of the file are a $\rho$ of all candidates. \code{fixedGridRhoFastjetAll}, $39.565\GeV$, is the one of
+this step and of the jet corrections. \code{fixedGridRhoAll}, $37.673\GeV$, 5\,\% lower, comes from an older code
+(\path{RecoJets/JetProducers/python/fixedGridRhoProducer_cfi.py}, lines 13--16): 180 cells of $0.6\times0.63$ in
+pseudorapidity, centred from $\eta=-5.1$ to $5.1$ and so reaching $\abseta=5.4$, and the median of their summed \pt{}
+over the cell area (\path{RecoJets/JetAlgorithms/src/FixedGridEnergyDensity.cc}, lines 13--16, 29--31 and 56--62); the
+script of the companion redoes it exactly. Both go to the NanoAOD, where \code{fixedGridRhoAll} is described as ``for
+isolation of prompt photons'' (\path{PhysicsTools/NanoAOD/python/globals_cff.py}, line 25); in the 2025 PAT job its 11
+readers are the PAT missing-\pt{} producers and \code{deepTau}, while the photon and electron identifications read
+\code{fixedGridRhoFastjetAll}. An analysis that takes the shorter name for its own pileup subtraction uses a $\rho$ 5\,\%
+below the one the jet corrections were made with.
+\end{pitfall}
+
+\begin{phasetwo}[one median over three reconstructions]
+\code{fixedGridRhoFastjetAll} and its siblings are the same modules in the Phase-2 configuration, with the defaults of
+the C++, 198 cells up to $|y|=5$ (\path{FixedGridRhoProducerFastjet.cc}, lines 50--51). A median measures the pileup as
+long as the hard jets fill far fewer than half of the cells, and at 200 collisions every cell holds more pileup; what
+changes is what the cells see. Of the 18 rows, four lie entirely in the ECAL barrel ($|y|<1.11$; the barrel ends after
+85 crystals of 0.01745 in $\eta$, at $\abseta=1.48$: \path{DataFormats/EcalDetId/interface/EBDetId.h}, line 136, and
+\path{DataFormats/EcalDetId/src/EBDetId.cc}, line 8), four between 1.67 and 2.78, where the HGCAL replaces the ECAL
+endcap, six in the HF ($|y|>3.33$; the HF starts at $\abseta=2.853$,
+\path{Geometry/HcalTowerAlgo/src/HcalHardcodeGeometryData.h}, line 12), and four straddle two detectors. In our 2025
+event the medians over $|y|<5$ and $|y|<2.5$ nearly agree, 39.6 and $39.9\GeV$; in Phase-2 the one number would be the
+median of barrel PF candidates, of \code{pfTICL} candidates and of HF candidates that may include tracks
+(section~\ref{sec:20_links}). The ``central'' siblings stop at \code{maxRapidity = 2.5} (\path{RecoPFJets_cff.py},
+lines 16--28; \path{RecoJets/Configuration/python/RecoJets_cff.py}, lines 12--14), the tracker of Run~3, while the
+Phase-2 tracker reaches $\abseta\approx4$ (section~\ref{sec:16_truth}); and the photons of the HGCAL
+(\code{photonsHGC}) take the median of the whole detector, \code{fixedGridRhoFastjetAllTmp}, as the barrel photons do.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 3: the other jets of the RECO job}
-\label{sec:23_step3}
+\label{sec:23_others}
 
-\textbf{What the step does.} The same producer makes jets of other inputs. \code{ak4CaloJets} clusters the
-calorimeter towers of \code{towerMaker}: one tower per HCAL cell in $\eta$ and $\phi$, with the ECAL crystals in front
-of it, each a massless particle of the summed energy, pointing to vertex~0. \code{ak4TrackJets} clusters the
-high-purity tracks vertex by vertex: each track goes with the vertex nearest in $z$, and the tracks of each vertex make
-their own jets. \code{ak8PFJetsPuppi} is the PUPPI jet with $R=0.8$, the jet of boosted heavy particles, and
-\code{ak8PFJetsPuppiSoftDrop} grooms it: it undoes the clustering and drops the softer branch while it carries less
-than 10\,\% of the \pt{} ($z_{\mathrm{cut}}=0.1$, $\beta=0$).
+The same producer makes jets of three other inputs. \code{ak4CaloJets} clusters the calorimeter \emph{towers} of
+\code{towerMaker}, the towers of the HLT (section~\ref{sec:14_calo}): one per HCAL cell in $\eta$ and $\phi$, with the
+ECAL crystals in front of it, each a massless particle of the summed energy, here pointed from vertex~0.
+\code{ak4TrackJets} clusters the high-purity tracks vertex by vertex: each track goes with the vertex nearest in $z$,
+and the tracks of each vertex make their own jets, which do not mix collisions. \code{ak8PFJetsPuppi} is the PUPPI jet
+with $R=0.8$, the jet of a boosted heavy particle whose decay products land close together, and
+\code{ak8PFJetsPuppiSoftDrop} grooms it: it undoes the clustering step by step and drops the softer of the two branches
+while it carries less than 10\,\% of their \pt{} ($z_{\mathrm{cut}}=0.1$, $\beta=0$), which strips soft pileup and
+underlying event from the jet and leaves the mass of the heavy particle.
 
-\textbf{The parameters} (\path{params_23_RecoJet.txt}). \code{ak4CaloJets}: \code{src = towerMaker},
-\code{inputEtMin = 0.3}, \code{jetPtMin = 10}. \code{ak4TrackJets}: \code{src = trackRefsForJets} (high-purity tracks
-of \pt{} 0.3 to $500\GeV$, $\sigma_{\pt}/\pt<0.2$), within $1\cm$ in $z$ and $0.2\cm$ across of their vertex,
-\code{jetPtMin = 3}. \code{ak8PFJetsPuppi}: \code{rParam = 0.8}, \code{jetPtMin = 50}; the soft drop only for jets
-above $100\GeV$ with $|y|<2.4$.
-
-\textbf{The numbers of the event.} The 1958 towers carry $2194.9\GeV$ of $E_T$ ($691.2$ electromagnetic, $1503.7$
-hadronic); 1665 pass $0.3\GeV$ and make 210 jets without threshold, 81 above $10\GeV$, 7 above $30\GeV$. The $b$
-calorimeter jet has $64.19\GeV$ in 30 towers with an electromagnetic fraction of 0.537 (figure~\ref{fig:23_calo}): 9
-towers, $7.75\GeV$, at $\abseta<1.479$, and 21, $57.42\GeV$, in the endcap. The $\bar b$ calorimeter jet has $152.03\GeV$
-in 16 HF towers. The tracks of vertex~0 make a $b$ track jet of $37.62\GeV$, six tracks: $13.21$, $11.34$ (the track of
-the electron), $6.96$, $3.64$, $2.09$ and $0.47\GeV$, the signal tracks of chapter~\ref{ch:22_PUMit}; the track of
-$11.05\GeV$, nearer to vertex~4 than to vertex~0, makes a track jet of its own for vertex~4. The $\bar b$ jet has no
-track jet. The two AK8 PUPPI jets are our jets: $87.81\GeV$ (mass $22.87\GeV$, 28 constituents, area 2.035) and
-$124.47\GeV$ (mass $15.10\GeV$, 5 constituents); neither is groomed, the first below $100\GeV$, the second beyond
-$|y|=2.4$, and \code{ak8PFJetsPuppiSoftDrop} is empty.
+\begin{sloppypar}
+\textbf{The parameters} (\code{params\_23\_RecoJet.txt}). The towers: \code{towerMaker} is \code{calotowermaker}
+without the HO (\code{UseHO = False}, \path{RecoJets/JetProducers/python/CaloTowerSchemeB_cfi.py}, lines 5--7), with
+the thresholds of table~\ref{tab:14_towercuts}: an ECAL crystal enters above $0.07\GeV$ in the barrel and $0.3\GeV$ in
+the endcap (\path{RecoLocalCalo/CaloTowersCreator/python/calotowermaker_cfi.py}, lines 50 and 52), an HCAL cell of the
+barrel or endcap above its threshold in the payload \code{HcalPFCuts\_2025\_mc} (lines 184--186), an HF fibre above
+0.5 or $0.85\GeV$ (lines 27 and 67). \code{ak4CaloJets}: \code{src = towerMaker}, towers above $0.3\GeV$ of $E_T$
+(\code{inputEtMin}), \code{jetPtMin = 10}, \code{doPVCorrection = True}
+(\path{RecoJets/JetProducers/python/CaloJetParameters_cfi.py}, lines 4, 10, 8 and 14). \code{ak4TrackJets}: the
+high-purity tracks of \pt{} 0.3 to $500\GeV$ with $\sigma_{\pt}/\pt\cdot\max(1,\chi^2/n_{\mathrm{dof}})\leq0.2$
+(\code{trackWithVertexRefSelector}, \path{CommonTools/RecoAlgos/src/TrackWithVertexSelector.cc}, lines 49--60); the
+good vertices, not fake, with $n_{\mathrm{dof}}\geq5$ and $|z|\leq15\cm$; a track within $1\cm$ in $z$ and $0.2\cm$
+across of a vertex, and nearer to it in $z$ than to any other (\path{FastjetJetProducer.cc}, lines 213--215 and
+255--274); \code{jetPtMin = 3}. \code{ak8PFJetsPuppi}: \code{rParam = 0.8}, \code{jetPtMin = 50}
+(\path{ak8PFJets_cfi.py}, lines 10--12 and 18--22); its soft drop only for jets above $100\GeV$ with $|y|<2.4$ (line
+57), \code{zcut = 0.1}, \code{beta = 0} (lines 97--107 and 119--123).
+\end{sloppypar}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_calo_run1_event1.png}
-\caption{Step 3: the towers around the $b$ jet, side $\propto\sqrt{E_T}$ (\code{jet\_23\_RecoJet\_calo\_run1\_event1.png});
-orange: the towers of the $b$ calorimeter jet. Circles: the PF, CHS, PUPPI and calorimeter jets matched to the $b$
-jet; dashed line: $\abseta=1.479$, the end of the ECAL barrel.}
+\includegraphics[width=0.93\textwidth]{23_RecoJet/out/jet_23_RecoJet_calo_run1_event1.png}
+\caption{Step 3: the towers around the $b$ jet, the side of each box growing as $\sqrt{E_T}$; orange: the towers of
+the $b$ calorimeter jet. Circles: the PF, CHS, PUPPI and calorimeter jets matched to the $b$ jet; dashed line:
+$\abseta=1.479$, the end of the ECAL barrel. File: \code{jet\_23\_RecoJet\_calo\_run1\_event1.png}.}
 \label{fig:23_calo}
 \end{figure}
 
-\section{Step 4: our two jets and their generator jets}
-\label{sec:23_step4}
+\textbf{The numbers of the event.} The 1958 towers carry $2194.9\GeV$ of $E_T$ ($691.2$ electromagnetic, $1503.7$
+hadronic); 1665 pass $0.3\GeV$ and make 210 jets without threshold, 81 above $10\GeV$ and 7 above $30\GeV$. The $b$
+calorimeter jet has $64.19\GeV$ in 30 towers with an electromagnetic fraction of 0.537 (figure~\ref{fig:23_calo}): 9
+towers, $7.75\GeV$, at $\abseta<1.479$, and 21, $57.42\GeV$, in the endcap. The $\bar b$ calorimeter jet has
+$152.03\GeV$ in 16 HF towers. Its twin \code{ak4CaloJetsForTrk}, made of the towers of \code{caloTowerForTrk} for the
+tracking and the vertex sorting, has the jet of $64.3\GeV$ of sections~\ref{sec:16_iterations}
+and~\ref{sec:17_leading}.
 
-\textbf{What the step does.} Each reconstructed jet is matched to the generator jet nearest in $\Delta R$, within 0.4;
-the ratio of their \pt{} is the \emph{raw response}. The reference is the generator jet without neutrinos
-(\code{ak4GenJetsNoNu}), what the detector can see; the corrections of chapter~24 are derived the same way. A PF jet
-also keeps its energy by the kind of its candidates (charged hadrons, neutral hadrons, photons, electrons, muons, the
-two HF kinds): the fractions are what a jet identification reads.
+The track jets start from 1388 selected tracks and 50 vertices, 47 of them good; 1196 tracks find a vertex, and they
+make 50 track jets above $3\GeV$. The tracks of vertex~0 make a $b$ track jet of $37.62\GeV$ with six tracks
+(table~\ref{tab:16_bjet}): the $\pi^+$ of the $B^-$ decay ($13.21\GeV$), the electron and the positron of a photon
+conversion ($11.34$ and $3.64\GeV$), the $\pi^-$ of a $K^0_S$ ($6.96\GeV$), and two more of $2.09$ and $0.47\GeV$. The
+$\pi^-$ of $11.05\GeV$ of the $B^-$ decay, nearer in $z$ to vertex~4 than to vertex~0, makes a track jet of its own for
+vertex~4. The $\bar b$ jet, beyond the tracker, has no track jet. The two AK8 PUPPI jets are our jets: $87.81\GeV$
+(mass $22.87\GeV$, 28 constituents, area 2.035) and $124.47\GeV$ (mass $15.10\GeV$, 5 constituents, area 2.005).
+Neither is groomed, the first below $100\GeV$, the second beyond $|y|=2.4$: \code{ak8PFJetsPuppiSoftDrop} is empty.
 
-\textbf{The parameters.} None in the jets; the matching radius and the reference are the choices of this chapter.
+\begin{takeaway}
+The same \antikt{} producer makes jets of towers, of tracks and with $R=0.8$. The calorimeters see $64.19\GeV$ of our
+$b$ jet and $152.03\GeV$ of the $\bar b$ jet; the tracks of vertex~0 give the $b$ jet $37.62\GeV$ and the $\bar b$ jet
+nothing; the two AK8 PUPPI jets are our two jets, too soft or too forward to be groomed.
+\end{takeaway}
 
-\textbf{The numbers of the event} (figure~\ref{fig:23_response}). The $b$ jet ($79.82\GeV$ without the neutrino): PF
-$85.63\GeV$ (1.073), CHS $73.62\GeV$ (0.922), PUPPI $69.65\GeV$ (0.873), calorimeter $64.19\GeV$ (0.804); all within
-$\Delta R=0.02$ of the generator jet. The PF jet is above 1 by its pileup, $14.2\GeV$ of tracks (chapter~\ref{ch:22_PUMit})
-and more in photons; without it, the response of the calorimeters to hadrons, below 1, shows. The $\bar b$ jet
-($115.94\GeV$): PF and CHS $146.56\GeV$ (1.264), PUPPI $124.47\GeV$ (1.074), calorimeter $152.03\GeV$ (1.311): the HF
-energy is not calibrated in particle flow (chapter~\ref{ch:21_PFCand}) and holds pileup. The composition: the $b$ PF jet
-is 0.591 charged hadrons, 0.266 photons, 0.143 electrons and no neutral hadron, with 26 charged and 12 neutral
-constituents; as a CHS jet 0.519, 0.313 and 0.168 with 10 charged constituents. The $\bar b$ PF jet is 0.994 HF
-hadronic and 0.006 HF electromagnetic, no charged constituent. Of the jets above $30\GeV$, 5 of 10 PF jets, 2 of 6
-CHS jets, none of the 2 PUPPI jets and 4 of 7 calorimeter jets have no generator jet within 0.4; above $20\GeV$, 36
-of 47, 21 of 29, none of 3, and 21 of 28. The generator has 2 jets above $20\GeV$.
+\begin{pitfall}[the track jets test the wrong vertex]
+\code{ak4TrackJets} should give a track to the nearest \emph{good} vertex: the loop that looks for a nearer one is
+commented ``now loop over the good vertices a second time''
+(\path{RecoJets/JetProducers/plugins/FastjetJetProducer.cc}, line 264), but its test of quality is made on the outer
+vertex \code{itVtx}, which is good already, instead of the inner one, \code{itVtx2} (line 267). Every vertex, good or
+not, can then claim a track as nearer (line 270), and a track whose nearest vertex is not good ends in no jet. In our
+event 3 of the 50 vertices are not good ($n_{\mathrm{dof}}=2.6$, 2.7 and 4.4); they take 20 tracks, $12.24\GeV$ of
+\pt{}, that the commented logic would give to good vertices (1196 tracks assigned instead of 1216). The script of the
+companion redoes the assignment both ways and finds the 156 constituents of the 50 track jets of the file with the code
+as it is. None of the 20 tracks lies in the cone of our $b$ jet.
+\end{pitfall}
 
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_response_run1_event1.png}
-\caption{Step 4: the raw \pt{} of our two jets over that of the generator jet without neutrinos, for the PF, CHS,
-PUPPI, calorimeter and HLT PF jets (\code{jet\_23\_RecoJet\_response\_run1\_event1.png}); blue the $b$ jet, red the
-$\bar b$ jet.}
-\label{fig:23_response}
-\end{figure}
+\begin{pitfall}[a soft-drop mass of $-99999$]
+\code{ak8PFJetsPuppiSoftDropMass} gives each AK8 PUPPI jet the mass of the groomed jet within $\Delta R=0.8$
+(\path{RecoJets/JetProducers/python/ak8PFJetsPuppi_groomingValueMaps_cfi.py}, lines 6--11). A jet with no groomed
+partner keeps the default of the producer, $-99999$ (\path{CommonTools/RecoAlgos/plugins/JetDeltaRValueMapProducer.cc},
+line 82): both AK8 jets of our event, $87.81$ and $124.47\GeV$, have a soft-drop mass of $-99999$, because the grooming
+runs only above $100\GeV$ and at $|y|<2.4$ (\path{ak8PFJets_cfi.py}, line 57). A histogram or a mean over AK8 jets that
+does not cut on \pt{} and $|y|$ first is dominated by this number.
+\end{pitfall}
+
+\begin{phasetwo}[no tower between the ECAL barrel and the HF]
+\code{towerMaker} and \code{caloTowerForTrk} are the same modules in the Phase-2 configuration and read the ECAL barrel
+and endcap rec-hits, \code{hbhereco}, \code{hfreco} and \code{horeco}, nothing of the HGCAL. What changes is the map
+from cells to towers: the modifier \code{phase2\_hgcal} drops the map of the ECAL endcap and sets \code{SkipHE = True}
+(\path{RecoJets/Configuration/python/CaloTowersES_cfi.py}, lines 5--10), and the builder then puts only HB, HF, HO and
+EB cells into towers (\path{Geometry/CaloEventSetup/plugins/CaloTowerConstituentsMapBuilder.cc}, lines 73--84).
+Phase-2 towers exist below $\abseta=1.48$ and above 2.853 only. Our $b$ jet at $\eta=-1.59$ is in the gap: of its
+calorimeter jet of $64.19\GeV$, only the 9 towers at $\abseta<1.479$, $7.75\GeV$ of $E_T$, would remain. The gap
+reaches beyond the calorimeter jets. The vertex sorter gives a track the quality \code{BTrack} through a jet of
+\code{ak4CaloJetsForTrk} above $25\GeV$ (section~\ref{sec:17_leading}), as our $\pi^+$ of $13.21\GeV$ got it through the
+jet of $64.3\GeV$; in Phase-2 a track in the gap could get it only from a jet beyond its edges.
+\code{fixedGridRhoFastjetAllCalo} ($26.5\GeV$, for the corrections of the calorimeter jets) would have its four rows at
+$1.67<|y|<2.78$, 44 of its 198 cells, always empty, and its median would sit at the 36\,\% point of the filled cells.
+Where towers remain, an HB cell enters above the threshold of the conditions (\path{calotowermaker_cfi.py}, lines
+184--186; \path{RecoLocalCalo/CaloTowersCreator/src/CaloTowersCreationAlgo.cc}, lines 1286--1292), in Phase-2 the
+hard-coded 0.1 to $0.3\GeV$ of section~\ref{sec:19_pfrechit}, a sixth to three quarters of the 2025 values, at three times
+the pileup.
+\end{phasetwo}
+
+\begin{phasetwo}[the soft drop stops at the Run-3 tracker]
+The grooming of the AK8 PUPPI jets takes only jets with $|y|<2.4$ (\code{ak8PFJetsPuppiConstituents},
+\path{ak8PFJets_cfi.py}, line 57), the same module in the Phase-2 configuration, where the same release moves the
+tracker boundary of PUPPI (\code{EtaMinUseDeltaZ}, copied from the JME vertex association) from 2.4 to 4.0
+(\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines 18 and 20--25;
+\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 33 and 74--78; section~\ref{sec:17_assoc}). A boosted jet at
+$2.4<|y|<4$ would have tracks to clean it of pileup, but no soft-drop mass: the $-99999$ of the pitfall above.
+\end{phasetwo}
 
 \FloatBarrier
-\section{Ledger and display}
-\label{sec:23_ledger}
+\section{Step 4: our two jets and their generator jets}
+\label{sec:23_response}
 
-The ledger (table~\ref{tab:23_ledger}) has two parts. \emph{Energy}: clustered without threshold, the jets hold exactly
-the energy of their inputs, for the three collections; the threshold of $5\GeV$ then drops 65, 78 and 40 soft jets.
-\emph{Found}: the two jets of the signal are the two hardest PF jets and the two PUPPI jets above $30\GeV$; their raw
-\pt{} is not yet that of the generator, which is the subject of chapter~24. The jets without a generator jet are
-pileup: PUPPI has none above $20\GeV$. Figure~\ref{fig:23_etaphi} shows the jets of the three collections.
+Each reconstructed jet is matched to the generator jet nearest in $\Delta R$, within 0.4; the ratio of their \pt{} is
+the \emph{raw response}. The reference is the generator jet clustered without neutrinos (\code{ak4GenJetsNoNu}), what
+the detector can see: $79.82\GeV$ for the $b$ jet (the $80.34\GeV$ of the visible particles of \code{ak4GenJets}
+differ by an edge pion, chapter~\ref{ch:15_CaloHit}) and $115.94\GeV$ for the $\bar b$ jet. The corrections of
+chapter~\ref{ch:24_JEC} are derived in the same way, on many simulated jets. A PF jet also keeps its energy by the
+kind of its constituents (\path{RecoJets/JetProducers/src/JetSpecific.cc}, lines 254--333): charged and neutral
+hadrons, photons, electrons, muons and the two kinds of the HF, with the numbers of charged and neutral constituents.
+These fractions are what a jet identification reads; the release leaves the identification to the analysis
+(chapter~\ref{ch:29_NanoAOD}).
+
+\textbf{The numbers of the event} (table~\ref{tab:23_response}, figure~\ref{fig:23_response}). The four jets of the
+$b$ jet lie within $\Delta R=0.02$ of its generator jet. The PF jet, $85.63\GeV$, is above the generator by its pileup:
+the CHS jet has 16 charged constituents fewer and $12.0\GeV$ less, $73.62\GeV$ (0.922), and PUPPI, which also weights
+the neutral candidates, leaves $69.65\GeV$ (0.873). Below 1, the response of the calorimeters to hadrons shows; the
+calorimeter jet, without particle flow, has 0.804, and the HLT PF jet of chapter~\ref{ch:14_HLT} 0.996. The $\bar b$
+jet is beyond the tracker: PF and CHS give the same $146.56\GeV$ (1.264), since no track reaches $\eta=-3.75$, PUPPI
+$124.47\GeV$ (1.074), the calorimeter $152.03\GeV$ (1.311); the HF energy is not calibrated by particle flow
+(chapter~\ref{ch:21_PFCand}) and holds pileup. The composition: the $b$ PF jet is 0.591 charged hadrons, 0.266
+photons, 0.143 electrons and no neutral hadron, with 26 charged and 12 neutral constituents; as a CHS jet 0.519, 0.313
+and 0.168 with 10 charged ones; as a PUPPI jet 0.530, 0.292 and 0.178 with 7 and 7. The $\bar b$ PF jet has no charged
+constituent and 17 neutral ones: 0.994 of its energy in HF hadrons, 0.006 in HF electromagnetic deposits.
 
 \begin{table}[!htb]
-\centering\small
-\caption{The ledger of the jets (\code{ledger\_23\_RecoJet.txt}). Energy: the inputs and the jets of the small job
-(\code{jetPtMin = 0}), in GeV; for PUPPI the weighted energy. Found: the raw \pt{} in GeV and its ratio to
-\code{ak4GenJetsNoNu}.}
-\label{tab:23_ledger}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}l rr rr r@{}}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Step 4: our two jets in five collections, raw \pt{} in GeV and its ratio to \code{ak4GenJetsNoNu}
+(\code{ledger\_23\_RecoJet.txt}, part 2; \code{recojets\_23\_RecoJet.txt}, sections 3 and 4). Last rows: the jets
+above 30 and $20\GeV$ that have no generator jet within $\Delta R=0.4$; the generator has 2 jets above $20\GeV$.}
+\label{tab:23_response}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-\multicolumn{6}{@{}l}{\emph{energy}} \\
- & inputs & $E$ & jets & $E$ & above $5\GeV$ \\
+ & generator & PF & CHS & PUPPI & calorimeter & HLT PF \\
 \midrule
-\code{ak4PFJets} & 2667 & 45\,764.4 & 217 & 45\,764.4 & 152 \\
-\code{ak4PFJetsCHS} & 1720 & 44\,092.9 & 205 & 44\,092.9 & 127 \\
-\code{ak4PFJetsPuppi} & 124 & 3655.0 & 51 & 3655.0 & 11 \\
+$b$ jet, $\eta=-1.59$ & 79.82 & 85.63 (1.073) & 73.62 (0.922) & 69.65 (0.873) & 64.19 (0.804) & 79.52 (0.996) \\
+$\bar b$ jet, $\eta=-3.75$ & 115.94 & 146.56 (1.264) & 146.56 (1.264) & 124.47 (1.074) & 152.03 (1.311) & 146.52 (1.264) \\
 \midrule
-\multicolumn{6}{@{}l}{\emph{found: the two jets of the signal}} \\
- & generator & PF & CHS & PUPPI & calorimeter \\
-\midrule
-$b$ jet & 79.82 & 85.63 (1.073) & 73.62 (0.922) & 69.65 (0.873) & 64.19 (0.804) \\
-$\bar b$ jet & 115.94 & 146.56 (1.264) & 146.56 (1.264) & 124.47 (1.074) & 152.03 (1.311) \\
-no generator jet, $>30\GeV$ & & 5 of 10 & 2 of 6 & 0 of 2 & 4 of 7 \\
+no gen.\ jet, $>30\GeV$ & & 5 of 10 & 2 of 6 & 0 of 2 & 4 of 7 & \\
+no gen.\ jet, $>20\GeV$ & & 36 of 47 & 21 of 29 & 0 of 3 & 21 of 28 & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\emph{What the stage leaves.} Of the jets above $30\GeV$, 5 of 10 PF jets, 2 of 6 CHS jets, none of the 2 PUPPI jets
+and 4 of 7 calorimeter jets have no generator jet within 0.4; above $20\GeV$, 36 of 47, 21 of 29, none of 3 and 21 of
+28. They are jets of pileup: the 64 other collisions of the crossing make jets of their own, which the generator jets
+of the signal do not contain. Figure~\ref{fig:23_etaphi} shows the jets above $5\GeV$ of the three collections, as
+chapter~\ref{ch:24_JEC} receives them: the PF and CHS jets fill the plane; of the 11 PUPPI jets, the two hard ones are
+ours.
+
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{23_RecoJet/out/jet_23_RecoJet_etaphi_run1_event1.png}
-\caption{The jets above $5\GeV$ (\code{jet\_23\_RecoJet\_etaphi\_run1\_event1.png}): the axes of the PF (grey), CHS
-(blue rings) and PUPPI jets (red, with their circles), sized by \pt; magenta: the generator jets above $20\GeV$.}
+\includegraphics[page=5,width=0.8\textwidth]{23_RecoJet/out/jet_23_RecoJet.pdf}
+\caption{Step 4: the raw \pt{} of our two jets over that of the generator jet without neutrinos, for the PF, CHS,
+PUPPI, calorimeter and HLT PF jets (\code{jet\_23\_RecoJet.pdf}, page 5); blue the $b$ jet, red the $\bar b$ jet.}
+\label{fig:23_response}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.86\textwidth]{23_RecoJet/out/jet_23_RecoJet_etaphi_run1_event1.png}
+\caption{Step 4: the jets above $5\GeV$ (\code{jet\_23\_RecoJet\_etaphi\_run1\_event1.png}): the axes of the PF (grey),
+CHS (blue rings) and PUPPI jets (red, with their circles), sized by \pt; magenta: the generator jets above $20\GeV$.}
 \label{fig:23_etaphi}
 \end{figure}
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:23_phase2}
-\begin{sloppypar}
+\begin{takeaway}
+Against the generator jet without neutrinos, our $b$ jet comes out at 1.073 as a PF jet, 0.922 with CHS, 0.873 with
+PUPPI and 0.804 in the calorimeters; the $\bar b$ jet in the HF at 1.264 (PF and CHS), 1.074 (PUPPI) and 1.311. Raw
+jets are not yet the jets of an analysis: pileup and the response of the detector move them by up to 30\,\%, and
+chapter~\ref{ch:24_JEC} corrects both. Half of the PF jets above $30\GeV$ are pileup; none of the PUPPI jets is.
+\end{takeaway}
 
-As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the reconstruction of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py -s RAW2DIGI,RECO,RECOSIM,PAT --no\_exec} and compared module by module
-(\code{dumpPython()}) with the same job for 2025, whose jet, tower and $\rho$ modules are those of the RECO job of
-chapter~\ref{ch:15_CaloHit} that made the jets of this chapter.
+\begin{pitfall}[the HF energy is counted in two fractions]
+\code{JetSpecific.cc} adds the energy of an HF hadron to \code{HFHadronEnergy} \emph{and} to
+\code{neutralHadronEnergy}, that of an HF electromagnetic deposit to \code{HFEMEnergy} \emph{and} to
+\code{neutralEmEnergy} (lines 288--300). Our $\bar b$ PF jet has a neutral hadron fraction of 0.994 and an HF hadron
+fraction of 0.994, the same energy, and its seven fractions add up to 2.0. The NanoAOD of the release stores both
+(\code{neHEF} and \code{hfHEF}, \code{neEmEF} and \code{hfEmEF}: \path{PhysicsTools/NanoAOD/python/jetsAK4_Puppi_cff.py},
+lines 110--114). The jet-ID code of the release knows it and adds only \code{HFEMEnergy} to the photons for the total
+(\path{PhysicsTools/SelectorUtils/interface/PFJetIDSelectionFunctor.h}, lines 336--338); a student who sums the
+fractions to check them, or a selection that treats ``neutral'' and ``HF'' as two parts of the jet, counts the forward
+energy twice.
+\end{pitfall}
 
-\textbf{Phase-2 makes its jets with the producers of our 2025 event, unchanged, and adds none.} The jet producers that
-both schedules run (\code{ak4PFJets}, \code{ak4PFJetsCHS}, \code{ak4PFJetsPuppi}, \code{ak8PFJetsPuppi} and its soft-drop
-version, \code{ak4CaloJets}, \code{ak4CaloJetsForTrk}, \code{ak4TrackJets}, and three more of PAT and of the taus), the
-eight $\rho$ producers and the three tower makers have the same \code{dumpPython()} in the two effective configurations;
-the files of the PF jets know no modifier but \code{pp\_on\_AA} (\path{ak4PFJets_cfi.py}, lines 38--41;
-\path{ak8PFJets_cfi.py}, lines 28--30). No jet is made of the HGCAL alone or of TICL candidates: the HGCAL (High
-Granularity Calorimeter, the silicon and scintillator calorimeter that replaces the ECAL and HCAL endcaps) reaches the
-jets only as the PF candidates of \code{pfTICL} (TICL, The Iterative CLustering, its reconstruction), merged into
-\code{particleFlow} (section~\ref{sec:19_phase2}). The modules with ``jet'' in their name that only one schedule runs
-all belong to the tracking: the jet-core iteration of 2025 and the calorimeter jets of its cluster splitting
-(section~\ref{sec:16_phase2}), and the input of the 4D vertex sorting of Phase-2. So \code{jetPtMin} stays $5\GeV$ for the AK4 PF jets
-(\path{RecoJets/JetProducers/python/PFJetParameters_cfi.py}, line 7) and $50\GeV$ for the AK8 ones
-(\path{ak8PFJets_cfi.py}, line 12), a cut on the raw \pt{} of the clustered jet before any pileup correction
-(\code{inclusive\_jets(jetPtMin\_)}, \path{RecoJets/JetProducers/plugins/FastjetJetProducer.cc}, line 367). At 64
-collisions it lets 152 \code{ak4PFJets} and 127 \code{ak4PFJetsCHS} through for the two jets of our \bbbar{} pair (11
-\code{ak4PFJetsPuppi}); at 200 collisions the same cut would write PF and CHS collections whose size the pileup sets.
-The areas keep their ghosts: with \code{Ghost\_EtaMax = 5.0}, \code{GhostArea = 0.01} and \code{Active\_Area\_Repeats
-= 1} (\path{PFJetParameters_cfi.py}, lines 20--22), FastJet~3.4.1, the version the release pins, places 6300 ghosts of
-area 0.00997 up to $|y|=5$, and gives our $b$ jet an area of 0.499 as a PF jet, close to $\pi\cdot0.4^2=0.503$. The
-ghosts end at $|y|=5$, the HF at $\abseta=5.191$ (\path{Geometry/HcalTowerAlgo/src/HcalHardcodeGeometryData.h}, line
-13), in Phase-2 as in 2025. \code{Rho\_EtaMax = 4.4} (\path{PFJetParameters_cfi.py}, line 23) acts on nothing: it bounds
-only the $\rho$ that a jet producer computes itself (\path{RecoJets/JetProducers/plugins/VirtualJetProducer.cc}, lines
-249, 617 and 665), and \code{doRhoFastjet} is \code{False} (line 18 of the same file). Last, the soft drop of the AK8 PUPPI jets runs only on jets above
-$100\GeV$ with $|y|<2.4$ (\code{ak8PFJetsPuppiConstituents}, \path{ak8PFJets_cfi.py}, line 57), the tracker of Run~2 and
-Run~3, while for Phase-2 the same release moves the tracker boundary of PUPPI (\code{EtaMinUseDeltaZ}, copied from
-the JME vertex association) from 2.4 to 4.0 (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines 18 and
-20--25; \path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 33 and 74--77; section~\ref{sec:17_phase2}).
-
-\textbf{$\rho$ is one median over 198 cells up to $|y|=5$; in Phase-2 the same cells would cover three different
-reconstructions, and ``central'' still ends at the Run-3 tracker.} \code{fixedGridRhoFastjetAll} is the
-\code{GridMedianBackgroundEstimator} of FastJet with the defaults of the C++, \code{maxRapidity = 5.0} and
-\code{gridSpacing = 0.55} (\path{RecoJets/JetProducers/plugins/FixedGridRhoProducerFastjet.cc}, lines 30 and 50--51).
-FastJet makes of them 18 rows and 11 columns, 198 cells of $0.556\times0.571$ (area 0.317), and returns the median of
-the scalar \pt{} sum over the cell area for all cells, empty or not: $39.6\GeV$ in our event. A median measures the pileup as long as the
-hard jets fill far fewer than half of the cells; our two jets cover the area of about three, and at 200 collisions every
-cell would only hold more pileup. What would change is what the cells see. Of the 18 rows, four lie entirely in the ECAL
-barrel ($|y|<1.11$; the barrel ends after 85 crystals of 0.01745 in $\eta$, at $\abseta=1.48$:
-\path{DataFormats/EcalDetId/interface/EBDetId.h}, line 136, and \path{DataFormats/EcalDetId/src/EBDetId.cc}, line 8), four between 1.67 and
-2.78, where the HGCAL replaces the ECAL endcap, six in the HF ($|y|>3.33$; the HF starts at $\abseta=2.853$,
-\path{HcalHardcodeGeometryData.h}, line 12), and four straddle two detectors. In our 2025 event the medians over
-$|y|<5$ and over $|y|<2.5$ nearly agree (39.6 and $39.9\GeV$); in Phase-2 the one number would be the median of barrel PF
-candidates, of \code{pfTICL} candidates and of HF candidates that now include tracks (the links of
-section~\ref{sec:19_phase2}). The ``central'' siblings, \code{fixedGridRhoFastjetCentral} (99 cells),
-\code{fixedGridRhoFastjetCentralChargedPileUp} (the charged candidates of pileup vertices, $30.4\GeV$) and
-\code{fixedGridRhoFastjetCentralNeutral} ($6.4\GeV$), stop at \code{maxRapidity = 2.5}
-(\path{RecoJets/Configuration/python/RecoPFJets_cff.py}, lines 16--28), as \code{fixedGridRhoFastjetCentralCalo} does
-(\path{RecoJets_cff.py}, lines 12--14): ``central'' means the tracker of Run~2 and Run~3, not the one of Phase-2. \code{fixedGridRhoAll} ($37.7\GeV$) is an older code with a grid of its
-own, 18 by 10 cells of $0.6\times0.63$ centred from $\eta=-5.1$ to $5.1$, and the median of the summed \pt{} over the
-cell area (\path{RecoJets/JetAlgorithms/src/FixedGridEnergyDensity.cc}, lines 13--16, 29--31 and 56--62). Their users are the
-same in both jobs: \code{patMuons} take \code{fixedGridRhoFastjetCentralNeutral}, the PAT missing \pt{} and
-\code{deepTau} take \code{fixedGridRhoAll}, and the same grid on \code{particleFlowTmp}
-(\code{fixedGridRhoFastjetAllTmp}) goes to \code{gedPhotons} and \code{gedGsfElectrons}; Phase-2 adds
-\code{photonsHGC}, the photons of the HGCAL, which take that median of the whole detector too.
-
-\textbf{The towers of Phase-2 stop at the end of the ECAL barrel and start again in the HF: there is no calorimeter jet
-where our $b$ jet is.} \code{towerMaker} and \code{caloTowerForTrk} are the same in both jobs and read the ECAL rec-hits
-of the barrel and of the endcap, \code{hbhereco}, \code{hfreco} and \code{horeco}, nothing of the HGCAL. What changes is
-the map from cells to towers: the modifier \code{phase2\_hgcal} drops the map of the ECAL endcap and sets \code{SkipHE =
-True} (\path{RecoJets/Configuration/python/CaloTowersES_cfi.py}, lines 5--10), and the builder then puts only HB, HF, HO
-and EB cells into towers (\path{Geometry/CaloEventSetup/plugins/CaloTowerConstituentsMapBuilder.cc}, lines 73--84); the
-D110 geometry has no ECAL endcap anyway (section~\ref{sec:15_phase2}). Phase-2 towers exist below $\abseta=1.48$ and
-above 2.853 only. Our $b$ jet, at $\eta=-1.59$, is in the gap: of its 2025 calorimeter jet of $64.2\GeV$, only
-its 9 towers at $\abseta<1.479$, $7.75\GeV$ of $E_T$, would remain (step~3); the $\bar b$ jet at
-$\eta=-3.75$ ($152.0\GeV$) would keep its HF towers. The gap reaches beyond the calorimeter jets. The vertex sorter of
-chapter~\ref{ch:17_Vertex} gives a track the quality \code{BTrack} through a jet of \code{ak4CaloJetsForTrk} above
-$25\GeV$ (section~\ref{sec:17_step4}); in our 2025 event this rule gives vertex~0 the $\pi^+$ of $13.21\GeV$ from the
-$B^-$ decay of our $b$ jet ($\eta=-1.54$), which misses vertex~0 by six times its error, through the $64.3\GeV$ jet of
-section~\ref{sec:16_step3}. In Phase-2 the same sorter, in its 4D versions too, would find calorimeter jets only below
-$\abseta=1.48$ and above 2.853: a track in between, in a region the Phase-2 tracker covers, could get \code{BTrack} only
-within $\Delta R=0.5$ of a jet beyond the edges of the gap, and would otherwise be left to the later rules. \code{fixedGridRhoFastjetAllCalo}
-($26.5\GeV$ in our event, used by \code{ak4CaloL1FastjetCorrector}) would have its four rows at $1.67<|y|<2.78$, 44 of
-its 198 cells, always empty: its median would sit at the 36\,\% point of the filled cells instead of their middle. The
-jet deposits of the muons (\code{JetExtractorPSet} of \code{muons1stStep}), the calorimeter missing-\pt{}
-corrections, \code{ak4JetID} and the JPT jets read \code{ak4CaloJets} as well. And where towers remain, in the barrel,
-an HB cell enters a tower above the PF threshold of the conditions (\code{usePFThresholdsFromDB = True},
-\path{RecoLocalCalo/CaloTowersCreator/python/calotowermaker_cfi.py}, lines 183--186;
-\path{RecoLocalCalo/CaloTowersCreator/src/CaloTowersCreationAlgo.cc}, lines 1286--1292): in Phase-2 the hardcoded values
-of section~\ref{sec:19_phase2}, a sixth to three quarters of those of our 2025 job, at three times the pileup.
-
-\textbf{A PUPPI jet is the anti-$k_T$ jet of the weighted candidates: in Phase-2 only the weights change.}
-\code{ak4PFJetsPuppi} and \code{ak8PFJetsPuppi} cluster \code{particleFlow} with \code{applyWeight = True} and
-\code{srcWeights = puppi} (\path{ak4PFJets_cfi.py}, lines 19--23; \path{ak8PFJets_cfi.py}, lines 18--22). The producer
-multiplies the four-momentum of each candidate by its weight $w$ and drops the candidates with $w=0$ before the
-clustering (\path{VirtualJetProducer.cc}, lines 481--492); \code{jetPtMin} acts on the weighted jet; the energy fractions
-add weighted energies and the multiplicities are rounded sums of weights
-(\path{RecoJets/JetProducers/src/JetSpecific.cc}, lines 250--300 and 321--333). The ghosts carry no weight: our $b$ jet
-has 14 constituents as a PUPPI jet against 38 as a PF jet, but an area of 0.509 against 0.499. In our event PUPPI takes the $b$ jet
-from 85.6 (PF) and $73.6\GeV$ (CHS, 22 constituents) to $69.7\GeV$, and the $\bar b$ jet in the HF from 146.6 to
-$124.5\GeV$, with 5 constituents instead of 17, where CHS removes nothing ($146.6\GeV$ as well): no track reaches $\eta=-3.75$
-in 2025. Between the PF candidates and the jets, \code{puppi} is the only module whose \code{dumpPython()} differs
-(\code{pfPileUpJME} and \code{pfNoPileUpJME} are the same; chapter~\ref{ch:22_PUMit}): a $\Delta z$ cut of $0.1\cm$
-instead of $0.3\cm$; the boundary \code{EtaMinUseDeltaZ}, beyond which a track that no vertex fit took is given to the
-leading vertex by its $\Delta z$ alone, at 4.0 instead of 2.4 (\path{CommonTools/PileupAlgos/plugins/PuppiProducer.cc},
-lines 279--286); and the algorithm with charged particles (\code{useCharged = True}) extended from $\abseta<2.5$ to
-3.5 (\path{Puppi_cff.py}, lines 77--89). Beyond 3.5, where our $\bar b$ jet is, Phase-2 keeps the forward settings of our
-2025 job (\code{useCharged = False}, \code{MedEtaSF = 0.75}, and a neutral candidate must keep, after its weight,
-\code{MinNeutralPt} $=2.0\GeV$ plus \code{MinNeutralPtSlope} $=0.08\GeV$ per good vertex,
-\path{CommonTools/PileupAlgos/interface/PuppiAlgo.h}, line 33; only \code{RMSEtaSF} goes from 0.95 to 1.0,
-\path{Puppi_cff.py}, lines 48--59 and 90--99): at 200 collisions the vertex count, and with it this threshold, would rise. And the tracks that Phase-2 links to
-the HF clusters (section~\ref{sec:19_phase2}) could let CHS act on a jet like our $\bar b$ jet, with the same jet
-producers.
-
-\textbf{The inputs of the jet identification: a PF jet keeps its energy by particle type, and in Phase-2 the types of
-the endcaps and of the HF change.} \path{JetSpecific.cc} (lines 255--300) sorts the constituents into charged hadrons,
-neutral hadrons, photons, electrons, muons and the two HF types, whose energy is added to the neutral hadrons
-(\code{h\_HF}) and to the neutral electromagnetic energy (\code{egamma\_HF}); these fractions and multiplicities are what
-a jet identification reads. In 2025 a jet beyond the tracker, like our $\bar b$ jet, is neutral only: its charged-hadron
-fraction is 0, its neutral-hadron fraction 0.994, all of it HF hadronic, and its neutral electromagnetic fraction 0.006,
-all of it HF electromagnetic (step~4). In Phase-2 a track linked to an HF cluster
-becomes a charged hadron (\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 1548--1560), and in the endcaps the
-candidates are those of TICL: a shower with a track is called an electron if its photon and
-electron probabilities add up to 0.5 or more and a charged hadron otherwise, one without a track a photon or a neutral
-hadron by the same sum (\path{RecoHGCal/TICL/plugins/TrackstersMergeProducer.cc}, lines 371--396; \code{pfTICL} reads
-\code{ticlTrackstersMerge}). The fractions of a Phase-2 endcap jet like our $b$ jet would thus follow the identification
-of the HGCAL showers, not that of the PF algorithm of this chapter. The selector of the release that turns the fractions
-into a jet identification (\path{PhysicsTools/SelectorUtils/interface/PFJetIDSelectionFunctor.h}) has versions from
-\code{FIRSTDATA} to two for the Run-3 data of 2022--2023 and none for Phase-2 (lines 30--46), with boundaries at
-$\abseta=2.6$, 2.7 and 3.0 and, beyond 3.0, cuts on neutral quantities only (lines 598--650 for the Run-3 CHS version);
-neither job runs it.
-\end{sloppypar}
+\begin{phasetwo}[the fractions of a Phase-2 jet follow other rules]
+In 2025 a jet beyond the tracker, like our $\bar b$ jet, is neutral only. In Phase-2 a track linked to an HF cluster
+becomes a charged hadron (\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 1548--1560; the links are those of
+section~\ref{sec:20_links}), and in the endcaps the candidates are those of TICL: a shower with a track is called an
+electron if its photon and electron probabilities add up to 0.5 or more and a charged hadron otherwise, one without a
+track a photon or a neutral hadron by the same sum (\path{RecoHGCal/TICL/plugins/TrackstersMergeProducer.cc}, lines
+371--405; the probabilities come from the network of line 366). The fractions of a Phase-2 endcap jet like our $b$ jet
+would thus follow the identification of the HGCAL showers, not the rules of particle flow that made the fractions of
+this step. The jet-ID cuts of the release, with boundaries at $\abseta=2.6$, 2.7 and 3.0 and only neutral quantities
+beyond 3.0 (\path{PFJetIDSelectionFunctor.h}, lines 598--651 for the Run-3 CHS version), have no version for Phase-2
+(lines 30--46; chapter~\ref{ch:29_NanoAOD}).
+\end{phasetwo}

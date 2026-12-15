@@ -5,10 +5,10 @@
 
 Pages (met_27_MET.pdf; each also as met_27_MET_<page>_run1_event1.png), all in the transverse plane (px, py in GeV)
 but the filters page:
-  raw      27.3.1: the raw PF MET as a chain of groups of candidates (minus their vector sum), against genMetTrue
-  puppi    27.3.2: the same chain with the weights of puppiNoLep; the raw PF MET and DeepMET for comparison
-  type1    27.3.3: from the raw MET to the Type-1 MET, jet by jet, for PF (CHS jets) and PUPPI
-  filters  27.3.4: every ECAL rec-hit kept in RECO: laser correction against energy, with the window of the laser
+  raw      Step 1: the raw PF MET as a chain of groups of candidates (minus their vector sum), against genMetTrue
+  puppi    Step 2: the same chain with the weights of puppiNoLep; the raw PF MET and DeepMET for comparison
+  type1    Step 3: from the raw MET to the Type-1 MET, jet by jet, for PF (CHS jets) and PUPPI
+  filters  Step 4: every ECAL rec-hit kept in RECO: laser correction against energy, with the window of the laser
            filter; the 27 MET flags of the PAT job
   event    the ledger display: the PUPPI jets above 10 GeV as vectors, and every MET against the true one
 """
@@ -158,7 +158,7 @@ def page_type1(page, D, label):
         for j in D['J'][coll]:
             x, y = x + j['dx'], y + j['dy']
             pts.append((x, y))
-    axes(page, '27.3.3: from the raw MET to Type-1, jet by jet', pts, 6.)
+    axes(page, 'Step 3: from the raw MET to Type-1, jet by jet', pts, 6.)
     arrow(page, 0, 0, *D['M']['gen'], C_GEN, 3)
     g = D['M']['gen']
     page.note(g[0] + 1.5, g[1], 'genMetTrue %.1f' % pt_phi(*g)[0], C_GEN, 0.024, 12)
@@ -199,7 +199,7 @@ def page_type1(page, D, label):
 def page_filters(page, D, label):
     page.begin(logy=True)
     page.pad.SetLogx(True)
-    page.frame('27.3.4: the ECAL rec-hits and the laser filter', 0.05, 60., 0.8, 300., 'rec-hit energy [GeV]',
+    page.frame('Step 4: the ECAL rec-hits and the laser filter', 0.05, 60., 0.8, 300., 'rec-hit energy [GeV]',
                'laser correction')
     for det, col, style in (('EB', ROOT.kAzure + 1, 20), ('EE', ROOT.kRed + 1, 21)):
         for h in D['L']:
@@ -262,8 +262,8 @@ def main():
     D = read(sys.argv[1])
     label = sys.argv[3]
     page = rd.Page(sys.argv[2])
-    page_raw(page, D, label, 'pf', '27.3.1: the raw PF MET, group by group', ())
-    page_raw(page, D, label, 'puppi', '27.3.2: the raw PUPPI MET, group by group',
+    page_raw(page, D, label, 'pf', 'Step 1: the raw PF MET, group by group', ())
+    page_raw(page, D, label, 'puppi', 'Step 2: the raw PUPPI MET, group by group',
              ('puppiraw', 'RawDeepResponseTune', 'RawDeepResolutionTune'))
     page_type1(page, D, label)
     page_filters(page, D, label)

@@ -1,5 +1,18 @@
 
 --------------------------------------------
+2026-12-13| P84_MigratedToConstitutionV2
+--------------------------------------------
+
+Followups:
++ Let us migrate the next three chapters to ConstitutionV2.txt: 12_L1T, 13_FED, 14_HLT 
++ Please migrate the next four chapters too: 15_CaloHit, 16_Track, 17_Vertex, 18_Lepton
++ Thanks. The new chapters look good from a quick look. I will read carefully later once
+we fully migrate full book to the ConstitutionV2.txt. For now, keep writing any pitfalls
+in the yellow block. Please migrate the next chapters: 19_PFCluster, 20_PFBlock, 21_PFCand, 23_RecoJet, 24_JEC 
++ Please migrate the next five chapters to ConstitutionV2.txt: 25_BTag, 26_BReg, 27_MET,
+28_MiniAO, 29_NanoAOD.
+
+--------------------------------------------
 2026-12-13| P83_AddedNewConstitutionV2
 --------------------------------------------
 Since now we have all the chapters covered, I think it is a good time to polish the

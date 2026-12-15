@@ -1,35 +1,37 @@
 % chapter_21_PFCand.tex -- chapter 21 of the JitJet book: the particle-flow algorithm turns the blocks of chapter 20
-% into candidates: muons and electrons first, charged hadrons (the track replaces the calorimeter), the hadron
-% calibration, photons and neutral hadrons from the excess, and the HF candidates. Kind of stage: adds and removes
-% energy (E+-). Layout (Rule L2): the five sections of Rule B, B3 in one subsection per ingredient. ONE sample: the
-% mixed event (Rule H). Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of chapter 15),
-% the extrapolated tracks of chapter 20 and the track dump of chapter 17 (the truth of the tracks).
-% Every number comes from test/21_PFCand/out/ (pfcands_21_PFCand.txt, ledger_21_PFCand.txt, calibfunc_21_PFCand.txt,
-% params_21_PFCand.txt, the PNG pages of cand_21_PFCand.pdf); the companion doc/chapter/chapter_21_PFCand.md lists them.
+% into candidates. Constitution V2: B1, B2, five steps (muons and electrons first; charged hadrons, the track replaces
+% the calorimeter; the hadron calibration; photons and neutral hadrons, the excess; the HF and the cleaning), each ending
+% with one take-away, its pitfall (yellow) and Phase-2 (red) boxes, then B4 "Ledger and display" ([E+-]). ONE sample:
+% the mixed event (Rule D4). Input: test/15_CaloHit/out/step7_RECO_15_CaloHit.root (Rule D2), the extrapolated tracks of
+% chapter 20 and the track dump of chapter 17 (the truth of the tracks). Every number comes from test/21_PFCand/out/
+% (pfcands_21_PFCand.txt, ledger_21_PFCand.txt, calibfunc_21_PFCand.txt, params_21_PFCand.txt, the pages of
+% cand_21_PFCand.pdf), the scripts inlined in the companion, the earlier chapters or the release CMSSW_15_0_5; the
+% companion doc/chapter/chapter_21_PFCand.md lists them.
 
 \chapter{\Epm{} 21 -- PFCand: particle flow, the event as a list of particles}
 \label{ch:21_PFCand}
 
 \section{What this chapter is about}
 
-Chapter~\ref{ch:20_PFBlock} cut the event into blocks: groups of tracks and clusters linked to one another, each
-the trace of a few particles. This chapter reads the blocks and writes down the particles. In each block the
-particle-flow algorithm (\code{PFAlgo}, run by the module \code{particleFlowTmp}) first takes out what is easy to
-recognise: a track that the muon system confirms becomes a muon, a GSF track with its supercluster an electron, if
-a neural network agrees. Every other track becomes a \emph{charged hadron}, with the momentum of the track: in a jet
-the tracker measures a pion of $10\GeV$ to 1\,\%, the calorimeter to 30\,\%, and the calorimeter energy at the end of
-the track is used up by it. To compare the two, the energy of the ECAL and HCAL clusters is first \emph{calibrated}
-for the response of the calorimeters to hadrons, which is lower than to electrons and depends on the energy. What
-the tracks do not explain, a calibrated calorimeter energy clearly larger than their momenta, or a cluster with no
-track at all, becomes a \emph{photon} (in the ECAL) or a \emph{neutral hadron} (in the HCAL). The HF has no tracks:
-each tower becomes a candidate of its own.
+Chapter~\ref{ch:20_PFBlock} cut the event into blocks: groups of tracks and clusters linked to one another, each the
+trace of a few particles. This chapter reads the blocks and writes down the particles. In each block the particle-flow
+algorithm (\code{PFAlgo}, run by the module \code{particleFlowTmp}) first takes out what is easy to recognise
+(step~1): a track that the muon system confirms becomes a muon, a GSF track with its supercluster an electron, if a
+neural network agrees. Every other track becomes a \emph{charged hadron}, with the momentum of the track (step~2): in a
+jet the tracker measures a pion of $10\GeV$ to 1\,\%, the calorimeter to 30\,\%, and the calorimeter energy at the end
+of the track is used up by it. To compare the two, the energy of the ECAL and HCAL clusters is first \emph{calibrated}
+for the response of the calorimeters to hadrons, which is lower than to electrons and depends on the energy (step~3).
+What the tracks do not explain, a calibrated calorimeter energy clearly larger than their momenta, or a cluster with no
+track at all, becomes a \emph{photon} (in the ECAL) or a \emph{neutral hadron} (in the HCAL; step~4). The HF has no
+tracks: each tower becomes a candidate of its own, and a last pass over the whole list may remove a muon or an HF
+candidate that fakes missing energy (step~5). Figure~\ref{fig:21_chain} shows the chain.
 
 The chapter carries the tag \Epm{}: energy goes out and comes in. Out goes the calorimeter energy behind the tracks,
 the double counting: of the $3061.2\GeV$ of ECAL, HCAL and HO clusters, only $1200.0\GeV$ remain as photons and
 neutral hadrons; out go 60 tracks, $179.8\GeV$, that the algorithm does not believe. In comes the calibration: the
 ECAL energy of the hadrons is multiplied by up to 2, the HCAL energy by 1.1 to 1.3 above a few GeV. In all, the
-elements of chapter~\ref{ch:20_PFBlock}, $47\,748.0\GeV$, become 2667 candidates of $45\,764.4\GeV$.
-Figure~\ref{fig:21_chain} shows the chain, table~\ref{tab:21_glance} what each ingredient does to our event.
+elements of chapter~\ref{ch:20_PFBlock}, $47\,748.0\GeV$, become 2667 candidates of $45\,764.4\GeV$: 1629 charged
+hadrons, 2 electrons, 4 muons, 164 photons, 69 neutral hadrons and 799 HF candidates.
 
 \begin{figure}[!htb]
 \centering
@@ -37,167 +39,193 @@ Figure~\ref{fig:21_chain} shows the chain, table~\ref{tab:21_glance} what each i
   box/.style={draw, rounded corners=2pt, minimum height=9mm, align=center, inner sep=2.5pt},
   st/.style={box, fill=blue!8, text width=2.5cm}, res/.style={box, fill=green!12, text width=2.6cm}]
 \node[box, fill=black!8, text width=1.6cm, minimum height=14mm] (bl) at (0,0) {blocks\\(ch.~\ref{ch:20_PFBlock})};
-\node[st, minimum height=22mm] (lep) at (2.8,0) {muons and electrons first (21.3.1)\\[2pt]{\tiny\ttfamily PFMuonAlgo,\\ particleFlowEGamma,\\ PFEGammaFilters}};
-\node[st, minimum height=22mm] (chg) at (5.75,0) {charged hadrons: tracks against the calorimeter (21.3.2)\\[2pt]{\tiny\ttfamily PFAlgo::\\ createCandidatesHCAL}};
-\node[st, minimum height=22mm] (cal) at (8.7,0) {the hadron calibration (21.3.3)\\[2pt]{\tiny\ttfamily PFEnergyCalibration,\\ PFCalibrationRcd}};
-\node[res] (neu) at (12.2,1.3) {photons, neutral hadrons: the excess (21.3.4)};
+\node[st, minimum height=22mm] (lep) at (2.8,0) {step 1\\muons and electrons first\\[2pt]{\tiny\ttfamily PFMuonAlgo,\\ particleFlowEGamma,\\ PFEGammaFilters}};
+\node[st, minimum height=22mm] (chg) at (5.75,0) {step 2\\charged hadrons: tracks against the calorimeter\\[2pt]{\tiny\ttfamily PFAlgo::\\ createCandidatesHCAL}};
+\node[st, minimum height=22mm] (cal) at (8.7,0) {step 3\\the hadron calibration\\[2pt]{\tiny\ttfamily PFEnergyCalibration,\\ PFCalibrationRcd}};
+\node[res] (neu) at (12.2,1.3) {step 4\\photons, neutral hadrons: the excess};
 \node[res] (out) at (12.2,-1.3) {{\ttfamily particleFlowTmp}\\$\to$ {\ttfamily particleFlow}};
-\node[box, fill=orange!20, text width=3.4cm] (hf) at (5.75,-2.6) {HF: one candidate per tower (21.3.5)};
+\node[box, fill=orange!20, text width=4.2cm] (hf) at (5.75,-2.6) {step 5\\HF: one candidate per tower;\\the cleaning of the whole list};
 \draw[->] (bl) -- (lep); \draw[->] (lep) -- (chg); \draw[<->] (chg) -- (cal);
 \draw[->] (cal.east) -- ++(0.35,0) |- (neu.west); \draw[->] (cal.east) -- ++(0.35,0) |- (out.west);
 \draw[->] (neu) -- (out);
 \draw[->] (bl.south) |- (hf.west); \draw[->] (hf.east) -| (out.south);
-\node[font=\scriptsize, align=center, anchor=north] at (12.2,-2.8) {to the pileup mitigation of\\ chapter~22 (PUMit) and the\\ jets of chapter~23 (RecoJet)};
+\node[font=\scriptsize, align=center, anchor=north] at (12.2,-2.8) {to the pileup mitigation of\\ chapter~\ref{ch:22_PUMit} and the\\ jets of chapter~\ref{ch:23_RecoJet}};
 \end{tikzpicture}
 \caption{From the blocks of chapter~\ref{ch:20_PFBlock} to the particle-flow candidates in the RECO job of
-chapter~\ref{ch:15_CaloHit}, and the subsections that explain each ingredient. The calibration is called while the
-tracks are compared with the calorimeter, block by block; \code{particleFlow} (\code{PFLinker}) copies the
-candidates of \code{particleFlowTmp} and links them to the final electrons, photons and muons.}
+chapter~\ref{ch:15_CaloHit}, and the steps of the chapter. The calibration is called while the tracks are compared with
+the calorimeter, block by block; \code{particleFlow} (\code{PFLinker}) copies the candidates of \code{particleFlowTmp}
+and links them to the final electrons, photons and muons.}
 \label{fig:21_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The particle-flow candidates at a glance, for our event (\code{pfcands\_21\_PFCand.txt},
-\code{calibfunc\_21\_PFCand.txt}, \code{ledger\_21\_PFCand.txt}).}
-\label{tab:21_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
-\toprule
- & ingredient & what it does & in our event \\
-\midrule
-21.3.1 & muons, electrons & a track with a muon becomes a muon; an e/$\gamma$ candidate stays if a network accepts it & 4 muons (pions of pileup); 2 electrons, one of them the converted photon of the $b$ jet, $\pt=12.50\GeV$ \\
-21.3.2 & charged hadrons & every other track: momentum against calibrated calorimeter energy & 1629 charged hadrons; 60 tracks dropped ($179.8\GeV$); 69 of 115 blocks compatible \\
-21.3.3 & calibration & ECAL and HCAL energy of hadrons, 20 functions of the global tag & block 148 of the $b$ jet: $40.16\to53.58\GeV$ for $52.56\GeV$ of tracks \\
-21.3.4 & photons, neutral hadrons & the excess over the tracks, and the clusters without a track & 164 photons ($254.3\GeV$), 69 neutral hadrons ($945.7\GeV$, 626.1 of it at $2.5<\abseta<3$) \\
-21.3.5 & HF & one candidate per tower, energy not calibrated & 799 candidates, $40\,821.6\GeV$; the $\bar b$ jet 17 of them, $\pt=147.6\GeV$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 The chapter follows \emph{one} event (\path{test/21_PFCand/run_21_PFCand.sh}), the event of
 chapters~\ref{ch:11_DIGI} to~\ref{ch:20_PFBlock}: the signal with the 995 collisions of the bunch crossings $-12$ to
-$+3$, 64 of them in its own crossing (Rule H). Section~\ref{sec:21_numbers} has one subsection per ingredient; the
-ledger follows the energy from the elements to the candidates; the last section says what is not ready for Phase-2.
-The two jets of the signal are again the yardstick: the $b$ jet at $\eta=-1.59$, on the border of the barrel and the
-endcap, whose blocks chapter~\ref{ch:20_PFBlock} followed, and the $\bar b$ jet at $\eta=-3.75$, in the HF. For the
-first time the book can compare reconstructed \emph{particles} with the particles of the generator, one by one.
+$+3$, 64 of them in its own crossing. The two jets of the signal are again the yardstick: the $b$ jet at $\eta=-1.59$,
+on the border of the barrel and the endcap, whose blocks chapter~\ref{ch:20_PFBlock} followed, and the $\bar b$ jet at
+$\eta=-3.75$, in the HF. For the first time the book can compare reconstructed \emph{particles} with the particles of
+the generator, one by one. What we learn: particle flow rebuilds the $b$ jet particle by particle, its photons to
+$0.3\GeV$, but it also turns four pions of pileup into muons and a kaon of pileup into an electron, drops tracks of one
+iteration that it does not know, and leaves the HF, 89\,\% of the energy of the event, uncalibrated.
 
 \section{From the previous chapter}
 
 No new job: the offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}, and its file
-\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here (Rule E). The candidates are made in it by
+\path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} enters here. The candidates are made in it by
 \code{particleFlowTmp} (C++ type \code{PFProducer}) from the blocks of \code{particleFlowBlock}, the muons of
-\code{muons1stStep} and the e/$\gamma$ candidates of \code{particleFlowEGamma}; \code{particleFlow}
-(\code{PFLinker}) is the collection that the rest of CMS reads, the same candidates with references to the final
-\code{gedGsfElectrons}, \code{gedPhotons} and \code{muons}. Only \code{particleFlow} is in the file. Each of its
-candidates lists the elements it was made from (\code{elementsInBlocks()}: a block and the index of the element), so
-the script of the chapter, \path{pfCands_21_PFCand.py}, can follow every track and cluster of
-chapter~\ref{ch:20_PFBlock} into the candidates; it reads the blocks with the code of that chapter and the
-extrapolated tracks of its small job (\path{pftrack_20_PFBlock.root}), and the truth of every track from the track
-dump of chapter~\ref{ch:17_Vertex}. The hadron calibration is not in the file either: it is a payload of the global
-tag, which the run script dumps with \code{conddb} and \path{calibFunctions_21_PFCand.py} evaluates with a copy of
-the C++ code, checked against the candidates of the job.\footnote{All numbers of this chapter are in
-\path{test/21_PFCand/out/}: \path{pfcands_21_PFCand.txt}, \path{ledger_21_PFCand.txt}, \path{calibfunc_21_PFCand.txt}
-(the calibration), \path{pfcalib_21_PFCand.xml} (the payload), \path{params_21_PFCand.txt} (the parameters of the
-modules, as the job ran them); the companion lists them.}
+\code{muons1stStep} and the e/$\gamma$ candidates of \code{particleFlowEGamma}; \code{particleFlow} (\code{PFLinker})
+is the collection that the rest of CMS reads, the same candidates with references to the final \code{gedGsfElectrons},
+\code{gedPhotons} and \code{muons}. Of \code{particleFlowTmp} only the short lists of its cleaning (step~5) are in the
+file. Each candidate of \code{particleFlow} lists the elements it was made from (\code{elementsInBlocks()}: a block and
+the index of the element), so the script of the chapter, \path{pfCands_21_PFCand.py}, can follow every track and cluster
+of chapter~\ref{ch:20_PFBlock} into the candidates: 1695 tracks of $3865.2\GeV$, ECAL clusters of $357.2\GeV$, HCAL
+clusters of $2701.9\GeV$, HO clusters of $2.1\GeV$ and HF clusters of $40\,821.6\GeV$. It reads the blocks with the code
+of that chapter and the extrapolated tracks of its small job (\path{pftrack_20_PFBlock.root}), and the truth of every
+track from the track dump of chapter~\ref{ch:17_Vertex}. The hadron calibration is not in the file either: it is a
+payload of the global tag, which the run script dumps with \code{conddb} and \path{calibFunctions_21_PFCand.py}
+evaluates with a copy of the C++ code, checked against the candidates of the job.\footnote{All numbers of this chapter
+are in \path{test/21_PFCand/out/}: \path{pfcands_21_PFCand.txt}, \path{ledger_21_PFCand.txt},
+\path{calibfunc_21_PFCand.txt} (the calibration), \path{pfcalib_21_PFCand.xml} (the payload),
+\path{params_21_PFCand.txt} (the parameters of the modules, as the job ran them), or come from the short scripts of the
+companion.}
 
-The HLT of chapter~\ref{ch:14_HLT} ran the same algorithm in its step~4, on its own blocks, for its PF jets, with
-the same calibration record (an HLT tag of it); the offline particle flow of this chapter starts again from the
-offline tracks and clusters.
+The HLT of chapter~\ref{ch:14_HLT} ran the same algorithm on its own blocks, for its PF jets
+(section~\ref{sec:14_pf}), with the same calibration record (an HLT tag of it) but without electrons; the offline
+particle flow of this chapter starts again from the offline tracks and clusters.
 
-\section{From blocks to particles}
-\label{sec:21_numbers}
-
-\subsection{Muons and electrons first}
+\section{Step 1: muons and electrons first}
 \label{sec:21_lep}
 
-\textbf{What it does.} In each block the algorithm starts with the tracks that carry a muon of \code{muons1stStep}:
-\code{PFMuonAlgo} decides from the quality of the muon (global or tracker muon, its matched stations, its fit)
-and from the calorimeter energy linked to the track whether it is one. A muon takes from the linked clusters what a
-particle of minimum ionisation leaves, an expected energy and its width of $3\pm3\GeV$ in the HCAL, $0.5\pm0.5\GeV$
-in the ECAL and $0.9\pm0.9\GeV$ in the HO (\code{muon\_HCAL}, \code{muon\_ECAL}, \code{muon\_HO}); the rest of
-those clusters stays for the hadrons. Electrons and photons are made by a separate
-module, \code{particleFlowEGamma}, from the GSF tracks, their brems and the superclusters of the block; its
-candidates go to the final \code{gedGsfElectrons} and \code{gedPhotons}, and come back into \code{particleFlowTmp}
-only if \code{PFEGammaFilters} accepts them. Since CMSSW~12.1 the test is a neural network
-(\code{useElePFidDnn = True}, switched on by the era modifier \code{run3\_common}): for an electron the sum of its
-two signal scores must exceed a threshold and its background score stay below one. A candidate that fails gives its
-tracks and clusters back to the hadron algorithm.
+In each block the algorithm starts with the tracks that carry a muon of \code{muons1stStep}: \code{PFMuonAlgo} decides
+from the quality of the muon (global or tracker muon, its matched stations, its fit) and from the calorimeter energy
+linked to the track whether it is one. A muon takes from the linked clusters what a particle of minimum ionisation
+leaves, an expected energy and its width of $3\pm3\GeV$ in the HCAL, $0.5\pm0.5\GeV$ in the ECAL and $0.9\pm0.9\GeV$ in
+the HO (\code{muon\_HCAL}, \code{muon\_ECAL}, \code{muon\_HO}); the rest of those clusters stays for the hadrons.
+Electrons and photons are made by a separate module, \code{particleFlowEGamma}, from the GSF tracks, their brems and the
+superclusters of the block (section~\ref{sec:18_gsf}); its candidates go to the final \code{gedGsfElectrons} and
+\code{gedPhotons}, and come back into \code{particleFlowTmp} only if \code{PFEGammaFilters} accepts them. Since
+CMSSW~12.1 the test is a neural network (\code{useElePFidDnn = True}, switched on by the era modifier
+\code{run3\_common}): for an electron the sum of its two signal scores must exceed a threshold and its background score
+stay below one. A candidate that fails gives its tracks and clusters back to the hadron algorithm.
 
-\textbf{The parameters.} The thresholds of the electrons are set in
-\path{RecoParticleFlow/PFProducer/python/particleFlow_cff.py} (lines 13--28): above $\pt=10\GeV$ (\code{electron\_iso\_pt}) a signal score above 0.068 and a background score below 0.8 in
-the barrel, 0.056 and 0.75 in the endcap; below $10\GeV$, 0.075 and 0.75. The barrel model is used up to
+Above $\pt=10\GeV$ (\code{electron\_iso\_pt}) an electron needs a signal score above 0.068 and a background score
+below 0.8 in the barrel, 0.056 and 0.75 in the endcap; below $10\GeV$, 0.075 and 0.75
+(\path{RecoParticleFlow/PFProducer/python/particleFlow_cff.py}, lines 13--34). The barrel model is used up to
 $\abseta=1.566$, the gap between barrel and endcap included (\code{useEBModelInGap = True};
-\path{PFEGammaFilters.cc}, lines 15--16 and 185--192). A photon needs $E_{\mathrm T}>10\GeV$
-(\code{photon\_MinEt}) and a photon score above 0.22 in the barrel, 0.35 in the endcap.
+\path{PFEGammaFilters.cc}, lines 16--17 and 185--193). A photon needs $E_{\mathrm T}>10\GeV$ (\code{photon\_MinEt}) and a
+photon score above 0.22 in the barrel, 0.35 in the endcap.
 
-\textbf{The numbers of the event.} Six tracks carry a muon. Four become PF muons, with $\pt$ of 0.84 to $1.46\GeV$ at
-$\abseta=1.9$ to 2.1: one global muon, three tracker muons with one matched station; one of them takes
-$6.00\GeV$ of HCAL energy, the most a muon may take. The truth of their tracks, from
-chapter~\ref{ch:17_Vertex}, says that all four are charged pions of pileup collisions: these are the muons of
-chapter~\ref{ch:18_Lepton}, chamber hits of other crossings attached to pions of ours, and particle flow believes
-them. The two other tracks with a muon, a proton of pileup and a $\pi^-$ of the signal, become charged hadrons.
-\code{particleFlowEGamma} makes three electron candidates and no photon. One, $E=9.27\GeV$ at $\eta=1.824$, is
-rejected: its \code{GsfElectron} ($\pt=3.94\GeV$) has a signal score of 0.034, below the 0.075 of the low-\pt{}
-network, and its elements go back to the hadron algorithm. The second becomes a PF electron of $\pt=6.30\GeV$ at
-$\eta=0.395$, scores 0.279 and 0.651; its track is a $K^-$ of pileup of $4.25\GeV$, a hadron taken for an electron.
-The third is the electron of the $b$ jet: $\pt=12.50\GeV$, $E=31.19\GeV$ at $\eta=-1.565$, signal score 0.928,
-background 0.052. Its track is the electron of the photon that converted at $r=2.98\cm$ (chapter~\ref{ch:18_Lepton},
-step~4), true $\pt=11.87\GeV$. It sits at $\abseta=1.565$, in the endcap crystals, but $0.001$ inside the gap where
-the barrel network is used. The positron of the same conversion has a GSF track as well, but no electron: its track
-becomes a charged hadron of $\pt=3.64\GeV$. The electron of the $B$ itself ($\pt=4.95\GeV$), which
-chapter~\ref{ch:18_Lepton} did not find, is not a candidate. Figure~\ref{fig:21_types} shows all the candidates of the
-event.
+Six tracks of our event carry a muon. Four become PF muons, with \pt{} of 0.84 to $1.46\GeV$ at $\abseta=1.9$ to 2.1:
+one global muon, three tracker muons with one matched station; one of them takes $6.00\GeV$ of HCAL energy, the most a
+muon may take. The truth of their tracks, from chapter~\ref{ch:17_Vertex}, says that all four are charged pions of
+pileup collisions: these are the muons of section~\ref{sec:18_muons}, chamber hits of other crossings attached to pions
+of ours, and particle flow believes them. The two other tracks with a muon, a proton of pileup and a $\pi^-$ of the
+signal, become charged hadrons. \code{particleFlowEGamma} makes three electron candidates and no photon. One,
+$E=9.27\GeV$ at $\eta=1.824$, is rejected: its \code{GsfElectron} ($\pt=3.94\GeV$) has a signal score of 0.034, below
+the 0.075 of the low-\pt{} network, and its elements go back to the hadron algorithm. The second becomes a PF electron
+of $\pt=6.30\GeV$ at $\eta=0.395$, scores 0.279 and 0.651; its track is a $K^-$ of pileup of $4.25\GeV$, a hadron taken
+for an electron. The third is the electron of the $b$ jet: $\pt=12.50\GeV$, $E=31.19\GeV$ at $\eta=-1.565$, signal score
+0.928, background 0.052. Its track is the electron of the photon that converted at $r=2.98\cm$
+(section~\ref{sec:18_gsf}), true $\pt=11.87\GeV$. It sits at $\abseta=1.565$, in the endcap crystals, but $0.001$ inside
+the gap where the barrel network is used. The positron of the same conversion has a GSF track as well, but no electron:
+its track becomes a charged hadron of $\pt=3.64\GeV$. The electron of the $B$ itself ($\pt=4.95\GeV$), which
+chapter~\ref{ch:18_Lepton} did not find, is not a candidate. Figure~\ref{fig:21_types} (in the ledger) shows all the
+candidates of the event.
 
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_types_run1_event1.png}
-\caption{The particle-flow candidates of the event in $\eta$ and $\phi$, by kind
-(\code{cand\_21\_PFCand\_types\_run1\_event1.png}): charged hadrons (black dots), electrons (stars), muons (crosses),
-photons (green squares), neutral hadrons (blue circles), HF hadrons (red open squares) and HF e/$\gamma$ (orange);
-size $\sim\log(1+E)$. Circles: the generator jets, $R=0.4$. The HF towers are candidates everywhere: the pileup.}
-\label{fig:21_types}
-\end{figure}
+\begin{takeaway}
+Particle flow takes the muons and the electrons out of a block first, each with the energy of its own reconstruction,
+and leaves the rest of the block to the hadrons. A muon needs the muon system, an electron a network score. In our event
+the four PF muons are pions of pileup with chamber hits of other crossings, one of the two PF electrons is a kaon of
+pileup, and the only electron of the signal is that of the converted photon of the $b$ jet, $\pt=12.50\GeV$; the
+electron of the $B$ decay is not a candidate.
+\end{takeaway}
 
-\subsection{Charged hadrons: the track replaces the calorimeter}
+\begin{pitfall}[particle flow takes an electron on the word of a network, with no isolation]
+Since CMSSW~12.1 \code{PFEGammaFilters::passElectronSelection} accepts an electron with two cuts on the network scores
+and nothing else: the isolation sums and the HCAL tests of the legacy selection
+(\path{RecoParticleFlow/PFProducer/src/PFEGammaFilters.cc}, lines 204--231) are skipped, ``TODO: For the moment do not
+evaluate further conditions on isolation and HCAL cleaning.. To be understood if they are needed'' (lines 202--203). The
+only cut-based test left, $H/E<0.15$ (\code{electron\_ecalDrivenHademPreselCut}), is not applied to an electron seeded
+by its track below $\pt=50\GeV$ (\code{electron\_maxElePtForOnlyMVAPresel}; lines 455--466). Below $10\GeV$ a candidate
+passes with a background score up to 0.75. In our event the kaon of pileup became a PF electron of $6.79\GeV$ with a
+signal score of 0.279 and a background score of 0.651, and took $7.87\GeV$ of ECAL energy with it; the electron of the
+$b$ jet, seeded by its track, passed with $H/E=1.280$, the HCAL energy of the pions around it (here rightly: it is a
+real electron, of a conversion).
+\end{pitfall}
+
+\begin{pitfall}[the e/gamma networks of 2025 were trained on the simulation of 2021]
+The networks behind the scores are files of \code{gedGsfElectronsTmp} and \code{gedPhotonsTmp}, switched on for every
+Run-3 era by \code{run3\_common} (\path{RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py}, lines 57--61;
+\path{RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py}, lines 58--62): the electron models of
+\path{Run3Summer21_120X} (low \pt, barrel and endcap high \pt) and \path{Run3Winter22_122X} (beyond $\abseta=2.5$;
+\path{gedGsfElectrons_cfi.py}, lines 26--39) and the photon models of \path{Run3Summer21_120X}
+(\path{gedPhotonSequence_cff.py}, lines 18--24). The names say the 2021 simulation of CMSSW~12.0 and the winter-2022
+one of 12.2; no modifier of a later year replaces them (the effective configuration of our job lists the same files),
+and the working points of \path{particleFlow_cff.py} (lines 13--34) are the same for every Run-3 year. Our 2025 event has
+other ECAL and HCAL conditions (chapters~\ref{ch:11_DIGI} and~\ref{ch:15_CaloHit}), and four of the electron inputs are
+sums that grow with the pileup (next box).
+\end{pitfall}
+
+\begin{phasetwo}[the Run-3 e/gamma networks read isolation sums at 200 collisions]
+All the e/gamma modules of this step are identical in the default Phase-2 job: \code{run3\_common} stays in the Phase-2
+era (\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23), and \code{particleFlowEGamma}, \code{gedGsfElectrons},
+\code{gedPhotons} and their \code{Tmp} versions have the same \code{dumpPython()} in both jobs (companion). Among the
+inputs of the networks are isolation sums in a cone of 0.3 with no pileup correction, \code{dr03TkSumPt},
+\code{ecalPFClusterIso} and \code{hcalPFClusterIso} for the electrons
+(\path{RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc}, lines 64--70 and 115--121), and their three
+photon equivalents (\path{RecoEgamma/PhotonIdentification/src/PhotonDNNEstimator.cc}, lines 35--41): sums that grow
+with every collision, given unchanged to networks trained on Run~3, with no isolation cut after them. The electron of
+our $b$ jet passed the barrel network with a signal score of 0.928 with the isolation of 64 collisions; at 200 the same
+network would see larger sums.
+\end{phasetwo}
+
+\begin{phasetwo}[particle flow makes electrons and photons in the barrel only]
+The PF block imports only ECAL superclusters, of the barrel and of an ECAL endcap that the Phase-2 geometry does not
+have (\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31): in Phase-2 the
+\code{gedGsfElectrons} and \code{gedPhotons} of this step are barrel objects. The HGCAL electrons and photons are other
+collections, \code{ecalDrivenGsfElectronsHGC} (\path{RecoEgamma/EgammaElectronProducers/python/gsfElectrons_cfi.py},
+lines 31--38; network off in the dump) and \code{photonsHGC} (\path{RecoEgamma/EgammaPhotonProducers/python/photons_cfi.py},
+lines 141--143), made from the HGCAL superclusters of section~\ref{sec:18_sc} and linked to no PF candidate. The PF
+electrons of the endcap come from \code{pfTICL} (step~2) without a \code{GsfElectron}, and \code{particleFlow} passes
+them on without one, \code{forceElectronsInHGCAL = True} (\path{RecoParticleFlow/PFProducer/python/pfLinker_cff.py},
+lines 11--12; \path{PFLinker.cc}, lines 193--202), a switch made, says its comment, for ``Electrons within HGCAL coming
+from SimPFProducer'' (line 75). The electron of our $b$ jet, at $\eta=-1.565$, would be one of them.
+\end{phasetwo}
+
+\section{Step 2: charged hadrons, the track replaces the calorimeter}
 \label{sec:21_chg}
 
-\textbf{What it does.} \code{PFAlgo::createCandidatesHCAL} takes each HCAL cluster of a block with the tracks linked
-to it and the ECAL clusters linked to those tracks. It calibrates the ECAL and HCAL energy (next subsection) and
-compares the result $E$ with the sum of the track momenta $p$, within the resolution of the HCAL for hadrons,
-$\sigma/E=1.02/\sqrt{E}\oplus0.065$ in the barrel, $1.20/\sqrt{E}\oplus0.028$ in the endcap
-(\code{neutralHadronEnergyResolution}, \path{PFAlgo.cc}, line 3375), times
-$n_\sigma=1+e^{-p/100\GeV}$ (\code{pf\_nsigma\_HCAL} $=1$, line 3386). Three cases follow. If $p$ exceeds $E$ by
-more than the resolution, a track is suspect: first the tracks with a large \pt{} error ($\sigma_{\pt}>1\GeV$,
-\code{pt\_Error}) are removed, the worst first, as long as $p$ stays above $E$ (\code{rejectTracks\_Bad}, line 2297);
-then all the tracks of the iterations 4 and 5 of chapter~\ref{ch:16_Track}, \code{pixelLessStep} and
-\code{tobTecStep} (\code{rejectTracks\_Step45}, line 2361). If $|p-E|$ is within the resolution (line 2466), each
-track becomes a charged hadron with its momentum, or, when a track is measured worse than 10\,\%, with a weighted
-average of track and calorimeter (line 2483). If $E$ exceeds $p$ by more, the excess becomes a neutral particle
-(line 2538, subsection~\ref{sec:21_neu}). Each charged hadron is given a share of the calibrated calorimeter energy in
-proportion to its momentum: it keeps the record of what the calorimeter saw, but its energy is that of the track,
-$E=\sqrt{p^2+m_\pi^2}$.
-
-\textbf{The parameters.} The tolerance of the comparison is \code{nsigma\_TRACK} $=1$ and a track is badly measured
-above \code{pt\_Error} $=1\GeV$; the two rejections, \code{rejectTracks\_Bad} and \code{rejectTracks\_Step45}, are
-both on; \code{factors\_45} $=(10, 100)$ inflate the errors of the step-4 and step-5 tracks in the weighted average;
-tracks of a displaced vertex measured better than \code{dptRel\_DispVtx} $=10\,\%$ are never removed (all in
+\code{PFAlgo::createCandidatesHCAL} takes each HCAL cluster of a block with the tracks linked to it and the ECAL clusters
+linked to those tracks. It calibrates the ECAL and HCAL energy (step~3) and compares the result $E$ with the sum of the
+track momenta $p$, within the resolution of the HCAL for hadrons, $\sigma/E=1.02/\sqrt{E}\oplus0.065$ in the barrel,
+$1.20/\sqrt{E}\oplus0.028$ in the endcap (\code{neutralHadronEnergyResolution}, \path{PFAlgo.cc}, line 3375), times
+$n_\sigma=1+e^{-p/100\GeV}$ (\code{pf\_nsigma\_HCAL} $=1$, line 3386). Three cases follow. If $p$ exceeds $E$ by more
+than the resolution, a track is suspect. First the badly measured tracks are removed, the worst first, as long as $p$
+stays above $E$ (\code{rejectTracks\_Bad}, line 2297): a track is bad when its \pt{} error, multiplied by a factor of its
+iteration, exceeds $1\GeV$ (\code{pt\_Error}); the factor is 1 for the first iterations, 10 for \code{pixelLessStep}
+and 100 for \code{tobTecStep} (\code{factors\_45}). Then all the remaining tracks of these two iterations of
+section~\ref{sec:16_iterations} go (\code{rejectTracks\_Step45}, line 2361). If $|p-E|$ is within the resolution (line
+2466), each track becomes a charged hadron with its momentum, or, when a track is measured worse than 10\,\%, with a
+weighted average of track and calorimeter (line 2483). If $E$ exceeds $p$ by more, the excess becomes a neutral particle
+(line 2538, step~4). Each charged hadron is given a share of the calibrated calorimeter energy in proportion to its
+momentum: it keeps the record of what the calorimeter saw, but its energy is that of the track, $E=\sqrt{p^2+m_\pi^2}$.
+Tracks of a displaced vertex measured better than \code{dptRel\_DispVtx} $=10\,\%$ are never removed (all the values in
 \path{params_21_PFCand.txt}).
 
-\textbf{The numbers of the event.} Of the 1695 tracks of the blocks, 1629 become charged hadrons, 2 electrons, 4
-muons; 60 tracks, $p=179.8\GeV$ ($\pt=50.2\GeV$), end in no candidate. The charged hadrons have $E=3687.1\GeV$ for
-$3634.7\GeV$ of track momentum, the pion mass. Of the 60 dropped tracks, 51 are step-4 and step-5 tracks linked to an
-HCAL cluster (35 of \code{pixelLessStep}, $91.5\GeV$; 16 of \code{tobTecStep}, $24.2\GeV$); 7 others linked to the HCAL
-were removed as badly measured ($58.5\GeV$), two more had no HCAL link. The largest is a
-\code{highPtTripletStep} track of $p=34.14\GeV$ with $\pt=4.10\pm1.12\GeV$ and 4 layers, in a block whose tracks sum to
-$77.7\GeV$ against $16.6\GeV$ of HCAL. The truth of the 60: 47 pileup, 8 no particle at all, 5 signal. The
-algorithm is right to distrust them: most are pileup, a few are fakes, and the signal loses little. 25 charged
-hadrons got a momentum different from their track, the weighted average; the largest change, a track of $7.88\GeV$
-raised to $22.31\GeV$, is a pileup track of \code{highPtTripletStep}.
+Of the 1695 tracks of the blocks, 1629 become charged hadrons, 2 electrons, 4 muons; 60 tracks, $p=179.8\GeV$
+($\pt=50.2\GeV$), end in no candidate. The charged hadrons have $E=3687.1\GeV$ for $3634.7\GeV$ of track momentum, the
+pion mass. Of the 60 dropped tracks, 51 are step-4 and step-5 tracks linked to an HCAL cluster (35 of
+\code{pixelLessStep}, $91.5\GeV$; 16 of \code{tobTecStep}, $24.2\GeV$); 7 others linked to the HCAL were removed as
+badly measured ($58.5\GeV$), four of them of \code{displacedRegionalStep} (pitfall below); two more had no HCAL link.
+The largest is a \code{highPtTripletStep} track of $p=34.14\GeV$ with $\pt=4.10\pm1.12\GeV$ and 4 layers, in a block
+whose tracks sum to $77.7\GeV$ against $16.6\GeV$ of HCAL. The truth of the 60: 47 pileup, 8 no particle at all, 5
+signal. The algorithm is right to distrust most of them. 25 charged hadrons got a momentum different from their track
+by more than 1\,\%, the weighted average; a pileup track of $7.88\GeV$ of \code{highPtTripletStep} was raised to
+$22.31\GeV$.
 
 Of the 115 blocks that have tracks and an HCAL cluster, 69 are compatible, in 13 tracks were dropped, and 33 have a
 neutral excess (figure~\ref{fig:21_balance}). Table~\ref{tab:21_bjet_blocks} shows the blocks of the $b$ jet. Block
-148, the five charged pions of the signal of chapter~\ref{ch:20_PFBlock} ($p=52.56\GeV$), has $36.77\GeV$ of raw
+148, five tracks of the signal of chapter~\ref{ch:20_PFBlock} ($p=52.56\GeV$: four charged pions and the positron of the
+converted photon), has $36.77\GeV$ of raw
 HCAL energy and $3.39\GeV$ of ECAL energy, calibrated to $53.59\GeV$: $|p-E|=1.02\GeV$ against a window of
 $1.591\times8.82=14.04\GeV$, compatible. The pion of $32.35\GeV$ gets 61.5\,\% of the calorimeter energy, ECAL
 $4.57\GeV$ (raw 2.09) and HCAL $28.41\GeV$ (raw 22.63). Block 4242, the $\pi^-$ of $26.78\GeV$ and the $K^-$ of
@@ -207,9 +235,10 @@ neutral hadron of $27.71\GeV$ is made from the excess.
 
 \begin{table}[!htb]
 \centering\small
-\caption{The blocks of the $b$ jet with charged hadrons (\code{pfcands\_21\_PFCand.txt}, section 3). $p$: the summed
-momenta of the charged hadrons; HCAL raw: the HCAL clusters of the block; to the charged hadrons: the calibrated
-ECAL and HCAL energy given to them; neutral: the photons and neutral hadrons made from the excess. Energies in GeV.}
+\caption{Step 2: the blocks of the $b$ jet with charged hadrons (\code{pfcands\_21\_PFCand.txt}, section 3). $p$: the
+summed momenta of the charged hadrons; HCAL raw: the HCAL clusters of the block; to the charged hadrons: the
+calibrated ECAL and HCAL energy given to them; neutral: the photons and neutral hadrons made from the excess. Energies
+in GeV.}
 \label{tab:21_bjet_blocks}
 \begin{tabular}{@{}r r r r r r l@{}}
 \toprule
@@ -230,44 +259,85 @@ block & elements & charged hadrons & $p$ & HCAL raw & to the charged hadrons & n
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_balance_run1_event1.png}
-\caption{The 115 blocks with tracks and an HCAL cluster (\code{cand\_21\_PFCand\_balance\_run1\_event1.png}): the
-summed momenta of their charged hadrons against the calibrated calorimeter energy. Black: compatible blocks, the
-energy given to the charged hadrons; orange: blocks where tracks were dropped; blue: blocks with a neutral excess,
-the share of the charged hadrons (open circle, on the line) and that plus the neutral candidates (square). Red stars:
-the blocks 148 and 4242 of the $b$ jet.}
+\includegraphics[page=3,width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand.pdf}
+\caption{Step 2: the 115 blocks with tracks and an HCAL cluster (\code{cand\_21\_PFCand.pdf}, page 3): the summed
+momenta of their charged hadrons against the calibrated calorimeter energy. Black: compatible blocks, the energy given
+to the charged hadrons; orange: blocks where tracks were dropped; blue: blocks with a neutral excess, the share of the
+charged hadrons (open circle, on the line) and that plus the neutral candidates (square). Red stars: the blocks 148 and
+4242 of the $b$ jet.}
 \label{fig:21_balance}
 \end{figure}
 
-\subsection{The calibration of the hadron energy}
+\begin{takeaway}
+Every track that is not a lepton becomes a charged hadron with the momentum of the track; the calorimeter energy linked
+to it is calibrated, compared and used up. Where the calorimeter sees clearly less than the tracks, particle flow
+believes the calorimeter and drops tracks, the worst measured first: 60 of 1695 in our event, $179.8\GeV$, 47 of them
+pileup and 8 fakes. Block 148 of the $b$ jet matches its $52.56\GeV$ of tracks with $53.59\GeV$ of calibrated
+calorimeter energy.
+\end{takeaway}
+
+\begin{pitfall}[the tracks of displacedRegionalStep are always ``badly measured'']
+The Run-3 tracking has an iteration that particle flow does not know. \code{displacedRegionalStep}
+(section~\ref{sec:16_iterations}) is switched on by the modifier \code{displacedRegionalTracking} of the 2017 era, which
+every Run-3 era inherits (\path{Configuration/Eras/python/Era_Run2_2017_cff.py}, line 33;
+\path{RecoTracker/IterativeTracking/python/iterativeTkConfig.py}, lines 117--119). \code{PFAlgo} multiplies the \pt{}
+error of each track by \code{PFTrackAlgoTools::errorScale} before it sorts the tracks of a block from the worst
+(\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 1967--1976), and that function lists the iterations it knows
+and gives any other $10^9$ (\path{RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc}, lines 86--115;
+\code{displacedRegionalStep} $=26$, \path{DataFormats/TrackReco/interface/TrackBase.h}, line 117, is not in the list).
+Unless it comes from a nuclear interaction that particle flow recognised, a track of this iteration thus counts as worse
+than \code{pt\_Error} $=1\GeV$ and is the first that \code{rejectTracks\_Bad} removes from a block whose tracks exceed
+the calorimeter (lines 2297--2330). In our event 4 of its 14 tracks end in no candidate, with \pt{} errors of 0.009 to
+$0.025\GeV$, one of them a $\pi^+$ of the signal of $p=2.70\GeV$; the 10 others are charged hadrons (companion). The
+same gap makes \code{PFTrackAlgoTools::isFifthStep} answer ``yes'' for this iteration (lines 163--190), so that
+\code{pfTrackElec} drops a GSF track whose tracker partner is of this iteration as it drops those of \code{tobTecStep}
+(\path{RecoParticleFlow/PFTracking/plugins/PFElecTkProducer.cc}, lines 365--392; both switches \code{False} in our job).
+\end{pitfall}
+
+\begin{phasetwo}[Phase-2 runs this algorithm in the barrel and the HF only]
+In Phase-2 \code{particleFlowTmp} is no longer a \code{PFProducer} but a \code{PFCandidateListMerger} that joins
+\code{particleFlowTmpBarrel} and \code{pfTICL} (\path{RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py},
+lines 47--56). \code{particleFlowTmpBarrel} is our \code{particleFlowTmp}: its \code{dumpPython()} differs from that of
+our job in one line of 181, \code{vetoEndcap = True}, so that the muon algorithm ``will ignore muon candidates
+incorporated via pfTICL'' (lines 57--62). \code{pfTICL} turns the candidates of TICL, the reconstruction of the HGCAL
+(the calorimeter that replaces the ECAL and HCAL endcaps, chapter~\ref{ch:19_PFCluster}), into PF candidates by copying
+their four-momentum (\path{RecoHGCal/TICL/plugins/PFTICLProducer.cc}, lines 101 and 137); the tracks TICL uses have
+$1.48<\abseta<3$ (\path{TrackstersMergeProducer.cc}, lines 620--621). The comparison of tracks with calibrated clusters of
+this step thus works in Phase-2 on $\abseta<1.48$ and in the HF, with every threshold of our event (\code{nsigma\_TRACK =
+1}, \code{pf\_nsigma\_HCAL = 1}) at three times the pileup. Our $b$ jet lies across the border: 20 of the 25 charged
+hadrons and 9 of the 12 photons in its cone have $\abseta>1.48$, and so has its electron; $81.3$ of the $87.6\GeV$ of
+\pt{} in the cone would come from the HGCAL through \code{pfTICL}.
+\end{phasetwo}
+
+\section{Step 3: the hadron calibration}
 \label{sec:21_calib}
 
-\textbf{What it does.} The ECAL is calibrated for electrons and photons, the HCAL with test-beam pions: a charged
-pion that starts its shower in the ECAL leaves there less than an electron of the same energy, and the HCAL behind
-sees only part of it, the more so the softer the pion. \code{PFEnergyCalibration::energyEmHad}
-(\path{RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc}, lines 195--296) corrects for it with functions of
+The ECAL is calibrated for electrons and photons, the HCAL with test-beam pions: a charged pion that starts its shower
+in the ECAL leaves there less than an electron of the same energy, and the HCAL behind sees only part of it, the more so
+the softer the pion. \code{PFEnergyCalibration::energyEmHad}
+(\path{RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc}, lines 195--295) corrects for it with functions of
 $t$, an estimate of the true energy: the track momenta when there are tracks, otherwise the raw energy. With ECAL
 energy $e$ and HCAL energy $h$,
 \[
 e' = 1\GeV + c_E\,a(t)\,e, \qquad h' = 2.5\GeV + c_H\,b(t)\,h,
 \]
-and for HCAL energy alone $h' = 2.5\GeV + c_H\,c(t)\,h$. The functions $a$, $b$, $c$ exist for the barrel ($\abseta<1.48$)
-and for the endcap; $c_E$ and $c_H$ are corrections in $\abseta$. The offsets come from two constants of the header,
-\code{threshE} $=3.5\GeV$ and \code{threshH} $=2.5\GeV$ (\path{PFEnergyCalibration.h}, lines 160--161). If $a$ or $b$
-is below $-0.25$, nothing is calibrated, a protection for the softest clusters where the fitted functions go
-negative.
+and for HCAL energy alone $h' = 2.5\GeV + c_H\,c(t)\,h$. The functions $a$, $b$, $c$ exist for the barrel
+($\abseta<1.48$) and for the endcap; $c_E$ and $c_H$ are corrections in $\abseta$. The offsets come from two constants of
+the header, \code{threshE} $=3.5\GeV$ and \code{threshH} $=2.5\GeV$ (\path{PFEnergyCalibration.h}, lines 160--161). If
+$a$ or $b$ (or $c$) is below $-0.25$, nothing is calibrated (line 215), a protection for the softest clusters where the
+fitted functions go negative.
 
-\textbf{The parameters.} With \code{useCalibrationsFromDB = True} the 20 functions come from the global tag, record
-\code{PFCalibrationRcd}: for \path{150X_mcRun3_2025_realistic_v1} the tag \path{PFCalibration_Run3_2024_offline_v1},
-payload \code{6515b419\ldots}, 20 formulas of one variable valid from 0 to $1000\GeV$. Table~\ref{tab:21_calib} gives
-their values. The protection leaves a hadron of the barrel seen by the HCAL alone unchanged up to $t=2.04\GeV$, in the
-endcap up to $2.23\GeV$; with ECAL energy, $a<-0.25$ up to $2.60\GeV$ (barrel) and $3.61\GeV$ (endcap).
+With \code{useCalibrationsFromDB = True} the 20 functions come from the global tag, record \code{PFCalibrationRcd}: for
+\path{150X_mcRun3_2025_realistic_v1} the tag \path{PFCalibration_Run3_2024_offline_v1}, payload \code{6515b419\ldots},
+20 formulas of one variable valid from 0 to $1000\GeV$. Table~\ref{tab:21_calib} gives their values. The protection
+leaves a hadron of the barrel seen by the HCAL alone unchanged up to $t=2.04\GeV$, in the endcap up to $2.23\GeV$; with
+ECAL energy, $a<-0.25$ up to $2.60\GeV$ (barrel) and $3.61\GeV$ (endcap).
 
 \begin{table}[!htb]
 \centering\small
-\caption{The energy functions of the payload against $t$ (\code{calibfunc\_21\_PFCand.txt}): $a$ multiplies the ECAL
-energy, $b$ the HCAL energy when there is ECAL energy, $c$ the HCAL energy alone. Below, a hadron seen by the HCAL
-alone: the calibrated energy for a raw energy (GeV).}
+\caption{Step 3: the energy functions of the payload against $t$ (\code{calibfunc\_21\_PFCand.txt}): $a$ multiplies the
+ECAL energy, $b$ the HCAL energy when there is ECAL energy, $c$ the HCAL energy alone. Below, a hadron seen by the
+HCAL alone: the calibrated energy for a raw energy (GeV).}
 \label{tab:21_calib}
 \begin{tabular}{@{}l r r r r r r r@{}}
 \toprule
@@ -286,54 +356,96 @@ HCAL alone, $\abseta=2.0$ & 2.88 & 6.28 & 13.98 & 24.94 & 54.24 & 103.21 & \\
 \end{tabular}
 \end{table}
 
-\textbf{The numbers of the event.} Block 148 of the $b$ jet: $t=52.56\GeV$, the five tracks; raw ECAL $3.39\GeV$,
-raw HCAL $36.77\GeV$; the HCAL cluster at $\eta=-1.5923$, so the endcap functions: $a=1.826$, $b=1.141$, and the
-$\eta$ corrections $c_E=1.037$, $c_H=1.040$. The ECAL energy becomes $1+1.037\times1.826\times3.39=7.42\GeV$, a factor
-2.19; the HCAL energy $46.16\GeV$, a factor 1.26. The sum, $53.58\GeV$, is what the job gave the five charged
-hadrons. Block 4242 has no ECAL cluster linked to its tracks: $t=\max(28.37, 29.11)=29.11\GeV$, $c=1.032$,
-$c_H=1.046$, and $29.11\GeV$ become $33.91\GeV$. The copy of the code reproduces both, and the 28 neutral hadrons
-made from an HCAL cluster without a track, to $0.0016\GeV$ (figure~\ref{fig:21_calib}). Of those 28, 16 are below the
-protection and keep their raw energy; the 12 others are raised, 19 of the barrel from $39.8$ to $44.0\GeV$ in all.
-The calibration does what figure~\ref{fig:21_calib} shows: it raises the HCAL energy of a hadron by up to 40\,\%
-between 5 and $20\GeV$, the ECAL energy by up to 90\,\% when the hadron showers in both, and it leaves the clusters
-below $2\GeV$ alone; just above the protection, the offset of $2.5\GeV$ and a negative $\eta$ correction raise a
-cluster of $2.05\GeV$ by a quarter.
+Block 148 of the $b$ jet: $t=52.56\GeV$, the five tracks; raw ECAL $3.39\GeV$, raw HCAL $36.77\GeV$; the HCAL cluster at
+$\eta=-1.5923$, so the endcap functions: $a=1.826$, $b=1.141$, and the $\eta$ corrections $c_E=1.037$, $c_H=1.040$. The
+ECAL energy becomes $1+1.037\times1.826\times3.39=7.42\GeV$, a factor 2.19; the HCAL energy $46.16\GeV$, a factor 1.26.
+The sum, $53.58\GeV$, is what the job gave the five charged hadrons. Block 4242 has no ECAL cluster linked to its
+tracks: $t=\max(28.37, 29.11)=29.11\GeV$, $c=1.032$, $c_H=1.046$, and $29.11\GeV$ become $33.91\GeV$. The copy of the
+code reproduces both, and the 28 neutral hadrons made from an HCAL cluster without a track, to $0.0016\GeV$
+(figure~\ref{fig:21_calib}). Of those 28, 16 are below the protection and 4 below $t=1\GeV$, and keep their raw
+energy; 8 are calibrated, the 7 of the barrel raised, one of the endcap lowered from 2.426 to $2.421\GeV$. The 19 of the
+barrel go from $39.8$ to $44.0\GeV$ in all. The calibration does what figure~\ref{fig:21_calib} shows: it raises the
+HCAL energy of a hadron by up to 40\,\% between 5 and $20\GeV$, the ECAL energy by up to 90\,\% when the hadron showers
+in both, and it leaves the clusters below $2\GeV$ alone.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_calib_run1_event1.png}
-\caption{The hadron calibration of the 2025 global tag (\code{cand\_21\_PFCand\_calib\_run1\_event1.png}): the
-calibrated over the raw energy of a hadron alone ($t$ = its raw energy) against the raw energy, for the HCAL alone at
-$\abseta=0.5$ and 2.0, and for equal ECAL and HCAL shares (dashed). Red diamonds: the 28 neutral hadrons of the event
-from an HCAL cluster without a track. Black stars: the HCAL part of the blocks 148 and 4242, calibrated with $t$ =
-the momenta of their tracks.}
+\includegraphics[page=4,width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand.pdf}
+\caption{Step 3: the hadron calibration of the 2025 global tag (\code{cand\_21\_PFCand.pdf}, page 4): the calibrated
+over the raw energy of a hadron alone ($t$ = its raw energy) against the raw energy, for the HCAL alone at $\abseta=0.5$
+and 2.0, and for equal ECAL and HCAL shares (dashed). Red diamonds: the 28 neutral hadrons of the event from an HCAL
+cluster without a track. Black stars: the HCAL part of the blocks 148 and 4242, calibrated with $t$ = the momenta of
+their tracks.}
 \label{fig:21_calib}
 \end{figure}
 
-\subsection{Photons and neutral hadrons: the excess}
+\begin{takeaway}
+The calorimeters answer a hadron with less than its energy, and particle flow corrects the clusters with 20 functions
+of the global tag before it compares them with the tracks: up to $+40\,\%$ for the HCAL energy of a hadron of 5 to
+$20\GeV$, up to $+90\,\%$ for the ECAL energy of a hadron that showers in both, nothing below about $2\GeV$. Block 148 of
+the $b$ jet, $40.16\GeV$ of raw energy, becomes $53.58\GeV$ for $52.56\GeV$ of tracks.
+\end{takeaway}
+
+\begin{pitfall}[the hadron calibration of 2025 is the payload of 2024]
+The 2025 global tag \code{150X\_mcRun3\_2025\_realistic\_v1} gives \code{PFCalibrationRcd} the tag
+\code{PFCalibration\_Run3\_2024\_offline\_v1}, one payload inserted on 2024-03-07, the same as the 2024 global tag
+\code{150X\_mcRun3\_2024\_realistic\_v2} (\code{conddb list} of both; \path{Configuration/AlCa/python/autoCond.py}, lines
+95 and 107). The HCAL under it changed: 2025 has the response corrections \code{HcalRespCorrs\_2025\_MOY\_v3\_mc}
+(inserted 2025-01-31) instead of \code{HcalRespCorrs\_2024\_v1.0\_mc} (2023-11-28), and the PF cluster thresholds
+\code{HcalPFCuts\_2025\_mc} (2024-11-13) instead of \code{HcalPFCuts\_2023\_V1.0\_mc} (2023-04-05;
+chapter~\ref{ch:19_PFCluster}). The functions were fitted on clusters made with the older conditions. Where there are
+tracks the result can be checked, and block 148 of our $b$ jet is still close ($53.58\GeV$ for $52.56\GeV$); a neutral
+hadron has no track to check it with. The HLT calibration has the same history (section~\ref{sec:14_calo}).
+\end{pitfall}
+
+\begin{pitfall}[the calibration jumps by a quarter at 2.04 GeV, then runs backwards]
+The protection of \code{energyEmHad} tests only the energy functions (\path{PFEnergyCalibration.cc}, line 215), not
+the $\eta$ corrections that multiply them (lines 229--235). A hadron of the barrel seen by the HCAL alone is left alone
+up to $2.03\GeV$; at $2.04\GeV$, $c=-0.250$ passes, the $\eta$ correction is negative too ($c_H=-0.199$ at
+$\abseta=0.5$, $-0.505$ at 1.2), their product is positive, and with the offset of $2.5\GeV$ the cluster becomes
+$2.60\GeV$ ($2.76\GeV$ at $\abseta=1.2$), $+28$ and $+35\,\%$. Above, the calibrated energy falls while the raw energy
+rises: $2.46\GeV$ for 2.20, $2.47$ for 2.30, $2.62$ for $2.50\GeV$ at $\abseta=0.5$ (companion). Three neutral
+hadrons of our event lie in this range: raw 2.15 (HCAL and HO), 2.34 and $2.57\GeV$ become 2.55, 2.50 and $2.64\GeV$,
+the softest raised the most.
+\end{pitfall}
+
+\begin{phasetwo}[the hadron calibration of Phase-2 is a Run-3 payload of 2021]
+With \code{useCalibrationsFromDB = True} and an empty \code{calibrationsLabel} in both jobs, \code{PFProducer} reads the
+20 functions from \code{PFCalibrationRcd} at the start of the run
+(\path{RecoParticleFlow/PFProducer/plugins/PFProducer.cc}, lines 183--187 and 218--228); the functions written in the
+C++, ``calibChrisClean.C calibration parameters bhumika Nov, 2018'' (\path{PFEnergyCalibration.cc}, lines 16--152), are
+only the fallback. The Phase-2 global tag \code{150X\_mcRun4\_realistic\_v1} gives \code{PFCalibration\_Run3\_mc\_offline},
+inserted on 2021-11-29, a name that says Run~3 (\code{conddb list}). A neutral hadron seen by the HCAL alone at
+$\abseta=0.5$ of 10, 50 and $100\GeV$ would become 11.4, 50.1 and $96.8\GeV$ with it, against 12.1, 53.5 and
+$104.2\GeV$ with ours: 5 to 7\,\% less. No PF calibration of that global tag is named for the Phase-2 barrel, whose HCAL
+thresholds are a sixth to three quarters of ours (chapter~\ref{ch:19_PFCluster}), or for 200 collisions; the offsets
+are constants of the header (\path{PFEnergyCalibration.h}, lines 160--161). The code knows two regions, the barrel
+functions below $\abseta=1.48$ and endcap functions with corrections in powers of $\abseta-1.5$ elsewhere (lines 208
+and 239--283), fitted for an HCAL endcap that Phase-2 no longer has. In our event 26 neutral hadrons, $87.1\GeV$, are in
+the barrel, where Phase-2 would use the functions of 2021.
+\end{phasetwo}
+
+\section{Step 4: photons and neutral hadrons, the excess}
 \label{sec:21_neu}
 
-\textbf{What it does.} Two ways make a neutral candidate. An ECAL cluster with no track becomes a photon with its
-corrected energy of chapter~\ref{ch:19_PFCluster} (\code{createCandidatesECAL}, \path{PFAlgo.cc}, lines 3026 and
-3057), an HCAL cluster with no track a neutral
-hadron with its calibrated energy, $t$ being its raw energy (\code{createCandidatesHCALUnlinked}, line 2827). And where the calibrated energy
-of a block exceeds the track momenta by more than the resolution, the excess $E-p$ is split
-(line 2616): if, divided by the slope of the ECAL calibration, it is smaller than the raw ECAL energy linked to the
-tracks, it is a photon; otherwise all the ECAL energy becomes a photon, with the e/$\gamma$ calibration, and the rest a
-neutral hadron, if it exceeds $1\GeV$ (line 2659).
+Two ways make a neutral candidate. An ECAL cluster with no track becomes a photon with its corrected energy of
+chapter~\ref{ch:19_PFCluster} (\code{createCandidatesECAL}, \path{PFAlgo.cc}, lines 3026 and 3057), an HCAL cluster
+with no track a neutral hadron with its calibrated energy, $t$ being its raw energy (\code{createCandidatesHCALUnlinked},
+line 2827). And where the calibrated energy of a block exceeds the track momenta by more than the resolution of step~2,
+the excess $E-p$ is split (line 2616): if, divided by the slope of the ECAL calibration, it is smaller than the raw ECAL
+energy linked to the tracks, it is a photon; otherwise all the ECAL energy becomes a photon, with the e/$\gamma$
+calibration, and the rest a neutral hadron, if it exceeds $1\GeV$ (line 2659). \code{pf\_nsigma\_HCAL = 1} and
+\code{pf\_nsigma\_ECAL = 0} set the windows; \code{useHO = True} adds the HO energy to the HCAL cluster before the
+calibration (one neutral hadron of the event has $0.27\GeV$ of it).
 
-\textbf{The parameters.} \code{pf\_nsigma\_HCAL = 1}, \code{pf\_nsigma\_ECAL = 0}, the resolution of
-subsection~\ref{sec:21_chg}; \code{useHO = True} (the HO energy is added to the HCAL cluster before the calibration;
-one neutral hadron of the event has $0.27\GeV$ of it).
-
-\textbf{The numbers of the event.} 164 photons, $254.3\GeV$: 150 from ECAL clusters without a track ($221.1\GeV$),
-14 from an excess ($33.1\GeV$); 124 in the barrel ($129.3\GeV$), 40 in the endcap ($125.0\GeV$). 69 neutral hadrons,
-$945.7\GeV$: 28 from HCAL clusters without a track ($58.9\GeV$), 41 from an excess ($886.8\GeV$). Their energy is
-not where the jets are: 26 in the barrel have $87.1\GeV$, 27 at $1.48<\abseta<2.5$ have $232.5\GeV$, 16 at
-$2.5<\abseta<3$ have $626.1\GeV$. Beyond $\abseta=2.5$ there is no tracker, but the blocks of the HCAL endcap reach
-there through tracks at the edge: the ten largest neutral hadrons, 39 to $70\GeV$, all lie at $\abseta=2.1$ to 2.9,
-each the excess of an HCAL cluster over 7 to 21 tracks. They are pileup: the outer rings of the HCAL endcap collect
-the energy of 64 collisions, and the tracks explain only what is inside the tracker.
+The event has 164 photons, $254.3\GeV$: 150 from ECAL clusters without a track ($221.1\GeV$), 14 from an excess
+($33.1\GeV$); 124 in the barrel ($129.3\GeV$), 40 in the endcap ($125.0\GeV$). It has 69 neutral hadrons, $945.7\GeV$: 28
+from HCAL clusters without a track ($58.9\GeV$), 41 from an excess ($886.8\GeV$). Their energy is not where the jets
+are: 26 in the barrel have $87.1\GeV$, 27 at $1.48<\abseta<2.5$ have $232.5\GeV$, 16 at $2.5<\abseta<3$ have
+$626.1\GeV$. Beyond $\abseta=2.5$ there is no tracker, but the blocks of the HCAL endcap reach there through tracks at
+the edge: the ten largest neutral hadrons, 39 to $70\GeV$, all lie at $\abseta=2.1$ to 2.9, each the excess of an HCAL
+cluster over 7 to 21 tracks. They are pileup: the outer rings of the HCAL endcap collect the energy of 64 collisions,
+and the tracks explain only what is inside the tracker.
 
 The $b$ jet allows the first comparison of reconstructed and generated particles (table~\ref{tab:21_bjet},
 figure~\ref{fig:21_bjet}). Its six charged hadrons of the signal carry $37.42\GeV$ against $27.18\GeV$ of charged
@@ -346,12 +458,12 @@ hadrons, $14.22\GeV$, to the cone.
 
 \begin{table}[!htb]
 \centering\small
-\caption{The $b$ jet ($\Delta R<0.4$): the PF candidates against the stable particles of the signal in the cone
-(\code{pfcands\_21\_PFCand.txt}, section 5). $\pt$ in GeV. PF charged hadrons by the truth of their track.}
+\caption{Step 4: the $b$ jet ($\Delta R<0.4$), the PF candidates against the stable particles of the signal in the cone
+(\code{pfcands\_21\_PFCand.txt}, section 5). \pt{} in GeV. PF charged hadrons by the truth of their track.}
 \label{tab:21_bjet}
 \begin{tabular}{@{}l r r l r r@{}}
 \toprule
-generator & $n$ & $\pt$ & particle flow & $n$ & $\pt$ \\
+generator & $n$ & \pt & particle flow & $n$ & \pt \\
 \midrule
 charged hadrons & 6 & 27.18 & charged hadrons, signal & 6 & 37.42 \\
  & & & charged hadrons, pileup & 18 & 14.22 \\
@@ -366,56 +478,157 @@ neutrinos & 1 & 37.46 & & & \\
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_bjet_run1_event1.png}
-\caption{The $b$ jet (\code{cand\_21\_PFCand\_bjet\_run1\_event1.png}): PF candidates (filled: charged hadrons, the
-electron, photons; \pt{} above $4\GeV$ written) and the stable particles of the signal (open, large; circles charged,
+\includegraphics[width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand_bjet_run1_event1.png}
+\caption{Step 4: the $b$ jet (\code{cand\_21\_PFCand\_bjet\_run1\_event1.png}). PF candidates (filled: charged hadrons,
+the electron, photons; \pt{} above $4\GeV$ written) and the stable particles of the signal (open, large; circles charged,
 squares neutral, \pt{} in grey), in $\eta$ and $\phi$. Circle: the generator jet, $R=0.4$.}
 \label{fig:21_bjet}
 \end{figure}
 
-\subsection{HF candidates and the cleaning}
+\begin{takeaway}
+What the tracks do not explain becomes neutral: an ECAL cluster without a track a photon, an HCAL cluster without a
+track a neutral hadron, a calibrated energy above the track momenta by more than the resolution an excess, split into
+a photon and a neutral hadron. In our event 164 photons and 69 neutral hadrons, two thirds of whose energy is pileup at
+the edge of the tracker. In the $b$ jet the PF photons and the converted pair give the $38.68\GeV$ of photons of the
+generator to $0.3\GeV$.
+\end{takeaway}
+
+\begin{pitfall}[the test that makes a neutral hadron uses resolutions written in the C++]
+Whether an excess becomes a neutral particle depends on the HCAL resolution for hadrons, $1.02/\sqrt{E}\oplus0.065$ in
+the barrel and $1.20/\sqrt{E}\oplus0.028$ elsewhere, written as numbers in \code{PFAlgo::neutralHadronEnergyResolution}
+(\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 3375--3383), and on $n_\sigma=1+e^{-p/100\GeV}$, whose two
+branches for barrel and endcap are the same expression (lines 3385--3390). Neither is a parameter of the configuration or
+of a payload: the calibration that the test is applied to changes with the global tag (step~3), the resolution does not
+change with any era. In our event the window decides block 4242 of the $b$ jet: an excess of $5.53\GeV$ against
+$11.29\GeV$, no neutral hadron.
+\end{pitfall}
+
+\begin{pitfall}[a photon made from an excess is calibrated as a hadron]
+When an excess goes to a photon, its energy is the excess divided by \code{slopeEcal}, the factor by which the hadron
+calibration of step~3 multiplied the ECAL energy (\path{PFAlgo.cc}, lines 2144 and 2543--2545). The comment beside it
+says ``this slopeEcal is computed based on ECAL energy under the hadron hypothesis, thought we are creating photons'',
+``This is a fuzzy case'' (lines 2545--2547), and the splitting of the photon among the ECAL clusters ``still needs
+review'' (line 2634). 14 photons of our event, $33.1\GeV$, were made this way.
+\end{pitfall}
+
+\begin{phasetwo}[a time for the tracks, none for the clusters]
+In Phase-2 the tracks of the block carry the time of the timing layer MTD (section~\ref{sec:17_fit}),
+\code{tofPID:t0}, when the quality of the match exceeds 0.5 (\code{TrackTimingImporter},
+\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 80--105), and the GSF tracks none, ``since
+this is not available for the fullsim/reconstruction yet'' (lines 88--90). \code{PFAlgo} gives the track time to the
+charged hadrons (\path{PFAlgo.cc}, lines 3189--3191) and \code{PFEGammaAlgo} to the e/$\gamma$ candidates with a timed
+track (\path{PFEGammaAlgo.cc}, lines 1554--1565); a candidate made from clusters gets none, ``*TODO* cluster time is not
+reliable at the moment, so only use track timing'' (\path{PFAlgo.cc}, line 3337; \path{PFEGammaAlgo.cc}, line 1554). The
+Phase-2 ECAL clusters do have a time, the perfect one of the simulation (chapter~\ref{ch:19_PFCluster}), but it would
+reach no photon or neutral hadron. \code{pfTICL} gives its charged candidates the MTD time of their track, ``Ignore
+HGCal timing until it will be TOF corrected'', and its neutral ones the time of the TICL candidate
+(\path{PFTICLProducer.cc}, lines 169--201). In our job no candidate has a time; in Phase-2 the photons and neutral
+hadrons of the barrel and the 799 HF candidates of an event like ours, 89\,\% of its energy, would still have none at
+200 collisions.
+\end{phasetwo}
+
+\section{Step 5: HF candidates and the cleaning}
 \label{sec:21_hf}
 
-\textbf{What it does.} The blocks of the HF hold one HF\_EM and one HF\_HAD cluster of the same tower, or one of
-them alone (chapter~\ref{ch:20_PFBlock}). A pair becomes a hadron \code{h\_HF} of the summed energy; an HF\_HAD
-cluster alone a hadron \code{h\_HF}; an HF\_EM cluster alone an e/$\gamma$ \code{egamma\_HF}. The energy would be
-calibrated by factors in $\eta$ (\code{calibHF\_use}); it is not, and the cleaning after the candidates (\code{postHFCleaning}, \code{PFAlgo::postCleaning}), which would remove an HF
-candidate aligned with a large missing $E_{\mathrm T}$ of the event if the missing $E_{\mathrm T}$ became much smaller
-without it, is off.
+The blocks of the HF hold one HF\_EM and one HF\_HAD cluster of the same tower, or one of them alone
+(chapter~\ref{ch:20_PFBlock}). A pair becomes a hadron \code{h\_HF} of the summed energy; an HF\_HAD cluster alone a
+hadron \code{h\_HF}; an HF\_EM cluster alone an e/$\gamma$ \code{egamma\_HF}. The energy would be calibrated by factors
+in $\eta$ (\code{calibHF\_use}); it is not (pitfall below). \code{pf\_nsigma\_HFEM}, \code{pf\_nsigma\_HFHAD} $=1$ and
+\code{resolHF\_square} (stochastic term 2.799, constant 0.114) are used only when tracks reach the HF, which they do not
+in 2025.
 
-\textbf{The parameters.} \code{calibHF\_use = False}, all coefficients 1 (\path{PFProducer.cc}, lines 454--458);
-\code{postHFCleaning = False}; \code{pf\_nsigma\_HFEM = pf\_nsigma\_HFHAD = 1} and \code{resolHF\_square} (stochastic
-term 2.799, constant 0.114) are used only when tracks reach the HF, which they do not in 2025.
+After the blocks, \code{PFAlgo::reconstructParticles} cleans the whole list (\path{PFAlgo.cc}, lines 202--214). The HF
+cleaning, which would remove an HF candidate aligned with a large missing $E_{\mathrm T}$ if the missing $E_{\mathrm T}$
+became much smaller without it, is off (\code{postHFCleaning = False}). The muon cleaning is on
+(\code{postMuonCleaning = True}): \code{PFMuonAlgo::postClean} removes a muon that looks like a cosmic ray, a
+punch-through or a fake, or changes its track, when that makes the missing $E_{\mathrm T}$ of the event much smaller,
+and \code{addMissingMuons} adds back good muons that no block made. Each kind of cleaning keeps what it removed or added
+in a list of its own in the file (\code{particleFlowTmp:CleanedHF}, \code{CleanedCosmicsMuons}, \ldots,
+\code{AddedMuonsAndHadrons}): all seven are empty in our event (companion). Our muons have $\pt<1.5\GeV$, and the
+cleaning of mismeasured, fake and punch-through muons looks only above $20\GeV$ (\code{minPtForPostCleaning}).
 
-\textbf{The numbers of the event.} 799 HF candidates: 556 \code{h\_HF} from pairs ($34\,825.8\GeV$), 137 from HF\_HAD
-alone ($4680.0\GeV$), 106 \code{egamma\_HF} ($1315.7\GeV$). Their energy, $40\,821.59\GeV$, is the energy of the HF
-clusters to the last digit: nothing is calibrated or cleaned. The $\bar b$ jet is 17 candidates in its cone, 16
-\code{h\_HF} and one \code{egamma\_HF}, $\pt=147.6\GeV$ for $115.9\GeV$ of the generator
-(figure~\ref{fig:21_hf}); its core is one tower of $1894.35\GeV$ ($\pt=85.67\GeV$, $637.43\GeV$ in HF\_EM and
-$1256.92\GeV$ in HF\_HAD). The 32\,\% too much is the pileup of our crossing, which, without tracks, no particle flow
-can tell from the jet.
+The event has 799 HF candidates: 556 \code{h\_HF} from pairs ($34\,825.8\GeV$), 137 from HF\_HAD alone ($4680.0\GeV$),
+106 \code{egamma\_HF} ($1315.7\GeV$). Their energy, $40\,821.59\GeV$, is the energy of the HF clusters to the last
+digit: nothing is calibrated or cleaned. The $\bar b$ jet is 17 candidates in its cone, 16 \code{h\_HF} and one
+\code{egamma\_HF}, $\pt=147.6\GeV$ for $115.9\GeV$ of the generator (figure~\ref{fig:21_hf}); its core is one tower of
+$1894.35\GeV$ ($\pt=85.67\GeV$, $637.43\GeV$ in HF\_EM and $1256.92\GeV$ in HF\_HAD). The 27\,\% too much is the
+pileup of our crossing, which, without tracks, no particle flow can tell from the jet.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_hf_run1_event1.png}
-\caption{The $\bar b$ jet in the HF (\code{cand\_21\_PFCand\_hf\_run1\_event1.png}): \code{h\_HF} (red open
+\includegraphics[width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand_hf_run1_event1.png}
+\caption{Step 5: the $\bar b$ jet in the HF (\code{cand\_21\_PFCand\_hf\_run1\_event1.png}): \code{h\_HF} (red open
 squares) and \code{egamma\_HF} candidates (orange), one per tower; the energy in GeV above $40\GeV$ in the cone. Circle
 and cross: the generator jet.}
 \label{fig:21_hf}
 \end{figure}
 
+\begin{takeaway}
+The HF has no tracker in front of it: each tower becomes an HF hadron or an HF e/$\gamma$ candidate with the raw energy
+of its clusters, 799 candidates and $40\,821.6\GeV$, 89\,\% of the energy of all the candidates. Our $\bar b$ jet is 17
+of them, $\pt=147.6\GeV$ for $115.9\GeV$ of the generator, the pileup of its crossing included. The cleaning of the
+whole list at the end changed nothing in our event.
+\end{takeaway}
+
+\begin{pitfall}[the HF calibration of particle flow is off, and its coefficients are all 1]
+\code{calibHF\_use = False}, and the coefficients it would apply, \code{calibHF\_a\_EMonly}, \code{calibHF\_b\_HADonly},
+\code{calibHF\_a\_EMHAD} and \code{calibHF\_b\_EMHAD}, are 1 in every $\eta$ bin
+(\path{RecoParticleFlow/PFProducer/plugins/PFProducer.cc}, lines 454--459; \path{params_21_PFCand.txt}): switching it
+on would change nothing. The HF candidates carry the energy of the rec-hits of section~\ref{sec:15_hf} unchanged,
+$40\,821.59\GeV$ in and out. A jet made of them is corrected later (chapter~\ref{ch:24_JEC}); a single candidate, as the
+pileup mitigation of chapter~\ref{ch:22_PUMit} and the missing $E_{\mathrm T}$ of chapter~\ref{ch:27_MET} use them, is
+not. The HLT does the same (section~\ref{sec:14_pf}).
+\end{pitfall}
+
+\begin{pitfall}[the muon cleaning subtracts the pT of a muon from both components of the missing ET]
+In \code{PFMuonAlgo::cleanPunchThroughAndFakes} the missing transverse momentum of the event without the muon is
+computed as \code{METX\_ - pfc.pt()} and \code{METY\_ - pfc.pt()}
+(\path{RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc}, lines 953--954), where every other function of the file
+subtracts \code{pfc.px()} and \code{pfc.py()} (lines 829--830, 851--852, 903--904). The tests for fakes and
+punch-through that compare the missing $E_{\mathrm T}$ with and without the muon (lines 963, 968 and 972) thus take
+away a vector of length $\sqrt2\,\pt$ pointing at $\phi=45^\circ$, whatever the direction of the muon: a muon above
+$20\GeV$ can be kept or removed for the wrong reason. Our event has
+no such muon, and its lists of cleaned muons are empty.
+\end{pitfall}
+
+\begin{phasetwo}[HF: raw energies, a resolution of 2008, and tracks for the first time]
+Phase-2 keeps \code{calibHF\_use = False} and links tracks to the HF clusters
+(\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}, lines 41--65; chapter~\ref{ch:19_PFCluster}).
+\code{PFAlgo} would then enter a branch our job never runs (\path{PFAlgo.cc}, lines 1285--1606; ours goes to the
+``traditional PF HF candidate creation'', line 1609): the tracks become charged hadrons (line 1548), and an HF hadron is
+made only from the energy that exceeds their summed momenta by more than $n\sigma$ (lines 1483--1495), with
+\code{pf\_nsigma\_HFHAD = 1} times $1+e^{-p/100\GeV}$ (line 3410; \path{PFAlgo.h}, line 344) and the resolution
+\code{resolHF\_square}, stochastic term $2.799$, constant term $0.114$, ``resolution parameters for HF: EPJC
+53(2008)139'' (\path{PFProducer.cc}, lines 461--463): for $50\GeV$ of tracks the cluster must exceed them by more than
+$33\GeV$. Phase-2 keeps tracks up to $\abseta=4.1$ (section~\ref{sec:16_truth}): the charged particles of a jet like
+our $\bar b$ jet, and of its pileup, could become charged hadrons with a vertex for the pileup mitigation of
+chapter~\ref{ch:22_PUMit}, while the rest of the HF energy would stay raw, weighed against the tracks with a test-beam
+resolution.
+\end{phasetwo}
+
+\begin{phasetwo}[the muon cleaning compares a missing energy with a sum that holds all the pileup]
+The parameters of the muon cleaning are the same in our job, in \code{particleFlowTmpBarrel} and in \code{pfTICL}, the
+defaults of \path{RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc} (lines 1043--1064). After the blocks the algorithm sums
+the \pt{} of all the PF candidates, $\sum E_T$ (lines 620--631), and drops a muon above $20\GeV$, or changes its track,
+only if the significance $E_T^{\rm miss}/\sqrt{\sum E_T-\sum E_T^{\rm PU}}$ exceeds 4 (to drop) or 3 (to change the
+track; lines 884 and 909) and the change divides the squared missing $E_T$ by 4; for fakes the factor is
+$\max(2,\,2000\GeV/\sum E_T)$ (line 966). The pileup term is set to zero (line 622) and never changed: at 200 collisions
+the same mismeasured muon would give a smaller significance and be cleaned less often than at 64. In Phase-2 the
+cleaning runs inside \code{particleFlowTmpBarrel} on its own list, before the merger (\path{PFAlgo.cc}, lines 209--214),
+and \code{pfTICL} runs the muon algorithm with it off (\path{PFTICLProducer.cc}, lines 52--53): the missing $E_T$ would
+be that of the barrel and the HF, without the HGCAL. Our event has $\sum E_T=2893.4\GeV$ over its 2667 candidates.
+\end{phasetwo}
+
 \FloatBarrier
 \section{Ledger and display}
-\label{sec:21_ledger}
 
 The ledger (table~\ref{tab:21_ledger}) follows the energy from the elements of chapter~\ref{ch:20_PFBlock} to the
 candidates. Tracks go in with $3865.2\GeV$ and come out as $3742.8\GeV$ of charged candidates: the 60 dropped tracks
 ($179.8\GeV$) out, the pion masses and the weighted averages in. The calorimeters go in with $3061.2\GeV$ (ECAL
 corrected, HCAL, HO) and come out as $1200.0\GeV$ of photons and neutral hadrons: the rest, $1861.2\GeV$, was behind
 the tracks, counted once. The HF passes unchanged. The $b$ jet has $87.6\GeV$ of \pt{} in its cone, $64.8\GeV$ of it
-charged; the generator jet has $117.8\GeV$, $80.3\GeV$ without the neutrino, of which pileup adds $14.2\GeV$ to the PF
-sum. The $\bar b$ jet has $147.6\GeV$ for $115.9\GeV$. Figure~\ref{fig:21_etaphi} shows where the \pt{} of the
-candidates lies: charged hadrons where the tracker is, neutral hadrons at its edge, the HF beyond.
+charged; the generator jet has $117.8\GeV$, $80.3\GeV$ without the neutrino (chapter~\ref{ch:15_CaloHit}), of which
+pileup adds $14.2\GeV$ to the PF sum. The $\bar b$ jet has $147.6\GeV$ for $115.9\GeV$.
 
 \begin{table}[!htb]
 \centering\small
@@ -442,133 +655,25 @@ $\bar b$ jet (generator 115.9) & & HF 147.62 & 147.62 \\
 \end{tabular}
 \end{table}
 
+Figure~\ref{fig:21_types} shows the candidates of the event in $\eta$ and $\phi$, by kind, and
+figure~\ref{fig:21_etaphi} where their \pt{} lies: charged hadrons where the tracker is, neutral hadrons at its edge,
+the HF beyond.
+
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{21_PFCand/out/cand_21_PFCand_etaphi_run1_event1.png}
-\caption{The \pt{} of the candidates against $\eta$, stacked by kind (\code{cand\_21\_PFCand\_etaphi\_run1\_event1.png}):
-charged (grey), photons (green), neutral hadrons (blue), HF (red); scalar sums $1269.9$, $132.0$, $190.5$ and
-$1301.0\GeV$. The peak at $\eta=-3.7$ is the $\bar b$ jet.}
-\label{fig:21_etaphi}
+\includegraphics[width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand_types_run1_event1.png}
+\caption{The particle-flow candidates of the event in $\eta$ and $\phi$, by kind
+(\code{cand\_21\_PFCand\_types\_run1\_event1.png}): charged hadrons (black dots), electrons (stars), muons (crosses),
+photons (green squares), neutral hadrons (blue circles), HF hadrons (red open squares) and HF e/$\gamma$ (orange);
+size $\sim\log(1+E)$. Circles: the generator jets, $R=0.4$. The HF towers are candidates everywhere: the pileup.}
+\label{fig:21_types}
 \end{figure}
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:21_phase2}
-\begin{sloppypar}
-
-As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the reconstruction of the default Phase-2 version \code{Run4D110} (era
-\code{Phase2C17I13M9}, global tag \code{auto:phase2\_realistic\_T33}, that is \code{150X\_mcRun4\_realistic\_v1}),
-generated with \code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}, after all the era
-modifiers) with the 2025 job of chapter~\ref{ch:15_CaloHit}, whose particle flow this chapter analyses. No Phase-2 job
-is run.
-
-\textbf{Phase-2 runs the particle flow of our event in the barrel and the HF only; the endcap particles come finished
-from the HGCAL.} In Phase-2 \code{particleFlowTmp} is no longer a \code{PFProducer} but a \code{PFCandidateListMerger}
-that joins two lists, \code{particleFlowTmpBarrel} and \code{pfTICL}
-(\path{RecoParticleFlow/Configuration/python/RecoParticleFlow_cff.py}, lines 47--56). \code{particleFlowTmpBarrel} is
-our \code{particleFlowTmp}: its \code{dumpPython()} differs from that of our job in one parameter, \code{vetoEndcap =
-True}, so that the muon algorithm ``will ignore muon candidates incorporated via pfTICL'' (lines 57--62). \code{pfTICL}
-turns the candidates of TICL, the reconstruction of the HGCAL (the high-granularity calorimeter that replaces the ECAL
-and HCAL endcaps, section~\ref{sec:19_phase2}), into PF candidates: it copies their four-momentum
-(\path{RecoHGCal/TICL/plugins/PFTICLProducer.cc}, lines 101 and 137), and the tracks TICL uses have $1.48<\abseta<3$
-(\path{TrackstersMergeProducer.cc}, lines 620--621). The algorithm of this chapter, tracks against calibrated clusters
-and the excess as neutral particles, thus works in Phase-2 on $\abseta<1.48$ and on the HF, with every threshold of our
-2025 event (\code{nsigma\_TRACK = 1}, \code{pf\_nsigma\_HCAL = 1}, \ldots) at three times the pileup: more pileup energy
-in a cluster linked to a track, more neutral excess for the same threshold. Our $b$ jet, at $\eta=-1.59$, lies across
-the border: 20 of the 25 charged hadrons and 9 of the 12 photons in its cone have $\abseta>1.48$, and so has its
-electron ($\eta=-1.565$); $81.3$ of the $87.6\GeV$ of \pt{} in the cone would come from the HGCAL through
-\code{pfTICL}. Downstream, the only difference is in \code{particleFlow}: the electrons of \code{pfTICL} have no
-\code{GsfElectron} and are passed on without one, \code{forceElectronsInHGCAL = True}
-(\path{RecoParticleFlow/PFProducer/python/pfLinker_cff.py}, lines 11--12; \path{PFLinker.cc}, lines 193--202), a switch
-made, says its comment, for ``Electrons within HGCAL coming from SimPFProducer'' (line 75).
-
-\textbf{The hadron calibration of Phase-2 is a Run-3 payload of 2021, older than that of our event.} With
-\code{useCalibrationsFromDB = True} and an empty \code{calibrationsLabel} in both jobs, \code{PFProducer} reads the 20
-functions of the calibration from the record \code{PFCalibrationRcd} at the start of the run
-(\path{RecoParticleFlow/PFProducer/plugins/PFProducer.cc}, lines 183--187, 219--227); the functions written in the C++,
-``calibChrisClean.C calibration parameters bhumika Nov, 2018''
-(\path{RecoParticleFlow/PFClusterTools/src/PFEnergyCalibration.cc}, lines 16--152), are only the fallback. Our global
-tag gives \code{PFCalibration\_Run3\_2024\_offline\_v1}, inserted on 7 March 2024 (subsection~\ref{sec:21_calib}); the
-Phase-2 global tag gives \code{PFCalibration\_Run3\_mc\_offline}, inserted on 29 November 2021, a name that says Run~3
-(\code{conddb list}; \code{conddb dump} reads both: 20 formulas of the energy, valid from 0 to $1000\GeV$). Evaluated
-with the code of \code{energyEmHad} for a neutral hadron seen by the HCAL alone at $\abseta=0.5$, clusters of 10, 50
-and $100\GeV$ would become 11.4, 50.1 and $96.8\GeV$ with the Phase-2 payload, against 12.1, 53.5 and $104.2\GeV$ with
-ours (table~\ref{tab:21_calib}): 5 to 7\,\% less (with ECAL energy as well, $-7$ to $+2\,\%$ between 5 and $50\GeV$).
-The Phase-2 global tag has no other PF calibration (its \code{HLT} label holds
-\code{PFCalibration\_Run3Summer21\_MC\_hlt}), none named for the Phase-2 barrel, whose HCAL thresholds are a sixth to
-three quarters of ours (section~\ref{sec:19_phase2}), or for 200 collisions; and the offsets added to a calibrated
-hadron, $3.5\GeV$ (ECAL and HCAL) and $2.5\GeV$ (HCAL alone), are constants of the header (\path{PFEnergyCalibration.h},
-lines 160--161). The code knows two regions, the barrel functions below $\abseta=1.48$ and, everywhere else, endcap
-functions with corrections in powers of $\abseta-1.5$ (lines 208 and 239--283), fitted for an HCAL endcap that Phase-2
-no longer has; the HGCAL hadrons never reach them, and the HF clusters skip the calibration in both jobs
-(\path{PFAlgo.cc}, lines 2997--3002). In our event 26 neutral hadrons, $87.1\GeV$, are in the barrel, where Phase-2
-would use the functions of 2021.
-
-\textbf{Electrons and photons: Run-3 networks fed with isolation sums, and in the barrel only.} The networks of
-subsection~\ref{sec:21_lep} are those of \code{gedGsfElectronsTmp}, whose directories say \code{Run3Summer21\_120X}
-(low \pt, barrel and endcap high \pt) and \code{Run3Winter22\_122X} (beyond $\abseta=2.5$)
-(\path{RecoEgamma/EgammaElectronProducers/python/gedGsfElectrons_cfi.py}, lines 23--41), and the photon networks of
-\code{gedPhotonsTmp}, \code{Run3Summer21\_120X}
-(\path{RecoEgamma/EgammaPhotonProducers/python/gedPhotonSequence_cff.py}, lines 17--24). All are switched on by
-\code{run3\_common} (``Activate Egamma PFID with DNN for Run3'', \path{particleFlow_cff.py}, lines 44--49), which the
-Phase-2 era inherits from the base Run-3 era (\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23):
-\code{particleFlowEGamma}, \code{gedGsfElectrons}, \code{gedPhotons} and their \code{Tmp} versions are identical in
-the two jobs. Among the inputs are isolation sums in a cone of 0.3 with no pileup correction, \code{dr03TkSumPt},
-\code{ecalPFClusterIso}, \code{hcalPFClusterIso} for the electrons
-(\path{RecoEgamma/ElectronIdentification/src/ElectronDNNEstimator.cc}, lines 64--70 and 115--121) and their three
-photon equivalents (\path{PhotonDNNEstimator.cc}, lines 35--41): sums that grow with every collision, given unchanged
-to Run-3 networks at 200, with no separate isolation cut, ``TODO: For the moment do not evaluate further conditions on
-isolation and HCAL cleaning..'' (\path{PFEGammaFilters.cc}, lines 202--203). The electron of our $b$ jet passed the
-barrel network with a signal score of 0.928, with the isolation of 64 collisions; at 200 the same network would see
-larger sums. The PF block imports only ECAL superclusters, of the barrel and of an ECAL endcap that the D110 geometry
-does not have (\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31): in Phase-2
-\code{gedGsfElectrons} and \code{gedPhotons} are barrel objects. The HGCAL electrons and photons are other collections,
-\code{ecalDrivenGsfElectronsHGC} (\path{gsfElectrons_cfi.py}, lines 31--38, network off) and \code{photonsHGC}
-(\path{photons_cfi.py}, lines 141--143), made from the HGCAL superclusters of section~\ref{sec:18_phase2} and linked to
-no PF candidate.
-
-\textbf{HF: raw energies, a resolution of 2008, and tracks for the first time.} \code{calibHF\_use = False}, with all
-the coefficients equal to 1 (\path{PFProducer.cc}, lines 454--458): every HF candidate carries the raw energy of its
-clusters, in both jobs; in our event the 106 HF EM and 693 HF HAD candidates, $40\,822\GeV$, 89\,\% of the energy of
-the 2667 candidates. In 2025 no track is linked to the HF and its blocks are clusters only (``traditional PF HF
-candidate creation'', \path{PFAlgo.cc}, line 1609). Phase-2 links tracks to the HF clusters
-(section~\ref{sec:19_phase2}), and \code{PFAlgo} would enter a branch our job never runs (lines 1282--1606): the tracks
-become charged hadrons (line 1548), and an HF HAD candidate is made only from the energy that exceeds their summed
-momenta by more than $n\sigma$ (lines 1483--1494), with \code{pf\_nsigma\_HFHAD = 1} times $1+e^{-p/100\GeV}$ (line
-3410; \path{PFAlgo.h}, line 344) and the resolution \code{resolHF\_square}, stochastic term $2.799$, constant term
-$0.114$, ``resolution parameters for HF: EPJC 53(2008)139'' (\path{PFProducer.cc}, lines 461--463): for $50\GeV$ of
-tracks the cluster must exceed them by more than $33\GeV$. The HF post-cleaning (\code{postHFCleaning}) is off in both
-jobs. Our $\bar{b}$ jet at $\eta=-3.75$ is 16 HF HAD candidates and one HF EM, $147.6\GeV$ of \pt{} in the cone for
-$115.9\GeV$ at generator level, the pileup of the HF included, which no method based on calorimeters alone can
-recognise. Phase-2 keeps tracks up to $\abseta=4.1$ (section~\ref{sec:16_phase2}): the charged particles of such a
-jet, and of its pileup, could become charged hadrons with a vertex for the pileup mitigation of chapter~22 (PUMit),
-while the rest of the HF energy would stay raw, weighed against the tracks with a test-beam resolution.
-
-\textbf{A time for the tracks, none for the clusters.} In Phase-2 the tracks of the block carry the time of the timing
-layer MTD (section~\ref{sec:17_phase2}), \code{tofPID:t0}, when the quality of the match exceeds 0.5
-(\code{TrackTimingImporter}, \path{particleFlowBlock_cfi.py}, lines 80--105), and the GSF tracks of the electrons none,
-``since this is not available for the fullsim/reconstruction yet'' (lines 88--90). \code{PFAlgo} gives the track time to
-the charged hadrons (\path{PFAlgo.cc}, lines 3189--3191) and \code{PFEGammaAlgo} to the e/$\gamma$ candidates with a
-timed track (\path{PFEGammaAlgo.cc}, lines 1554--1565); a candidate made from clusters gets none, ``*TODO* cluster time
-is not reliable at the moment, so only use track timing'' (\path{PFAlgo.cc}, line 3337; \path{PFEGammaAlgo.cc}, line
-1554). The Phase-2 ECAL clusters do have a time, the perfect one of section~\ref{sec:19_phase2}, but it would reach no
-photon or neutral hadron. \code{pfTICL} gives its charged candidates the MTD time of their track (match quality above
-0.5), ``Ignore HGCal timing until it will be TOF corrected'', and its neutral ones the HGCAL time of the TICL candidate
-(\path{PFTICLProducer.cc}, lines 173--201). In our job no candidate has a time; in Phase-2 the 799 HF candidates of an
-event like ours, 89\,\% of its energy, and the photons and neutral hadrons of the barrel would still have none at 200
-collisions.
-
-\textbf{The muon cleaning compares a missing energy with a sum that holds all the pileup.} \code{PFMuonAlgoParameters}
-are the same in both jobs and in \code{pfTICL}, the defaults of \path{RecoParticleFlow/PFProducer/src/PFMuonAlgo.cc}
-(lines 1043--1064). After the blocks the algorithm sums the \pt{} of all the PF candidates, $\sum E_T$ (lines 620--631),
-and drops a muon above $20\GeV$, or changes its track, only if the significance $E_T^{\rm miss}/\sqrt{\sum E_T-\sum
-E_T^{\rm PU}}$ exceeds 4 (to drop) or 3 (to change the track; lines 884 and 909) and the change divides the squared
-missing $E_T$ by 4; for fakes the factor is $\max(2,\,2000\GeV/\sum E_T)$ (line 966). The pileup term is set to zero
-(line 622) and never changed: at 200 collisions the same mismeasured muon would give a smaller significance and be
-cleaned less often than at 64. In Phase-2 the cleaning runs inside \code{particleFlowTmpBarrel} on its own list, before
-the merger (\path{PFAlgo.cc}, lines 209--215), and \code{pfTICL} runs the muon algorithm with it off
-(\path{PFTICLProducer.cc}, lines 52--53): the missing $E_T$ would be that of the barrel and the HF, without the HGCAL.
-Our event has 4 PF muons, all pions of pileup (subsection~\ref{sec:21_lep}), and $\sum E_T=2893.4\GeV$ over its 2667
-candidates.
-\end{sloppypar}
+\begin{figure}[!htb]
+\centering
+\includegraphics[page=6,width=0.92\textwidth]{21_PFCand/out/cand_21_PFCand.pdf}
+\caption{The \pt{} of the candidates against $\eta$, stacked by kind (\code{cand\_21\_PFCand.pdf}, page 6): charged
+(grey), photons (green), neutral hadrons (blue), HF (red); scalar sums $1269.9$, $132.0$, $190.5$ and $1301.0\GeV$. The
+peak at $\eta=-3.7$ is the $\bar b$ jet.}
+\label{fig:21_etaphi}
+\end{figure}

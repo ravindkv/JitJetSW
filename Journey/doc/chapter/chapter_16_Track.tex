@@ -1,35 +1,39 @@
 % chapter_16_Track.tex -- chapter 16 of the JitJet book: the offline tracking: the pixel and strip clusters, the iterative
-% track finding and the track selection (generalTracks). A reconstruction-step chapter (Rule L1: the layout of a
-% checkpoint chapter, Rule G, for a stage that neither changes the energy nor decides whether the event is kept: B1, B2,
-% one section per step, B4, B5). Kind of stage: E0. ONE sample: the mixed event (Rule H).
-% Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of the book runs in chapter 15).
-% Every number comes from test/16_Track/out/ (tracks_16_Track.txt, ledger_16_Track.txt, params_16_Track.txt, the PNG
-% pages of track_16_Track.pdf); the companion doc/chapter/chapter_16_Track.md lists them.
+% track finding and the track selection (generalTracks). Constitution V2: B1, B2, four steps, each ending with one
+% take-away, its pitfalls (yellow) and Phase-2 open problems (red); no B4 ([E0]): the share of the jets carried by tracks
+% is told in step 4. ONE sample: the event with its pileup (Rule H). Input (Rule E): the RECO file of chapter 15,
+% test/15_CaloHit/out/step7_RECO_15_CaloHit.root. Every number comes from test/16_Track/out/ (tracks_16_Track.txt,
+% ledger_16_Track.txt, params_16_Track.txt, track_16_Track.pdf and its PNG pages), the earlier chapters' outputs or the
+% release CMSSW_15_0_5 and its global tags; the companion doc/chapter/chapter_16_Track.md lists them.
+% This chapter explains the offline tracking once (clusters, hits, seeds, pattern recognition, fit, iterations,
+% selection); chapters 17-29 point here.
 
 \chapter{\Ezero{} 16 -- Track: the charged particles found in the tracker}
 \label{ch:16_Track}
 
 \section{What this chapter is about}
 
-A charged particle that crosses the tracker leaves a small charge in each silicon layer it crosses: in the pixels, a few
-pixels of $100\times150\um^2$; in the strips, a few strips of about 80 to $200\um$ pitch. The magnetic field of $3.8\,$T
-bends its path into a helix whose radius gives its momentum. \emph{Tracking} is the art of finding, among some
-$118\,000$ clusters of charge in our event, the ones that belong to the same particle, and of fitting the helix through
-them. It is the first part of the offline reconstruction that sees the event as \emph{particles}: the vertices of
+A charged particle that crosses the tracker leaves a small charge in each silicon layer: a few pixels of
+$100\times150\um^2$ near the beam, a few strips further out. The magnetic field of $3.8\,$T bends its path into a helix
+whose radius gives its momentum (section~\ref{sec:10_field}). \emph{Tracking} is the art of finding, among the
+$118\,299$ clusters of charge of our event, the ones that one particle left, and of fitting the helix through them. It
+is the first part of the offline reconstruction that sees the event as particles: the vertices of
 chapter~\ref{ch:17_Vertex}, the electrons and muons of chapter~\ref{ch:18_Lepton}, the charged hadrons of the particle
-flow (chapter~20, PFBlock) and the $b$ tagging (chapter~25, BTag) all start from the tracks.
+flow (chapter~20, PFBlock) and the $b$ tagging (chapter~25, BTag) all start from the tracks, and this chapter is where
+the words they use (cluster, hit, seed, iteration, high purity) are explained.
 
-The tracker measures momenta, not energies: the chapter adds nothing to the energy of the event and removes nothing, and
-carries the tag \Ezero{}. What it does decide is \emph{which} charged particles the rest of the reconstruction will know
-about. The ledger therefore compares the charged particles of the truth (the \emph{tracking particles} that the
-simulation of chapter~\ref{ch:10_SIM} and the mixing of chapter~\ref{ch:08_PU} wrote) with the tracks found.
+The tracker measures momenta, not energies: the chapter adds no energy to the event and removes none, and carries the
+tag \Ezero{}. What it decides is \emph{which} charged particles the rest of the reconstruction will know about, and so
+how much of the charged \pt{} of our jets is carried by tracks (step~4). The truth to compare with is the
+\emph{tracking particles} that the simulation of chapter~\ref{ch:10_SIM} and the mixing of chapter~\ref{ch:11_DIGI}
+wrote.
 
-The tracking of CMS is \emph{iterative} (figure~\ref{fig:16_chain}): an iteration looks for the easiest tracks, the ones
-with hits in four pixel layers pointing to the beam line, and removes their hits; the next one looks, among the hits
-left, for harder cases (lower \pt{}, fewer pixel hits, far from the beam line); eleven iterations (the last one for the cores of jets), a displaced
-and two muon-seeded steps later, the tracks of all are merged into one collection, \code{generalTracks}. The chapter has four steps: the clusters
-(step~1), one iteration from the seed to the track (step~2), all iterations and the merging (step~3), and what was found,
-compared with the truth (step~4); table~\ref{tab:16_glance} sums them up.
+The tracking of CMS is \emph{iterative} (figure~\ref{fig:16_chain}). An iteration looks for the easiest tracks, the ones
+with hits in four pixel layers pointing to the beam line, and hides their hits; the next one looks, among the hits left,
+for harder cases (lower \pt{}, fewer pixel hits, far from the beam line). Ten such iterations, a regional one for the
+cores of jets, a displaced and two muon-seeded steps later, all the tracks are merged into one collection,
+\code{generalTracks}. The chapter has four steps: the clusters and hits (step~1), one iteration from the seed to the
+track (step~2), all the iterations and the merging (step~3), and what was found, compared with the truth (step~4).
 
 \begin{figure}[!htb]
 \centering
@@ -58,91 +62,83 @@ next one. The tracks of all are merged and cleaned of duplicates into \code{gene
 \label{fig:16_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The tracking at a glance, for our event (\code{tracks\_16\_Track.txt}, \code{ledger\_16\_Track.txt}).}
-\label{tab:16_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
-\toprule
-step & what & how & in our event \\
-\midrule
-1 & clusters and hits & neighbouring pixels or strips above threshold make a cluster; a position estimator makes it a hit & $17\,844$ pixel and $100\,455$ strip clusters; 4\,\% from the signal \\
-2 & one iteration & seeds of four pixel hits, the pattern recognition (mkFit), a Kalman fit, a neural-network classifier & initialStep: 1133 seeds, 529 candidates, 524 tracks, 485 of high purity \\
-3 & all iterations, merged & eleven iterations, each on the hits left; then merging and duplicate removal & 4267 tracks before merging; \code{generalTracks} 1957, 1696 of high purity \\
-4 & tracks and truth & each track matched to a tracking particle by its hits & signal: 31 of 37 found (84\,\%); $b$ jet: $48.3$ of $57.1\GeV$ of charged \pt{} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The event is that of the chapters~\ref{ch:11_DIGI} to~\ref{ch:15_CaloHit}: the signal with the 995 collisions of the 16
+The event is that of chapters~\ref{ch:11_DIGI} to~\ref{ch:15_CaloHit}: the signal with the 995 collisions of the 16
 crossings $-12$ to $+3$, 64 of them in its own crossing (Rule H). Its two jets are the yardstick: the $b$ jet at
-$\eta=-1.59$, $\phi=-2.08$ (generator $\pt=117.8\GeV$), inside the tracker, and the $\bar b$ jet at $\eta=-3.75$, beyond
-it.
+$\eta=-1.59$, $\phi=-2.08$ (generator $\pt=117.8\GeV$), inside the tracker, and the $\bar b$ jet at $\eta=-3.75$
+($115.9\GeV$), beyond it.
 
 \section{From the previous chapter}
 
-No job of its own: the offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}
-(section~\ref{sec:15_numbers}), and this chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}
-(Rule E), at the part that made the tracks. The function \code{keepReco} of \path{python/recoKeep_cff.py} kept for it
-what \code{FEVTDEBUGHLT} drops (the displaced iteration was added to its list for this chapter; no number of
-chapter~\ref{ch:15_CaloHit} changed): the clusters, the seeds, candidates, tracks and classifier output of every iteration,
-the cluster masks, the inputs of the merging. The pixel and strip digis that the clusters are made of come from the
-raw data (\code{siPixelDigis}, \code{siStripDigis}), unpacked in the same job; their simulation was the subject of
-chapter~\ref{ch:11_DIGI} (the charge drift, the Lorentz angle, the thresholds of the readout chips). The truth comes
-from the mixing of chapter~\ref{ch:11_DIGI}: the tracking particles (\code{mix:MergedTrackTruth}), one per charged or
-neutral particle of the 995 collisions that crossed the tracker, with its simulated hits.
+No job of its own: the offline reconstruction is one \code{cmsRun} job, run in chapter~\ref{ch:15_CaloHit}, and this
+chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root} (Rule E), at the part that made the
+tracks. The function \code{keepReco} of \path{python/recoKeep_cff.py} kept for it what the event content
+\code{FEVTDEBUGHLT} drops: the clusters and hits, the seeds, candidates, tracks and classifier output of every
+iteration, the cluster masks and the inputs of the merging. The pixel and strip digis that the clusters are made of
+were unpacked from the raw data in the same job (\code{siPixelDigis}, \code{siStripDigis}); their simulation, with the
+readout thresholds, the drift of the charge and the deconvolution of the strip chip, is in sections~\ref{sec:11_pixel}
+and~\ref{sec:11_strip}. The truth is the \emph{tracking particles} (\code{mix:MergedTrackTruth}) that the mixing wrote
+(section~\ref{sec:11_mix}): one per charged or neutral particle of the 995 collisions that crossed the tracker, with its
+simulated hits.
 
-The HLT of chapter~\ref{ch:14_HLT} (step~3) already tracked this event, with the same algorithms but a different
-strategy: it reconstructed all collisions cheaply with the pixels (2251 pixel tracks), chose the interesting collision,
-and built full tracks only around it and two others (270 tracks, \code{hltMergedTracks}). The offline tracking has no
-time limit of the same kind and tracks the whole event: all 65 collisions of the crossing.
+The HLT already tracked this event (section~\ref{sec:14_track}), with the same algorithms and another strategy: pixel
+tracks for all the collisions (2251), a choice of three of them, and full tracks only around those (270,
+\code{hltMergedTracks}). The cellular automaton that builds pixel quadruplets is explained there. The offline tracking
+tracks the whole event, all 65 collisions of the crossing.
 
 The script of the chapter, \path{test/16_Track/run_16_Track.sh}, runs three programs on the RECO file: the dump
-\path{plugins/RecoDump.cc} (\code{doTracker}, \code{doTracks}: every cluster with its tracking particle and its
-masks, every track with its tracking particle and its hits), \path{test/common/recoParams.py} (the parameters of the
-modules, as the job ran them) and the two scripts of the chapter, \path{tracks_16_Track.py} (the numbers) and
+\path{plugins/RecoDump.cc} (every cluster with the tracking particle that made it and the iterations that masked it;
+every track with its tracking particle and its hits), \path{test/common/recoParams.py} (the parameters of the modules,
+as the job ran them) and the two scripts of the chapter, \path{tracks_16_Track.py} (the numbers) and
 \path{trackPages_16_Track.py} (the figures).
 
+\FloatBarrier
 \section{Step 1: clusters and hits}
-\label{sec:16_step1}
+\label{sec:16_clusters}
 
-\textbf{What the step does.} A pixel module sends the charge of every pixel above the threshold of its readout chip
-(about $1000$ electrons, chapter~\ref{ch:11_DIGI}); a strip module, the zero-suppressed strips. The
-\emph{clusterizers} group neighbouring channels into clusters. The pixel clusterizer (\code{siPixelClustersPreSplitting},
-a \code{SiPixelClusterProducer}) starts from a pixel above the \emph{seed} threshold and adds its neighbours, and keeps
-a cluster if its total charge passes the \emph{cluster} threshold. The strip clusterizer (\code{siStripClusters}, the
-\code{ThreeThresholdAlgorithm}) does the same along a row of strips with thresholds in units of the noise of each strip.
-A second pixel module, \code{siPixelClusters}, a \code{JetCoreClusterSplitter}, splits the large clusters that two close
-tracks make in the core of a very energetic jet, but only near calorimeter jets above $200\GeV$; our event has none, so
-it copies the clusters.
+A pixel module sends the charge of every pixel above the threshold of its readout chip, 1600 electrons and 2000 in the
+first barrel layer in 2025 (section~\ref{sec:11_pixel}); a strip module sends the strips that pass its zero
+suppression. The \emph{clusterizers} group neighbouring channels into clusters. The pixel clusterizer
+(\code{siPixelClustersPreSplitting}, a \code{SiPixelClusterProducer}) starts from a pixel above the \emph{seed}
+threshold, adds its neighbours above the \emph{channel} threshold, and keeps the cluster if its total charge passes the
+\emph{cluster} threshold. The strip clusterizer (\code{siStripClusters}, the \code{ThreeThresholdAlgorithm}) does the
+same along a row of strips, with thresholds in units of the noise of each strip. A second pixel module,
+\code{siPixelClusters}, a \code{JetCoreClusterSplitter}, splits the large clusters that two close tracks make in the
+core of a very energetic jet, near calorimeter jets above $200\GeV$; the hardest calorimeter jet of our event inside the
+tracker has $64.3\GeV$, so it copies the clusters.
 
-A cluster becomes a \emph{hit}, a position with an error on the module, through a \emph{cluster parameter estimator}
+A cluster becomes a \emph{hit}, a position with an error on its module, through a \emph{cluster parameter estimator}
 (CPE): \code{PixelCPEGeneric} for the pixels, which corrects the centre of charge for the drift of the charge in the
-magnetic field (the Lorentz angle), and \code{StripCPEfromTrackAngle} for the strips. A pixel hit is a point in space. A
-strip hit measures only the coordinate across the strips: it lies somewhere along a strip of 9 to $20\cm$. In the layers
-with two modules glued back to back, one of them turned by 100\,mrad (the \emph{stereo} module), the two hits cross and
-give a point (\code{siStripMatchedRecHits}, the matched hits).
+magnetic field (the Lorentz angle), and \code{StripCPEfromTrackAngle} for the strips. A pixel hit is a point in space.
+A strip hit measures only the coordinate across the strips: it lies somewhere along a strip of 9 to $20\cm$. Where two
+modules are glued back to back, one of them turned by $0.1\,$rad (the \emph{stereo} module;
+\code{StereoAngle}~$=5.729578^\circ$, line 38 of \path{Geometry/TrackerCommonData/data/tibmodpar.xml}), the two strips
+cross and give a point (\code{siStripMatchedRecHits}, the matched hits).
 
 \textbf{The parameters} (\code{params\_16\_Track.txt}). Pixels: \code{SeedThreshold} 1000, \code{ChannelThreshold} 10,
-\code{ClusterThreshold} 4000 electrons (2000 in the first barrel layer, \code{ClusterThreshold\_L1}), 135 electrons per
-ADC count. Strips: a strip joins a cluster at 2 times its noise (\code{ChannelThreshold}), a cluster needs one strip at
-3 (\code{SeedThreshold}) and a total of 5 times the noise of its strips added in quadrature (\code{ClusterThreshold}); at
-most one bad strip in a row is bridged (\code{MaxSequentialBad}); an APV whose 128 strips all fire at once (an
-``APV shot'', a known electronics effect) is removed (\code{RemoveApvShots}).
+\code{ClusterThreshold} 4000 electrons and \code{ClusterThreshold\_L1} 2000 in the first barrel layer, 135 electrons per
+ADC count; they are set in lines 8--34 of \path{RecoLocalTracker/SiPixelClusterizer/python/SiPixelClusterizer_cfi.py}. Every pixel that
+the readout sends already has 1600 electrons or more, so the seed and channel thresholds never cut: the cluster
+threshold is the one that acts. In the first layer it was lowered from 4000 to 2000 for 2025 ``to cope with reduced
+charge collection efficiency in the sensor caused by radiation damage'' (lines 30--34). Strips: a strip joins a
+cluster at 2 times its noise (\code{ChannelThreshold}), a cluster needs one strip at 3 (\code{SeedThreshold}) and a
+total of 5 times the noise of its strips added in quadrature (\code{ClusterThreshold}); at most one bad strip in a row
+is bridged (\code{MaxSequentialBad}; lines 7--16 of
+\path{RecoLocalTracker/SiStripClusterizer/python/DefaultClusterizer_cff.py}); in a readout chip (APV) where more than 64
+of the 128 strips fire at once, an ``APV shot'', the median of the chip is subtracted first (\code{RemoveApvShots};
+\path{src/SiStripApvShotCleaner.cc}, lines 8--11, 44--47 and 86--97).
 
 \textbf{The numbers of the event.} The six parts of the tracker have $118\,299$ clusters (table~\ref{tab:16_clusters}).
-The cluster association (\code{tpClusterProducer}, which the dump job runs on the RECO file) follows the links that
-the digitization of chapter~\ref{ch:11_DIGI} kept from each channel to the simulated hits, and tells for each cluster
-which tracking particle made it. Only 4\,\% belong to the signal; 51\,\% come from the 64 pileup collisions of its own crossing; 22\,\% from
-\emph{other} crossings; 23\,\% from no particle at all. The out-of-time clusters are nearly all in the strips (25\,612 of
-25\,858): the pixel readout samples one crossing, but the signal of a strip lasts longer than 25\,ns, and the
-deconvolution of the APV chip (chapter~\ref{ch:11_DIGI}) reduces the neighbouring crossings without removing them. The
-clusters without a particle are noise, or charge that the association cannot attach to a tracking particle; the dump
-does not tell which (a cluster that two particles made is given to the first of them in the association).
-Within $\Delta R<0.4$ of the $b$ jet, seen from the signal collision, there are 2680 clusters, 409 of them of the signal.
+The cluster association (\code{tpClusterProducer}, which the dump job runs on the RECO file) follows the links that the
+digitization kept from each channel to the simulated hits, and tells for each cluster which tracking particle made it.
+Only 4\,\% belong to the signal; 51\,\% come from the 64 pileup collisions of its own crossing; 22\,\% from
+\emph{other} crossings; 23\,\% from no particle at all. The out-of-time clusters are nearly all in the strips
+($25\,612$ of $25\,858$): the pixel readout samples one crossing, but the signal of a strip lasts longer than 25\,ns,
+and the deconvolution of the strip chip reduces the neighbouring crossings without removing them. The clusters without
+a particle are noise, or charge that the association cannot attach to a tracking particle; the dump does not tell
+which. Within $\Delta R<0.4$ of the $b$ jet, seen from the signal collision, there are 2680 clusters, 409 of the signal.
 The median cluster has 2 or 3 pixels or strips. The hits are $17\,844$ pixel hits (one per cluster), $69\,118$ strip
 hits on the $r$-$\phi$ modules and $31\,337$ on the stereo ones, and $78\,323$ matched pairs (a stereo hit can cross
-several $r$-$\phi$ hits). The HLT of chapter~\ref{ch:14_HLT} found $17\,842$ pixel and $99\,265$ strip clusters: the
+several $r$-$\phi$ hits). The HLT found $17\,842$ pixel and $99\,265$ strip clusters (section~\ref{sec:14_track}): the
 same digis, almost the same clusters.
 
 \begin{table}[!htb]
@@ -168,78 +164,137 @@ in the $b$ jet & 2680 & 409 & 1081 & 596 & 594 \\
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:16_clusters} shows the clusters within $|\Delta\phi|<0.3$ of the $b$ jet, in the plane of $r$ and $z$.
-The pixel clusters are points; the strip clusters are drawn at the middle of their strip, so the barrel layers show
-columns of dots (their strips run along $z$) and the endcap disks rows (their strips run along $r$). The red dots of the
-signal crowd along the direction of the $b$ jet.
-
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{16_Track/out/track_16_Track_clusters_run1_event1.png}
-\caption{Step 1: the clusters in the $\phi$ wedge of the $b$ jet, $r$ against $z$, coloured by the particle that made
-them. Pixels below $r=16\cm$; the strip barrel up to $z\approx-110\cm$; the strip endcaps beyond. Dashed: the direction
-of the $b$ jet from the signal collision ($z=3.11\cm$).}
+\caption{Step 1: the clusters within $|\Delta\phi|<0.3$ of the $b$ jet, $r$ against $z$, coloured by the particle that
+made them. Pixels below $r=16\cm$; the strip barrel up to $z\approx-110\cm$; the strip endcaps beyond. A strip cluster
+is drawn at the middle of its strip, so the barrel layers show columns of dots (their strips run along $z$) and the
+endcap disks rows. Dashed: the direction of the $b$ jet from the signal collision ($z=3.11\cm$); the red dots of the
+signal crowd along it.}
 \label{fig:16_clusters}
 \end{figure}
 
+\emph{A worked example: how much charge a pixel cluster holds.} For the in-time particles above $1\GeV$ made within
+$2\mm$ of the beam line, the dump gives the charge of each pixel cluster; scaled to a crossing at right angles (times
+$\sin\theta$ in the barrel, $|\cos\theta|$ in the disks), its median is $10\,734$ electrons in the first barrel layer
+(407 clusters), $16\,605$, $20\,491$ and $21\,129$ in layers 2 to 4, and $18\,575$ to $19\,093$ in the three disks. A
+particle at right angles leaves about $24\,000$ electrons in the $285\um$ of silicon (section~\ref{sec:11_pixel}): the
+outer layers collect most of it, the first layer less than half. The simulation of 2025 reweights the charge of each
+hit to the templates of the global tag (\code{UseReweighting}, line 38 of
+\path{SimGeneral/MixingModule/python/SiPixelSimParameters_cfi.py}), whose names,
+\path{SiPixel2DTemplateDBObject_phase1_EoR3_HV800_Tr2000_bugfix4_num}, point to a sensor at the end of Run~3: the first
+layer, closest to the collisions, is the most damaged.
+
+\begin{takeaway}
+The clusterizers turn the digis into $118\,299$ clusters and the CPEs into hits: points in the pixels, lines along the
+strips, points again where two strips cross. Only one cluster in 25 is of the signal; half are of the pileup of its
+crossing, a fifth of other crossings (nearly all in the strips, whose signal lasts longer than a crossing) and a fifth
+of no particle. In the pixels the cluster threshold decides, 4000 electrons and 2000 in the first layer, where a
+particle now leaves only some $10\,700$.
+\end{takeaway}
+
+\begin{pitfall}[the cluster splitter expects more charge than the 2025 pixels give]
+\code{JetCoreClusterSplitter} tries to split a cluster near a jet only if its charge exceeds \code{chargeFractionMin}
+$=2$ times the charge of one particle, which it takes as $\sqrt{1.08+(z/\rho)^2}\times$\code{centralMIPCharge}
+(\path{RecoLocalTracker/SubCollectionProducers/src/JetCoreClusterSplitter.cc}, lines 192--194), with
+\code{centralMIPCharge} $=26\,000$ electrons (\path{jetCoreClusterSplitter_cfi.py}, lines 10 and 16): $54\,040$ electrons
+at right angles. The worked example above measures $10\,734$ in the first layer and $16\,605$ to $21\,129$ in the
+others: a cluster is looked at only when it holds the charge of about five particles in layer 1 and of about three
+elsewhere, not two. No Run-3 modifier changes the value; its model of the cluster width ignores the Lorentz angle
+(\code{expSizeXDeltaPerTanAlpha} $=0$, \code{tanLorentzAngle} $=0$, ``doesn't really matter'', lines 18--21). The
+Phase-2 version was retuned (\code{centralMIPCharge} $=12\,000$, \code{tanLorentzAngle} $=-0.21$;
+\path{RecoTracker/IterativeTracking/python/InitialStepPreSplitting_cff.py}, lines 325--335). The splitter did not act
+on our event (no jet above $200\GeV$), so no number of this chapter depends on it.
+\end{pitfall}
+
+\begin{phasetwo}[the Phase-2 hits come from a perfect tracker]
+The Phase-2 global tag, \code{150X\_mcRun4\_realistic\_v1}, reads the design positions of the modules, no surface
+deformations, and alignment errors whose $43\,600\times21$ numbers are all zero (the tags
+\path{TrackerAlignment_Upgrade2026_T33_design_v1}, \path{TrackerSurfaceDeformations_Upgrade2026_Zero} and
+\path{TrackerAlignmentErrorsExtended_Upgrade2026_T33_design_v1}; \code{conddb dump}): no hit gets an uncertainty for
+the position of its module. Our 2025 tag reads a realistic misalignment, \path{TrackerAlignment_Run3MC_2025_EOY_v1},
+with errors for its $20\,292$ modules (median $\sqrt{xx}$ from $3.1\um$ in the pixel barrel to $15.5\um$ in the
+inner strip disks). The Lorentz angle of the outer tracker is one
+number, $\tan\theta_L/B=0.07$ per tesla, for all $26\,400$ entries of \path{SiPhase2OuterTrackerLorentzAngle_v0_mc},
+inserted on 25 August 2020, and the pixel clusterizer runs without gain calibration ``until phase2 pixel templates are
+used'' (\path{SiPixelClusterizer_cfi.py}, lines 36--49, \code{\# FIXME}). The tracking performance of the Phase-2
+samples is that of an ideal detector.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 2: one iteration, from seed to track}
-\label{sec:16_step2}
+\label{sec:16_initial}
 
-\textbf{What the step does.} The first iteration, \code{initialStep}, looks for the tracks that are easiest to find:
-those that come from near the beam line, with $\pt>0.5\GeV$, and that leave a hit in four pixel layers. It works in
-four stages, each a module of the job.
+The first iteration, \code{initialStep}, looks for the tracks that are easiest to find: those that come from near the
+beam line, with $\pt>0.5\GeV$, and that leave a hit in four pixel layers. It works in four stages, each a module of the
+job. The pixels are where it starts: points in three dimensions, close to the beam where the tracks are still far
+apart. Three points define a helix; the fourth rejects the many random combinations of three hits from
+different particles that a busy event makes.
 
-\emph{Seeding.} A \emph{seed} is a short piece of track, here four pixel hits, one per layer, from a list of seven
-combinations of layers (\code{initialStepSeedLayers}: the four barrel layers; three barrel layers and the first disk;
-two barrel layers and two disks; the first barrel layer and three disks; the disks on either side). The
-\emph{tracking region} (\code{initialStepTrackingRegions}) says what a seed must point to: the beam spot, within
-$0.02\cm$ in the transverse plane and 4 standard deviations of the length of the luminous region along $z$, with
-$\pt>0.5\GeV$. The quadruplets are made by a \emph{cellular automaton} (\code{initialStepHitQuadruplets}, a
-\code{CAHitQuadrupletEDProducer}): pairs of hits on adjacent layers (\emph{doublets}) are the cells, and two cells
-that share a hit become neighbours if they line up, in the $r$-$z$ plane within an angle of 1.2\,mrad
-(\code{CAThetaCut}) and in the transverse plane within a curvature allowed by the \pt{} (\code{CAPhiCut} 0.2); the
-quadruplets are chains of three cells, with a cut on the $\chi^2$ of a fit through the four hits that loosens with the
-\pt{} (200 at $0.7\GeV$, 50 at $2\GeV$).
+\emph{Seeding.} A \emph{seed} is a short piece of track, here four pixel hits from one of seven combinations of layers
+(\code{initialStepSeedLayers}: the four barrel layers; three barrel layers and the first disk; two barrel layers and two
+disks; the first barrel layer and three disks; on either side). The \emph{tracking region}
+(\code{initialStepTrackingRegions}) says what a seed must point to: the beam spot, within $0.02\cm$ in the transverse
+plane and 4 standard deviations of the length of the luminous region along $z$, with $\pt>0.5\GeV$. The quadruplets
+are made by the cellular automaton of section~\ref{sec:14_track} (\code{initialStepHitQuadruplets}): two doublets that
+share a hit must line up within 1.2\,mrad in the $r$-$z$ plane (\code{CAThetaCut}) and within a curvature allowed by
+the \pt{} in the transverse plane (\code{CAPhiCut} 0.2), and the fit through the four hits must have a $\chi^2$ below
+200 at $0.7\GeV$, 50 at $2\GeV$ (\path{RecoTracker/IterativeTracking/python/InitialStep_cff.py}, lines 32--79).
 
 \emph{Pattern recognition.} The seed gives a first helix; the pattern recognition extends it, layer after layer, out
-through the strips, picking the compatible hits. Since 2022 CMS does it for this iteration with \emph{mkFit}
+through the strips, picking the compatible hits. For this iteration CMS uses \emph{mkFit}
 (\code{initialStepTrackCandidatesMkFit}, a \code{MkFitProducer}, converted back by \code{MkFitOutputConverter}): a
 Kalman filter written to run on many seeds at once on the vector units of the processor, on a simplified geometry. Where
-a layer offers several compatible hits, it keeps several candidates (the \code{cloneEngine}) and chooses the best at the
-end. The result is a \emph{track candidate}: a seed and its list of hits.
+a layer offers several compatible hits, it keeps up to five candidates per seed (the \code{cloneEngine};
+\code{maxCandsPerSeed}, \path{RecoTracker/MkFit/data/mkfit-phase1-initialStep.json} of the release data) and chooses
+the best at the end. The result is a \emph{track candidate}: a seed and its list of hits.
 
 \emph{Fit.} The candidate is fitted again with the full geometry and material (\code{initialStepTracks}, a
-\code{TrackProducer} with a \code{FlexibleKFFittingSmoother}): a Kalman filter from the inside out and a smoother back,
-which gives the parameters of the track at its point of closest approach to the beam line, with their errors.
+\code{TrackProducer} with a \code{FlexibleKFFittingSmoother}), which gives the parameters of the track at its point of
+closest approach to the beam line, with their errors.
 
 \emph{Classification.} A deep neural network (\code{initialStep}, a \code{TrackTfClassifier}) gives each track a score
-between $-1$ and $1$ from its $\chi^2$, its hits, the layers missed and its distance to the vertices of the first
-iteration. Three cuts on the score define three qualities: \emph{loose} above $-0.35$, \emph{tight} above $0.1$,
-\emph{high purity} above $0.28$ (\code{qualityCuts}). The analyses use the high-purity tracks.
+between $-1$ and $1$ from 29 numbers of the track (its \pt{}, its momentum at the first and last hit, its impact
+parameters to the beam spot and to the nearest vertex of the first iteration, their errors, $\chi^2$, $\eta$, $\phi$,
+the pixel and strip hits, the layers missed) and the iteration that found it
+(\path{RecoTracker/FinalTrackSelectors/plugins/TrackTfClassifier.cc}, lines 48--97). Three cuts on the score define three
+qualities: \emph{loose} above $-0.35$, \emph{tight} above $0.1$, \emph{high purity} above $0.28$
+(\path{RecoTracker/IterativeTracking/python/dnnQualityCuts.py}, line 4). The analyses use the high-purity tracks.
 
-\begin{plainwords}[Why seeds of four hits, from the inside]
-The pixels are the precise part of the tracker: three-dimensional points of about $10$ to $20\um$, close to the beam
-where the tracks are still far apart. Four of them define a helix (three would be enough; the fourth rejects the many
-random combinations of three hits from different particles that a busy event makes). The strips, further out, are where
-the tracks spread apart and the lever arm measures the curvature: the pattern recognition looks for them once it knows
-where the track goes.
+\begin{plainwords}[What a Kalman filter does]
+A Kalman filter builds the track one hit at a time. It starts from the helix of the seed and its errors, carries it to
+the next layer (the field bends it, the material scatters and slows it, so its errors grow on the way) and compares the
+predicted position with the hits there: the compatible hit is added, and the helix is pulled towards it by an amount
+that weighs the error of the prediction against that of the hit. After the last layer the parameters know every hit; a
+\emph{smoother} runs back to the beam line so that each point of the track knows all of them. The filter assumes a
+helix with small, random kicks from the material: an electron that radiates a large part of its energy breaks this
+assumption (chapter~\ref{ch:18_Lepton}).
 \end{plainwords}
 
 \textbf{The numbers of the event.} \code{initialStep} makes 1133 seeds; mkFit turns 529 of them into candidates (the
-others find no hits beyond the pixels, or share theirs with a better candidate); 524 survive the fit; the classifier calls
-516 loose, 493 tight and 485 of high purity (the median score is 0.988: most tracks are obvious). The seeds use the layer
-combinations of the region where the tracks are: 365 the first barrel layer and the three disks on the side $z<0$,
-225 on the side $z>0$, 294 the four barrel layers; the rest the mixed ones.
+others find no hits beyond the pixels, or share theirs with a better candidate); 524 survive the fit; the classifier
+calls 516 loose, 493 tight and 485 of high purity (the median score is 0.988: most tracks are obvious). The seeds use
+the layer combinations of the region where the tracks are: 365 the first barrel layer and the three disks on the side
+$z<0$, 225 on the side $z>0$, 294 the four barrel layers, the rest the mixed ones.
 
-\textbf{One track of the $b$ jet followed through} (figure~\ref{fig:16_followed}). The highest-\pt{} signal track of the
-$b$ jet that this iteration found is \code{generalTracks[173]}: $\pt = 13.21 \pm 0.20\GeV$, $\eta=-1.544$,
+\textbf{One track of the $b$ jet followed through} (figure~\ref{fig:16_followed}). The highest-\pt{} signal track of
+the $b$ jet that this iteration found is \code{generalTracks[173]}: $\pt = 13.21 \pm 0.20\GeV$, $\eta=-1.544$,
 $\phi=-2.081$, positive. Its seed is the quadruplet of the first three barrel layers and the first disk on the side
 $z<0$; mkFit added 16 strip hits (three in the inner barrel, four in the inner disks, nine in the endcap). The fit gives
 $\chi^2 = 28.9$ for 32 degrees of freedom (a good fit has $\chi^2\approx$ ndof), no layer missed, and the classifier
-calls it high purity. Its hits all come from one particle (100\,\% shared): a $\pi^+$ of $13.31\GeV$, from the decay of a
-$\rho^+$, itself from a $D^0$, from a $D_0^*(2300)^0$, from the $B^-$ that the $b$ quark became. The $B^-$ flew
-$0.32\cm$ in the transverse plane before decaying; the pion points back along the flight of the $B$, so the track passes
-only $22\um$ from the beam line ($d_{xy}=-0.0022\pm0.0019\cm$).
+calls it high purity. All its hits come from one particle: a $\pi^+$ of $13.31\GeV$, from a $\rho^+$, from a $D^0$, from
+a $D_0^*(2300)^0$, from the $B^-$ that the $b$ quark became. The $B^-$ flew $0.32\cm$ in the transverse plane before
+decaying, and the pion points back along its flight, so the track passes only $22\um$ from the beam line
+($d_{xy}=-0.0022\pm0.0019\cm$).
+
+\emph{A worked example: what the fit measures.} With $\pt=13.21\GeV$ the radius of the helix is
+$R=13.21/(0.3\times3.8)=11.6$\,m (section~\ref{sec:10_field}). The first hit is at $r=2.84\cm$; the last, on the
+seventh endcap disk at $z=-227.2\cm$, measures only $\phi$ (its strip runs along $r$), and there the track, which
+crosses the beam line at $z=3.09\cm$ with $\eta=-1.544$, is at $r=230.3/\sinh 1.544=103.0\cm$. Over this lever arm
+of $L=1.00$\,m the arc departs from a straight line by the sagitta $s=L^2/8R=1.00^2/(8\times11.6)=1.1\cm$. The error
+of $0.20\GeV$ is 1.5\,\% of the \pt{}: the fit has measured these $11\mm$ of bending to about $160\um$, from its 20
+hits and the scattering in the material between them.
 
 \begin{figure}[!htb]
 \centering
@@ -251,38 +306,85 @@ pattern recognition had to reject.}
 \label{fig:16_followed}
 \end{figure}
 
-\section{Step 3: the iterations and the merged collection}
-\label{sec:16_step3}
+\begin{takeaway}
+An iteration is four modules: seeds of pixel hits that point to the beam line, a pattern recognition that follows each
+seed out through the strips, a Kalman fit, and a neural network that judges the track. The first iteration turns 1133
+seeds into 485 high-purity tracks; our pion of $13.21\GeV$ is one of them, measured to 1.5\,\% from a bending of
+$1\cm$ over $1$\,m.
+\end{takeaway}
 
-\textbf{What the step does.} After an iteration, a \emph{cluster remover} (for example \code{lowPtQuadStepClusters}, a
-\code{TrackClusterRemover}) marks the clusters of its high-purity tracks; the next iteration does not see them. Each
-iteration then opens the search a little wider than the one before (table~\ref{tab:16_iterations}): lower \pt{}
+\begin{pitfall}[the check against crowded events is off, and its cut would stop our event]
+The 21 modules of our job that make the hit pairs of the seeds (\code{HitPairEDProducer}, in every iteration but the
+jet-core barrel and the muon-seeded ones) ask \code{trackerClusterCheck} first (\code{clusterCheck} of
+\code{initialStepHitDoublets}, \code{params\_16\_Track.txt}, line 179), and make no pair at all if the event has too
+many clusters (\path{RecoTracker/TkHitPairs/plugins/HitPairEDProducer.cc}, lines 93--97). The check is switched off for
+Run~3 and Phase-2 alike: ``Disable too many clusters check until we have an updated cut string for phase1 and phase2'',
+both lines marked \code{\# FIXME} (\path{RecoTracker/TkSeedGenerator/python/trackerClusterCheck_cfi.py}, lines 6--8).
+The cut string kept in it is that of the default,
+\code{strip < 400000 \&\& pixel < 40000 \&\& (strip < 50000 + 10*pixel) \&\& (pixel < 5000 + 0.1*strip)}
+(\path{RecoTracker/TkSeedGenerator/src/ClusterChecker.cc}, lines 38--39): our ordinary event of 2025 pileup has
+$17\,844$ pixel clusters, more than $5000+0.1\times100\,455=15\,046$, and would get almost no seed. Nothing else limits
+the time an event full of clusters can take.
+\end{pitfall}
+
+\begin{phasetwo}[no mkFit and no neural network]
+The Phase-2 era is built on Run~3 (\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23), so the lines that
+modify a parameter are not enough: the red boxes of this chapter compare the complete configuration of our job with the
+default Phase-2 one, module by module (the companion tells how). In 2025 mkFit finds the tracks of five iterations
+(\path{ModifierChain_trackingMkFitProd_cff.py}, lines 12--20, inherited from \path{Era_Run2_2017_cff.py}, line 33), and
+13 \code{TrackTfClassifier} modules score the tracks with models of the release named for the release they were trained
+in, \path{MkFit_Run3_12_5_0_pre5.pb} and its siblings (\path{RecoTracker/FinalTrackSelectors/python/trackSelectionTf_cfi.py},
+lines 4, 8 and 12). The Phase-2 era starts from \code{Run3\_noMkFit} (\path{Era_Run3_noMkFit_cff.py}, line 6): no
+\code{MkFitProducer} and no \code{TrackTfClassifier} is scheduled; every track is built by the combinatorial Kalman
+filter and selected by \code{MultiTrackSelector} modules, three sets of fixed cuts under
+``\code{\# For LowPU and Phase2PU140}'' ($\chi^2/\mathrm{ndof}<2.0$, 1.4, 1.2 for the first iteration;
+\path{InitialStep_cff.py}, lines 364--430), with no sample or date for the numbers. mkFit exists for Phase-2 only in the
+side workflow \code{\_trackingMkFitPhase2}, for the first iteration and without pileup (\code{PU = []};
+\path{Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py}, lines 474--493).
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 3: the iterations and the merged collection}
+\label{sec:16_iterations}
+
+After an iteration, a \emph{cluster remover}, a \code{TrackClusterRemover} such as \code{lowPtQuadStepClusters},
+marks the clusters of its high-purity tracks whose hits fit with $\chi^2<9$ (\code{TrackQuality} and \code{maxChi2} in
+lines 122--128 of \path{RecoTracker/IterativeTracking/python/iterativeTkConfig.py}); the next iteration does not see
+them.
+Each iteration then opens the search a little wider than the one before (table~\ref{tab:16_iterations}): lower \pt{}
 (\code{lowPtQuadStep} down to $0.15\GeV$), seeds of three pixel hits instead of four (for tracks that cross a gap or a
 dead module), seeds far from the beam line (the \emph{detached} steps, up to $1.5\cm$, for the decays of $K^0_S$ and
-$\Lambda$), seeds of two pixel hits constrained to a vertex, and finally seeds in the strips alone (\code{pixelLessStep},
-\code{tobTecStep}, up to $6\cm$ from the beam line). Before \code{mixedTripletStep}, which is the first to seed in the
-strips, a second mask (\code{chargeCut2069Clusters}) hides the strip clusters with too little charge for their
-thickness.
+$\Lambda$), seeds of two pixel hits constrained to a vertex, and finally seeds in the strips alone
+(\code{pixelLessStep}, \code{tobTecStep}, up to $6\cm$ from the beam line). Before \code{mixedTripletStep}, the first to
+seed in the strips, a second mask (\code{chargeCut2069Clusters}, a \code{ClusterChargeMasker}) hides the strip clusters
+whose charge divided by the thickness of their sensor is below $1945$ ADC counts per cm
+(\code{SiStripClusterChargeCutTight}; \path{RecoTracker/IterativeTracking/python/MixedTripletStep_cff.py}, lines 20--35;
+\path{RecoLocalTracker/SiStripClusterizer/python/SiStripClusterChargeCut_cfi.py}, line 16): in a $290\um$ inner-barrel
+sensor, $1945\times0.029=56$ counts, about half of the 110 that a particle at right angles gives
+(section~\ref{sec:11_strip}).
 
-The eleventh, \code{jetCoreRegionalStep}, seeds with a neural network (DeepCore) inside
-calorimeter jets above $100\GeV$ with $\abseta<2.5$, where the tracks are too close for the normal seeding. Three special steps follow. \code{displacedRegionalStep} pairs the tracks found so far into candidate decays of neutral particles and seeds around
-the displaced vertices they make. The two \emph{muon-seeded} steps start from the muon chambers and go inwards
-(chapter~\ref{ch:18_Lepton}).
+The eleventh iteration, \code{jetCoreRegionalStep}, seeds inside calorimeter jets above $100\GeV$ with $\abseta<2.5$
+(\code{jetsForCoreTracking}), where the tracks are too close for the normal seeding: with a neural network (DeepCore)
+for $\abseta<1.4$, with pixel doublets in the endcaps (\path{JetCoreRegionalStep_cff.py}, lines 13--16, 129, 134).
+\code{displacedRegionalStep} pairs the tracks found so far into candidate decays of neutral particles, keeps the
+displaced vertices beyond $r=2\cm$ and seeds around them (\path{DisplacedRegionalStep_cff.py}, lines 57--86). The two
+\emph{muon-seeded} steps start from the muon chambers and go inwards (chapter~\ref{ch:18_Lepton}).
 
-All the tracks are then merged. \code{earlyGeneralTracks} (a \code{TrackCollectionMerger}) takes the
-loose tracks of the eleven iterations and, of two tracks that share more than 19\,\% of their hits, keeps the one with
-more hits and a better fit; \code{preDuplicateMerging\allowbreak GeneralTracks} adds the muon-seeded and displaced tracks in the
-same way. Finally \code{duplicate\allowbreak TrackCandidates} looks for pairs of tracks that are two halves of one particle (a track
-that the pattern recognition broke in two, or the two arcs of a looping track), \code{mergedDuplicateTracks} fits each
-pair as one track, a classifier judges the merged track, and \code{generalTracks} (a \code{DuplicateListMerger})
-replaces the two halves by it when it is good.
+All the tracks are then merged. \code{earlyGeneralTracks} (a \code{TrackCollectionMerger}) takes the loose tracks of
+the eleven iterations and, of two tracks that share more than 19\,\% of their hits, keeps the one with more hits and a
+better fit (\code{shareFrac}, \code{params\_16\_Track.txt}, lines 514--546);
+\code{preDuplicateMerging\allowbreak GeneralTracks} adds the muon-seeded and displaced tracks in the same way. Finally
+\code{duplicate\allowbreak TrackCandidates} looks for pairs of tracks that are two halves of one particle (a track that
+the pattern recognition broke in two, or the two arcs of a looping track), \code{mergedDuplicateTracks} fits each pair
+as one track, a classifier judges the merged track, and \code{generalTracks} (a \code{DuplicateListMerger}) replaces the
+two halves by it when it is good.
 
 \begin{table}[!htb]
 \centering\footnotesize\setlength{\tabcolsep}{3pt}
-\caption{Step 3: the iterations in the order of \code{iterativeTkConfig.py}, then the special steps; what they seed with, their tracking region (minimum \pt{},
-distance allowed from the beam line), and their numbers in our event (\code{params\_16\_Track.txt},
-\code{tracks\_16\_Track.txt}, section 3). mkFit: the pattern recognition of the iteration is mkFit, otherwise the combinatorial Kalman filter. cand.: track
-candidates; HP: high purity.}
+\caption{Step 3: the iterations in the order of \code{iterativeTkConfig.py}, then the special steps; what they seed
+with, their tracking region (minimum \pt{}, distance allowed from the beam line), and their numbers in our event
+(\code{params\_16\_Track.txt}, \code{tracks\_16\_Track.txt}, section 3). mkFit: the pattern recognition of the
+iteration is mkFit, otherwise the combinatorial Kalman filter. cand.: track candidates; HP: high purity.}
 \label{tab:16_iterations}
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.3cm}rrrrrrr@{}}
 \toprule
@@ -299,49 +401,113 @@ mixedTripletStep & 3 hits, pixel and strip & 0.4 & 1.5 & 256 & 171 & 171 & 27 & 
 pixelLessStep (mkFit) & 3 strip hits (inner) & 0.4 & 1.0 & $18\,048$ & 757 & 749 & 170 & 122 \\
 tobTecStep & 2--3 strip hits (outer) & 0.6 & 6.0 & 9948 & 190 & 148 & 74 & 69 \\
 jetCoreRegionalStep & DeepCore in jets & -- & -- & 0 & 0 & 0 & 0 & 0 \\
-displacedRegionalStep & around displaced vertices & -- & -- & $10\,804$ & 152 & 129 & 16 & 14 \\
+displacedRegionalStep & around displaced vertices & 0.6 & 1.0 & $10\,804$ & 152 & 129 & 16 & 14 \\
 muon-seeded (in-out) & the muon chambers & -- & -- & 2 & -- & 2 & 2 & 2 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \textbf{The numbers of the event.} The ten iterations of \path{iterativeTkConfig.py} make 4267 tracks, 2167 of them
-loose, 1752 of high purity (table~\ref{tab:16_iterations}). The first three iterations find most of the good tracks; the
-late ones make many seeds (\code{pixelLessStep} $18\,048$) for few tracks (122 of high purity): they search among the hits
-that nobody wanted, mostly pileup and noise. The masks grow as the iterations go: when \code{lowPtQuadStep} runs,
-12.6\,\% of the pixel clusters are hidden; when \code{tobTecStep} runs, 37.1\,\% of the pixel and 21.3\,\% of the strip
-clusters. The charge cut alone hides 8684 strip clusters, and they are what it is meant to remove: 16\,\% of all the
-out-of-time strip clusters and 14\,\% of those without a particle, against 2\,\% of the in-time pileup and 1\,\% of the
-signal.
+loose, 1752 of high purity (table~\ref{tab:16_iterations}). The first three find most of the good tracks; the late ones
+make many seeds (\code{pixelLessStep} $18\,048$) for few tracks (122 of high purity): they search among the hits that
+nobody wanted, mostly pileup and noise. The masks grow as the iterations go: when \code{lowPtQuadStep} runs, 12.6\,\% of
+the pixel clusters are hidden; when \code{tobTecStep} runs, 37.1\,\% of the pixel and 21.3\,\% of the strip clusters.
+The charge cut alone hides 8684 strip clusters, and they are what it is meant to remove: 16\,\% of all the out-of-time
+strip clusters and 14\,\% of those without a particle, against 2\,\% of the in-time pileup and 1\,\% of the signal.
 
 The jet-core iteration makes no seed: the calorimeter jet nearest to our $b$ jet (\code{ak4CaloJetsForTrk}) has
-$\pt=64.3\GeV$, below the $100\GeV$ of \code{jetsForCoreTracking}, and no other jet passes. The displaced iteration finds 129 tracks, 16 loose and 14 of high purity; 15 of them survive the merging; the in-out muon-seeded step finds 2 tracks, and the
-out-in none.
+$\pt=64.3\GeV$ at $\eta=-1.58$, the hardest of the 20 with $\abseta<2.5$, below the $100\GeV$ of
+\code{jetsForCoreTracking}. The displaced iteration finds 129 tracks, 16 loose and 14 of high purity, and 15 of them
+survive the merging; the in-out muon-seeded step finds 2 tracks, the out-in none, and neither survives.
 
-The merging goes $2167$ loose tracks $\to 1985$ (\code{earlyGeneralTracks}: 182 shared their hits with a better track of
-another iteration) $\to 2000$ (\code{preDuplicateMergingGeneralTracks}: the 15 displaced tracks added) $\to 1957$
+The merging goes from $2167$ loose tracks to 1985 (\code{earlyGeneralTracks}: 182 shared their hits with a better track
+of another iteration), to 2000 (\code{preDuplicateMergingGeneralTracks}: the 15 displaced tracks added), to 1957
 (\code{generalTracks}): 67 pairs were candidates for duplicates, 66 could be fitted as one track, and the collection
-shrinks by 43, one track for each pair replaced. \code{generalTracks} keeps the loose tracks, with their quality flags:
+shrinks by 43, one track for each pair replaced. \code{generalTracks} keeps the loose tracks with their quality flags:
 1696 are of high purity. Figure~\ref{fig:16_iterations} shows them by the iteration that found them
-(\code{originalAlgo}) and by origin.
+(\code{originalAlgo}) and by origin: \code{initialStep} 516 (498 of high purity), \code{lowPtQuadStep} 495 (444),
+\code{lowPtTripletStep} 282, \code{highPtTripletStep} 260, \code{pixelLessStep} 150, and so on down to 10 for
+\code{mixedTripletStep}.
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.93\textwidth]{16_Track/out/track_16_Track_iterations_run1_event1.png}
+\includegraphics[page=3,width=0.93\textwidth]{16_Track/out/track_16_Track.pdf}
 \caption{Step 3: the 1957 tracks of \code{generalTracks} by the iteration that found them. Dashed: all; filled: the
 high-purity ones, by origin (step~4). The early iterations give clean tracks; the late ones a larger share of fakes
 (orange).}
 \label{fig:16_iterations}
 \end{figure}
 
-\section{Step 4: the tracks of our jets and the truth}
-\label{sec:16_step4}
+\begin{takeaway}
+Each iteration searches the hits the earlier ones left, a little wider: lower \pt{}, fewer pixel hits, further from the
+beam line, then in the strips alone. Of the 4267 tracks of the ten iterations, the merging keeps 1957 in
+\code{generalTracks}, 1696 of high purity, seven in ten of them from the first three iterations. The masks and the
+charge cut hide what the late iterations should not chase: the clusters of tracks already found, and those of other
+crossings.
+\end{takeaway}
 
-\textbf{What the step does.} The dump job matches each track to a tracking particle by its hits
-(\code{quickTrackAssociatorByHits}, the association of the tracking validation of CMSSW): a track belongs to the particle that made at least 75\,\% of its hits; a track
-without such a particle is a \emph{fake}. In the other direction, a particle is \emph{found} if a track has at least half
-of its hits. For the efficiency, the book uses the particles that the tracking validation of CMSSW\_15\_0\_5 calls
-trackable (\path{CommonTools/RecoAlgos/python/trackingParticleRefSelector_cfi.py}): charged, $\pt>0.9\GeV$,
+\begin{pitfall}[duplicates are merged by a decision tree of 2013]
+A pair of tracks is taken as one particle by \code{duplicateTrackCandidates} if a boosted decision tree scores it above
+$-0.1$ (\path{RecoTracker/FinalTrackSelectors/plugins/DuplicateTrackMerger.cc}, lines 140 and 493). Its nine inputs are
+the differences of the track parameters where the two tracks come closest, the position of that point and the hits
+missing inside and outside (lines 480--489); the forest is read from the global tag with the label
+\code{MVADuplicate} (lines 152--153, 187--192). In our 2025 tag, and in the Phase-2 one, that is
+\path{GBRForest_MVADuplicate_v0_offline}, one interval of validity inserted on 13 May 2013 (\code{conddb list}): it was
+trained for the tracker of Run~1, before the pixel detector of four layers (2017) changed the pattern of missing hits
+that it uses. In our event it accepted 67 pairs, and the collection shrank by 43.
+\end{pitfall}
+
+\begin{phasetwo}[six iterations, every seed in the pixels]
+The Phase-2 list has six iterations, \code{InitialStep}, \code{HighPtTripletStep}, \code{LowPtQuadStep},
+\code{LowPtTripletStep}, \code{DetachedQuadStep} and \code{PixelPairStep} (\path{iterativeTkConfig.py}, lines 56--63),
+plus the two muon-seeded steps; no displaced step (the era excludes \code{displacedRegionalTracking},
+\path{Era_Phase2_cff.py}, line 23). All their seeding layers are pixel layers: the outer tracker never starts a track
+(a \code{PixelLessStep} comes back only with the process modifier \code{vectorHits}, line 65, which the era does not
+contain). A seed must point back to within $0.9\cm$ of the beam line at most (\path{DetachedQuadStep_cff.py}, lines
+37--41), against $6\cm$ for the pairs of \code{TobTecStep} in 2025 (\path{TobTecStep_cff.py}, line 162): a track that
+starts further out, as the daughters of a $K^0_S$ or a $\Lambda$ can, is seeded by none of them. In our event the
+$K^0_S$ of the $b$ jet decayed at $r=3.29\cm$; its $\pi^-$ was found by \code{highPtTripletStep} (step~4).
+\end{phasetwo}
+
+\begin{phasetwo}[higher seed thresholds, and no file says why]
+The minimum \pt{} of the seeds (the \code{ptMin} of the tracking regions, 2025 then Phase-2) rises: \code{InitialStep}
+0.5 and $0.6\GeV$ (\path{InitialStep_cff.py}, lines 38, 44), \code{HighPtTripletStep} 0.55 and $0.7\GeV$
+(\path{HighPtTripletStep_cff.py}, lines 67, 71), \code{LowPtQuadStep} 0.15 and $0.35\GeV$ (\path{LowPtQuadStep_cff.py},
+lines 31, 36), \code{LowPtTripletStep} 0.2 and $0.4\GeV$ (\path{LowPtTripletStep_cff.py}, lines 65--66),
+\code{DetachedQuadStep} 0.3 and $0.45\GeV$ (\path{DetachedQuadStep_cff.py}, lines 31, 37--41); \code{PixelPairStep}
+stays at $0.6\GeV$. The lowest seed threshold of the job goes from 0.15 to $0.35\GeV$ with no comment in any of the
+files. The search window of the inside-out muon-seeded step, ``\code{MaxChi2 = 80.0, \#\# was 30 \#\# TO BE TUNED}'' in
+2025 (\path{MuonSeededStep_cff.py}, line 37), becomes 400 in Phase-2 (line 44).
+\end{phasetwo}
+
+\begin{phasetwo}[nothing for the dense core of a jet]
+In 2025 the pixel clusters that two close tracks merge are split near calorimeter jets above $200\GeV$
+(\code{siPixelClusters}, step~1), and the \code{JetCoreRegionalStep} seeds around jets above $100\GeV$. For them our
+job runs 18 modules with ``jet'' in their name: the calorimeter jets \code{ak4CaloJetsForTrkPreSplitting} and
+\code{ak4CaloJetsForTrk}, their selections \code{jetsForCoreTracking\allowbreak PreSplitting}, \code{\ldots Barrel} and
+\code{\ldots Endcap}, and the 13 modules of the jet-core step. Neither acted on our event, whose hardest calorimeter jet
+in the tracker has $64.3\GeV$. The Phase-2 era excludes \code{seedingDeepCore} (\path{Era_Phase2_cff.py}, line 23),
+\code{siPixelClusters} is the plain clusterizer (\path{InitialStepPreSplitting_cff.py}, line 316), and the jet-core
+step runs only with the modifier \code{jetCoreInPhase2} (\path{iterativeTkConfig.py}, lines 71--72) of the side
+workflow \code{\_JetCore} (\path{upgradeWorkflowComponents.py}, lines 2145--2166): of these jet modules the Phase-2 job
+schedules only \code{ak4CaloJetsForTrk}. Its merger still names \code{jetCoreRegionalStepTracks} among its seven inputs
+(\path{RecoTracker/FinalTrackSelectors/python/earlyGeneralTracks_cfi.py}, line 90), and replaces it by an empty
+collection with the warning ``TrackCollection \ldots{} not found'' (\path{plugins/TrackListMerger.cc}, lines 372--377).
+At 200 collisions per crossing the cores of hard jets get no special treatment.
+\end{phasetwo}
+
+\FloatBarrier
+\section{Step 4: the tracks of our jets and the truth}
+\label{sec:16_truth}
+
+The dump job matches each track to a tracking particle by its hits (\code{quickTrackAssociatorByHits}, the association
+of the tracking validation of CMSSW): a track belongs to the particle that made more than 75\,\% of its hits; a track
+without such a particle is a \emph{fake}. The other direction uses the same fraction, of the track's hits and not of
+the particle's: a particle is \emph{found} if a track has more than 75\,\% of its hits from it
+(\code{SimToRecoDenominator = 'reco'} and \code{Purity\_SimToReco} 0.75, lines 4--9 of
+\path{SimTracker/TrackAssociatorProducers/python/quickTrackAssociatorByHits_cfi.py}; lines 311--324 of
+\path{plugins/QuickTrackAssociatorByHitsImpl.cc}). For the efficiency, the book uses the particles that the tracking validation calls
+trackable (\path{CommonTools/RecoAlgos/python/trackingParticleRefSelector_cfi.py}, lines 3--20): charged, $\pt>0.9\GeV$,
 $\abseta<2.4$, produced within $3.5\cm$ of the beam line and $30\cm$ of the centre.
 
 \textbf{The numbers of the event.} Of the 1957 tracks, 133 are of the signal (124 of high purity), 1537 of the in-time
@@ -352,192 +518,105 @@ pixel hit, and a track needs pixel hits or a long chain of strip hits that also 
 The signal has 37 trackable particles; 31 are found (84\,\%), 30 as high purity. All 7 above $5\GeV$ are found, 6 of 10
 between 2 and $5\GeV$, 18 of 20 below. The four missed above $2\GeV$ each teach something:
 \begin{itemize}[nosep]
-\item an electron of $5.0\GeV$ from the semileptonic decay of the $B^-$ ($B^-\to D_0^*(2300)^0\,e^-\bar\nu$): an electron loses
-energy by bremsstrahlung in the material, its path bends more and more, and the Kalman filter, which assumes a helix,
-loses it. Chapter~\ref{ch:18_Lepton} refits electrons with a filter made for them (GSF);
+\item an electron of $5.0\GeV$ from the semileptonic decay of the $B^-$: it loses energy by bremsstrahlung in the
+material, its path bends more and more, and the Kalman filter, which assumes a helix, loses it.
+Chapter~\ref{ch:18_Lepton} refits electrons with a filter made for them (GSF);
 \item a $\pi^-$ of $4.8\GeV$ with 3 hits on 3 layers: it interacted with the material early;
 \item a $\bar\Sigma^-$ of $3.5\GeV$ with 1 hit: a charged hyperon that decays before it can be tracked;
 \item a $\pi^+$ of $2.4\GeV$ with 16 hits on 11 layers, which nothing obvious explains: the efficiency of tracking is
 high, not perfect.
 \end{itemize}
-The 64 pileup collisions have 323 trackable particles; 290 are found (90\,\%).
+The 64 pileup collisions of the crossing have 323 trackable particles; 290 are found (90\,\%).
 
 \textbf{The $b$ jet.} Within $\Delta R<0.4$ of the jet, the signal has 39 charged tracking particles, $71.8\GeV$ of \pt{}
-together; 8 of them are trackable, with $57.1\GeV$ (the others are below $0.9\GeV$, or secondaries made in the
-material, whose \pt{} is counted twice: in the particle and in what it made). Six of the 8 are found, with $48.3\GeV$ of
-track \pt{}. The high-purity tracks inside the cone are 29: 8 of the signal ($50.0\GeV$), 20 of the pileup ($15.4\GeV$),
-1 fake ($0.7\GeV$). In the jet, one track in three is pileup, but most of the \pt{} is the signal; chapter~22 (PUMit)
-removes the pileup tracks with the vertices of chapter~\ref{ch:17_Vertex}.
-
-\textbf{The displaced tracks of the $B$.} Seven of the trackable signal particles of the $b$ jet were produced more than
-$100\um$ (transverse) from the collision (table~\ref{tab:16_displaced}). Three come from the decay chain of the $B^-$,
-$0.31\cm$ from the collision: the electron, not found, and the two pions, found with a transverse impact parameter
-$d_{xy}$ of 1.2 and 4.4 standard deviations. The others are made in the material and by a $K^0_S$: a photon of
-$17.7\GeV$ converted into an $e^+e^-$ pair at $r=2.98\cm$, in the first pixel layer; a $K^0_S$ decayed at $r=3.29\cm$
-into $\pi^+\pi^-$. These are what the $b$ tagging of chapter~25 (BTag) will see: tracks that do not come from the
-collision, but not all of them from the $B$.
+together. Eight of them are trackable, with $57.1\GeV$ (the others are below $0.9\GeV$, or secondaries made in the
+material, whose \pt{} is counted twice: in the particle and in what it made); six are found, with $48.3\GeV$ of track
+\pt{} (table~\ref{tab:16_bjet}). This is the share of the jet that the tracks carry. Seven of the eight were produced
+more than $100\um$ from the collision. Three come from the decay chain of the $B^-$, $0.31\cm$ from the collision: the
+electron, not found, and the two pions, found with a transverse impact parameter $d_{xy}$ of 1.2 and 4.4 standard
+deviations. The others are made in the material and by a $K^0_S$: a photon of $17.7\GeV$ converted into an $e^+e^-$
+pair at $r=2.98\cm$, in the first pixel layer; a $K^0_S$ of $8.0\GeV$ decayed at $r=3.29\cm$ into $\pi^+\pi^-$. These
+are what the $b$ tagging of chapter~25 (BTag) will see: tracks that do not come from the collision, but not all of them
+from the $B$.
 
 \begin{table}[!htb]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{Step 4: the trackable signal particles of the $b$ jet produced more than $100\um$ from the collision
-(\code{tracks\_16\_Track.txt}, section 4). $r$: distance from the collision in the transverse plane; $d_{xy}$: the
-transverse impact parameter of the track to the beam spot.}
-\label{tab:16_displaced}
+\caption{Step 4: the eight trackable signal particles of the $b$ jet and their tracks (\code{tracks\_16\_Track.txt},
+section 4, and the script of the companion). $r$: distance from the collision in the transverse plane; $d_{xy}$: the
+transverse impact parameter of the track to the beam spot. All six tracks are of high purity.}
+\label{tab:16_bjet}
 \begin{tabular}{@{}lrrlrll@{}}
 \toprule
 particle & \pt{} [GeV] & $r$ [cm] & from & track \pt{} & $d_{xy}$ [cm] & iteration \\
 \midrule
-$e^-$ & 4.95 & 0.313 & $B^-$ & -- & -- & not found \\
-$\pi^-$ & 11.00 & 0.317 & $B^-\to\ldots\to K^{*-}$ & 11.05 & $-0.0096\pm0.0022$ & lowPtQuadStep \\
 $\pi^+$ & 13.31 & 0.317 & $B^-\to\ldots\to\rho^+$ & 13.21 & $-0.0022\pm0.0019$ & initialStep \\
 $e^-$ & 11.87 & 2.983 & $\gamma$ conversion & 11.34 & $-0.0024\pm0.0035$ & highPtTripletStep \\
+$\pi^-$ & 11.00 & 0.317 & $B^-\to\ldots\to K^{*-}$ & 11.05 & $-0.0096\pm0.0022$ & lowPtQuadStep \\
+$\pi^-$ & 6.85 & 3.289 & $K^0_S$ decay & 6.96 & $\phantom{-}0.0479\pm0.0046$ & highPtTripletStep \\
 $e^+$ & 5.86 & 2.983 & $\gamma$ conversion & 3.64 & $-0.0694\pm0.0074$ & lowPtTripletStep \\
-$\pi^-$ & 6.85 & 3.289 & $K^0_S$ decay & 6.96 & $0.0479\pm0.0046$ & highPtTripletStep \\
+$e^-$ & 4.95 & 0.313 & $B^-$ & -- & -- & not found \\
+$\pi^+$ & 2.14 & 0.000 & the collision & 2.09 & $\phantom{-}0.0016\pm0.0048$ & initialStep \\
 $\pi^+$ & 1.11 & 3.289 & $K^0_S$ decay & -- & -- & not found \\
+\midrule
+sum & 57.1 & & & 48.3 & & 6 of 8 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{The $\bar b$ jet} at $\eta=-3.75$ has no cluster and no track: the strip tracker ends at $\abseta\approx2.5$ and
-the pixel disks reach just beyond (the most forward track of the event has $\abseta=2.93$). Its charged particles will
-be measured only as energy in the HF (chapter~\ref{ch:15_CaloHit}).
+\begin{plainwords}[Our $b$ jet in tracks]
+Of the $57.1\GeV$ of trackable charged \pt{} of the $b$ jet, the tracks carry $48.3\GeV$: the electron of the $B^-$
+($4.95\GeV$) and the slow pion of the $K^0_S$ ($1.11\GeV$) are missing, and the positron of the conversion is measured
+at $3.64$ instead of $5.86\GeV$, having radiated on its way. The cone also holds tracks that are not of the signal: of
+its 29 high-purity tracks ($66.1\GeV$), 8 are of the signal ($50.0\GeV$), 20 of the pileup ($15.4\GeV$) and 1 is a fake
+($0.7\GeV$). Two tracks in three are pileup, but three quarters of the \pt{} is the signal; chapter~22 (PUMit) removes
+the pileup tracks with the vertices of chapter~\ref{ch:17_Vertex}. The $\bar b$ jet at $\eta=-3.75$ has no cluster and no track:
+the strip tracker ends at $\abseta\approx2.5$ and the pixel disks reach just beyond (200 tracks have $\abseta>2.5$, the
+most forward $2.93$). Its charged particles are measured only as energy in the HF (chapter~\ref{ch:15_CaloHit}).
+\end{plainwords}
 
 \begin{figure}[!htb]
 \centering
-\includegraphics[width=0.93\textwidth]{16_Track/out/track_16_Track_bjet_run1_event1.png}
+\includegraphics[page=4,width=0.93\textwidth]{16_Track/out/track_16_Track.pdf}
 \caption{Step 4: the $b$ jet in $\eta$-$\phi$. Dots: high-purity tracks above $0.5\GeV$, coloured by origin, the size
 growing with \pt{}; the cluster at the centre is the decay of the $B^-$. Open circles: trackable signal particles without
 a track (the largest, at $\eta=-1.43$, is the electron of the $B^-$). Magenta: the generator jet, $R=0.4$.}
 \label{fig:16_bjet}
 \end{figure}
 
-\section{Ledger and display}
-\label{sec:16_ledger}
-
-\textbf{Energy.} Nothing added, nothing removed: the tracker measures the momenta of charged particles, and the
-calorimeters keep the energy of chapter~\ref{ch:15_CaloHit} unchanged. What the chapter decides is how much of the
-charged \pt{} of the jets the rest of the reconstruction will know as tracks (table~\ref{tab:16_ledger}). The cone of the
-$b$ jet also holds tracks that are not of the signal: of its 29 high-purity tracks ($66.1\GeV$), 8 are of the signal
-($50.0\GeV$), 20 of the pileup ($15.4\GeV$) and 1 is a fake ($0.7\GeV$).
-
-\begin{table}[!htb]
-\centering\small
-\caption{Ledger of chapter 16 (\code{ledger\_16\_Track.txt}). The charged \pt{} of the two jets ($\Delta R<0.4$), in
-the truth (signal tracking particles) and in the tracks, in GeV.}
-\label{tab:16_ledger}
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
-jet & \multicolumn{2}{c}{charged particles} & \multicolumn{2}{c}{trackable} & \multicolumn{2}{c}{found} \\
- & number & \pt{} & number & \pt{} & number & track \pt{} \\
-\midrule
-$b$ & 39 & 71.8 & 8 & 57.1 & 6 & 48.3 \\
-$\bar b$ & 0 & -- & 0 & -- & 0 & -- \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{What was found.} $118\,299$ clusters; 4267 tracks from the eleven iterations (none from the jet-core one) before merging;
-\code{generalTracks}: 1957 tracks, 1696 of high purity: 133 of the signal, 1537 of the in-time pileup, 287 fakes, 26
-duplicates. Efficiency for the trackable particles of the signal: 31 of 37 (84\,\%); of the pileup: 290 of 323 (90\,\%).
-Of the $b$ jet, the tracks carry $48.3\GeV$ of the $57.1\GeV$ of trackable charged \pt{}; the electron of the $B^-$ is
-missing. The $\bar b$ jet is outside the tracker. Figure~\ref{fig:16_etaphi} shows the high-purity tracks of the whole
-event: the 65 collisions of the crossing fill the tracker uniformly, and the $b$ jet stands out only by the \pt{} of its
-few tracks.
-
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.93\textwidth]{16_Track/out/track_16_Track_etaphi_run1_event1.png}
-\caption{The ledger display: the high-purity tracks above $1\GeV$ of the event in $\eta$-$\phi$, by origin. Blue
-dashed: $\abseta=2.5$. Magenta: the two generator jets; the $\bar b$ jet lies beyond the tracker.}
+\caption{Step 4: the high-purity tracks above $1\GeV$ of the whole event in $\eta$-$\phi$, by origin. Blue dashed:
+$\abseta=2.5$. Magenta: the two generator jets; the $\bar b$ jet lies beyond the tracker. The 65 collisions of the
+crossing fill the tracker uniformly, and the $b$ jet stands out only by the \pt{} of its few tracks.}
 \label{fig:16_etaphi}
 \end{figure}
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:16_phase2}
+\begin{takeaway}
+\code{generalTracks} has 1957 tracks: 133 of the signal, 1537 of the pileup of its crossing, 287 fakes, none of other
+crossings. The tracking finds 84\,\% of the trackable particles of the signal and 90\,\% of those of the pileup; what it
+misses is mostly an electron that radiates, a particle that interacts or decays early. Of our $b$ jet, the tracks carry
+$48.3$ of the $57.1\GeV$ of trackable charged \pt{}; the $\bar b$ jet is beyond the tracker.
+\end{takeaway}
 
-This section describes CMSSW\_15\_0\_5, the release of the book, as it is in \path{$CMSSW_RELEASE_BASE/src}, not the
-development branch, which changes every day. The Phase-2 era is built on top of the Run-3 one
-(\path{Configuration/Eras/python/Era_Phase2_cff.py}, line 23), so reading the lines that modify a parameter misleads:
-what follows compares two complete configurations written by \code{cmsDriver.py --no\_exec} and dumped with
-\code{edmConfigDump}, the RECO job of our event (\code{Run3\_2025}) and a Phase-2 RECO job with the era
-\code{Phase2C17I13M9}, the geometry \code{ExtendedRun4D110} and the conditions \code{auto:phase2\_realistic\_T33} of the
-default Phase-2 version \code{Run4D110} (\path{Configuration/Geometry/python/defaultPhase2ConditionsEra_cff.py}, line 5;
-\path{upgradeWorkflowComponents.py}, lines 3171--3176). The Phase-2 workflows simulate 200 collisions per crossing
-(\path{relval_steps.py}, line 4617); the modifier that carries the Phase-2 tracking settings is named
-\code{trackingPhase2PU140}. The files of the iterations are in \path{RecoTracker/IterativeTracking/python}.
+\begin{pitfall}[\code{generalTracks} is not a high-purity collection]
+The merger keeps every track of loose quality or better (\code{minQuality = 'loose'} of \code{earlyGeneralTracks},
+\code{params\_16\_Track.txt}, lines 514--546; the default of
+\path{RecoTracker/FinalTrackSelectors/plugins/TrackCollectionMerger.cc}, line 66), so \code{generalTracks} holds 261
+tracks that are not of high purity, 155 of them fakes. An analysis that loops over the collection without asking
+\code{quality(highPurity)} gets 287 fakes in 1957 tracks (15\,\%) instead of 132 in 1696 (8\,\%). In the cone of our
+$b$ jet it gets 4 tracks more, one of them a fake of $0.51\GeV$ that misses the beam line by 52 standard deviations,
+the kind of track a $b$ tagger takes for a displaced one.
+\end{pitfall}
 
-\textbf{Six iterations instead of eleven, and every seed is made in the pixels.} Our 2025 job ran the eleven iterations
-of this chapter, the two muon-seeded steps and the \code{DisplacedRegionalStep}. The Phase-2 list has six,
-\code{InitialStep}, \code{HighPtTripletStep}, \code{LowPtQuadStep}, \code{LowPtTripletStep}, \code{DetachedQuadStep} and
-\code{PixelPairStep} (\path{iterativeTkConfig.py}, lines 56--63), plus the two muon-seeded steps. All their seeding
-layers are pixel layers: the outer tracker of 2S and PS modules never starts a track (a \code{PixelLessStep} comes back
-only with the process modifier \code{vectorHits}, line 65, which the era does not contain). A seed of the six iterations
-must point back to within $0.9\cm$ of the beam line at most (\path{DetachedQuadStep_cff.py}, lines 37--41), against
-$6\cm$ for the pairs of \code{TobTecStep} in 2025 (\path{TobTecStep_cff.py}, line 162): a track that passes further from
-the beam line, as the daughters of a $K^0_S$ or a $\Lambda$ can, is seeded by none of them. In our event the $K^0_S$ of
-the $b$ jet decayed at $r=3.29\cm$ and its $\pi^-$ was found by \code{highPtTripletStep} (step~4). The inner tracker has
-12 forward disks per side (\code{ITDisc1} \ldots{} \code{ITDisc12}, lines 52--63 of
-\path{Geometry/TrackerCommonData/data/PhaseII/Tracker_DD4hep_compatible_IT711_2023_05/pixelStructureTopology.xml}); the
-quadruplets of the first iteration stop at disk 8, the others are commented out as ``removed as redunant and covering
-effectively only eta>4 (here for documentation, to be optimized after TDR)''
-(\path{RecoTracker/TkSeedingLayers/python/PixelLayerQuadruplets_cfi.py}, line 34). A jet like our $\bar{b}$ jet at
-$\eta=-3.75$, outside the Run-3 tracker, would have tracks in Phase-2: the high-purity cut of the first iteration keeps
-$\abseta<4.1$ (\path{InitialStep_cff.py}, lines 417--418).
-
-\textbf{Higher thresholds, and no protection against a crowded event.} The minimum \pt{} of the seeds (the \code{ptMin}
-of the tracking regions, 2025 then Phase-2) rises: \code{InitialStep} 0.5 and $0.6\GeV$ (\path{InitialStep_cff.py},
-lines 38, 44), \code{HighPtTripletStep} 0.55 and $0.7\GeV$ (\path{HighPtTripletStep_cff.py}, lines 67, 71),
-\code{LowPtQuadStep} 0.15 and $0.35\GeV$ (\path{LowPtQuadStep_cff.py}, lines 31, 36), \code{LowPtTripletStep} 0.2 and
-$0.4\GeV$ (\path{LowPtTripletStep_cff.py}, lines 65--66), \code{DetachedQuadStep} 0.3 and $0.45\GeV$
-(\path{DetachedQuadStep_cff.py}, lines 31, 38); \code{PixelPairStep} stays at $0.6\GeV$. The lowest seed threshold of
-the job goes from 0.15 to $0.35\GeV$, and no file says why. The check that would stop the seeding of an event with too
-many clusters is off, in our job as in Phase-2: ``Disable too many clusters check until we have an updated cut string
-for phase1 and phase2'', both lines marked \code{\# FIXME}
-(\path{RecoTracker/TkSeedGenerator/python/trackerClusterCheck_cfi.py}, lines 6--8); the cut kept in both dumps still
-counts strip clusters (\code{strip < 400000 \&\& pixel < 40000 \&\& \ldots}), which the Phase-2 job does not make. The
-search window of the inside-out muon-seeded step is ``\code{MaxChi2 = 80.0, \#\# was 30 \#\# TO BE TUNED}'' in our job
-(\path{MuonSeededStep_cff.py}, line 37), and 400 in Phase-2 (line 44).
-
-\textbf{No mkFit and no neural network in Phase-2.} In our 2025 job mkFit finds the tracks of \code{InitialStep},
-\code{HighPtTripletStep}, \code{DetachedQuadStep}, \code{DetachedTripletStep} and \code{PixelLessStep}
-(\path{ModifierChain_trackingMkFitProd_cff.py}, lines 12--20, inherited from \path{Era_Run2_2017_cff.py}, line 33), and
-a deep neural network, \code{TrackTfClassifier}, scores the tracks of every iteration. Its models are files of the
-release, named in \path{trackSelectionTf_cfi.py} (lines 4, 8) and \path{trackSelectionTf_CKF_cfi.py} (line 5) of
-\path{RecoTracker/FinalTrackSelectors/python}: \path{MkFit_Run3_12_5_0_pre5.pb} for most iterations,
-\path{CKF_Run3_12_5_0_pre5.pb} for \code{LowPtQuadStep} and \code{LowPtTripletStep}, and
-\path{MkFitPixelLessOnly_Run3_12_5_0_pre5.pb} for \code{PixelLessStep}. The Phase-2 era starts from
-\code{Run3\_noMkFit}, Run~3 without \code{trackingMkFitProd} (\path{Era_Run3_noMkFit_cff.py}, line 6): every track is
-built by the Kalman filter. The merger of its iterations (\code{earlyGeneralTracks}) reads, instead of the classifiers,
-\code{MultiTrackSelector} modules: three sets of fixed cuts (loose, tight, high purity) on $\chi^2/\mathrm{ndof}$,
-layers, lost layers and impact parameters, under ``\code{\# For LowPU and Phase2PU140}'' (\path{InitialStep_cff.py},
-lines 365--430; $\chi^2/\mathrm{ndof}<2.0$, 1.4, 1.2 for \code{InitialStep}), with no sample or date for the numbers.
-mkFit exists for Phase-2 only in the side workflow \code{\_trackingMkFitPhase2}, for the first iteration and without a
-pileup version (\code{PU = []}; \path{upgradeWorkflowComponents.py}, lines 474--493), the line-segment tracking LST only
-in tracking-only \code{TTbar\_14TeV} workflows of two iterations (lines 495--550).
-
-\textbf{Nothing for the dense core of a jet.} In 2025 the pixel clusters that two close tracks merge are split near
-calorimeter jets above $200\GeV$ (\code{siPixelClusters} is a \code{JetCoreClusterSplitter},
-\path{RecoLocalTracker/SubCollectionProducers/python/jetCoreClusterSplitter_cfi.py}, line 8), and the
-\code{JetCoreRegionalStep} seeds around jets above $100\GeV$, in the barrel with a neural network (DeepCore,
-\path{DeepCoreSeedGenerator_TrainedModel_barrel_2023.pb} in the dump); neither acted on our event, whose calorimeter
-jets are below $100\GeV$ in the tracker. The Phase-2 era excludes \code{seedingDeepCore}
-(\path{Era_Phase2_cff.py}, line 23), \code{siPixelClusters} is the plain clusterizer
-(\path{InitialStepPreSplitting_cff.py}, line 316), and the jet-core step runs only with the modifier
-\code{jetCoreInPhase2} (\path{iterativeTkConfig.py}, lines 71--72) of the side workflow \code{\_JetCore}
-(\path{upgradeWorkflowComponents.py}, lines 2145--2166). The merger still names \code{jetCoreRegionalStepTracks} among
-its seven inputs (\path{RecoTracker/FinalTrackSelectors/python/earlyGeneralTracks_cfi.py}, line 90), and replaces it by
-an empty collection with the warning ``TrackCollection \ldots{} not found'' (\path{plugins/TrackListMerger.cc}, lines
-372--377).
-
-\textbf{A perfectly aligned tracker, and payloads of 2013 and 2020.} The Phase-2 global tag reads
-\path{TrackerAlignment_Upgrade2026_T33_design_v1} and \path{TrackerAlignmentErrorsExtended_Upgrade2026_T33_design_v1}
-(\code{conddb list 150X\_mcRun4\_realistic\_v1}), and all $43\,600\times21$ numbers of the alignment errors are zero
-(\code{conddb dump}): the hits of the Phase-2 relvals get no uncertainty for the position of their module. Our 2025
-global tag reads \path{TrackerAlignment_Run3MC_2025_EOY_v1} and
-\path{TrackerAlignmentExtendedErrors_Run3MC_2023_rereco_v2}, with errors for its 20\,292 modules (the $x$--$x$ term has
-a median of $8.1\times10^{-7}\cm^2$, about $9\um$). The Lorentz angle of the outer tracker is one number,
-$\tan\theta_L/B=0.07$ per tesla, for all 26\,400 entries of \path{SiPhase2OuterTrackerLorentzAngle_v0_mc}, inserted on
-25 August 2020. The boosted decision tree that merges the two halves of a split track (\code{forestLabel =
-MVADuplicate}) is \path{GBRForest_MVADuplicate_v0_offline} in both global tags, one interval of validity inserted on 13
-May 2013 (\code{conddb list}).
+\begin{phasetwo}[tracks up to $\abseta=4$, but the forward seeding is provisional]
+The Phase-2 inner tracker has 12 forward disks per side (\code{ITDisc1} \ldots{} \code{ITDisc12}, lines 52--63 of
+\path{Geometry/TrackerCommonData/data/PhaseII/Tracker_DD4hep_compatible_IT711_2023_05/pixelStructureTopology.xml}, the
+tracker of \code{Run4D110}), and the high-purity cut of its first iteration keeps $\abseta<4.1$
+(\path{InitialStep_cff.py}, lines 417--418): a jet like our $\bar b$ jet at $\eta=-3.75$, without a track in 2025, would
+have tracks. But the quadruplets of the first iteration stop at disk 8; those with disks 9 to 12 are commented out as
+``removed as redunant and covering effectively only eta>4 (here for documentation, to be optimized after TDR)''
+(\path{RecoTracker/TkSeedingLayers/python/PixelLayerQuadruplets_cfi.py}, line 34), and the cone of such a jet reaches
+$\abseta=4.15$. How the forward tracks behave at 200 collisions per crossing, and what particle flow makes of them in
+the HF, the book cannot test with a Phase-2 job.
+\end{phasetwo}

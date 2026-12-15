@@ -1,10 +1,14 @@
 % chapter_20_PFBlock.tex -- chapter 20 of the JitJet book: the elements of particle flow, the links between them and the
-% blocks they make. A reconstruction-step chapter (Rule L1: the layout of a checkpoint chapter, Rule G, for a stage that
-% neither changes the energy nor decides whether the event is kept: B1, B2, one section per step, B4, B5).
-% Kind of stage: E0. ONE sample: the mixed event (Rule H).
-% Input (Rule E): test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO job of the book runs in chapter 15).
-% Every number comes from test/20_PFBlock/out/ (pfblocks_20_PFBlock.txt, ledger_20_PFBlock.txt, params_20_PFBlock.txt,
-% block_20_PFBlock.log, the PNG pages of block_20_PFBlock.pdf); the companion doc/chapter/chapter_20_PFBlock.md lists them.
+% blocks they make. Constitution V2: B1, B2, three steps, each ending with one take-away, its pitfalls (yellow) and
+% Phase-2 open problems (red); no B4 ([E0]): the energy of the elements is told in step 1, what the blocks of the jets
+% hold in step 3. ONE sample: the mixed event (Rule H). Input: test/15_CaloHit/out/step7_RECO_15_CaloHit.root (the RECO
+% job of the book runs in chapter 15) and the small job test/20_PFBlock/pfTracks_20_PFBlock_cfg.py (the tracks
+% extrapolated to the calorimeters, which the RECO file does not keep). Every number comes from test/20_PFBlock/out/
+% (pfblocks_20_PFBlock.txt, ledger_20_PFBlock.txt, params_20_PFBlock.txt, block_20_PFBlock.log, the PNG pages of
+% block_20_PFBlock.pdf), the scripts inlined in the companion or the release CMSSW_15_0_5; the companion
+% doc/chapter/chapter_20_PFBlock.md lists them.
+% This chapter explains the link algorithms once (trajectory points, KD-trees, the link tests and distances, the
+% blocks); chapter 21 points here.
 
 \chapter{\Ezero{} 20 -- PFBlock: tracks and clusters linked into blocks}
 \label{ch:20_PFBlock}
@@ -15,19 +19,20 @@ A charged pion of our $b$ jet leaves a track in the tracker, a little energy in 
 HCAL; a photon leaves only an ECAL cluster; an electron a track, an ECAL cluster and a trail of bremsstrahlung photons.
 \emph{Particle flow} rebuilds the particles of the event by putting these pieces back together: it uses the momentum of
 the track where the tracker measures well, the ECAL for photons, and the HCAL only for what the tracks do not explain
-(chapter~21, PFCand). Before it can decide what each piece is, it has to know which pieces may belong together. That is
-this chapter: the \emph{block} producer collects the pieces, called \emph{elements}, asks of each pair whether they
-could come from the same particle, a \emph{link}, and joins the elements connected by links into \emph{blocks}. The
-algorithm of chapter~21 then works block by block, never across two.
+(chapter~\ref{ch:21_PFCand}). Before it can decide what each piece is, it has to know which pieces may belong together.
+That is this chapter: the \emph{block} producer collects the pieces, called \emph{elements}, asks of each pair whether
+they could come from the same particle, a \emph{link}, and joins the elements connected by links into \emph{blocks}.
+The algorithm of chapter~\ref{ch:21_PFCand} then works block by block, never across two.
 
-No energy is added or removed (\Ezero{}): every track and every cluster of chapters~\ref{ch:16_Track}
-and~\ref{ch:19_PFCluster} becomes exactly one element of exactly one block, except three tracks that are not trusted.
+No energy is added or removed (\Ezero{}): every cluster of chapter~\ref{ch:19_PFCluster} and every track of high purity
+of chapter~\ref{ch:16_Track} becomes exactly one element of exactly one block, except three tracks that are not trusted.
 What the chapter decides is the \emph{grouping}: which track will be compared with which cluster. Too tight, and a pion
 whose shower lands a cell away is split from it, and its energy is counted twice, once from the track and once as a
 neutral hadron. Too loose, and the blocks swallow the clusters of neighbouring particles, of pileup among them.
 
-The chapter has three steps (figure~\ref{fig:20_chain}, table~\ref{tab:20_glance}): the elements (step~1), the links
-(step~2) and the blocks (step~3).
+The chapter has three steps (figure~\ref{fig:20_chain}): the elements (step~1), the links (step~2) and the blocks
+(step~3). The link algorithms, the extrapolation of the tracks into the calorimeters and the distances that
+chapter~\ref{ch:21_PFCand} reads are explained here, in step~2.
 
 \begin{figure}[!htb]
 \centering
@@ -51,27 +56,11 @@ linkers test the pairs of elements, and the elements connected by links make one
 \label{fig:20_chain}
 \end{figure}
 
-\begin{table}[!htb]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{The particle-flow block at a glance, for our event (\code{pfblocks\_20\_PFBlock.txt},
-\code{ledger\_20\_PFBlock.txt}).}
-\label{tab:20_glance}
-\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.8cm}@{}}
-\toprule
-step & what & how & in our event \\
-\midrule
-1 & the elements & ten importers turn the tracks, the GSF tracks with their bremsstrahlung, the conversions and the clusters into elements; a test of the \pt{} resolution for the tracks & 7258 elements: 1695 tracks (of 1696 of high purity, 3 dropped, 2 conversion legs added), 7 GSF tracks and 81 brems, 2 superclusters, 201 ECAL, 197 HCAL, 6 HO, 1355 HF and 3714 preshower clusters \\
-2 & the links & a linker per pair of kinds: the track extrapolated into the calorimeter must fall in the cells of the cluster; HF EM and HAD of one tower; the distance of each link & 2177 links: 1250 track--HCAL, 70 track--ECAL, 556 HF EM--HAD; 466 tracks link to nothing, no track reaches the HF \\
-3 & the blocks & the elements joined through their links into connected groups & 5150 blocks, 4454 of one element; the $b$ jet in 28 blocks, the $\bar b$ jet in 18 HF blocks; five blocks of 95 to 255 elements around the HCAL endcap rings \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{From the previous chapter}
 
 No job of its own for the blocks: the offline reconstruction is one \code{cmsRun} job, run in
-chapter~\ref{ch:15_CaloHit}, and this chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root}
-(Rule E), at \code{particleFlowBlock}. Its inputs are the products of the four chapters before: the 1957 tracks of
+chapter~\ref{ch:15_CaloHit}, and this chapter opens its output, \path{test/15_CaloHit/out/step7_RECO_15_CaloHit.root},
+at \code{particleFlowBlock}. Its inputs are the products of the four chapters before: the 1957 tracks of
 chapter~\ref{ch:16_Track} (\code{generalTracks}, 1696 of high purity, $3934.11\GeV$ of momentum), the vertices of
 chapter~\ref{ch:17_Vertex} (only for the extrapolated tracks), the GSF tracks, superclusters, conversions and muons of
 chapter~\ref{ch:18_Lepton}, and the clusters of chapter~\ref{ch:19_PFCluster}: 201 ECAL clusters of $357.18\GeV$ (the
@@ -80,16 +69,16 @@ corrected energy; raw $289.25\GeV$), 197 HCAL clusters of $2701.90\GeV$, 1355 HF
 collision of the particle that made it.
 
 The blocks are kept in the RECO file (\code{particleFlowBlock}, a vector of \code{reco::PFBlock}): each holds its
-elements and the distance of every link. The tracks extrapolated to the calorimeters are not: \code{pfTrack} lives only
-inside the job. A small job of this chapter, \path{test/20_PFBlock/pfTracks_20_PFBlock_cfg.py}, runs the same
-\code{PFTrackProducer} again on the products of the RECO job (its inputs pinned to the process \code{RECO}) and writes
-its 1696 tracks; the points at the ECAL entrance agree with those the block elements carry to within
-$1.5\times10^{-5}\cm$. The script of the chapter, \path{test/20_PFBlock/run_20_PFBlock.sh}, runs this job,
-\path{recoParams.py} (the parameters, \code{params\_20\_PFBlock.txt}) and the two scripts
-\path{pfBlocks_20_PFBlock.py} (the numbers) and \path{blockPages_20_PFBlock.py} (the figures).
+elements and the distance of every link. The tracks extrapolated to the calorimeters, which the analysis of step~2
+needs, are not kept:
+a small job of this chapter, \path{test/20_PFBlock/pfTracks_20_PFBlock_cfg.py}, makes them again (step~1). The script
+of the chapter, \path{test/20_PFBlock/run_20_PFBlock.sh}, runs this job, \path{recoParams.py} (the parameters,
+\code{params\_20\_PFBlock.txt}) and the two scripts \path{pfBlocks_20_PFBlock.py} (the numbers) and
+\path{blockPages_20_PFBlock.py} (the figures).
 
+\FloatBarrier
 \section{Step 1: the elements}
-\label{sec:20_step1}
+\label{sec:20_elements}
 
 \textbf{What the step does.} \code{particleFlowBlock}, a \code{PFBlockProducer}, runs a list of \emph{importers},
 each of which reads one collection and makes elements of a kind (\code{reco::PFBlockElement}): \code{TRACK},
@@ -105,55 +94,18 @@ corrected ECAL clusters with their preshower clusters; and \code{GenericClusterI
 (and the pseudo-clusters of dead HCAL cells, none here), the HO, the HF and the preshower clusters.
 
 A track enters as a \code{reco::PFRecTrack} of \code{pfTrack}: the helix of the track carried through the magnetic field
-to a list of surfaces, the \emph{trajectory points} where the links are tested. They are the point of closest approach,
-the two preshower layers, the ECAL entrance, the \emph{ECAL shower maximum} (a point
+to a list of surfaces, the \emph{trajectory points} where the links will be tested. They are the point of closest
+approach, the two preshower layers, the ECAL entrance, the \emph{ECAL shower maximum} (a point
 $0.89\cm\times(7.3+\ln E/\mathrm{GeV})$ inside the ECAL along the direction of the track, where an electromagnetic
-shower of its energy would peak; $4.0$ in place of $7.3$ behind the preshower), the HCAL entrance and exit, the HO and the
-HF entrance (\path{RecoParticleFlow/PFTracking/src/PFTrackTransformer.cc}, the depth in
-\path{DataFormats/ParticleFlowReco/interface/PFCluster.h}).
-
-\textbf{The parameters} (\code{params\_20\_PFBlock.txt}). The clusters are imported as they are. The tracks are
-tested. \code{GeneralTracksImporter} takes the tracks of high purity (\code{trackQuality = highPurity}) whose
-\pt{} is measured well enough to be compared with a calorimeter: with hits in at least 3 layers
-(\code{NHitCuts\_byTrackAlgo}, 3 for every iteration) and
-\begin{equation*}
-\frac{\sigma_{\pt}}{\pt} < c\,\sigma_\mathrm{had},\qquad
-\sigma_\mathrm{had}=\frac{\sqrt{1.20^2/(p/\mathrm{GeV})+0.06^2}}{1+n_\mathrm{lost}},
-\end{equation*}
-the relative resolution of a hadron calorimeter, $120\%/\sqrt{E}\oplus6\%$, divided by one plus the number of hits
-missing along the track; $c=10$ for the iterations of the tracking and 5 for the muon-seeded ones
-(\code{DPtOverPtCuts\_byTrackAlgo} = 10, 10, 10, 10, 10, 5;
-\path{RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc}, lines 248--262). A track that would fail is still
-imported if it belongs to a muon of \code{muons1stStep} (chapter~\ref{ch:18_Lepton}) with a valid track of
-$\sigma_{\pt}/\pt<1$ (\code{muonMaxDPtOPt}). The superclusters need $\pt>10\GeV$ and $H/E<0.5$
-(\code{minSuperClusterPt}, \code{maximumHoverE}).
-
-\begin{plainwords}
-A track of high purity is a real particle; the test asks something else: is its momentum known better than the
-calorimeter would measure the same particle? A track with two layers of hits and a $\pt$ error larger than the $\pt$
-itself would only spoil the comparison of chapter~21; the calorimeter will measure that particle instead.
-\end{plainwords}
-
-\textbf{The numbers of the event} (table~\ref{tab:20_elements}, figure~\ref{fig:20_elements}). 7258 elements. Of the
-1696 tracks of high purity, 1693 pass; the three that fail are tracks of \code{highPtTripletStep} with hits in only 2
-layers: one of $p=68.01\GeV$ ($\pt=8.40\GeV$) whose $\sigma_{\pt}/\pt=29.8$ fails the resolution test too (the cut is
-1.57), and two soft ones ($p=2.99$ and $1.03\GeV$) that fail only the layers. The $72.03\GeV$ of momentum they carry
-will be seen by the calorimeters alone. Two tracks that are not of high purity come in the other way: the legs of a
-photon conversion ($p$ of $3.15\GeV$ together), brought by \code{ConversionTrackImporter}. 1695 track elements of
-$3865.22\GeV$; by iteration, 471 of the initial step, 422 of the low-\pt{} quadruplets, 251 of the high-\pt{}
-triplets, down to 2 of the muon-seeded step. Eight are flagged as legs of conversions; six carry a muon reference, all
-soft ($\pt=0.74$ to $1.46\GeV$, $|\eta|$ from 1.88 to 2.09): the muons of other crossings of
-chapter~\ref{ch:18_Lepton}.
-
-Not every track reaches the calorimeters. 1430 of the 1695 have a point at the ECAL shower maximum, 1305 at the HCAL
-entrance; the 265 others curl up in the field before (the largest \pt{} among them $0.746\GeV$, the median
-$0.291\GeV$; in the barrel, the softest track that gets there has $\pt=0.202\GeV$). Their element is there, with no
-point to link: they will end up alone in a block. The seven GSF tracks bring 81 brems and the two superclusters of the
-two ECAL-driven ones ($E_T=4.19$ and $7.71\GeV$, both of pileup). The supercluster importer itself takes none: of the
-seven superclusters of chapter~\ref{ch:18_Lepton}, only one is above $\pt=10\GeV$, the $46.24\GeV$ of the converted
-photon of the $b$ jet, and its $H/E$ (1.09 as chapter~\ref{ch:18_Lepton} computed it) is far above 0.5. Its crystals
-are there anyway, as ECAL clusters. One of the GSF tracks is the electron of that conversion: $p=30.80\GeV$,
-$\pt=12.34\GeV$, with 15 brems.
+shower of its energy would peak; $4.0$ in place of $7.3$ behind the preshower), the HCAL entrance and exit, the HO
+(only above $\pt=3\GeV$) and the HF entrance, reached in a straight line
+(\path{RecoParticleFlow/PFTracking/src/PFTrackTransformer.cc}, lines 112--230; the depth in
+\path{DataFormats/ParticleFlowReco/interface/PFCluster.h}, lines 155--158). The surfaces are cylinders, not the
+detector: the ECAL entrance at $R=129.0\cm$ or $|z|=320.9\cm$, the HCAL entrance at $R=177.5\cm$ or, in the endcap,
+$|z|=400.458\cm$, the exit at $R=263.9\cm$ or $|z|=554.1\cm$
+(\path{CommonTools/BaseParticlePropagator/src/BaseParticlePropagator.cc}, lines 450--543). The RECO file does not keep
+\code{pfTrack}; the small job of the chapter runs the same \code{PFTrackProducer} again on the products of the RECO job
+and writes its 1696 tracks, whose ECAL entrance agrees with the one the block elements carry to $1.5\times10^{-5}\cm$.
 
 \begin{table}[!htb]
 \centering\small
@@ -180,18 +132,121 @@ HFHAD & 693 & 25769.40 & 804.60 & 0 & 16 & \code{particleFlowClusterHF} \\
 \end{tabular}
 \end{table}
 
+\textbf{The parameters} (\code{params\_20\_PFBlock.txt}). The clusters are imported as they are. The tracks are
+tested. \code{GeneralTracksImporter} takes the tracks of high purity (\code{trackQuality = highPurity}) whose
+\pt{} is measured well enough to be compared with a calorimeter: with hits in at least 3 layers
+(\code{NHitCuts\_byTrackAlgo}, 3 for every iteration) and
+\begin{equation*}
+\frac{\sigma_{\pt}}{\pt} < c\,\sigma_\mathrm{had},\qquad
+\sigma_\mathrm{had}=\frac{\sqrt{1.20^2/(p/\mathrm{GeV})+0.06^2}}{1+n_\mathrm{lost}},
+\end{equation*}
+the relative resolution of a hadron calorimeter, $120\%/\sqrt{E}\oplus6\%$, divided by one plus the number of hits
+missing along the track; $c=10$ for the iterations of the tracking and 5 for the muon-seeded ones
+(\code{DPtOverPtCuts\_byTrackAlgo} = 10, 10, 10, 10, 10, 5, one entry per group of iterations;
+\path{RecoParticleFlow/PFTracking/src/PFTrackAlgoTools.cc}, lines 6--43 and 248--262). A track that would fail is still
+imported if it belongs to a muon of \code{muons1stStep} (chapter~\ref{ch:18_Lepton}) with a valid track of
+$\sigma_{\pt}/\pt<1$ (\code{muonMaxDPtOPt}). The superclusters need $\pt>10\GeV$ and $H/E<0.5$
+(\code{minSuperClusterPt}, \code{maximumHoverE}).
+
+\begin{plainwords}[Why a good track can be turned away]
+A track of high purity is a real particle; the test asks something else: is its momentum known better than the
+calorimeter would measure the same particle? A track with two layers of hits and a \pt{} error larger than the \pt{}
+itself would only spoil the comparison of chapter~\ref{ch:21_PFCand}; the calorimeter will measure that particle
+instead.
+\end{plainwords}
+
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=\textwidth]{20_PFBlock/out/block_20_PFBlock_elements_run1_event1.png}
 \caption{Step 1: the elements of the event in $\eta$--$\phi$: the tracks at the ECAL shower maximum (black dots), the
 ECAL (green), HCAL (blue), HF EM (orange) and HF HAD (red) clusters and the HO clusters, marker size growing with the
-energy. Circles: the generator jets of the signal. The tracks stop at $|\eta|=2.5$; beyond, the HF clusters of the
+energy. Circles: the generator jets of the signal. The tracks stop at $\abseta=2.5$; beyond, the HF clusters of the
 pileup fill every tower.}
 \label{fig:20_elements}
 \end{figure}
 
+\textbf{The numbers of the event} (table~\ref{tab:20_elements}, figure~\ref{fig:20_elements}). 7258 elements. Of the
+1696 tracks of high purity, 1693 pass; the three that fail are tracks of \code{highPtTripletStep} with hits in only 2
+layers: one of $p=68.01\GeV$ ($\pt=8.40\GeV$) whose $\sigma_{\pt}/\pt=29.8$ fails the resolution test too (the cut is
+1.57), and two soft ones ($p=2.99$ and $1.03\GeV$) that fail only the layers. Two tracks that are not of high purity
+come in the other way: the legs of a photon conversion ($p$ of $3.15\GeV$ together), brought by
+\code{ConversionTrackImporter}. 1695 track elements; by iteration, 471 of the initial step, 422 of the low-\pt{}
+quadruplets, 251 of the high-\pt{} triplets, down to 2 of the muon-seeded step. Eight are flagged as legs of
+conversions; six carry a muon reference, all soft ($\pt=0.74$ to $1.46\GeV$, \abseta{} from 1.88 to 2.09): the muons of
+other crossings of chapter~\ref{ch:18_Lepton}.
+
+\textbf{The energy.} Nothing is added and nothing removed: every cluster of chapter~\ref{ch:19_PFCluster} is one
+element, $43\,882.81\GeV$ of calorimeter energy before and after (ECAL $357.18$, HCAL $2701.90$, HF $40\,821.59$, HO
+$2.13$, preshower $1.85\GeV$). The tracks of high purity carry $3934.11\GeV$ of momentum, the track elements
+$3865.22\GeV$: $72.03\GeV$ not imported, $3.15\GeV$ of conversion legs added. The particles of the three tracks are not
+lost: the calorimeters still hold their energy, and will measure them alone.
+
+Not every track reaches the calorimeters. 1430 of the 1695 have a point at the ECAL shower maximum, 1305 at the HCAL
+entrance; the 265 others curl up in the field before (the largest \pt{} among them $0.746\GeV$, the median
+$0.291\GeV$; in the barrel, the softest track that gets there has $\pt=0.202\GeV$). Their element is there, with no
+point to link: they will end up alone in a block. The seven GSF tracks bring 81 brems and the two superclusters of the
+two ECAL-driven ones ($E_T=4.19$ and $7.71\GeV$, both of pileup). The supercluster importer itself takes none: of the
+seven superclusters of chapter~\ref{ch:18_Lepton}, only one is above $\pt=10\GeV$, the $46.24\GeV$ of the converted
+photon of the $b$ jet, and its $H/E$ (1.09 as chapter~\ref{ch:18_Lepton} computed it) is far above 0.5. Its crystals
+are there anyway, as ECAL clusters. One of the GSF tracks is the electron of that conversion: $p=30.80\GeV$,
+$\pt=12.34\GeV$, with 15 brems.
+
+\begin{takeaway}
+The importers turn the event into 7258 elements: 1695 tracks extrapolated to the calorimeters, 7 GSF tracks with 81
+brems, 2 superclusters and 5473 clusters. Every cluster enters once, so the $43\,882.81\GeV$ of calorimeter energy is
+all there; of the tracks, three of high purity are turned away by the resolution test ($72.03\GeV$ that the
+calorimeters alone will measure) and two conversion legs come in. About one track in six (265) curls up before the ECAL
+and can link to nothing.
+\end{takeaway}
+
+\begin{pitfall}[the displaced iteration of 2025 is not in the tables of the track test]
+The cut of the resolution test and the number of layers are looked up by iteration in two \code{switch} statements
+(\path{PFTrackAlgoTools.cc}, lines 6--43 and 46--84). \code{displacedRegionalStep}, an iteration of the 2025 tracking
+(chapter~\ref{ch:16_Track}; value 26 in \path{DataFormats/TrackReco/interface/TrackBase.h}, line 117), is in neither:
+it falls to \code{default}, the last entry, which is the one of the muon-seeded steps. Its tracks get the cut $c=5$,
+not the 10 of the other iterations. In our event its 14 tracks of high purity ($\pt=0.49$ to $1.61\GeV$) all pass, the
+largest $\sigma_{\pt}/\pt$ at $0.05\,\sigma_\mathrm{had}$, so no number of this chapter changes. The same missing case
+gives these tracks an error scale of $10^9$ in the particle-flow algorithm (\path{PFTrackAlgoTools.cc}, line 113):
+there they are the first to be dropped (section~\ref{sec:21_chg}).
+\end{pitfall}
+
+\begin{phasetwo}[the endcap goes to TICL, and what TICL leaves finds nothing to link to]
+This box and the others of the chapter compare the RECO configuration of chapter~\ref{ch:15_CaloHit} with that of the
+default Phase-2 version \code{Run4D110} (era \code{Phase2C17I13M9}) in CMSSW\_15\_0\_5, module by module (the
+companion lists the comparison). The modules that feed the block (\code{pfTrack}, \code{pfTrackElec},
+\code{pfConversions}, \code{pfDisplacedTrackerVertex}, the HCAL, HF, HO and preshower clusters) are the same;
+\code{particleFlowBlock} differs by three modifiers of \path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}.
+The first (\code{phase2\_hgcal}, lines 15--38) makes the four track importers drop every track that a \code{pfTICL}
+candidate carries (\code{vetoMode = 2}, line 32; \path{GeneralTracksImporter.cc}, lines 87--94 and 187--197): TICL, the
+reconstruction of the High-Granularity CALorimeter (HGCAL) of the Phase-2 endcaps, takes the non-muon tracks with
+\code{1.48 < abs(eta) < 3.0 \&\& pt > 1.}, of high purity and with fewer than 5 missing outer hits, with or without a
+shower (\path{RecoHGCal/TICL/plugins/LinkingAlgoByDirectionGeometric.cc}, lines 295 and 571--573;
+\path{TrackstersMergeProducer.cc}, line 407). The endcap tracks it leaves stay in the block, where no endcap calorimeter
+awaits them: no importer reads an HGCAL collection, and the calorimeters of D110 have no ECAL endcap and no preshower
+(\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py}, lines 22--31). The GSF importer, to
+``explicitly veto HGCal super clusters'', skips the whole GSF track of an HGCAL electron with its brems
+(\path{GSFTrackImporter.cc}, lines 37 and 47--50). Of the 29 tracks of our $b$ jet, the 12 with $1.48<\abseta<3.0$ and
+$\pt>1\GeV$ ($56.58\GeV$, all the hard ones) would leave the block for \code{pfTICL}, and 11 softer ones would find no
+endcap cluster. And half of our 7258 elements are preshower clusters, whose importer and links stay configured in
+Phase-2 for a preshower that D110 does not have.
+\end{phasetwo}
+
+\begin{phasetwo}[the track test and the supercluster veto of Run~2 at 200 collisions]
+The test of the tracks is unchanged: the cuts 10, 10, 10, 10, 10, 5 and the 3 layers
+(\path{plugins/PFBlockProducer.cc}, lines 115--116), against the $120\%/\sqrt{E}\oplus6\%$ of a Run-2 hadron
+calorimeter written in the code (\path{PFTrackAlgoTools.cc}, line 251). The Phase-2 iterations and its muon-seeded steps
+are all named in the tables; entries 2 to 4 serve the mixed-triplet, pixel-less and TOB--TEC steps of our 2025 job,
+which Phase-2 does not run. The superclusters still enter above $\pt=10\GeV$ with $H/E<0.5$, unless $\pt>100\GeV$
+(\path{PFBlockProducer.cc}, lines 78--80; \path{SuperClusterImporter.cc}, lines 133--136), the \pt{} taken from the
+centre of the detector, not the vertex (lines 20--23); $H$ sums the HCAL energy behind the seed crystal above the
+HCAL PF thresholds (lines 112--134), which in Phase-2 are the hardcoded ones, lower than ours in the barrel
+(chapter~\ref{ch:19_PFCluster}). Lower thresholds and three times the pileup raise $H$, and a supercluster between 10 and
+$100\GeV$ fails $H/E<0.5$ more often; in our event the importer took none.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 2: the links}
-\label{sec:20_step2}
+\label{sec:20_links}
 
 \textbf{What the step does.} For each pair of kinds that may come from one particle there is a \emph{linker}
 (\code{linkDefinitions}): \code{TRACK:ECAL}, \code{TRACK:HCAL}, \code{TRACK:HO}, \code{ECAL:HCAL}, \code{HCAL:HO},
@@ -204,43 +259,50 @@ the distance is $\Delta R$ in $\eta$--$\phi$ between the point and the position 
 for \code{PS:ECAL}, \code{TRACK:ECAL} and \code{TRACK:HCAL} (\code{useKDTree = True}) the cells are first put in a
 \emph{KD-tree}, a search tree in $\eta$--$\phi$, and each track only looks at the cells in a window around it.
 
+\begin{plainwords}[A KD-tree in plain words]
+Put the cells of all the clusters as dots on the $\eta$--$\phi$ map. The tree cuts the map in two at the median $\eta$
+of the dots, each half in two at the median $\phi$ of its dots, and so on, until each piece holds one dot
+(\path{CommonTools/RecoAlgos/interface/KDTreeLinkerAlgo.h}). A track then walks down only the branches whose pieces
+overlap a window around its point, and tests the few cells it finds there, instead of every cell of the event.
+\end{plainwords}
+
 \begin{itemize}[leftmargin=*, itemsep=1pt]
 \item \code{TRACK:ECAL}: the point at the ECAL shower maximum. In the barrel it must lie within a crystal enlarged by a
 factor $2+1/(n\min(1,\pt/2\GeV))$ in $\eta$ and $\phi$, for a cluster of $n$ crystals: twice the crystal for a hard
 track, more for a small cluster or a soft track whose extrapolation is less certain; in the endcap, where the crystals
-sit on an $x$--$y$ grid, the corners of the crystal are pushed out by $1+0.5/(n\min(1,\pt/2\GeV))$ times their distance
-from its centre.
+sit on an $x$--$y$ grid, each corner of the crystal is moved outward by $1+0.5/(n\min(1,\pt/2\GeV))$ times its distance
+from the centre (\path{LinkByRecHit.cc}, lines 238--254 and 304--308).
 \item \code{TRACK:HCAL}: the point a tenth of the way from the HCAL entrance to the exit, near the start of a hadron
-shower. Each HCAL cell is enlarged by $1.5+0.5/n$, plus a fifth of the change of $\eta$ (of $\phi$) of the track
-between entrance and exit. Of all the HCAL clusters a track may link to, it keeps the nearest only
-(\code{nMaxHcalLinksPerTrack = 1}), unless it comes from a displaced vertex or a conversion.
-\item \code{HFEM:HFHAD}: an EM and a HAD cluster whose positions agree to $0.1\cm^2$ in $x^2+y^2$: in practice, the
-two cluster types of one HF tower (chapter~\ref{ch:19_PFCluster}). No track reaches the HF: the tracker stops at
-$|\eta|=2.5$.
-\item \code{ECAL:HCAL}: only for ECAL clusters beyond $|\eta|=2.5$ (\code{minAbsEtaEcal}), and within $\Delta R<0.2$,
+shower (``between 0 and $\sim$1 interaction length'', lines 99--107). Each HCAL cell is enlarged by $1.5+0.5/n$, plus a
+fifth of the change of $\eta$ (of $\phi$) of the track between entrance and exit. Of all the HCAL clusters a track may
+link to, it keeps the nearest only (\code{nMaxHcalLinksPerTrack = 1}), unless it is linked to a displaced vertex or a
+conversion.
+\item \code{HFEM:HFHAD}: an EM and a HAD cluster whose positions agree to $0.1\cm^2$ in $x^2+y^2$, $3.2\mm$, under the
+comment ``less than one mm'' (lines 505--516): in practice, the two cluster types of one HF tower
+(chapter~\ref{ch:19_PFCluster}). No track reaches the HF in 2025: the tracker stops at $\abseta=2.5$.
+\item \code{ECAL:HCAL}: only for ECAL clusters beyond $\abseta=2.5$ (\code{minAbsEtaEcal}), and within $\Delta R<0.2$,
 where no track can tell that the two belong together.
 \item \code{PS1:ECAL}, \code{PS2:ECAL}: the preshower cluster inside the crystals of the ECAL cluster behind it;
 \code{GSF:BREM}, \code{TRACK:GSF}, \code{SC:ECAL}: the pieces of one electron candidate; \code{BREM:ECAL}: the
-tangent of the GSF track at a brem point, extrapolated to the ECAL; \code{TRACK:TRACK}: two tracks of one conversion,
+tangent of the GSF track at a brem point, extrapolated to the ECAL; \code{GSF:HCAL}: the GSF track at the HCAL
+entrance, with no KD-tree and no limit on the number of links; \code{TRACK:TRACK}: two tracks of one conversion,
 nuclear interaction or $V^0$; \code{ECAL:ECAL}: two clusters of one supercluster.
 \end{itemize}
 
 \textbf{The parameters.} Few are in the python: which pairs have a linker, which use a KD-tree, the trajectory points
 used for the HCAL (\code{HCALEntrance}, \code{HCALExit}), \code{nMaxHcalLinksPerTrack = 1} and \code{minAbsEtaEcal =
-2.5}. The enlargement factors, the depths and the surfaces of the extrapolation are written in the C++ (the open problems
-of section~\ref{sec:20_phase2}).
+2.5}. The enlargement factors, the depths and the surfaces of the extrapolation are written in the C++.
 
 \textbf{The numbers of the event} (table~\ref{tab:20_links}, figure~\ref{fig:20_links}). 2177 links. The tracks are
 the hubs: 1250 links to HCAL clusters, 70 to ECAL clusters. By what they reach, 1159 tracks link to the HCAL only, 54 to
 the ECAL and the HCAL, 16 to the ECAL only, and 466 to nothing: the 265 that never reach the calorimeters, and soft
 tracks of pileup whose energy is below the thresholds of chapter~\ref{ch:19_PFCluster}. The share with a link grows
 with \pt{}: 72\% below $1\GeV$, 75\% from 1 to $3\GeV$, 80\% from 3 to $10\GeV$, and the four tracks above $10\GeV$ all
-link. Four tracks have 9 to 13 HCAL links each: legs of conversions, for which the rule of the nearest cluster does not
-hold; they tie together the largest blocks of step~3. Of the calorimeter energy, the tracks reach 49 of the 201 ECAL
-clusters ($131.26$ of $357.18\GeV$) and 170 of the 197 HCAL clusters ($2650.11$ of $2701.90\GeV$): almost all the
-HCAL energy sits behind tracks. In the HF, 556 EM clusters find their HAD partner of the same tower (106 EM and 137
-HAD stand alone); none is linked to anything else. No ECAL cluster lies beyond $|\eta|=2.5$, so no \code{ECAL:HCAL}
-link is made.
+link. Four tracks have 9 to 13 HCAL links each, all legs of conversions (the yellow box below). Of the calorimeter
+energy, the tracks reach 49 of the 201 ECAL clusters ($131.26$ of $357.18\GeV$) and 170 of the 197 HCAL clusters
+($2650.11$ of $2701.90\GeV$): almost all the HCAL energy sits behind tracks, two thirds of the ECAL energy does not.
+In the HF, 556 EM clusters find their HAD partner of the same tower (106 EM and 137 HAD stand alone); none is linked to
+anything else. No ECAL cluster lies beyond $\abseta=2.5$, so no \code{ECAL:HCAL} link is made.
 
 \begin{table}[!htb]
 \centering\small
@@ -267,17 +329,17 @@ BREM:ECAL & 35 & 0.0005 & 0.0226 & 0.0670 & HCAL:HO & 2 & 0.0510 & 0.1232 & 0.12
 \textbf{A track of the $b$ jet, worked out.} The hardest track of the $b$ jet, a $\pi^+$ of the signal of
 $p=32.35\GeV$ ($\pt=13.21\GeV$), leaves the beam line at $z=3.090\cm$ with $\eta=-1.5444$, $\phi=-2.0813$. The field
 bends it: at the ECAL entrance ($R=144.9\cm$, $z=-320.9\cm$, the endcap) it is at $\eta=-1.5358$, $\phi=-2.1433$; at the
-shower maximum, $9.59\cm$ deeper ($0.89\cm\times(7.3+\ln 32.35)$), at $\phi=-2.1450$; at the HCAL entrance and exit at $\phi=-2.1587$ and $-2.1883$. An
-ECAL cluster of $3.54\GeV$ (2 crystals) is at $\eta=-1.5222$, $\phi=-2.1452$: the point falls inside one of its
-crystals with the corners pushed out by $1+0.5/(2\times1)=1.25$, and the link has the distance $\Delta R=0.0138$. In
-the HCAL, the point a tenth of the way in is at $\eta=-1.5381$, $\phi=-2.1616$; it falls in a cell of a cluster of
+shower maximum, $9.59\cm$ deeper ($0.89\cm\times(7.3+\ln 32.35)$), at $\phi=-2.1450$; at the HCAL entrance and exit
+($|z|=400.5$ and $554.1\cm$) at $\phi=-2.1587$ and $-2.1883$. An ECAL cluster of $3.54\GeV$ (2 crystals) is at
+$\eta=-1.5222$, $\phi=-2.1452$: the point falls inside one of its crystals with the corners moved out by
+$1+0.5/(2\times1)=1.25$ times their distance from the centre, and the link has the distance $\Delta R=0.0138$. In the
+HCAL, the point a tenth of the way in is at $\eta=-1.5381$, $\phi=-2.1616$; it falls in a cell of a cluster of
 $36.77\GeV$ (21 cells, at $\eta=-1.5923$, $\phi=-2.1627$), at $\Delta R=0.0542$. Two links: the pion, its small ECAL
 deposit and its hadron shower. The second track of the jet, the electron of the conversion ($p=28.31\GeV$), meets an
 ECAL cluster of $23.35\GeV$ at $\Delta R=0.0005$: the photon of $44.3\GeV$ of chapter~\ref{ch:18_Lepton}. The fourth, a
 $\pi^-$ of $17.97\GeV$ from the $K^0_S$, links to nothing: its HCAL point falls in no cell of a cluster (the nearest,
 the cluster of $29.11\GeV$, is $\Delta R=0.079$ away), and its ECAL point in no crystal (the nearest cluster, of
-$10.31\GeV$, is 0.036 away). Particle flow will count it from its
-track alone.
+$10.31\GeV$, is 0.036 away). Particle flow will count it from its track alone.
 
 \begin{figure}[!htb]
 \centering
@@ -289,18 +351,97 @@ GSF track of the conversion electron and its brems. Solid lines: links to the EC
 \label{fig:20_links}
 \end{figure}
 
+\begin{takeaway}
+A link is a geometric question: does the extrapolated track fall inside the cells of a cluster, enlarged by a
+tolerance? The event has 2177 links, and the tracks are their hubs. They reach almost all the HCAL energy
+($2650.11$ of $2701.90\GeV$) but only $131.26$ of the $357.18\GeV$ of the ECAL: the rest is mostly photons. A track keeps
+only its nearest HCAL cluster; 466 tracks, most of them soft, link to nothing. In the HF a link only pairs the EM and
+HAD clusters of one tower.
+\end{takeaway}
+
+\begin{pitfall}[a soft conversion leg keeps every HCAL cluster it crosses]
+The rule of the nearest HCAL cluster is skipped for a track ``linked to a displaced vertex'', and a conversion leg is
+one (\path{plugins/kdtrees/KDTreeLinkerTrackHcal.cc}, line 257; \path{PFBlockElementTrack.h}, lines 51--62). Our four
+tracks with many HCAL links are such legs, of $\pt=0.27$ to $0.62\GeV$, and the extrapolation, a helix without
+material, carries them far: the leg at $\eta=0.35$, too soft to reach the barrel calorimeters, spirals along the beam
+to the HCAL endcap face ($|z|=400.5\cm$, at $\eta=1.98$); the one at $\eta=1.95$ has its HCAL exit point at
+$R=8.2\cm$ ($\eta=4.90$), so that its window grows by $0.2\times2.025=0.405$ in $\eta$. The linker has a ``special
+case'' for a looper that ``can exit the barrel inwards'', but it compares \code{position().R()}, the distance from the
+centre in three dimensions: our legs exit at a smaller radius but farther from the centre ($554$ against $403\cm$), and
+it never applies (\path{plugins/linkers/TrackAndHCALLinker.cc}, lines 89 and 112--122). Each links 9 to 13 HCAL clusters, at
+$\eta$ up to 2.89. The GSF tracks have no limit at all (\code{GSF:HCAL}): three link 8 to 10 HCAL clusters. If these
+seven elements kept their nearest HCAL cluster only, the event would have 5192 blocks instead of 5150, the largest of
+95 elements instead of 255 (script in the companion): four of the five large blocks of step~3 are their work.
+\end{pitfall}
+
+\begin{pitfall}[in FWLite, positionREP() of a PF cluster is zero]
+The linkers take the $\eta$ and $\phi$ of a cluster from \code{positionREP()} (\path{LinkByRecHit.cc}, lines 28--29),
+and the distances stored in the blocks are right. But that member is not written to the file
+(\code{transient="true"}, \path{DataFormats/ParticleFlowReco/src/classes_def_2.xml}, line 13): read back in FWLite, all
+201 ECAL clusters have \code{positionREP()} $=(0,0,0)$, the hardest one ($23.35\GeV$) at $\eta=0$ instead of $-1.5573$.
+A script that recomputes a link distance from it gets nonsense without any warning; \code{eta()} and \code{phi()},
+computed from \code{position()}, are right, and the scripts of this chapter use them.
+\end{pitfall}
+
+\begin{phasetwo}[the tracks linked to the HF keep every cluster they touch]
+The second Phase-2 modifier (\code{phase2\_tracker}, \path{particleFlowBlock_cfi.py}, lines 40--65) adds
+\code{TRACK:HFEM} and \code{TRACK:HFHAD}. The Phase-2 tracks reach the HF: the high-purity selection of the initial step
+stops at $\abseta=4.1$ (\path{RecoTracker/IterativeTracking/python/InitialStep_cff.py}, lines 385 and 417--418), and
+\code{pfTrack} carries every track in a straight line to the HF face at $|z|=1114.95\cm$ (``assume B=0 works ok for
+extrapolation to HF'', \path{PFTrackTransformer.cc}, line 220), accepted for $3.0<\abseta<5.2$
+(\path{BaseParticlePropagator.cc}, lines 505--526). The two links use the HCAL linker without an exit point: the
+KD-tree looks $\pm0.4$ around the track (\path{KDTreeLinkerTrackHcal.cc}, lines 78 and 205--206; the tree is declared
+over $\abseta<3$, line 162, but the build ignores that box, \path{KDTreeLinkerAlgo.h}, lines 151--166), and a cluster
+is linked when the track lies within 0.75 to 1 cell width of the centre of one of its cells (lines 235--239). With
+\code{nMaxHcalLinksPerTrack = -1}, ``Keep all track-HFHAD links for now'' (\path{particleFlowBlock_cfi.py}, line 59),
+every such cluster stays linked. Our 2025 HF has, at 64 collisions, 662 HFEM and 693 HFHAD clusters and no track link,
+and our $\bar b$ jet at $\eta=-3.75$ is 18 blocks of clusters alone. In Phase-2 its charged particles would bring
+tracks, each linked to every HF cluster with a cell under it; with three times the pileup, the jet could become one
+large block of tracks and HF clusters for chapter~\ref{ch:21_PFCand} to share out.
+\end{phasetwo}
+
+\begin{phasetwo}[the surfaces and tolerances of the links are constants of the first releases]
+\code{pfTrack} stops on the cylinders of \path{BaseParticlePropagator.cc}: the preshower at $|z|=303.353$ and
+$307.838\cm$ (``New position of the preshower as of CMSSW\_1\_7\_X'', lines 420--421, 440), the ECAL at $R=129.0\cm$,
+$|z|=320.9\cm$ (``Geometry taken from CMS ECAL TDR'', lines 454--457), the HCAL at $R=177.5$ to $263.9\cm$, $|z|=400.458$
+to $554.1\cm$ (``Geometry taken from CMSSW\_3\_1\_X xml'', lines 480--491 and 536), none beyond $\abseta=3$
+(lines 468--471, 497--500): the
+endcap tracks left in the Phase-2 block are extrapolated onto an ECAL endcap, a preshower and an HCAL endcap that the
+HGCAL has replaced. The tolerances are constants, not parameters: a crystal ``blown up by 50\% (HCAL) to 100\% (ECAL) to
+include cracks \& gaps'' (\path{LinkByRecHit.cc}, lines 238--254; the KD-tree copy in \path{KDTreeLinkerTrackEcal.cc},
+lines 162 and 199--203), barrel and endcap told apart at $|z|=300\cm$ (lines 183--196, ``PJ - 10-May-09''), preshower
+strips of $0.19$ by $6.1\cm$ (lines 366--369), \code{ECAL:HCAL} within $\Delta R<0.2$ (\path{ECALAndHCALLinker.cc},
+line 43). No era, modifier or global tag reaches them. That link is made only beyond $|\eta_\mathrm{ECAL}|=2.5$
+(\code{minAbsEtaEcal}, line 39), where the Run-3 tracker ends; the only ECAL of D110 is the barrel, which ends at
+$\abseta=1.479$ (\path{BaseParticlePropagator.cc}, line 461): in Phase-2 it can never be made.
+\end{phasetwo}
+
+\FloatBarrier
 \section{Step 3: the blocks}
-\label{sec:20_step3}
+\label{sec:20_blocks}
 
 \textbf{What the step does.} \code{PFBlockAlgo} takes the list of links as a graph and finds its connected pieces: two
 elements are in one block if a chain of links joins them. It does this with a \emph{union-find}: every element starts as
-its own group; for each link the groups of its two ends are merged. Each block then stores its elements and, for every
-pair of them, the distance of their link if they have one (\code{linkData}): chapter~21 reads these distances to decide,
-for example, which of two tracks owns a cluster. A block has no position or energy of its own; it is the unit of work of
-the particle-flow algorithm.
+its own group; for each pair of elements whose kinds have a linker, unless they are already in one group, the linker is
+asked, and if it answers with a distance the groups of the two are merged
+(\path{RecoParticleFlow/PFProducer/src/PFBlockAlgo.cc}, lines 148--170). Each block then stores its elements and, for
+every pair of them, the distance of their link if they have one (\code{linkData}, lines 217--259):
+chapter~\ref{ch:21_PFCand} reads these distances to decide, for example, which of two tracks owns a cluster. A block has
+no position or energy of its own; it is the unit of work of the particle-flow algorithm.
 
 \textbf{The parameters.} None: the blocks follow from the links. Every element is in exactly one block (checked:
 true).
+
+\textbf{The numbers of the event} (figures~\ref{fig:20_blocks} to~\ref{fig:20_etaphi}). 5150 blocks, most of them tiny:
+4454 of one element, 589 of two, then fewer and fewer up to 35 elements, and five large ones of 95, 126, 130, 187 and
+255 elements. By content: 3583 hold only preshower clusters (those not behind an ECAL cluster), 799 only HF clusters
+($40\,821.59\GeV$, all the HF), 462 only tracks ($497.89\GeV$: tracks without a calorimeter link), 148 only ECAL
+($212.37\GeV$: photons), 30 only HCAL ($53.72\GeV$: neutral hadrons, or noise), 92 tracks with HCAL ($3326.10\GeV$),
+24 tracks with ECAL and HCAL ($3004.88\GeV$) and 12 tracks with ECAL ($70.84\GeV$). The five large blocks sit around
+the HCAL endcap, \abseta{} from 2 to 2.9 (figure~\ref{fig:20_etaphi}): there, chapter~\ref{ch:19_PFCluster} found HCAL endcap clusters
+that run round in $\phi$, of up to 280 cells, the largest linked to 10 to 26 tracks each. The conversion legs and GSF
+tracks of step~2 then tie several of them together: the largest block has 177 tracks and 21 HCAL clusters of
+$388.5\GeV$, its clusters spread over \abseta{} from 0.34 to 2.89.
 
 \begin{figure}[!htb]
 \centering
@@ -312,6 +453,17 @@ ECAL and HCAL energy.}
 \label{fig:20_blocks}
 \end{figure}
 
+\textbf{The $b$ jet} has an element of 28 blocks (figure~\ref{fig:20_blocks}). Two of them carry most of its charged
+energy. Block 4242 (22 elements): the GSF track of the conversion electron with its 15 brems, the electron's track
+($28.31\GeV$) and the $\pi^-$ of $26.78\GeV$, the ECAL clusters of $23.35$ and $4.97\GeV$ and the HCAL cluster of
+$29.11\GeV$: $87.49\GeV$ of tracks against $28.33\GeV$ of ECAL and $29.11\GeV$ of HCAL. It also holds a $K^-$ of
+$1.59\GeV$ from pileup collision 20, linked to the same HCAL cluster at $\Delta R=0.2095$. Block 148 (8 elements): the
+pion of the worked example, the positron of the conversion ($9.08\GeV$) and three more charged pions, all of the signal,
+$52.56\GeV$ of tracks against $4.24\GeV$ of ECAL and $36.77\GeV$ of HCAL. Then the ECAL clusters without a track, each a
+block of its own: $15.48$, $10.31$, $6.02$, $5.70$, $5.19\GeV$ and smaller, the photons of $\pi^0$ decays; the $\pi^-$
+of $17.97\GeV$ alone in its block; and three of the large blocks, which reach into the cone with a few soft tracks (121:
+7 elements in the cone, 280: 2, 96: 1).
+
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=\textwidth]{20_PFBlock/out/block_20_PFBlock_hf_run1_event1.png}
@@ -321,209 +473,63 @@ block; the energies in GeV above $40\GeV$.}
 \label{fig:20_hf}
 \end{figure}
 
-\textbf{The numbers of the event} (figures~\ref{fig:20_blocks} and~\ref{fig:20_hf}). 5150 blocks, most of them tiny:
-4454 of one element, 589 of two, then fewer and fewer up to 35 elements, and five large ones of 95, 126, 130, 187 and
-255 elements. By content: 3583 hold only preshower clusters (those not behind an ECAL cluster), 799 only HF clusters
-($40821.59\GeV$, all the HF), 462 only tracks ($497.89\GeV$: tracks without a calorimeter link), 148 only ECAL
-($212.37\GeV$: photons), 30 only HCAL ($53.72\GeV$: neutral hadrons, or noise), 92 tracks with HCAL ($3326.10\GeV$),
-24 tracks with ECAL and HCAL ($3004.88\GeV$) and 12 tracks with ECAL ($70.84\GeV$). The five large blocks are all at
-$|\eta|$ from 2 to 2.9: there, chapter~\ref{ch:19_PFCluster} found HCAL endcap clusters of 171 to 280 cells that run
-round in $\phi$, and every track that points at one joins its block. The largest has 177 tracks, 21 HCAL clusters of
-$388.5\GeV$ spread over $|\eta|$ from 0.34 to 2.89, joined by the conversion legs of step~2 that link several clusters.
-
-\textbf{The $b$ jet} has an element of 28 blocks (figure~\ref{fig:20_blocks}). Two of them carry most of its charged
-energy. Block 4242 (22 elements): the GSF track of the conversion electron with its 15 brems, the electron's track
-($28.31\GeV$) and the $\pi^-$ of $26.78\GeV$, the ECAL clusters of $23.35$ and $4.97\GeV$ and the HCAL cluster of
-$29.11\GeV$: $87.49\GeV$ of tracks against $28.33\GeV$ of ECAL and $29.11\GeV$ of HCAL. It also holds a $K^-$ of
-$1.59\GeV$ from pileup collision 20, linked to the same HCAL cluster at $\Delta R=0.2095$. Block 148 (8 elements): the
-pion of the worked example, the positron of the conversion ($9.08\GeV$) and three more tracks, all of the signal,
-$52.56\GeV$ of tracks against $4.24\GeV$ of ECAL and $36.77\GeV$ of HCAL. Then the ECAL clusters without a track, each a
-block of its own: $15.48$, $10.31$, $6.02$, $5.70$, $5.19\GeV$ and smaller, the photons of $\pi^0$ decays of
-chapter~\ref{ch:19_PFCluster}; the $\pi^-$ of $17.97\GeV$ alone in its block; and three of the large blocks, which reach
-into the cone with a few soft tracks (121: 7 elements in the cone, 280: 2, 96: 1).
-
 \textbf{The $\bar b$ jet}, at $\eta=-3.75$, is beyond the tracker: 18 blocks of HF clusters (figure~\ref{fig:20_hf}),
 16 of them the EM and HAD clusters of one tower, two single clusters. The largest holds $1894.35\GeV$, the hard core of
 the jet; the 18 together $3230.26\GeV$ of energy, $149.99\GeV$ of $E_T$ in the cone. Without a track, there is nothing
 for the blocks to connect: in the HF a block is a tower.
 
-
-\FloatBarrier
-\section{Ledger and display}
-\label{sec:20_ledger}
-
-\textbf{Energy.} Nothing added, nothing removed (table~\ref{tab:20_ledger}): every cluster of
-chapter~\ref{ch:19_PFCluster} is an element, $43882.81\GeV$ of calorimeter energy before and after; of the tracks,
-the three that failed the resolution test are left out ($68.88\GeV$ less: $72.03\GeV$ dropped, $3.15\GeV$ of
-conversion legs added). Their particles are not lost: the calorimeters still hold their energy.
-
-\begin{table}[!htb]
-\centering\small
-\caption{Ledger of chapter 20 (\code{ledger\_20\_PFBlock.txt}): energy [GeV], the inputs and the elements; and what
-the blocks of the two jets hold (the blocks with an element in the cone, without the large blocks of more than 40
-elements), against the cone of the generator jet ($\Delta R<0.4$).}
-\label{tab:20_ledger}
-\begin{tabular}{@{}lrrr@{}}
-\toprule
- & inputs & elements & change \\
-\midrule
-tracks $|p|$ (high purity) & 3934.11 & 3865.22 & $-68.88$ \\
-ECAL (corrected) & 357.18 & 357.18 & 0.00 \\
-HCAL & 2701.90 & 2701.90 & 0.00 \\
-HF & 40821.59 & 40821.59 & 0.00 \\
-HO, PS & 2.13, 1.85 & 2.13, 1.85 & 0.00 \\
-\bottomrule
-\end{tabular}
-
-\medskip
-\begin{tabular}{@{}lrrrrrrrr@{}}
-\toprule
- & & \multicolumn{4}{c}{the blocks of the jet} & \multicolumn{2}{c}{in the cone} & generator \pt{} \\
- & blocks & tracks $|p|$ & ECAL & HCAL & HF & tracks \pt{} & calo $E_T$ & (visible) \\
-\midrule
-$b$ jet & 28 & 245.31 & 90.41 & 156.89 & 0.00 & 66.08 & 62.01 & 117.8 (80.3) \\
-$\bar b$ jet & 18 & 0.00 & 0.00 & 0.00 & 3230.26 & 0.00 & 149.99 & 115.9 (115.9) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{The blocks of the jets.} The $b$ jet arrives in chapter~21 as tracks and clusters side by side: in its cone,
-$66.08\GeV$ of track \pt{} and $62.01\GeV$ of calorimeter $E_T$, for a jet of $80.3\GeV$ of visible \pt{}. Counted
-together they would give far too much: the HCAL energy behind the pions is the same energy as their tracks. Sorting
-this out, block by block, is the work of chapter~21. The truth says what the blocks mix: of the 29 tracks in the cone,
-8 are of the signal ($50.04\GeV$ of \pt{}), 20 of pileup ($15.37\GeV$) and one has no particle ($0.67\GeV$); of the 28
-blocks, 7 hold tracks of the signal and of pileup together, and over the whole event 44 of the 76 blocks with a signal
-track. The blocks know nothing of vertices: separating pileup is left to chapter~22 (PUMit). The $\bar b$ jet arrives
-as 18 towers of HF, $149.99\GeV$ of $E_T$ in the cone for $115.9\GeV$ of generator \pt{}: the pileup of the HF is in it.
-
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=\textwidth]{20_PFBlock/out/block_20_PFBlock_etaphi_run1_event1.png}
-\caption{The ledger display: every element of the event (without preshower, brems and superclusters), coloured by the
-number of elements of its block: grey alone, blue 2 to 5, green 6 to 40, red more than 40. The red rings at $|\eta|$
-from 2 to 3 are the large blocks around the HCAL endcap clusters; the HF is a carpet of pairs.}
+\caption{Step 3: every element of the event (without preshower, brems and superclusters), coloured by the number of
+elements of its block: grey alone, blue 2 to 5, green 6 to 40, red more than 40. The red rings at \abseta{} from 2 to 3
+are the large blocks around the HCAL endcap clusters; the HF is a carpet of pairs.}
 \label{fig:20_etaphi}
 \end{figure}
 
-\FloatBarrier
-\section{Open problems for Phase-2}
-\label{sec:20_phase2}
-\begin{sloppypar}
+\textbf{What the blocks hand on.} The $b$ jet arrives in chapter~\ref{ch:21_PFCand} as tracks and clusters side by
+side. Its 28 blocks (without the three large ones) hold $245.31\GeV$ of track momentum, $90.41\GeV$ of ECAL and
+$156.89\GeV$ of HCAL energy; in its cone, $66.08\GeV$ of track \pt{} and $62.01\GeV$ of calorimeter $E_T$, for a jet of
+$80.3\GeV$ of visible \pt{} ($117.8\GeV$ with its neutrinos). Counted together they would give far too much: the HCAL
+energy behind the pions is the same energy as their tracks. Sorting this out, block by block, is the work of
+chapter~\ref{ch:21_PFCand}. The truth says what the blocks mix: of the 29 tracks in the cone, 8 are of the signal
+($50.04\GeV$ of \pt{}), 20 of pileup ($15.37\GeV$) and one has no particle ($0.67\GeV$); 7 of the 28 blocks hold tracks
+of the signal and of pileup together, and over the whole event 44 of the 76 blocks with a signal track. The blocks know
+nothing of vertices: separating pileup is left to chapter~\ref{ch:22_PUMit}. The $\bar b$ jet arrives as 18 towers of
+HF, $149.99\GeV$ of $E_T$ in the cone for $115.9\GeV$ of generator \pt{}: the pileup of the HF is in it.
 
-As in section~\ref{sec:15_phase2}, this section describes CMSSW\_15\_0\_5 as it is in \path{$CMSSW_RELEASE_BASE/src},
-not the development branch: the RECO job of the default Phase-2 version \code{Run4D110} (era \code{Phase2C17I13M9},
-global tag \code{auto:phase2\_realistic\_T33}, \code{150X\_mcRun4\_realistic\_v1}), generated with
-\code{cmsDriver.py --no\_exec} and compared module by module (\code{dumpPython()}) with the 2025 job of
-chapter~\ref{ch:15_CaloHit}, whose blocks this chapter analyses. The modules that feed the block (\code{pfTrack},
-\code{pfTrackElec}, \code{pfConversions}, \code{pfDisplacedTrackerVertex}, \code{particleFlowSuperClusterECAL}, the
-HCAL, HF, HO and preshower clusters) are the same in both; \code{particleFlowClusterECAL} differs by its input
-(section~\ref{sec:19_phase2}). \code{particleFlowBlock} differs in 43 lines, all from three modifiers of
-\path{RecoParticleFlow/PFProducer/python/particleFlowBlock_cfi.py}: the veto of the tracks used by \code{pfTICL}
-(\code{phase2\_hgcal}, lines 15--38), the track--HF links (\code{phase2\_tracker}, lines 40--65) and a track time
-(\code{phase2\_timing\_layer}, lines 80--105). The rest of the block, and all of its C++, is what our 2025 event went
-through.
+\begin{takeaway}
+The links cut the event into 5150 blocks, most of one or two elements. A block is the unit of work of particle flow:
+our $b$ jet is spread over 28 of them, two holding most of its charged energy ($87.49$ and $52.56\GeV$ of tracks against
+$29.11$ and $36.77\GeV$ of HCAL), the photons each alone; the $\bar b$ jet is 18 HF towers. The blocks know nothing of
+vertices: 44 of the 76 blocks with a track of the signal also hold a track of pileup, and the HCAL endcap clusters
+of the pileup make five blocks of 95 to 255 elements.
+\end{takeaway}
 
-\textbf{In Phase-2 the block keeps the barrel and the HF; the endcap goes to TICL, and what TICL leaves finds nothing
-to link to.} The endcap hadrons come as finished candidates from \code{pfTICL} (section~\ref{sec:19_phase2}; TICL, the
-reconstruction of \path{RecoHGCal/TICL}, groups the hits of the HGCAL, the High-Granularity CALorimeter of the Phase-2
-endcaps, into three-dimensional showers, ``tracksters''). The four track importers drop every track that a
-\code{pfTICL} candidate carries (\code{vetoMode = 2}, ``pfTICL candidate list'', \path{particleFlowBlock_cfi.py}, line
-32; \path{plugins/importers/GeneralTracksImporter.cc}, lines 87--94 and 187--197). TICL takes the non-muon tracks with
-\code{1.48 < abs(eta) < 3.0 \&\& pt > 1.}, of high purity and with fewer than 5 missing outer hits
-(\path{RecoHGCal/TICL/plugins/LinkingAlgoByDirectionGeometric.cc}, lines 295 and 571--573), with or without a shower:
-``Tracks with no linked tracksters are promoted to charged hadron candidates'' (\path{TrackstersMergeProducer.cc}, line
-407). The endcap tracks it leaves (below $1\GeV$, muons, five or more missing outer hits) stay in the block, where no
-endcap calorimeter element awaits them: no importer reads an HGCAL collection, the three HGCAL linkers of the release
-(\code{SCAndHGCalLinker}, \code{GSFAndHGCalLinker}, \code{HGCalandBREMLinker}, \path{plugins/linkers/}) are named by no
-module of the Phase-2 configuration, and the calorimeters of D110 are HCAL, ZDC, EcalBarrel, TOWER and three HGCAL
-parts, with no ECAL endcap and no preshower (\path{Configuration/Geometry/python/GeometryExtendedRun4D110Reco_cff.py},
-lines 22--31). Electrons fare worse: Phase-2 seeds the endcap electrons on the HGCAL superclusters
-(\path{RecoEgamma/EgammaElectronProducers/python/ecalDrivenElectronSeeds_cff.py}, lines 16--21), but the GSF importer,
-to ``explicitly veto HGCal super clusters'', jumps with a \code{continue} to the next GSF track
-(\path{GSFTrackImporter.cc}, lines 37 and 47--50): the GSF track of an HGCAL electron and its bremsstrahlung never enter
-the block. Our $b$ jet at $\eta=-1.59$, on the border of the 2025 ECAL barrel and endcap, would straddle the edge of the
-TICL window: of its 29 tracks, 23 have $1.48<|\eta|<3.0$; the 12 of them above $\pt=1\GeV$ ($56.58\GeV$ of \pt{}, all
-the hard tracks of the worked example and of blocks 4242 and 148) would leave the block for \code{pfTICL}, and the 11
-softer ones ($6.05\GeV$) would find no endcap cluster. And half of our 7258 elements are preshower clusters (PS1 1821,
-PS2 1893): their importer and the links \code{PS1:ECAL}, \code{PS2:ECAL} stay configured in Phase-2, for a preshower
-that D110 does not have.
+\begin{phasetwo}[Phase-2 brings a time into the block, and no link uses it]
+The third Phase-2 modifier (\code{phase2\_timing\_layer}) adds \code{TrackTimingImporter}, which gives each track element the time $t_0$ and its error
+from \code{tofPID}, measured with the MTD (MIP Timing Detector, the Phase-2 layer that times the charged particles
+crossing it), when the quality \code{mtdQualMVA} exceeds 0.5, and an invalid time otherwise
+(\path{particleFlowBlock_cfi.py}, lines 80--105; \path{TrackTimingImporter.cc}, lines 59--69). The GSF tracks get none:
+their map is that of the general tracks, which ``will cause no time to be set for gsf tracks''
+(\path{particleFlowBlock_cfi.py}, lines 88--90). No
+importer sets the time of a cluster, though the Phase-2 ECAL clusters pass through a time assigner
+(\code{particleFlowTimeAssignerECAL}): their elements keep time 0 with error $-1$, invalid
+(\path{DataFormats/ParticleFlowReco/interface/PFBlockElement.h}, lines 51 and 128), like every element of our 2025
+block. No linker, KD-tree, \path{LinkByRecHit.cc} or \path{PFBlockAlgo.cc} reads a time: blocks are built from positions
+alone, and the track time only rides along to the charged hadron (\path{PFAlgo.cc}, lines 3189--3191; ``*TODO* cluster
+time is not reliable at the moment, so only use track timing'', line 3337). At 200 collisions the time is what
+separates collisions close in $z$; in the Phase-2 block a pileup track pointing at the cluster of a signal track joins
+its block whatever its time. In our event, at 64 collisions, 44 of the 76 blocks with a track of the signal already hold
+a track of pileup, among them block 4242 with its $K^-$ of collision 20.
+\end{phasetwo}
 
-\textbf{The tracks that Phase-2 links to the HF keep every cluster they touch, with the tolerances of the HCAL.} The
-Phase-2 tracks reach the HF: the high-purity selection of the initial step, the first Phase-2 iteration, stops at
-$|\eta|=4.1$ (\path{RecoTracker/IterativeTracking/python/InitialStep_cff.py}, lines 385 and 417--418), and \code{pfTrack}
-carries every track in a straight line to the HF face at $|z|=1114.95\cm$ (``assume B=0 works ok for extrapolation to
-HF'', \path{RecoParticleFlow/PFTracking/src/PFTrackTransformer.cc}, line 220), accepted for $3.0<|\eta|<5.2$
-(\path{CommonTools/BaseParticlePropagator/src/BaseParticlePropagator.cc}, lines 505--526). \code{TRACK:HFEM} and
-\code{TRACK:HFHAD} use the HCAL linker without an exit point: the KD-tree looks $\pm0.4$ around the track in $\eta$ and
-$\phi$ (\path{plugins/kdtrees/KDTreeLinkerTrackHcal.cc}, lines 78 and 205--206), and a cluster is linked when the track
-lies within 0.75 to 1 cell width of the centre of one of its cells (lines 235--239). With \code{nMaxHcalLinksPerTrack =
--1}, ``Keep all track-HFHAD links for now'' (\path{particleFlowBlock_cfi.py}, line 59), every such cluster stays
-linked (lines 257--266), where \code{TRACK:HCAL} keeps only the closest (value 1, lines 270--326). An HF EM and an HF
-HAD cluster are joined only if their positions agree within $\sqrt{0.1}\cm = 3.2\mm$ in $x$--$y$, under the comment
-``less than one mm'' (\path{RecoParticleFlow/PFClusterTools/src/LinkByRecHit.cc}, lines 505--516). Our 2025 HF has, at
-64 collisions, 662 HFEM and 693 HFHAD clusters and no track link, and our $\bar b$ jet at $\eta=-3.75$ is 18 blocks of
-clusters alone. In Phase-2 its charged particles would bring tracks, each linked to every HF cluster with a cell under
-it; with three times the pileup, the jet could become one large block of tracks and HF clusters for the PF algorithm of
-chapter~21 to share out. (The tree is declared over $|\eta|<3$, line 162, but the build ignores that box,
-\path{CommonTools/RecoAlgos/interface/KDTreeLinkerAlgo.h}, lines 151--166: the HF rec-hits are searched.)
-
-\textbf{The geometry of the links is written in the C++: calorimeter surfaces of the first CMSSW releases and
-tolerances in units of a cell, unchanged in Phase-2.} \code{pfTrack} stops on cylinders of
-\path{BaseParticlePropagator.cc}: the preshower at $|z|=303.353$ and $307.838\cm$ (``New position of the preshower as of
-CMSSW\_1\_7\_X'', lines 420--421, 440), the ECAL at $R=129.0\cm$, $|z|=320.9\cm$ (``Geometry taken from CMS ECAL TDR'',
-lines 454--457), the HCAL entrance at $R=177.5\cm$, $|z|=335.0$ (then $400.458$)\,cm, its exit at $R=263.9\cm$,
-$|z|=554.1\cm$ (``Geometry taken from CMSSW\_3\_1\_X xml'', lines 480--491, 536), none beyond $|\eta|=3$ (lines
-468--471, 497--500): the endcap tracks left in the Phase-2 block are extrapolated onto an ECAL endcap, a preshower and
-an HCAL endcap that the HGCAL has replaced. Our worked example met these surfaces: its ECAL entrance at
-$|z|=320.9\cm$, its HCAL entrance at $|z|=400.5$ and its exit at $554.1\cm$. The tolerances are constants, not
-parameters: an ECAL crystal is ``blown up by 50\% (HCAL) to 100\% (ECAL) to include cracks \& gaps'', more below
-$\pt=2\GeV$ (\path{LinkByRecHit.cc}, lines 239--254; the KD-tree copy in \path{KDTreeLinkerTrackEcal.cc}, lines 162 and
-199--203); an HCAL cell by $1.5+0.5/n$, the track taken a tenth of the way into the HCAL, ``between 0 and $\sim$1
-interaction length'' (\path{LinkByRecHit.cc}, lines 99--107, 245--248; \path{KDTreeLinkerTrackHcal.cc}, lines 194--206);
-barrel and endcap are told apart at $|z|=300\cm$ (\path{LinkByRecHit.cc}, lines 183--196, ``PJ - 10-May-09''); the
-preshower strips are $0.19\cm$ by $6.1\cm$ (lines 366--369); ECAL and HCAL clusters link within $\Delta R<0.2$
-(\path{ECALAndHCALLinker.cc}, line 43). No era, modifier or global tag reaches them. A window fixed in cells catches
-more pileup clusters as the cells get busier: at 64 collisions our largest blocks already have 255, 187, 130, 126 and
-95 elements, around the HCAL endcap rings of subsection~\ref{sec:19_topo}; Phase-2 has no HCAL endcap, but its lower
-barrel thresholds (section~\ref{sec:19_phase2}) could grow such rings in the barrel. And the block finder tests every
-pair of elements whose types have a linker (\path{RecoParticleFlow/PFProducer/src/PFBlockAlgo.cc}, lines 148--170):
-the number of pairs grows as the square of the number of elements, 7258 in our event.
-
-\textbf{Phase-2 brings a time into the block, and no link uses it.} The last Phase-2 importer,
-\code{TrackTimingImporter}, gives each track element the time $t_0$ and its error from \code{tofPID}, measured with the
-MTD (MIP Timing Detector, the Phase-2 layer that times the charged particles crossing it), when the quality
-\code{mtdQualMVA} exceeds 0.5, and an invalid time otherwise (\path{particleFlowBlock_cfi.py}, lines 80--105;
-\path{TrackTimingImporter.cc}, lines 59--69). The GSF tracks get none: their map is the one of the general tracks,
-which ``will cause no time to be set for gsf tracks'', ``*TODO* update when gsf times are available''
-(\path{particleFlowBlock_cfi.py}, lines 88--90; \path{TrackTimingImporter.cc}, line 77). No importer sets the time of a
-cluster, though the Phase-2 ECAL clusters carry one (section~\ref{sec:19_phase2}): their elements keep time 0 with
-error $-1$, invalid (\path{DataFormats/ParticleFlowReco/interface/PFBlockElement.h}, lines 51 and 128), like every
-element of our 2025 block. No linker, KD-tree, \path{LinkByRecHit.cc} or \path{PFBlockAlgo.cc} reads a time: blocks
-are built from positions alone, and the track time only rides along to the charged hadron
-(\path{RecoParticleFlow/PFProducer/src/PFAlgo.cc}, lines 3189--3191; for clusters, ``*TODO* cluster time is not
-reliable at the moment, so only use track timing'', line 3337). At 200 collisions the time is what separates collisions
-close in $z$; in the Phase-2 block a pileup track pointing at the cluster of a signal track joins its block whatever its
-time. In our 2025 event, at 64 collisions, 44 of the 76 blocks with a track of the signal already hold a track of
-pileup too, and 7 of the 28 blocks of the $b$ jet, among them block 4242 with its $K^-$ of collision 20.
-
-\textbf{The other numbers of the block are those of Run~2 and Run~3, kept in Phase-2.} The track test of step~1
-(\code{DPtOverPtCuts\_byTrackAlgo} = 10, 10, 10, 10, 10, 5, \code{NHitCuts\_byTrackAlgo} = 3 six times,
-\path{plugins/PFBlockProducer.cc}, lines 115--116) compares $\sigma_{\pt}/\pt$ with the $120\%/\sqrt{E}\oplus6\%$ of a
-hadron calorimeter written in the code (\path{PFTrackAlgoTools.cc}, lines 248--262). The six entries are indexed by
-iteration (lines 6--43): 0 the initial, high-$\pt$ triplet, low-$\pt$ quadruplet and triplet, pixel-pair and jet-core
-steps; 1 the detached steps; 2, 3, 4 the mixed-triplet, pixel-less and TOB--TEC steps; 5 the muon-seeded steps and
-every iteration not named, such as \code{displacedRegionalStep} of our 2025 job (its 14 tracks get the cut of the
-muon-seeded steps, 5). The seven Phase-2 iterations and its muon-seeded steps are all named; entries 2--4 serve steps
-of our 2025 job that Phase-2 does not run. A track keeps its closest HCAL cluster only (\code{nMaxHcalLinksPerTrack =
-1}, \path{PFBlockProducer.cc}, lines 234--235). ECAL and HCAL clusters are linked directly only above
-$|\eta_\mathrm{ECAL}|=2.5$ (\code{minAbsEtaEcal}, line 249; \path{ECALAndHCALLinker.cc}, line 39), where the Run-3
-tracker ends; the only ECAL of D110 is the barrel, which ends at $|\eta|=1.479$ (\path{BaseParticlePropagator.cc}, line
-461): in Phase-2 this link can never be made (in our event it made none either: no ECAL cluster beyond 2.5).
-Superclusters enter above $\pt=10\GeV$ with $H/E<0.5$, unless $\pt>100\GeV$ (\path{PFBlockProducer.cc}, lines 78--80;
-\path{SuperClusterImporter.cc}, lines 133--136), the $\pt$ taken from the centre of the detector, not the vertex (lines
-20--23); $H$ sums the HCAL towers behind the seed above the HCAL PF thresholds (lines 112--134;
-\code{usePFThresholdsFromDB}, \path{particleFlowBlock_cfi.py}, lines 107--110), in Phase-2 the hardcoded barrel
-thresholds, a sixth to three quarters of ours (section~\ref{sec:19_phase2}). Lower thresholds and three times the
-pileup would raise $H$, and superclusters between 10 and $100\GeV$ could fail $H/E<0.5$ more often; in our event the
-importer took none.
-\end{sloppypar}
+\begin{phasetwo}[busier cells make larger blocks, and the pairs grow as their square]
+A window fixed in units of a cell catches more pileup clusters as the cells get busier. At 64 collisions our largest
+blocks already have 255, 187, 130, 126 and 95 elements, around the HCAL endcap clusters that run round in $\phi$
+(chapter~\ref{ch:19_PFCluster}). Phase-2 has no HCAL endcap, but its lower barrel thresholds
+(chapter~\ref{ch:19_PFCluster}) and three times the pileup could grow such clusters, and such blocks, in the barrel. And
+the block finder asks the linker of every pair of elements whose kinds have one, unless the two are already in one
+block (\path{PFBlockAlgo.cc}, lines 148--170): the pairs grow as the square of the number of elements. Our 1695 tracks
+alone make up to $1\,435\,665$ pairs for \code{TRACK:TRACK}; with three times the elements, the pairs are nine times as many.
+\end{phasetwo}

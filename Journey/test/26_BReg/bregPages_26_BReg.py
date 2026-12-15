@@ -4,11 +4,11 @@
     python3 bregPages_26_BReg.py <jets_26_BReg.txt> <pdf> "<label>" > bregpages_26_BReg.log
 
 Pages (breg_26_BReg.pdf; each also as breg_26_BReg_<page>_run1_event1.png):
-  miss   26.3.1: the generator jet of the b in eta-phi: its particles, the neutrino, the axes with and without it, the
+  miss   Step 1: the generator jet of the b in eta-phi: its particles, the neutrino, the axes with and without it, the
          PUPPI jet
-  reg    26.3.2: the factors on the raw pT of every jet: the JEC of chapter 24, the visible regression of UParT with its
+  reg    Step 2: the factors on the raw pT of every jet: the JEC of chapter 24, the visible regression of UParT with its
          16-84 % band, ParticleNet, and the truth (generator jet without neutrinos over raw)
-  num    26.3.3: our two jets after each correction against their generator jets
+  num    Step 3: our two jets after each correction against their generator jets
   event  the ledger display: the jets of the event with the JEC and the regressed pT, the generator jets, the neutrino
 """
 import math
@@ -55,7 +55,7 @@ def page_miss(page, D, label):
     page.begin()
     g, b = D['G']['b'], jet(D, 'b')
     e0, p0 = g['eta'], g['phi']
-    page.frame('26.3.1: what the b jet is missing', e0 - 0.55, e0 + 0.55, p0 - 0.55, p0 + 0.55, '#eta', '#phi')
+    page.frame('Step 1: what the b jet is missing', e0 - 0.55, e0 + 0.55, p0 - 0.55, p0 + 0.55, '#eta', '#phi')
     page.circle(b['eta'], b['phi'], 0.4, ROOT.kRed + 1, 2, 2)
     page.circle(g['eta'], g['phi'], 0.4, rd.GEN_COLOR, 1, 3)
     for p in sorted(D['P'], key=lambda p: -p.get('pt')):
@@ -89,7 +89,7 @@ def page_miss(page, D, label):
 
 def page_reg(page, D, label):
     page.begin()
-    h = page.frame('26.3.2: the factors on the raw p_{T} of every jet', 4.5, 200., 0., 2.6, 'raw jet p_{T} [GeV]',
+    h = page.frame('Step 2: the factors on the raw p_{T} of every jet', 4.5, 200., 0., 2.6, 'raw jet p_{T} [GeV]',
                    'factor on the raw p_{T}')
     page.pad.SetLogx(True)
     h.GetXaxis().SetNoExponent()
@@ -130,7 +130,7 @@ def page_reg(page, D, label):
 
 def page_num(page, D, label):
     page.begin()
-    h = page.frame('26.3.3: our two jets, correction by correction', 0., 175., 0., 2.2, 'jet p_{T} [GeV]', '')
+    h = page.frame('Step 3: our two jets, correction by correction', 0., 175., 0., 2.2, 'jet p_{T} [GeV]', '')
     h.GetYaxis().SetLabelSize(0)
     h.GetYaxis().SetTickLength(0)
     rows = []

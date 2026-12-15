@@ -1,6 +1,8 @@
-% chapter_07_GenJet.tex -- chapter 07 of the JitJet book: the generator jets (process GENJET).
-% Every number comes from test/07_GenJet/out/ (genJetAnalyzer_07_GenJet.log, ledger_07_GenJet.txt, the PDF pages) and
-% from the FWLite extras listed in doc/chapter/chapter_07_GenJet.md, section 4.
+% chapter_07_GenJet.tex -- Chapter 07, GenJet: the anti-kT generator jets of the ONE event (process GENJET).
+% Written under ConstitutionV2.txt: B1, B2, four steps (B3-1..6, one blue box each), no B4 ([E0]).
+% Script: test/07_GenJet/run_07_GenJet.sh; numbers from test/07_GenJet/out/ (genJetAnalyzer_07_GenJet.log,
+% ledger_07_GenJet.txt, the three analyzer PDFs) and from the FWLite reads of step2_GENJET_07_GenJet.root listed in
+% doc/chapter/chapter_07_GenJet.md ("The numbers"), with every release file of the yellow and red boxes.
 \providecommand{\antikt}{anti-$k_{\mathrm{T}}$}
 \providecommand{\dR}{\ensuremath{\Delta R}}
 
@@ -10,97 +12,229 @@
 \section{What this chapter is about}
 
 Up to now the event has been a list of particles. A detector does not measure the $b$ quark of
-chapter~\ref{ch:01_ME}, nor the $B^-$ meson of chapter~\ref{ch:05_Had}: it measures a spray of hadrons,
-photons and leptons, and the only object that can be compared between theory and experiment is a
-\emph{jet}, the sum of the particles inside a cone-like region defined by an algorithm. This chapter runs
-that algorithm, \antikt{} as implemented in FastJet 3.4.1, on the 634 stable particles of the full generator
-event and produces four collections of \emph{generator jets} (\code{reco::GenJet}): radius $R=0.4$ and
-$R=0.8$, each once with all stable particles and once without the neutrinos. The clustering is done as a
-separate \code{cmsRun} step, process \code{GENJET}, scheduled by \code{cmsDriver.py} as a \code{USER} step
-with the sequence \code{genJetSequence} of \path{JitJetSW/Journey/python/genJet_cff.py}, with the jet
-\pt{} threshold at the $3\GeV$ of the standard configuration (set explicitly by the script), low enough that
-even the soft jets of the underlying event are visible.
-The chapter explains the algorithm, the input selection, and reads the result for the one event: the $b$ jet
-of $117.8\GeV$, the $\bar b$ jet of $115.9\GeV$, their balance, and why the $b$ jet is 28\,\% above
-the quark it came from but 13\,\% below it once the neutrinos are left out.
+chapter~\ref{ch:01_ME}, nor the $B^-$ meson of chapter~\ref{ch:05_Had}: it measures a spray of hadrons, photons
+and leptons, and the object that theory and experiment can both compute is a \emph{jet}, the sum of the
+particles that a clustering algorithm groups together. This chapter runs that algorithm, \antikt{} as implemented
+in FastJet 3.4.1, on the 634 stable particles of the generator event of chapter~\ref{ch:06_Decay}, in a separate
+\code{cmsRun} step (process \code{GENJET}), and writes four collections of \emph{generator jets}
+(\code{reco::GenJet}): radius $R = 0.4$ and $R = 0.8$, each once with all stable particles and once without the
+neutrinos. No particle is created, changed or dropped: the stage only regroups the energy of the event, hence the
+tag \Ezero{}. The generator jets are the reference of every later chapter: what the detector makes of our event is
+always compared with them.
 
-\begin{plainwords}[A jet]
-A jet is not a particle but a recipe: take the list of final-state particles, apply a clustering rule with a
-radius parameter $R$, and call each resulting group a jet, with four-momentum equal to the vector sum of its
-constituents. The same recipe applied to the stable particles of the generator gives a \emph{generator jet}
-(this chapter), applied to the reconstructed particles of the detector gives a \emph{reconstructed jet}, and
-the ratio of the two, the \emph{response}, is what the jet energy corrections (JEC) measure and undo. The
-generator jet is therefore the reference of everything that follows in the detector chapters.
-\end{plainwords}
+The chapter has four steps (figure~\ref{fig:07_chain}): which particles are offered to the clustering (step~1), the
+\antikt{} algorithm and the 27 jets it makes of our event, followed merge by merge for the $b$ jet (step~2), the
+$b$ and $\bar b$ jets, what they are made of and why the $b$ jet is $28\%$ above the quark it came from, but
+$13\%$ below it once its neutrino is left out (step~3), and the larger radius $R = 0.8$ with what the jets leave
+out (step~4).
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[box/.style={draw=histline, fill=histfill!12, rounded corners=2pt, align=center,
+    font=\footnotesize, text width=3.35cm, minimum height=1.25cm}, arr/.style={-{Stealth[length=2mm]}, thick, histline},
+    mod/.style={font=\scriptsize\ttfamily, text=black!70, align=center}]
+\node[box] (s1) {\textbf{1} the particles offered:\\634 (633 without $\nu$)};
+\node[box, right=0.45cm of s1] (s2) {\textbf{2} \antikt{}, $R = 0.4$:\\27 jets above $3\GeV$};
+\node[box, right=0.45cm of s2] (s3) {\textbf{3} the $b$ and $\bar b$ jets\\and the neutrino};
+\node[box, right=0.45cm of s3] (s4) {\textbf{4} $R = 0.8$ and what\\the jets leave out};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+\node[mod, below=1mm of s1] {genParticlesForJets(NoNu)\\InputGenJetsParticleSelector};
+\node[mod, below=1mm of s2] {ak4GenJets\\FastjetJetProducer};
+\node[mod, below=1mm of s3] {ak4GenJetsNoNu\\GenJetAnalyzer};
+\node[mod, below=1mm of s4] {ak8GenJets(NoNu)\\genLedger.py};
+\end{tikzpicture}
+\caption{The four steps of the chapter, with the CMSSW modules (and the analysis tools of the book) that make or
+read them; the companion draws the same chain module by module.}
+\label{fig:07_chain}
+\end{figure}
 
 \section{From the previous chapter}
 
 The input is \path{test/06_Decay/out/step1_GEN_06_Decay.root}, the complete generator event of
-chapter~\ref{ch:06_Decay}: 1846 entries in \code{genParticles}, of which 634 are stable (status~1) and carry
-the $13\,600\GeV$ of the two protons, $528.9\GeV$ of scalar \pt{}.\footnote{All numbers of this chapter are
-in \path{test/07_GenJet/out/genJetAnalyzer_07_GenJet.log} and \path{ledger_07_GenJet.txt}; the few extra
-ones (the origin of the jet constituents, the unclustered particles by region) were read from the output ROOT
-file with FWLite and are listed in the companion.} Nothing in that list changes here: the \code{GENJET} step
-reads the file, adds the jet collections, and copies \code{genParticles} unchanged under its \code{GEN}
-process name. The GEN step of chapter~\ref{ch:06_Decay} had in fact already clustered jets (the standard
-\code{pgen} sequence contains \code{genJetMET}); those are dropped with
-\code{--outputCommands "drop *\_ak4GenJets*\_*\_GEN,drop *\_ak8GenJets*\_*\_GEN"}, so that the output holds
-exactly one set of jets, the one made and configured in this chapter.
+chapter~\ref{ch:06_Decay}: 1846 entries in \code{genParticles}, of which 634 are stable (status~1) and carry the
+$13\,600\GeV$ of the two protons and $528.9\GeV$ of scalar \pt{}. Nothing in that list changes here: the
+\code{GENJET} step reads the file, adds the jet collections and copies \code{genParticles} unchanged under its
+process name \code{GEN}. The GEN step of chapter~\ref{ch:06_Decay} had in fact already clustered jets (its sequence
+\code{pgen} contains \code{genJetMET}); those are dropped from the output, so that the file holds exactly one set
+of jets, the one made and configured here. Like the other generator chapters this step keeps the 2024 global tag
+and era (Rule D5); neither enters the clustering, and the release configures the jet modules identically for 2024,
+2025 and Phase-2.
 
-The two objects to follow are the $b$ and $\bar b$ quarks. The hard-process $b$ (status~23,
-$\pt=113.2\GeV$, $\eta=-1.44$) is pushed to $122.8\GeV$ by the recoil of the initial-state radiation
-(status~44), radiates twice in the final-state shower (status~52: $106.0$, then $91.6\GeV$), receives its
-primordial $k_{\mathrm{T}}$ (status~62, $91.7\GeV$) and is copied as the end of a colour string (status~71,
-$\pt=91.74\GeV$, $\eta=-1.57$, $\phi=-2.08$). This status-71 copy is the quark the analyzer compares the
-jets with. It fragments into the $B^-$ of $94.3\GeV$, which decays semileptonically,
-$B^-\to D_0^{*0}\,e^-\,\bar\nu_e$, with the antineutrino carrying $37.5\GeV$ of \pt{} ($95.5\GeV$ of energy)
-and nine stable decay products in all. The $\bar b$ goes from $113.2$ to $116.4\GeV$ (status~71,
-$\eta=-3.75$, $\phi=1.01$), fragments into a $B^{*+}$ of $114.2\GeV$ and ends as 16 stable particles, none
-of them a neutrino. At parton level the pair is already unbalanced: $|\vec p_{\mathrm T}(b)+\vec p_{\mathrm
-T}(\bar b)|=25.1\GeV$ for the status-62 quarks and $20.3\GeV$ for the two $B$ hadrons, against $0$ for the
-hard process. Jets exist to recover what the radiation took away.
+The two objects to follow are the $b$ and $\bar b$ quarks. The hard-process $b$ (status~23, $\pt=113.2\GeV$,
+$\eta=-1.44$) is pushed to $122.8\GeV$ by the recoil of the initial-state radiation (status~44), radiates twice in
+the final-state shower (status~52: $106.0$, then $91.6\GeV$), receives its primordial $k_{\mathrm{T}}$ (status~62,
+$91.7\GeV$) and is copied as the end of a colour string (status~71, $\pt=91.74\GeV$, $\eta=-1.57$, $\phi=-2.08$):
+this status-71 copy is the quark the jets are compared with. It fragments into a $B^-$ of $94.3\GeV$, which decays
+semileptonically, $B^-\to D_0^{*0}\,e^-\,\bar\nu_e$, with the antineutrino carrying $37.5\GeV$ of \pt{}
+($95.5\GeV$ of energy), nine stable decay products in all. The $\bar b$ goes from $113.2$ to $116.4\GeV$
+(status~71, $\eta=-3.75$, $\phi=1.01$), fragments into a $B^{*+}$ of $114.2\GeV$ and ends as 16 stable particles,
+none of them a neutrino. The pair is already unbalanced: $|\vec p_{\mathrm T}(b)+\vec p_{\mathrm T}(\bar b)|=25.1\GeV$
+for the status-62 quarks and $20.3\GeV$ for the two $B$ hadrons, against $0$ for the hard process. Jets exist to
+recover what the radiation took away.
 
-\section{The numbers of the event}
+\section{Step 1: the particles offered to the clustering}
+\label{sec:07_input}
 
-\begin{plainwords}[The \antikt{} algorithm]
-FastJet computes for every pair of particles $d_{ij}=\min(1/p_{\mathrm{T}i}^2,\,1/p_{\mathrm{T}j}^2)\,
-\Delta R_{ij}^2/R^2$ with $\Delta R_{ij}^2=(y_i-y_j)^2+(\phi_i-\phi_j)^2$ (the rapidity $y$, equal to $\eta$ for a
-massless particle), and for every particle
-$d_{iB}=1/p_{\mathrm{T}i}^2$ (the distance to the beam). The smallest of all these numbers decides: if it is a
-$d_{ij}$, $i$ and $j$ are merged (four-momenta added) and the list is recomputed; if it is a $d_{iB}$, $i$ is
-declared a jet and removed. The inverse powers of \pt{} make the hardest particle the first to act: it
-swallows everything within \dR$<R$ around it before any soft particle can merge with another soft one, so a
-hard jet is a circle of radius $R$ around its axis, as in the display, and the soft background does not move
-its axis. Two properties make the definition usable in perturbative QCD: a soft particle added anywhere does
-not change the hard jets (\emph{infrared safety}), and a particle split into two collinear ones gives the
-same jets (\emph{collinear safety}); a cone algorithm seeded on the hardest particle has neither. The jet
-\pt{} is the \pt{} of the vector sum, slightly smaller than the scalar sum of its constituents.
+\begin{plainwords}[A jet]
+A jet is not a particle but a recipe: take a list of final-state particles, apply a clustering rule with a radius
+parameter $R$, and call each resulting group a jet, with the four-momentum of the vector sum of its constituents.
+The recipe applied to the stable particles of the generator gives a \emph{generator jet} (this chapter); applied to
+the particles reconstructed in the detector it gives a \emph{reconstructed jet} (chapter~23); the ratio of the two,
+the \emph{response}, is what the jet energy corrections measure and undo. A jet is therefore only defined together
+with its input list, its algorithm and its radius.
 \end{plainwords}
 
-\textbf{The producer and its input.} Each collection is one \code{FastjetJetProducer} module
-(\path{RecoJets/JetProducers/python/ak4GenJets_cfi.py}: \code{jetAlgorithm} \code{"AntiKt"}, \code{rParam} 0.4;
-\path{ak8GenJets_cfi.py} clones it with \code{rParam} 0.8) that reads the parameter set
-\code{GenJetParameters} (\path{GenJetParameters_cfi.py}): \code{jetType} \code{'GenJet'},
-\code{jetPtMin} \code{3.0}, \code{inputEtMin} \code{0.0}, \code{inputEMin} \code{0.0}, no area, no $\rho$ subtraction, a
-deterministic FastJet seed. \code{jetPtMin} is the only threshold: jets below it are not written. The script
-sets it explicitly to the same $3\GeV$ for the four producers, through \code{--customise\_commands}, so that it
-can be changed with \code{JETPTMIN}. The input is not \code{genParticles} itself but a selection made by
-\code{InputGenJetsParticleSelector} (\path{RecoJets/Configuration/python/GenJetParticles_cff.py}): it keeps
-every status-1 particle except those whose $|\mathrm{pdgId}|$ is in \code{ignoreParticleIDs}. For
-\code{genParticlesForJets} that list contains only hypothetical invisible particles: 1000022 (the lightest
-neutralino), 1000012/14/16 and 2000012/14/16 (left- and right-handed sneutrinos), 1000039 (gravitino),
-5100039 (Kaluza--Klein graviton), 4000012/14/16 (excited neutrinos), 9900012/14/16 (heavy Majorana
-neutrinos) and 39 (graviton). None of them occurs in a Pythia8 \bbbar{} event, so all 634 stable particles
-are offered to the clustering. \code{genParticlesForJetsNoNu} adds 12, 14, 16, the three neutrinos: 633
-particles. The other switches are off: \code{excludeResonances = False} (no removal of $W/Z/H$ decay
-products), \code{tausAsJets = False}, \code{partonicFinalState = False}.
+The list is made by an \code{InputGenJetsParticleSelector}, the module \code{genParticlesForJets} of
+\path{RecoJets/Configuration/python/GenJetParticles_cff.py}. It keeps every status-1 particle of
+\code{genParticles} except those whose $|\mathrm{pdgId}|$ is in \code{ignoreParticleIDs}: a list of hypothetical
+invisible particles (the lightest neutralino 1000022, the sneutrinos, the gravitino 1000039, Kaluza--Klein and
+ordinary gravitons, excited and heavy neutrinos). None of them occurs in a Pythia8 \bbbar{} event, so all 634 stable
+particles are offered. The clone \code{genParticlesForJetsNoNu} adds 12, 14 and 16, the three neutrinos: 633
+particles, our antineutrino removed. The other switches are off (\code{excludeResonances}, which would remove the
+decay products of $W$, $Z$, $H$; \code{tausAsJets}; \code{partonicFinalState}), and there is no threshold: the
+selector keeps any \pt{}, and the jet producers accept every input (\code{inputEtMin = inputEMin = 0}). The result
+is not a copy but a list of pointers into \code{genParticles}, so every jet constituent can be traced back to its
+index in the record. The list dates from 2007 (the only comment of the file) and is the same for every era of the
+release: loaded with the eras \code{Run3\_2024}, \code{Run3\_2025} and the Phase-2 \code{Phase2C17I13M9}, the six
+modules of this step and step~2 give the same configuration.
+
+``Stable'' means only ``not decayed by Pythia8'', which decays a hadron only if its $c\tau$ is below $10\mm$
+(chapter~\ref{ch:06_Decay}). The $K^0_S$, $K^0_L$, $\Lambda$ and neutrons are therefore status~1 and enter the jets
+whole, to be decayed later by Geant4: three $K^0_S$ are constituents of our $b$ jet, two of the $\bar b$ jet. So
+are the hadronised beam remnants: 74 of the 634 particles, with $7653.5\GeV$, are at $\abseta > 5.2$, beyond any
+calorimeter. Table~\ref{tab:07_input} lists what is offered, by kind and by region; the visible part, at
+$\abseta < 5.2$ without the neutrino, is 559 particles with $5851.0\GeV$ and $463.4\GeV$ of scalar \pt{}.
 
 \begin{table}[htb]
 \centering\small
-\caption{The $b$ and $\bar b$ jets in the three collections drawn (\code{genJetAnalyzer\_07\_GenJet.log}).
-The quark is the status-71 copy ($\pt=91.74$ and $116.36\GeV$); \dR{} is the distance between jet axis
-and quark; the net \pt{} and $\Delta\phi$ are those of the pair; $m_{jj}$ is read from the page header
-(\code{genJetAnalyzer\_07\_GenJet\_AK4/AK4NoNu/AK8.pdf}).}
+\caption{What is offered to the clustering: the 634 stable particles of chapter~\ref{ch:06_Decay} by kind and by
+region, from the final-state lines of \code{ledger\_07\_GenJet.txt} (the row $\abseta > 5.2$ adds its lines
+$5.2$--$5.5$ and $>5.5$). The neutrino is counted at $\abseta < 2.5$; \code{genParticlesForJetsNoNu} leaves it out.}
+\label{tab:07_input}
+\begin{tabular}{lrrr@{\hspace{2.2em}}lrrr}
+\toprule
+by kind & $n$ & $E$ [GeV] & \pt{} [GeV] & by region & $n$ & $E$ [GeV] & \pt{} [GeV] \\
+\midrule
+charged hadrons & 303 & 7167.7 & 259.1 & $\abseta < 2.5$ & 316 & 733.8 & 278.7 \\
+neutral hadrons & 56 & 3449.9 & 84.7 & $2.5 < \abseta < 3.0$ & 55 & 193.1 & 24.6 \\
+photons & 273 & 2875.9 & 142.7 & $3.0 < \abseta < 5.2$ & 189 & 5019.6 & 197.4 \\
+electron & 1 & 10.9 & 5.0 & $\abseta > 5.2$ & 74 & 7653.5 & 28.1 \\
+neutrino & 1 & 95.5 & 37.5 & & & & \\
+\midrule
+all & 634 & 13600.0 & 528.9 & all & 634 & 13600.0 & 528.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{takeaway}
+A generator jet starts from the whole final state of the generator: every status-1 particle, 634 in our event, at
+any \pt{} and any $\eta$, including the $K^0_S$ that Geant4 will decay and the beam remnants that no detector sees.
+The only choice is which particles count as visible: the \code{NoNu} input drops the neutrinos, 633 particles here.
+The same definition is used for every era of the release.
+\end{takeaway}
+
+\section{Step 2: the \antikt{} algorithm and the 27 jets of our event}
+\label{sec:07_antikt}
+
+\begin{plainwords}[The \antikt{} algorithm]
+FastJet computes for every pair of particles $d_{ij}=\min(1/p_{\mathrm{T}i}^2,\,1/p_{\mathrm{T}j}^2)\,
+\Delta R_{ij}^2/R^2$, with $\Delta R_{ij}^2=(y_i-y_j)^2+(\phi_i-\phi_j)^2$ in the rapidity $y=\frac12\ln\frac{E+p_z}{E-p_z}$,
+and for every particle its distance to the beam $d_{iB}=1/p_{\mathrm{T}i}^2$. The smallest of all these numbers decides:
+if it is a $d_{ij}$, $i$ and $j$ are merged (four-momenta added) and the distances are recomputed; if it is a $d_{iB}$,
+$i$ is complete and leaves the list as a jet. The inverse powers of \pt{} make the hardest particle act first: it
+swallows everything within $\dR<R$ around it before soft particles can merge among themselves, so a hard jet is a
+disc of radius $R$ around its axis, and the soft background does not move its axis. A soft particle added anywhere
+does not change the hard jets (\emph{infrared safety}), and a particle split into two collinear ones gives the same
+jets (\emph{collinear safety}): what makes the definition calculable in perturbative QCD.
+\end{plainwords}
+
+\textbf{The producer.} Each collection is one \code{FastjetJetProducer} module: \code{ak4GenJets} (algorithm
+\code{AntiKt}, \code{rParam} $0.4$, in \path{RecoJets/JetProducers/python/ak4GenJets_cfi.py}),
+\code{ak8GenJets} (its clone with $0.8$), and the two \code{NoNu} clones that read the \code{NoNu} input. The common
+parameters are \code{GenJetParameters} (\path{GenJetParameters_cfi.py}): \code{jetType = 'GenJet'},
+\code{jetPtMin = 3.0}, the only threshold (smaller jets are not written; the script sets it again through
+\code{JETPTMIN}), no jet area and no pileup density ($\rho$). The C++ base class hands the list to FastJet as
+\code{fastjet::antikt\_algorithm} with the default E-scheme, the four-momenta added, so jets have a mass.
+
+\textbf{Our event, merge by merge.} The clustering of the 634 particles takes 634 steps: 446 merges and 188
+objects declared complete, of which 27 pass $3\GeV$. The very first step merges the pair with the smallest distance of
+the whole event, inside the $\bar b$ jet: the $\pi^+$ [1753] of $30.61\GeV$ and a photon [1818] of $5.76\GeV$, at
+$\Delta y = 0.0076$, $\Delta\phi = 0.0037$, $\dR = 0.0084$:
+\[
+  d_{ij} = \frac{1}{(30.61\GeV)^2}\cdot\frac{0.0084^2}{0.4^2} = 4.75\times10^{-7}\GeV^{-2}
+  \quad\ll\quad d_{iB} = \frac{1}{(30.61\GeV)^2} = 1.07\times10^{-3}\GeV^{-2}.
+\]
+The $b$ jet is built in 23 merges around its hardest particle, which is not a hadron but the antineutrino of
+$37.46\GeV$: it takes a $1.39\GeV$ photon at step~2, then the $17.7\GeV$ photon, the $13.3\GeV$ $\pi^+$, the
+$8.0\GeV$ $K^0_S$ and the $11.0\GeV$ $\pi^-$, all four from the $B^-$ decay, and so on outwards. The last particle to join,
+at step~40, is the $\pi^-$ [1359] of $0.52\GeV$, at $\dR = 0.398$ from the axis of the 23 particles
+($\pt = 117.27\GeV$): $d_{ij} = (1/117.27^2)(0.398/0.4)^2 = 7.20\times10^{-5}\GeV^{-2}$, just below the
+$d_{iB} = 1/117.27^2 = 7.27\times10^{-5}\GeV^{-2}$ of the jet: a pion at the very edge of the disc. At step~41
+the $d_{iB}$ of the $b$ jet is the smallest number left, and it is the first jet of the event to be complete (24
+constituents, $117.79\GeV$); the $\bar b$ jet follows at step~42. A fifty-line Python transcription of the rules of
+the grey box (in the companion) gives the same 27 jets with the same constituents, and the same for the other
+collections: the box is the whole algorithm.
+
+\textbf{Rapidity, not pseudorapidity.} For a massless particle $y = \eta$; for a slow, massive one they differ.
+The softest constituent of the $b$ jet, a $\pi^+$ [1456] of $\pt = 0.055\GeV$ and $E = 0.40\GeV$, has $y = -1.64$
+but $\eta = -2.60$: it is $0.32$ from the jet axis in $y$, $1.06$ in $\eta$. The jets themselves have a mass, so
+the $b$ jet has $y = -1.580$ and $\eta = -1.589$.
+
+\textbf{The 27 jets.} Figure~\ref{fig:07_ak4} shows the result. Besides the $b$ jet [0] ($117.79\GeV$, $\eta=-1.59$)
+and the $\bar b$ jet [1] ($115.94\GeV$, $\eta=-3.75$), jets~[2] to [5] ($13.8$, $13.3$, $11.9$, $11.4\GeV$, 10 to 12
+constituents) are the hadronised radiation and multiparton interactions of chapters~\ref{ch:02_PS}
+and~\ref{ch:04_MPI}; the remaining 21 have $3.2$ to $7.1\GeV$. In all, 239 of the 634 stable particles are inside a
+jet; the jets carry $382.8\GeV$ of \pt{} (the sum of the jet \pt{}, each a vector sum) and $3985.2\GeV$ of energy.
+The two $b$ jets are back to back in $\phi$ ($\Delta\phi=3.09$) and far apart in $\eta$, the picture of the very
+asymmetric $x_1=0.0022$, $x_2=0.39$ of chapter~\ref{ch:01_ME}.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.84\textwidth]{07_GenJet/out/genJetAnalyzer_07_GenJet_AK4.pdf}
+\caption{\code{ak4GenJets}: the 27 \antikt{} $R=0.4$ jets with $\pt>3\GeV$ of the event, over the 634 stable
+particles (marker size $\sim\log\pt$; grey open markers: the 395 particles in no jet; crosses: the 38 beyond
+$\abseta = 6$, drawn on the border). Every jet is a circle of radius $R$ around its axis, the eight leading ones in
+colour. The $b$ jet [0] ($117.8\GeV$, red) and the $\bar b$ jet [1] ($115.9\GeV$, blue) are matched to the status-71
+quarks (open stars). (\code{test/07\_GenJet/out/genJetAnalyzer\_07\_GenJet\_AK4.pdf})}
+\label{fig:07_ak4}
+\end{figure}
+
+\begin{takeaway}
+\antikt{} is a sequence of pairwise merges ordered by $d_{ij}$, and its inverse powers of \pt{} let the hardest
+particles act first: each hard jet grows as a disc of radius $R$ around its leading particles. Our event needs 634
+steps; the $b$ jet is complete after 41 of them, built in 23 merges around its antineutrino, its last pion taken at
+$\dR = 0.398$. The 27 jets above $3\GeV$ contain 239 of the 634 stable particles.
+\end{takeaway}
+
+\begin{pitfall}[distances in $y$, matching in $\eta$]
+FastJet measures distances in rapidity: \code{PseudoJet::delta\_R} is $\sqrt{\Delta y^2+\Delta\phi^2}$
+(\path{fastjet/PseudoJet.hh} of the FastJet 3.4.1 external, lines 203--215), while \code{reco::deltaR} of CMSSW takes
+the pseudorapidity (\path{DataFormats/Math/interface/deltaR.h}, lines 16--31), and the circles of
+figure~\ref{fig:07_ak4} are drawn in $\eta$. A check by hand of which particles are ``in'' a generator jet, with a
+$\dR < R$ cut in $\eta$, therefore misses slow massive particles: the $\pi^+$ [1456] of the $b$ jet lies $1.06$
+away in $\eta$, and a $17\MeV$ neutron at $\eta = 6.63$ ($y = 2.59$) is a constituent of jet [12] at $\eta = 2.66$.
+Nor is a cone the jet: the cone $\dR<0.4$ in $\eta$ around the status-71 $b$ in the ledger holds 21 visible particles
+with $79.1\GeV$, the \code{NoNu} jet 22 with $79.8\GeV$. The constituents of a jet are read from the jet (\code{daughterPtr}), not
+recomputed.
+\end{pitfall}
+
+\section{Step 3: the $b$ and $\bar b$ jets, and the neutrino}
+\label{sec:07_bjets}
+
+\textbf{Matching the quarks.} The analyzer of the book (\code{GenJetAnalyzer}) follows each hard-process quark to
+its last copy of the same flavour, the status-71 quark before hadronisation, and takes the nearest jet within $R$.
+With $R=0.4$ the $b$ quark is matched to jet~[0], $0.019$ from its axis, the $\bar b$ to jet~[1], $0.004$ away
+(table~\ref{tab:07_bjets}). The response of the $b$ jet to the status-71 quark is $117.79/91.74=1.284$. A response
+above one is not an excess of energy but the bookkeeping of the shower: the quark used as reference has already
+radiated, and the jet collects part of that radiation back. Against the hard-process $b$ of $113.2\GeV$ the same jet
+has a response of $1.04$.
+
+\begin{table}[htb]
+\centering\small
+\caption{The $b$ and $\bar b$ jets in the three collections drawn (\code{genJetAnalyzer\_07\_GenJet.log}). The quark
+is the status-71 copy ($\pt=91.74$ and $116.36\GeV$); \dR{} is the distance between jet axis and quark; the pair
+line gives the net \pt{}, $\Delta\phi$ and scalar sum of the two jets and their mass $m_{jj}$, read from the page
+headers of \code{genJetAnalyzer\_07\_GenJet\_AK4/AK4NoNu/AK8.pdf}.}
 \label{tab:07_bjets}
 \begin{tabular}{llrrrrrrr}
 \toprule
@@ -121,91 +255,57 @@ collection & jet & \pt{} [GeV] & $\eta$ & $\phi$ & $n$ & \dR{} & $\pt^{\mathrm{j
 \end{tabular}
 \end{table}
 
-\textbf{The $b$ jet and its response.} With $R=0.4$ the $b$ quark is matched to jet~[0], $\pt=117.79\GeV$,
-24 constituents, axis $0.019$ away from the quark direction. Its response with respect to the status-71 quark
-is $117.79/91.74=1.284$. A response above one is not an excess of energy, it is the bookkeeping of the
-shower: the quark used as reference has already radiated. Measured against the hard-process $b$ of
-$113.2\GeV$ the same jet has a response of $1.04$. The constituents tell where the \pt{} comes from. Nine of
-the 24 are the decay products of the $B^-$ and carry $94.3\GeV$ (the neutrino alone $37.5\GeV$). Seven more,
-$17.5\GeV$, are hadrons from the same colour string as the $b$ quark, the string formed by the $b$, three
-gluons and an $\bar s$ quark of the shower: this is the radiated energy coming back. The remaining eight,
-$6.4\GeV$, come from other strings, those of the multiparton interactions and of the beam remnants: the
-underlying event that happens to fall inside the circle. The $\bar b$ jet at $\eta=-3.75$ is cleaner: 16 of
-its 18 constituents are the $B^{*+}$ decay products ($114.2\GeV$), one $K^-$ of $1.6\GeV$ comes from the
-$\bar b$ string and one photon of $0.15\GeV$ from elsewhere; response $0.996$.
+\textbf{What the two jets are made of.} The constituents of the $b$ jet are traced back through the record. Nine of
+the 24 are the decay products of the $B^-$ and carry $94.3\GeV$ of \pt{}, the antineutrino alone $37.5\GeV$. Seven
+more, $17.5\GeV$, are hadrons of the same colour string as the $b$ quark (the string of the $b$, three gluons and an
+$\bar s$ of the shower): the radiated energy coming back. The remaining eight, $6.4\GeV$, come from other strings,
+those of the multiparton interactions and of the beam remnants: the underlying event that happens to fall inside
+the disc. The $\bar b$ jet at $\eta=-3.75$ is cleaner: 16 of its 18 constituents are the $B^{*+}$ decay products
+($114.2\GeV$), one $K^-$ of $1.6\GeV$ comes from the $\bar b$ string and one photon of $0.15\GeV$ from elsewhere;
+response $0.996$. By kind (table~\ref{tab:07_content}), the $b$ jet carries a third of its energy in photons and
+another third in the neutrino; the $\bar b$ jet, eight times more energetic because of its rapidity, is nearly
+three-quarters hadrons, of which the two $K^0_S$ and a $K^0_L$ are neutral.
 
-\begin{plainwords}[Why 1.28 with neutrinos and 0.87 without]
-The $B^-$ decayed semileptonically and its antineutrino carries $37.5\GeV$ of the jet's $117.8\GeV$.
-\code{ak4GenJetsNoNu} drops the three neutrino species before clustering: the $b$ jet becomes
-$79.82\GeV$ (response $0.870$), with 22 constituents instead of 24 because, with the neutrino gone, the axis
-moved and a $0.5\GeV$ pion at the edge now belongs to the neighbouring jet~[4] ($11.89\to12.40\GeV$, 11 to 12
-constituents). The $\bar b$ jet, without a neutrino, is identical in both collections. The dijet balance
-follows: with neutrinos the pair has a net \pt{} of $6.1\GeV$ and $\Delta\phi=3.09$, the best balance of the
-whole journey ($25.1\GeV$ at quark level); without, $36.5\GeV$ is missing in the direction of the $b$ jet,
-exactly the signature a detector would call missing transverse energy. Which of the two is the right reference
-depends on the question: the NoNu jets are what a calorimeter can see at best and are the reference of the
-jet energy corrections; the full jets are the parton-level truth.
-\end{plainwords}
-
-\textbf{$R=0.4$ against $R=0.8$.} Doubling the radius quadruples the area. The $b$ jet of \code{ak8GenJets}
-has $141.10\GeV$ and 55 constituents, response $1.538$ (1.25 against the hard-process quark), mass
-$47.3\GeV$ instead of $16.7$; its axis is $0.088$ from the quark. Besides the nine $B^-$ products it holds
-$19.8\GeV$ of further hadrons of the $b$ string (8 particles, one more than with $R=0.4$; in all 17 of the 55
-constituents and $114.2\GeV$ belong to the $b$ string) and $28.5\GeV$ from 38 particles of other strings
-(8 and $6.4\GeV$ with $R=0.4$). The $\bar b$ jet gains $5.1\GeV$ ($121.01\GeV$,
-32 constituents). The pair is now less balanced, net $\pt=24.0\GeV$, $\Delta\phi=3.04$: the large cone
-collects the underlying event unevenly. In \code{ak8GenJets} 488 of the 634 stable particles are in a jet and
-28 jets are found; jets [2] to [7] have $10$ to $29\GeV$ and 17 to 37 constituents each, merged soft activity
-that \code{ak4GenJets} splits into several $5$ to $14\GeV$ jets. The small radius is the one used for most
-of CMS physics, with the underlying event and (later) the pileup as the price of a large one.
-
-\textbf{The other jets and the unclustered particles.} \code{ak4GenJets} finds 27 jets above $3\GeV$. Besides
-the two $b$ jets, jets~[2] to [5] ($13.8$, $13.3$, $11.9$, $11.4\GeV$, 10 to 12 constituents) are the
-hadronised radiation and multiparton interactions of chapters~\ref{ch:02_PS} and \ref{ch:04_MPI}; the
-remaining 21 have $3.2$ to $7.1\GeV$. In all, 239 of the 634 stable particles are inside a jet and the jets
-sum to $382.8\GeV$ of \pt{}. The 395 unclustered particles carry $144.6\GeV$ of scalar \pt{}: 298 of them are
-below $0.5\GeV$, 78 between $0.5$ and $1\GeV$, only two above $2\GeV$ (the hardest $2.3\GeV$), and 37 sit
-beyond $|\eta|=6$, on the border of the display (the 38th cross there, a $17\MeV$ neutron at $\eta=6.63$ but
-rapidity $y=2.59$, is a constituent of jet~[12]). They carry, however, $9615\GeV$ of energy, almost all of it
-beam remnants along the beam pipe, which is why the jet energy ($3985\GeV$) is a small part of the event
-energy. By region, the 27 \code{ak4GenJets} are 17 at $\abseta<2.5$ ($217.9\GeV$), 4 at $2.5<\abseta<3.0$
-($18.5\GeV$) and 6 at $3.0<\abseta<5.2$ ($146.3\GeV$, among them the $\bar b$ jet); none is beyond $5.2$,
-while \code{ak8GenJets} has three jets there ($16.1\GeV$, up to $\eta=6.1$). Generator jets have no $\eta$
-limit; the detector will set one.
-
-\section{Ledger and display}
-
-\begin{table}[H]
+\begin{table}[htb]
 \centering\small
-\caption{Ledger of the GenJet stage (\code{ledger\_07\_GenJet.txt}; the unclustered and per-region lines from
-the FWLite extras of the companion). The stage adds nothing to and removes nothing from the event: it
-partitions the 634 stable particles into jets and a remainder. The jet \pt{} is the vector sum per jet, the
-particle sums are scalar. The neutrino is counted in the $\abseta<2.5$ row and again in its own row.}
-\label{tab:07_ledger}
+\caption{The energy of the two \code{ak4GenJets} $b$ jets by kind of constituent, in GeV (number of particles), from
+the PF-like energies that every \code{reco::GenJet} stores (FWLite on \code{step2\_GENJET\_07\_GenJet.root}).}
+\label{tab:07_content}
 \begin{tabular}{lrrrrrr}
 \toprule
-& \multicolumn{3}{c}{before: stable particles} & \multicolumn{3}{c}{after: \code{ak4GenJets}} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
- & $n$ & $E$ [GeV] & \pt{} [GeV] & jets & $n_{\mathrm{const}}$ & $\Sigma\pt$ [GeV] \\
+jet & $E$ & charged hadrons & neutral hadrons & photons & electron & neutrino \\
 \midrule
-all, in a jet           & 634 & 13600.0 & 528.9 & 27 & 239 & 382.8 \\
-all, not in a jet       &     &         &       & -- & 395 & 144.6 \\
-$\abseta<2.5$           & 316 & 733.8   & 278.7 & 17 &     & 217.9 \\
-$2.5<\abseta<3.0$       & 55  & 193.1   & 24.6  & 4  &     & 18.5 \\
-$3.0<\abseta<5.2$       & 189 & 5019.6  & 197.4 & 6  &     & 146.3 \\
-$\abseta>5.2$           & 74  & 7653.5  & 28.1  & 0  &     & 0 \\
-neutrinos               & 1   & 95.5    & 37.5  & \multicolumn{3}{l}{in \code{ak4GenJets}, not in \code{NoNu}} \\
-\midrule
-\code{ak4GenJets}       &     &         &       & 27 & 239 & 382.8 \ ($\Sigma E=3985.2$) \\
-\code{ak4GenJetsNoNu}   &     &         &       & 27 & 238 & 345.3 \ ($\Sigma E=3889.7$) \\
-\code{ak8GenJets}       &     &         &       & 28 & 488 & 473.1 \ ($\Sigma E=7613.4$) \\
+$b$ [0]       & 301.0  & 69.2 (7)  & 25.9 (3 $K^0_S$) & 99.5 (12)  & 10.9 (1) & 95.5 (1) \\
+$\bar b$ [1]  & 2457.4 & 935.9 (4) & 854.9 (3)        & 666.6 (11) & --       & -- \\
 \bottomrule
 \end{tabular}
+\end{table}
 
-\medskip
+\begin{plainwords}[Why 1.28 with the neutrino and 0.87 without]
+The $B^-$ decayed semileptonically and its antineutrino carries $37.5\GeV$ of the jet's $117.8\GeV$.
+\code{ak4GenJetsNoNu} clusters without the neutrinos: the $b$ jet becomes $79.82\GeV$ (response $0.870$), with 22
+constituents instead of 24. One is the neutrino; the other is the edge pion [1359] of step~2: with the neutrino gone
+the axis moves by $0.01$, the pion is now $0.4035$ from it, $d_{ij} = 1.60\times10^{-4}$ exceeds the
+$d_{iB} = 1.57\times10^{-4}\GeV^{-2}$ of the jet, and the pion joins the neighbouring jet~[4] ($11.89\to12.40\GeV$).
+The $\bar b$ jet, without a neutrino, is identical in both collections. The balance of the pair follows: with the
+neutrino the two jets have a net \pt{} of $6.1\GeV$, the best balance since the hard process; without it,
+$36.5\GeV$ are missing in the direction of the $b$ jet, the signature a detector calls missing transverse momentum.
+The \code{NoNu} jet is what a detector can see at best; the full jet is the truth of the parton.
+\end{plainwords}
+
+Table~\ref{tab:07_balance} follows the pair from the hard process to the jets: the radiation and the hadronisation
+unbalance it by $20$--$25\GeV$, the $R = 0.4$ jets collect most of it back, and the neutrino and the larger radius
+(step~4) unbalance it again. Figure~\ref{fig:07_nonu_ak8} shows the event in the two other collections.
+
+\begin{table}[htb]
+\centering\small
+\caption{The $b+\bar b$ pair at each level, in GeV: the hard process and status-62 quarks and the two $B$ hadrons
+(\code{genJetAnalyzer\_07\_GenJet.log}, GenPartAnalyzer stages 1, 3, 4), and the two jets of each collection
+(GenJetAnalyzer lines of the same log).}
+\label{tab:07_balance}
 \begin{tabular}{lrrrrrr}
 \toprule
-$b+\bar b$ pair [GeV] & hard process & status 62 & $B$ hadrons & \code{ak4GenJets} & \code{NoNu} & \code{ak8GenJets} \\
+$b+\bar b$ pair & hard process & status 62 & $B$ hadrons & \code{ak4GenJets} & \code{ak4GenJetsNoNu} & \code{ak8GenJets} \\
 \midrule
 scalar sum \pt{} & 226.4 & 208.1 & 208.5 & 233.7 & 195.8 & 262.1 \\
 net \pt{}        & 0.0   & 25.1  & 20.3  & 6.1   & 36.5  & 24.0 \\
@@ -213,120 +313,119 @@ net \pt{}        & 0.0   & 25.1  & 20.3  & 6.1   & 36.5  & 24.0 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.8\textwidth]{07_GenJet/out/genJetAnalyzer_07_GenJet_AK4.pdf}
-\caption{\code{ak4GenJets}: the 27 \antikt{} $R=0.4$ jets with $\pt>3\GeV$ of the event, over the 634 stable
-particles (marker size $\sim\log\pt$). The $b$ jet [0] ($117.8\GeV$, red) and the $\bar b$ jet [1]
-($115.9\GeV$, blue) are matched to the status-71 quarks (stars). The five generator stages are the displays
-of chapters~\ref{ch:01_ME}--\ref{ch:06_Decay}.
-(\code{test/07\_GenJet/out/genJetAnalyzer\_07\_GenJet\_AK4.pdf})}
-\label{fig:07_ak4}
-\end{figure}
-
-Figure~\ref{fig:07_ak4} is the $\eta$--$\phi$ display of the event at this stage: every jet is a circle of
-radius $R$ around its axis, its constituents in the jet colour, the unclustered stable particles in grey, the
-$b$ and $\bar b$ jets in red and blue with the quark direction as an open star. The two $b$ jets are
-back-to-back in $\phi$ ($\Delta\phi=3.09$) and far apart in $\eta$ ($-1.59$ and $-3.75$), the picture of a
-$\qqbar\to\bbbar$ event with a very asymmetric $x_1=0.0022$, $x_2=0.39$ of chapter~\ref{ch:01_ME}. The
-circles of the 25 other jets, mostly in the central region, are the hadronised shower and MPI. The grey
-particles between the circles and the 38 crosses on the $|\eta|=6$ border are the beam remnants.
-Figure~\ref{fig:07_nonu_ak8} shows the same event without neutrinos (the $b$ jet shrinks to $79.8\GeV$,
-nothing else moves) and with $R=0.8$ (the circles overlap, 488 particles are clustered, the display fills
-up).
-
-
 \begin{figure}[htb]
 \centering
 \begin{subfigure}[t]{0.495\textwidth}
 \includegraphics[width=\textwidth]{07_GenJet/out/genJetAnalyzer_07_GenJet_AK4NoNu.pdf}
-\caption{\code{ak4GenJetsNoNu}: without the neutrino the $b$ jet is $79.8\GeV$.}
+\caption{\code{ak4GenJetsNoNu}: without the neutrino the $b$ jet is $79.8\GeV$; nothing else moves but one pion.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.495\textwidth}
 \includegraphics[width=\textwidth]{07_GenJet/out/genJetAnalyzer_07_GenJet_AK8.pdf}
-\caption{\code{ak8GenJets}: $R=0.8$, the $b$ jet is $141.1\GeV$ with 55 constituents.}
+\caption{\code{ak8GenJets}: $R=0.8$, the $b$ jet is $141.1\GeV$ with 55 constituents; 488 particles are clustered.}
 \end{subfigure}
-\caption{The same event in the two other collections
-(\code{genJetAnalyzer\_07\_GenJet\_AK4NoNu.pdf}, \code{\_AK8.pdf}).}
+\caption{The same event in the two other collections drawn by the analyzer: the pages
+\code{genJetAnalyzer\_07\_GenJet\_AK4NoNu.pdf} (a) and \code{genJetAnalyzer\_07\_GenJet\_AK8.pdf} (b).}
 \label{fig:07_nonu_ak8}
 \end{figure}
 
-\FloatBarrier
-\section{Open problems for Phase-2}
+\begin{takeaway}
+The $b$ jet recovers the radiation of its quark (response $1.28$ to the status-71 quark, $1.04$ to the hard-process
+one) and balances the $\bar b$ jet to $6.1\GeV$, but a third of its energy is an antineutrino of $37.5\GeV$ of \pt{}:
+without it the jet is $79.8\GeV$, response $0.87$, and the pair is $36.5\GeV$ out of balance. Which jet is ``the''
+$b$ jet depends on the question: the full one for the parton, the \code{NoNu} one for what a detector can see.
+\end{takeaway}
 
-The generator jets are the reference of the jet energy scale, so what is frozen here is frozen for the whole HL-LHC
-programme. The list below is the state of \code{CMSSW\_15\_0\_5}, the release of this book, read in
-\path{$CMSSW_RELEASE_BASE/src}, in its externals and in the global tags its \path{autoCond.py} names, not in the
-development branch of CMSSW.
+\begin{pitfall}[the GenJet of MiniAOD and NanoAOD has no neutrino]
+Downstream of this chapter the generator jet is the \code{NoNu} one: \code{slimmedGenJets} of MiniAOD is made from
+\code{ak4GenJetsNoNu} and \code{slimmedGenJetsAK8} from \code{ak8GenJetsNoNu}
+(\path{PhysicsTools/PatAlgos/python/slimming/slimmedGenJets_cfi.py}, lines 4 and 14), the generator jet that PAT
+attaches to every reconstructed jet is matched in \code{slimmedGenJets} (\path{miniAOD_tools.py}, line 642), and the
+NanoAOD table \code{GenJet} reads \code{slimmedGenJets} with $\pt > 10\GeV$
+(\path{PhysicsTools/NanoAOD/python/jetMC_cff.py}, lines 21--25: ``made with visible genparticles''), for every era of
+the release. For our semileptonic $b$ the GenJet of a 2025 NanoAOD is the $79.8\GeV$ jet, $32\%$ below the
+$117.8\GeV$ of the full jet: an analysis that takes it as the energy of the $b$ quark, or measures a $b$-jet response
+against it, has already lost the neutrino.
+\end{pitfall}
 
-\textbf{The definitions are the same for Run 3 and Phase-2.}
-\path{RecoJets/JetProducers/python/GenJetParameters_cfi.py} sets \code{jetPtMin} \code{3.0}, \code{inputEtMin}
-\code{0.0}, \code{inputEMin} \code{0.0}, \code{doAreaFastjet} \code{False}, \code{doRhoFastjet} \code{False};
-\path{ak4GenJets_cfi.py} and \path{ak8GenJets_cfi.py} fix \code{rParam} to 0.4 and 0.8. No file in
-\path{RecoJets/Configuration/python} or \path{RecoJets/JetProducers/python} carries a \code{phase2} era modifier for
-the generator jets (an \emph{era} switches one configuration between detectors; the only \code{phase2} strings in
-\code{RecoJets} are the heavy-ion event content, \path{RecoJets_EventContent_cff.py}, and
-\path{CaloTowersES_cfi.py}), and no file of the release modifies them: \path{GenJetParticles_cff},
-\path{RecoGenJets_cff} and \path{slimmedGenJets_cfi}, loaded into a \code{cms.Process} with the era of the Phase-2
-workflow \code{Run4D110}, \code{Phase2C17I13M9}, and with \code{Run3\_2024}, give an identical \code{dumpPython()}.
-The thresholds that matter downstream are the same for both: miniAOD keeps \code{slimmedGenJets} from
-\code{ak4GenJetsNoNu} without a cut and \code{slimmedGenJetsAK8} from \code{ak8GenJetsNoNu} with \code{pt > 80}
-(\path{PhysicsTools/PatAlgos/python/slimming/slimmedGenJets_cfi.py}); nanoAOD writes \code{GenJet} with \code{pt >
-10} and \code{GenJetAK8} with \code{pt > 100} (\path{PhysicsTools/NanoAOD/python/jetMC_cff.py}). None of this is
-wrong for Phase-2, but none of it is specific to it either.
+\begin{pitfall}[\code{hadEnergy()} misses the $K^0_S$]
+Every \code{reco::GenJet} stores the energy of its constituents by kind, in two sets
+(\path{RecoJets/JetProducers/src/JetSpecific.cc}, lines 361--413). The ``legacy calo-like'' set counts as hadronic
+only $\pi^\pm$, $K^\pm$, $K^0_L$, $p$ and $n$; muons go with the neutrinos into \code{invisibleEnergy()}, and every
+other species, $K^0_S$ and $\Lambda$ included, into \code{auxiliaryEnergy()}, described in
+\path{DataFormats/JetReco/interface/GenJet.h} (line 49) as ``undecayed Sigmas etc.''. In our $\bar b$ jet the two $K^0_S$ carry
+$613.9$ of its $2457.4\GeV$: \code{hadEnergy()} returns $1176.9\GeV$, two thirds of the $1790.8\GeV$ of hadrons that
+the PF-like set of table~\ref{tab:07_content} (\code{chargedHadronEnergy()} $+$ \code{neutralHadronEnergy()}) gives.
+The hadron fractions of a generator jet are taken from the PF-like set.
+\end{pitfall}
 
-\textbf{The exclusion lists.} The only date in \path{RecoJets/Configuration/python/GenJetParticles_cff.py} is the
-comment ``ShR 27 Mar 07: move modules producing candidates for Jets from RecoGenJets.cff''; its
-\code{ignoreParticleIDs} are the invisible BSM particles listed above, and the only variants are the \code{NoNu}
-(adds 12, 14, 16) and \code{NoMuNoNu} (12, 13, 14, 16) clones. There is no pileup-robust generator-jet definition
-and there need not be one: \code{genParticles} holds only the signal collision, so a generator jet is pileup-free by
-construction (chapter~\ref{ch:08_PU} shows what happens when the pileup particles are added to the clustering on
-purpose). The pileup robustness is entirely on the reconstruction side, and that side has a Phase-2 setting:
-\path{CommonTools/PileupAlgos/python/Puppi_cff.py} modifies \code{puppi} under \code{phase2\_common} with
-\code{EtaMinUseDeltaZ = 4.0}, \code{DeltaZCut = 0.1}, \code{MinNeutralPt = 0.2} up to $\abseta=3.5$ and $2.0$
-beyond, with the $\eta$ regions $0$--$2.5$, $2.5$--$3.5$, $3.5$--$10$ (lines 74--102). The reference against which
-that tuning is judged remains the unchanged \code{ak4GenJetsNoNu}: miniAOD matches a reconstructed jet to
-\code{slimmedGenJets} within $\Delta R<0.4$ (\path{PhysicsTools/PatAlgos/python/slimming/miniAOD_tools.py}, line
-642, and \path{mcMatchLayer0/jetMatch_cfi.py}, line 24), with no Phase-2 modifier. One open point for a $b$-rich
-analysis is the one visible in this event: the \code{NoNu} reference removes the $37.5\GeV$ neutrino and makes the
-$b$ jet response $0.87$, so the flavour dependence of the corrections, measured against this reference, is as large
-at the HL-LHC as it is now.
+\section{Step 4: a larger radius, and what the jets leave out}
+\label{sec:07_ak8}
 
-\textbf{The $\eta$ reach.} Generator jets have no $\eta$ cut; in this event \code{ak4GenJets} reach $\eta=-4.70$ and
-\code{ak8GenJets} $\eta=6.12$. The Run-3 detector of this book sees jets up to $\abseta\approx5.2$ with the HF. The
-Phase-2 layout in the release puts the HGCal at $1.5<\abseta<3.0$ and the HF at $3.0<\abseta<5.5$, as spelled out by
-the calorimeter sectors of the Phase-2 Level-1 particle flow,
-\path{L1Trigger/Phase2L1ParticleFlow/python/l1ctLayer1_cff.py} (\code{etaBoundaries} \code{(1.5, 3.0)}, lines
-121--126, and \code{(3.0, 5.5)}, lines 412--426), and it moves the tracking forward: the $\abseta$ above which Puppi
-accepts a charged particle on a bare $\Delta z$ cut goes from 2.4 to 4.0
-(\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines 18 and 24), and the track validation extends its
-``full acceptance'' from $|y|<3$ (Phase-1 pixel) to $|y|<4.5$
-(\path{Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py}, lines 46--60). In the ledger of
-this event the $2.5<\abseta<3.0$ region holds 4 \code{ak4GenJets} ($18.5\GeV$) and $3.0<\abseta<5.2$ holds 6
-($146.3\GeV$, the $\bar b$ jet among them): at Phase-2 the $\bar b$ jet, at $\eta=-3.75$, is still an HF jet for the
-calorimeters, but it lies inside the tracking acceptance, so the charged decay products of its $B^{*+}$ can become
-tracks. \path{Validation/RecoJets/python} contains no \code{phase2} modifier: the jet validation does not follow the
-new boundaries.
+\textbf{$R=0.4$ against $R=0.8$.} Doubling the radius quadruples the area of a jet. The $b$ jet of
+\code{ak8GenJets} has $141.10\GeV$ and 55 constituents, response $1.538$ ($1.25$ against the hard-process quark),
+mass $47.3\GeV$ instead of $16.7$ (and so $y=-1.60$ against $\eta=-1.65$); its axis is $0.088$ from the quark.
+Besides the nine $B^-$ products it holds $19.8\GeV$ of further hadrons of the $b$ string (8 particles, one more than
+with $R=0.4$; in all 17 of the 55 constituents and $114.2\GeV$ belong to the $b$ string) and $28.5\GeV$ from 38
+particles of other strings, against 8 and $6.4\GeV$ with $R=0.4$: the underlying event grows with the area, $4.5$
+times for $4$ times the area. Without the neutrino the AK8 $b$ jet (\code{ak8GenJetsNoNu}) is $103.3\GeV$. The
+$\bar b$ jet gains $5.1\GeV$ ($121.01\GeV$, 32 constituents). The pair is less balanced, net $\pt=24.0\GeV$,
+$\Delta\phi=3.04$: the large disc collects the underlying event unevenly. With $R=0.8$ the 634 particles end in 66 objects instead
+of 188: 28 jets above $3\GeV$ that contain 488 of the particles; jets [2] to [7] have $10$ to $29\GeV$ and 17 to 37
+constituents each, merged soft activity that \code{ak4GenJets} splits into several $5$ to $14\GeV$ jets
+(figure~\ref{fig:07_nonu_ak8}b). The small radius is the one of most CMS analyses, the large one is for the decay
+products of a boosted heavy particle, which pays for its reach with the underlying event and, from
+chapter~\ref{ch:08_PU} on, the pileup.
 
-\textbf{The jet energy corrections of Phase-2.} The chain that turns a reconstructed jet into a generator-jet-like
-one is a sequence of \code{JetCorrectorParametersCollection} payloads in the global tag. For the Phase-2 tag of this
-release, \path{auto:phase2_realistic} $=$ \path{150X_mcRun4_realistic_v1}
-(\path{Configuration/AlCa/python/autoCond.py}, line 111), \code{conddb list} gives: \code{AK4PF}, \code{AK8PF} and
-\code{AK8PFchs} from \path{PhaseIIFall17_V5_MC} (inserted 2017-11-23); \code{AK4PFPuppi}, \code{AK4PFchs} and
-\code{AK8PFPuppi}, the collections actually used offline, from \path{Winter22Run3_V1_MC} (inserted 2022-06-30), a
-payload named for Run 3 applied to the Phase-2 detector; only the HLT one, \code{AK4PFPuppiHLT}, is named for
-Phase-2 (\path{Phase2Spring23ticlv4_MC_v1}, inserted 2023-09-21), and the Phase-2 HLT corrects its AK8 jets with the
-offline label \code{AK8PFPuppi}, i.e.\ with the Run-3 payload
-(\path{HLTrigger/Configuration/python/HLT_75e33/modules/hltAK8PFPuppiJetCorrectorL1_cfi.py}). \code{conddb dump}
-shows the $\eta$ binning: the offline \code{AK4PFPuppi} \code{L2Relative} has 82 bins on the edges of the Run-3
-calorimeter towers ($\ldots$, 1.479, $\ldots$, 2.964, 3.139, $\ldots$, 5.191), the Phase-2 HLT one 19 bins with a
-single bin for $3.0<\abseta<5.2$, where the $\bar b$ jet of this event shares one $\eta$ bin with every HF jet. The
-jet resolution payloads of the same tag are all \path{JR_Spring16_25nsV6_MC} (inserted 2016-07-05); the
-\code{AK4PFPuppi} one has 130 records for $\abseta<4.7$ in five bins of the pileup density $\rho$ that end at
-$44.31\GeV$; beyond either edge no record matches and \code{JetResolution::getResolution} returns 1, a 100\,\%
-resolution (\path{JetMETCorrections/Modules/src/JetResolution.cc}, lines 28--32); chapter~\ref{ch:08_PU} finds
-$69\GeV$ of generator-level pileup \pt{} per unit area in $\abseta<2.5$ for 68 collisions (the reconstructed $\rho$
-is a median and smaller), and PU 200 triples it. For comparison the 2024 tag of this book, \path{150X_mcRun3_2024_realistic_v2}, has
-\path{Winter24_AK4PFPuppi_offline_v1} and \path{JR_Summer19UL18_JRV2}. Until an offline Phase-2 payload is in the
-global tag, the generator jets of this chapter, with their input list and $3\GeV$ threshold, are the reference of
-the HL-LHC jet energy scale, unchanged for PU 200 and $14\TeV$.
+\textbf{What the jets leave out.} The 395 particles in no \code{ak4GenJets} jet carry $144.6\GeV$ of scalar \pt{}:
+298 of them are below $0.5\GeV$, 78 between $0.5$ and $1\GeV$, 17 between $1$ and $2\GeV$, only two above (the
+hardest $2.34\GeV$). They make the 161 objects that the clustering completes below the $3\GeV$ threshold. Thirty-seven
+sit beyond $\abseta=6$, on the border of the display (the 38th there is the neutron of jet [12]). They carry,
+however, $9614.8\GeV$ of energy, almost all of it beam remnants along the beam pipe, which is why the $3985.2\GeV$ of
+the jets is a small part of the $13\,600\GeV$ of the event. Table~\ref{tab:07_regions} sorts the jets by detector
+region. Generator jets have no $\eta$ limit: \code{ak4GenJets} reach $\eta=-4.70$ (jet [13]), and three
+\code{ak8GenJets} lie beyond $\abseta = 5.2$ ($16.1\GeV$, up to $\eta=6.12$); the detector will set the limit.
+
+\begin{table}[htb]
+\centering\small
+\caption{The stable particles (table~\ref{tab:07_input}) and the jets by region of the detector: tracker
+$\abseta<2.5$, calorimeter endcaps beyond the tracker, forward calorimeter (HF) to $\abseta = 5.2$
+(\code{ledger\_07\_GenJet.txt} and the FWLite reads of the companion). Particle sums are scalar, the jet \pt{} is the
+vector sum of each jet.}
+\label{tab:07_regions}
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{2}{c}{stable particles} & \multicolumn{2}{c}{\code{ak4GenJets}} & \multicolumn{2}{c}{\code{ak8GenJets}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+region & $n$ & \pt{} [GeV] & jets & $\Sigma\pt$ [GeV] & jets & $\Sigma\pt$ [GeV] \\
+\midrule
+$\abseta<2.5$         & 316 & 278.7 & 17 & 217.9 & 10 & 249.4 \\
+$2.5<\abseta<3.0$     & 55  & 24.6  & 4  & 18.5  & 5  & 33.3 \\
+$3.0<\abseta<5.2$     & 189 & 197.4 & 6  & 146.3 & 10 & 174.4 \\
+$\abseta>5.2$         & 74  & 28.1  & 0  & 0     & 3  & 16.1 \\
+\midrule
+all (constituents)    & 634 & 528.9 & 27 (239) & 382.8 & 28 (488) & 473.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{takeaway}
+A larger radius collects more of the radiation of the $b$ quark, but four times the area also brings four times the
+underlying event ($28.5$ against $6.4\GeV$) and a worse balance of the pair. Whatever the radius, most particles
+of the event are in no jet: 395 soft particles with $144.6\GeV$ of \pt{} and $9615\GeV$ of beam-remnant energy stay
+outside the $R = 0.4$ jets. Generator jets know no detector: they have no $\eta$ limit.
+\end{takeaway}
+
+\begin{phasetwo}[the forward jets get tracks]
+In Run 3 the tracker ends at $\abseta = 2.5$ and every jet beyond is a calorimeter jet. The Phase-2 tracker reaches
+$\abseta = 4$: the pileup mitigation applies its bare $\Delta z$ test to tracks only beyond $\abseta = 4.0$
+instead of $2.4$ (\path{CommonTools/ParticleFlow/python/pfNoPileUpJME_cff.py}, lines 18 and 24, read by
+\path{CommonTools/PileupAlgos/python/Puppi_cff.py}, lines 33 and 77), and
+the tracking validation extends its ``full acceptance'' from $|y|<3$ to $|y|<4.5$
+(\path{Validation/RecoTrack/python/TrackingParticleSelectionsForEfficiency_cff.py}, lines 46--60). In our event 4 of
+the 6 \code{ak4GenJets} at $3.0<\abseta<5.2$, with $136.6$ of their $146.3\GeV$ and among them the $\bar b$ jet at
+$\eta=-3.75$, are at $\abseta<4.0$: HF-only jets in Run 3, jets with tracks at Phase-2. The generator jets need no
+change, but their standard comparison with reconstructed jets does: the jet validation of the release
+(\path{Validation/RecoJets/plugins/JetTester.cc}, lines 1056--1060 and 1105--1184) bins the response in the regions
+$\abseta<1.5$, $<3.0$, $<6.0$, fixed in the C++ for every era, so its forward region mixes jets with tracks and
+without.
+\end{phasetwo}

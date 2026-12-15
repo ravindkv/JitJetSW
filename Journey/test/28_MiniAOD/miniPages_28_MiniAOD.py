@@ -4,9 +4,9 @@
     python3 miniPages_28_MiniAOD.py <vectors_28_MiniAOD.txt> <pdf> "<label>" > minipages_28_MiniAOD.log
 
 Pages (mini_28_MiniAOD.pdf; each also as mini_28_MiniAOD_<page>_run1_event1.png):
-  content  28.3.1: the size of the event by kind of object, standard RECOSIM against MINIAODSIM (kB per event)
-  packed   28.3.2: the rounding of the packed candidates: (packed - PF)/PF of pT against pT, charged and neutral
-  slim     28.3.3: the jets before and after the selection of the slimmed jets: CHS (pt > 15) and PUPPI (pt > 10)
+  content  Step 1: the size of the event by kind of object, standard RECOSIM against MINIAODSIM (kB per event)
+  packed   Step 2: the rounding of the packed candidates: (packed - PF)/PF of pT against pT, charged and neutral
+  slim     Step 3: the jets before and after the selection of the slimmed jets: CHS (pt > 15) and PUPPI (pt > 10)
   event    the ledger display: the packed candidates around our b jet in eta-phi, by PUPPI weight, with track details
 """
 import math
@@ -48,7 +48,7 @@ def page_content(page, D, label):
     page.begin()
     page.pad.SetLogx(True)
     n = len(KINDS)
-    page.frame('28.3.1: the event by kind of object (standard content)', 3, 3000, -0.5, n - 0.5,
+    page.frame('Step 1: the event by kind of object (standard content)', 3, 3000, -0.5, n - 0.5,
                'compressed size [kB per event]', '')
     h = page.keep[-1]
     h.GetYaxis().SetLabelSize(0)
@@ -80,7 +80,7 @@ def page_content(page, D, label):
 def page_packed(page, D, label):
     page.begin(logy=True)
     page.pad.SetLogx(True)
-    h = page.frame('28.3.2: the rounding of p_{T} in the packed candidates', 0.1, 300, 1e-7, 2e-3, 'p_{T} [GeV]',
+    h = page.frame('Step 2: the rounding of p_{T} in the packed candidates', 0.1, 300, 1e-7, 2e-3, 'p_{T} [GeV]',
                    '|#Deltap_{T}| / p_{T}')
     h.GetYaxis().SetTitleOffset(1.25)
     for p in D['P']:
@@ -105,7 +105,7 @@ def page_packed(page, D, label):
 def page_slim(page, D, label):
     page.begin()
     page.pad.SetLogx(True)
-    page.frame('28.3.3: the jets kept in slimmedJets and slimmedJetsPuppi', 0.5, 300, -0.6, 1.6,
+    page.frame('Step 3: the jets kept in slimmedJets and slimmedJetsPuppi', 0.5, 300, -0.6, 1.6,
                'corrected jet p_{T} [GeV]', '')
     h = page.keep[-1]
     h.GetYaxis().SetLabelSize(0)
